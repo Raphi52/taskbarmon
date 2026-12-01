@@ -1,0 +1,65 @@
+# Taskbar Mon — contexte du dépôt
+
+> Nom de travail. Jeu Steam gratuit : des créatures mignonnes vivent dans une bande posée sur la barre des tâches de
+> Windows, travaillent toutes seules, font éclore des œufs, attrapent des créatures sauvages ; certaines naissent rares
+> et se vendent sur le marché Steam. Conception validée le 2026-12-01 par Raphaël Vilain (conv-2259) ; fiche complète,
+> avec sources : `D:\AutoWinOS\.autowin-data\autowin-os\grill\taskbar-mon.md`.
+
+## Priorité
+**Le plus vite possible** vers un jeu jouable : pas de date fixée. Règle de coupe : ce qui n'est pas prêt passe en mise à
+jour ; on ne retarde pas le reste pour lui.
+
+## Décisions (ne pas les rediscuter dans un lot ; un doute → le chef du plan)
+| Sujet | Décision |
+|---|---|
+| But | Carton viral façon TBH: Task Bar Hero (gratuit, échanges sur le marché Steam) |
+| Équipe | Les agents d'Autowin font presque tout ; Raphaël décide, joue la version du moment, valide |
+| Modèle | Gratuit. Revenus : commission sur les ventes du marché Steam + cosmétiques. **Rien de payant ne rend plus fort** |
+| Différence | (1) chasse aux créatures **rares échangeables** — l'idée principale ; (2) elles **travaillent** pour toi façon Palworld ; (3) ta barre **croise celle des autres** (amis Steam) |
+| Boucle | Créatures au travail dans la base (mine, ferme, atelier) → ressources → couveuse → œufs qui éclosent ; créatures sauvages qui traversent la barre (toutes les 20-40 min de jeu ouvert, à régler) et que l'équipe attrape seule ; certaines naissances sont rares ; équipes des amis qui passent → duels automatiques + classement |
+| Combat | Automatique, jamais de clic exigé |
+| Capture | Automatique par l'équipe, **sans objet lancé** (pas de « boule » : mécanique visée par les brevets de Nintendo) |
+| Évolution | Niveaux gagnés en travaillant ; une évolution (2 stades). Pas d'élevage au lancement |
+| Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
+| Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
+| Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA |
+| Style | Pixel art (la barre des tâches de Windows 11 fait ~48 px de haut) |
+| Marché | **Seules les créatures rares + quelques cosmétiques** s'échangent/se vendent ; communes et ressources restent sur le compte |
+| Public | Les gens qui passent leurs journées sur PC, monde entier |
+| Langues | Anglais, chinois simplifié, français dès la sortie |
+
+## Réglages techniques par défaut
+- **Moteur** : Godot **4.7.2**, GDScript typé. Exécutable portable dans `.outils/godot/` (ignoré par git) :
+  `.outils/godot/Godot_v4.7.2-stable_win64_console.exe` (console : `--headless` pour les tests et les exports).
+- **Fenêtre** : bande sans bordure, fond transparent, toujours au-dessus, posée juste au-dessus de la barre des tâches de
+  l'écran principal, sur toute sa largeur ; les clics traversent la bande sauf sur les créatures et l'interface ; masquée
+  quand une application est en plein écran.
+- **Légèreté** : moins de 1 % de processeur et 150 Mo de mémoire en tâche de fond (images par seconde basses, mode
+  faible consommation de Godot).
+- **Clics** : aucun clic obligatoire ; un clic donne un petit coup de pouce (récolter, caresser).
+- **Hors ligne** : le jeu avance hors ligne, plafonné à 8 h ; les créatures rares ne tombent que jeu ouvert.
+- **Sauvegarde** : locale (user://), puis Steam Cloud.
+- **Images** : générées par ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
+  [--fond transparent] [--reference <png>]` (gratuit sur le compte ChatGPT ; `generer-image.mjs` est payant : interdit
+  sans demande de Raphaël). Une **fiche de style** unique (formes rondes, gros yeux, palette commune, contour) dans
+  chaque demande. Puis **nettoyage automatique par script** : palette commune, grille de pixels fixe, même taille. Les
+  variantes rares = changements de palette faits par script.
+- **Animations** : faites par le code (rebond, étirement, balancement, outil qui bouge), pas image par image.
+- **Ressemblance** : jamais de nom de Pokémon / Palworld / Digimon dans les demandes à l'IA ; chaque créature comparée aux
+  créatures officielles avant d'entrer dans le jeu ; une créature douteuse est refaite.
+- **Steam** : GodotSteam (GDExtension, Godot 4). En développement : AppID de test **480** (Spacewar). Inventaire Steam :
+  objets « vendables » seulement pour les rares et les cosmétiques ; **le tirage des rares est fait par Steam** (objets
+  donnés au temps de jeu), jamais par le jeu sur le PC ; revente 7 jours après obtention. Classement Steam.
+- **Robots** : défense dans le code, sans modération à la main (plafond d'objets échangeables par compte et par semaine,
+  échanges ouverts après quelques heures de jeu, aucun bannissement sans preuve).
+- **Croisement des barres, v1** : sans serveur à soi — classement Steam + rencontres avec les amis connectés par le réseau
+  Steam.
+
+## Règles du dépôt
+- Dépôt git **privé** (jamais public : le code montrerait aux robots les règles du marché). Aucune clé ni secret commité.
+- Plusieurs agents travaillent ici en même temps : commit de ses seuls chemins (`git commit -- <chemins>`), jamais de
+  `git add -A`, de `reset --hard`, de `stash` ni de `checkout --` sur le travail des autres.
+- Chaque fonctionnalité a un test qui tourne sans écran (`--headless`) ; une modification d'écran se prouve par une
+  capture lue.
+- Séparation avec Autowin OS : ne jamais nommer ce jeu dans un fichier suivi par git de `D:\AutoWinOS` (motif gardé dans
+  `D:\AutoWinOS\entreprise\usinejeux\identite.json`). Les outils propres au jeu restent ici.

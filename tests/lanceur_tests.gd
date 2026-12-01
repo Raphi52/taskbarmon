@@ -1,0 +1,54 @@
+## Banc de tests sans écran. Lancé par lancer-tests.ps1 :
+##   Godot --headless --path <dépôt> -s res://tests/lanceur_tests.gd
+## Joue chaque méthode test_* de chaque fichier tests/**/test_*.gd (qui étend tests/cas_de_test.gd).
+## Code de sortie : 0 = tout vert ; 1 = un test raté, un fichier qui ne se charge pas, ou aucun test trouvé.
+extends SceneTree
+
+const CasDeTest := preload("res://tests/cas_de_test.gd")
+
+
+## Les tests partent à la première image, pas dans _initialize : Godot y appelle le script AVANT de poser la
+## fenêtre racine dans l'arbre (scene/main/scene_tree.cpp, SceneTree::initialize), et un test qui ajoute une
+## scène à root n'aurait ni _ready ni fenêtre.
+func _initialize() -> void:
+	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
+
+
+func _jouer() -> void:
+	var fichiers: Array[String] = []
+	_chercher("res://tests", fichiers)
+	fichiers.sort()
+	var reussis: int = 0
+	var rates: Array[String] = []
+	for chemin: String in fichiers:
+		var script: GDScript = load(chemin) as GDScript
+		if script == null or not script.can_instantiate():
+			rates.append("%s : le fichier ne se charge pas" % chemin)
+			continue
+		for methode: Dictionary in script.get_script_method_list():
+			var nom: String = methode["name"]
+			if not nom.begins_with("test_"):
+				continue
+			var cas: CasDeTest = script.new() as CasDeTest
+			if cas == null:
+				rates.append("%s : n'étend pas tests/cas_de_test.gd" % chemin)
+				break
+			cas.call(nom)
+			if cas.echecs.is_empty():
+				reussis += 1
+				print("  ok    %s :: %s" % [chemin.get_file(), nom])
+			else:
+				for echec: String in cas.echecs:
+					rates.append("%s :: %s : %s" % [chemin.get_file(), nom, echec])
+	for rate: String in rates:
+		print("  RATÉ  %s" % rate)
+	print("BANC : %d réussi(s), %d raté(s)" % [reussis, rates.size()])
+	quit(0 if rates.is_empty() and reussis > 0 else 1)
+
+
+func _chercher(dossier: String, fichiers: Array[String]) -> void:
+	for sous_dossier: String in DirAccess.get_directories_at(dossier):
+		_chercher(dossier.path_join(sous_dossier), fichiers)
+	for fichier: String in DirAccess.get_files_at(dossier):
+		if fichier.begins_with("test_") and fichier.ends_with(".gd"):
+			fichiers.append(dossier.path_join(fichier))

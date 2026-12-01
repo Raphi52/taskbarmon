@@ -1,0 +1,43 @@
+; Taskbar Mon — projet Godot 4.7.2 (GDScript typé). Décisions et réglages : AGENTS.md.
+
+config_version=5
+
+[application]
+
+config/name="Taskbar Mon"
+config/description="Des créatures qui vivent et travaillent sur la barre des tâches."
+run/main_scene="res://scenes/bande.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+; Tâche de fond : moins de 1 % de processeur visé. Images par seconde basses, rien n'est redessiné sans besoin.
+run/low_processor_mode=true
+run/max_fps=15
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 0)
+
+[debug]
+
+gdscript/warnings/untyped_declaration=1
+
+[display]
+
+; La bande se place elle-même au démarrage (scripts/bande.gd) ; d'ici là elle reste hors de l'écran.
+window/size/viewport_width=1280
+window/size/viewport_height=64
+window/size/initial_position_type=0
+window/size/initial_position=Vector2i(-32000, -32000)
+window/size/resizable=false
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/transparent=true
+window/size/no_focus=true
+window/per_pixel_transparency/allowed=true
+window/vsync/vsync_mode=0
+; Un jeu de fond ne doit pas empêcher l'écran de se mettre en veille.
+window/energy_saving/keep_screen_on=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+viewport/transparent_background=true

@@ -1,0 +1,31 @@
+keys,en,fr,zh_CN
+ONGLET_COLLECTION,Collection,Collection,图鉴
+ONGLET_RESSOURCES,Resources,Ressources,资源
+ONGLET_REGLAGES,Settings,Réglages,设置
+PANNEAU_FERMER,Close,Fermer,关闭
+COLLECTION_VUES,Seen: %d/%d,Vues : %d/%d,已发现：%d/%d
+COLLECTION_OBTENUES,Caught: %d/%d,Obtenues : %d/%d,已拥有：%d/%d
+COLLECTION_RARES,Rare: %d/%d,Rares : %d/%d,稀有：%d/%d
+COLLECTION_INCONNUE,???,???,？？？
+COLLECTION_ETAT_VUE,Seen in the wild,Vue en liberté,在野外见过
+COLLECTION_ETAT_OBTENUE,In your team,Dans ton équipe,已在队伍中
+COLLECTION_ETAT_INCONNUE,Not seen yet,Pas encore vue,尚未发现
+COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
+RESSOURCE_MINERAI,Ore,Minerai,矿石
+RESSOURCE_RECOLTE,Crops,Récolte,作物
+RESSOURCE_OUTILS,Tools,Outils,工具
+RESSOURCE_PLATS,Dishes,Plats,菜肴
+RESSOURCES_PAR_HEURE,+%d/h,+%d/h,+%d/小时
+RESSOURCES_OEUF,Egg: %d%%,Œuf : %d %%,蛋：%d%%
+RESSOURCES_COUVEUSE_VIDE,Incubator empty,Couveuse vide,孵化器空着
+METIER_MINE,Miner,Mineur,矿工
+METIER_FERME,Farmer,Fermier,农夫
+METIER_ATELIER,Crafter,Artisan,工匠
+METIER_CUISINE,Cook,Cuisinier,厨师
+INFOBULLE_NIVEAU,Level %d,Niveau %d,等级 %d
+INFOBULLE_SAUVAGE,Wild,Sauvage,野生
+INFOBULLE_RARE,Rare,Rare,稀有
+REGLAGE_SON,Sound,Son,声音
+REGLAGE_DEMARRAGE,Start with Windows,Démarrer avec Windows,开机时自动启动
+REGLAGE_MASQUER,Hide the strip,Masquer la bande,隐藏游戏栏
+REGLAGE_LANGUE,Language,Langue,语言

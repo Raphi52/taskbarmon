@@ -1,0 +1,246 @@
+## L'interface montée sur la bande (scenes/bande.tscn) : le bouton ouvre et ferme le panneau, les clics hors de la
+## bande et entre ses zones passent toujours, la bande masquée rend ses clics, l'infobulle dit nom / niveau / métier,
+## les réglages ont leurs valeurs par défaut et s'enregistrent, le démarrage avec Windows passe par reg.exe.
+extends "res://tests/cas_de_test.gd"
+
+const Bande := preload("res://scripts/bande.gd")
+const Jeu := preload("res://scripts/jeu/jeu.gd")
+const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Interface := preload("res://scripts/interface/interface.gd")
+const Panneau := preload("res://scripts/interface/panneau.gd")
+const Langues := preload("res://scripts/interface/langues.gd")
+const Reglages := preload("res://scripts/interface/reglages.gd")
+const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
+
+const LARGEUR := 1920
+
+var _bande: Node2D = null
+
+
+func _monter() -> Interface:
+	for fichier: String in ["sauvegarde.json", "reglages.cfg", "collection.json"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tests/" + fichier))
+	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
+	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	# Sans écran, la zone utile n'a pas de taille : la bande est posée à la main.
+	_bande._rect_bande = Rect2i(0, 0, LARGEUR, Bande.HAUTEUR)
+	_bande.place_changee.emit(Vector2i(LARGEUR, Bande.HAUTEUR))
+	return _bande.get_node("Interface") as Interface
+
+
+func _demonter() -> void:
+	(Engine.get_main_loop() as SceneTree).root.remove_child(_bande)
+	_bande.free()
+
+
+func _jeu() -> Jeu:
+	return _bande.get_node("Jeu") as Jeu
+
+
+## Clic gauche poussé dans la fenêtre de la bande, comme Windows le donnerait : tous les nœuds le voient passer.
+func _cliquer(point: Vector2) -> void:
+	for appuye: bool in [true, false]:
+		var clic := InputEventMouseButton.new()
+		clic.button_index = MOUSE_BUTTON_LEFT
+		clic.pressed = appuye
+		clic.position = point
+		clic.global_position = point
+		_bande.get_viewport().push_input(clic)
+
+
+func _polygone() -> PackedVector2Array:
+	_bande._mettre_a_jour_clics()
+	return _bande.get_window().mouse_passthrough_polygon
+
+
+func _garde(polygone: PackedVector2Array, x: float) -> bool:
+	return Geometry2D.is_point_in_polygon(Vector2(x + 0.5, 32.5), polygone)
+
+
+func test_le_bouton_ouvre_et_ferme_le_panneau() -> void:
+	var interface: Interface = _monter()
+	verifier(not interface.panneau_ouvert(), "fermé au lancement")
+	var bouton: Vector2 = interface.centre_du_bouton()
+	verifier(absf(bouton.x - (LARGEUR - Interface.RETRAIT_BOUTON)) < 0.5, "bouton au bout droit de la bande")
+	_cliquer(bouton)
+	verifier(interface.panneau_ouvert(), "un clic sur le bouton ouvre le panneau")
+	if interface.panneau_ouvert():
+		var fenetre: Window = interface.fenetre_panneau()
+		verifier(fenetre != _bande.get_window(), "le panneau a sa propre fenêtre, pas celle de la bande")
+		verifier_egal(fenetre.size, Panneau.TAILLE, "petit panneau")
+		verifier(fenetre.visible, "fenêtre montrée")
+		verifier_egal(interface.panneau().onglet, Panneau.Onglet.COLLECTION, "s'ouvre sur la collection")
+	_cliquer(bouton)
+	verifier(not interface.panneau_ouvert(), "un second clic le referme")
+	_cliquer(bouton)
+	verifier(interface.panneau_ouvert(), "rouvert")
+	if interface.panneau_ouvert():
+		# Le bouton × lui-même (un vrai clic Godot exige aussi un survol, que le banc sans écran n'a pas).
+		interface.panneau()._fermer.pressed.emit()
+		verifier(not interface.panneau_ouvert(), "le bouton × le referme")
+	_cliquer(Vector2(LARGEUR * 0.2, 30.0))
+	verifier(not interface.panneau_ouvert(), "un clic ailleurs sur la bande ne l'ouvre pas")
+	_demonter()
+
+
+func test_les_clics_hors_de_la_bande_et_entre_ses_zones_passent() -> void:
+	var interface: Interface = _monter()
+	var avant: PackedVector2Array = _polygone()
+	var bouton: float = interface.centre_du_bouton().x
+	verifier(_garde(avant, bouton), "le bouton garde ses clics")
+	var vides: Array[float] = [_jeu().centre_couveuse() + 70.0, bouton - Interface.DEMI_ZONE_BOUTON - 14.0, 10.0]
+	for x: float in vides:
+		verifier(not _garde(avant, x), "vide en x = %d : le clic passe" % int(x))
+	interface.ouvrir_panneau()
+	verifier_egal(_polygone(), avant, "panneau ouvert : la région de la bande ne grandit pas")
+	for x: float in vides:
+		verifier(not _garde(_polygone(), x), "panneau ouvert, vide en x = %d : le clic passe" % int(x))
+	interface.fermer_panneau()
+	_demonter()
+
+
+## Le panneau se pose contre la bande, jamais dessus : au-dessus (barre en bas), en dessous (barre en haut), dans
+## la largeur de la bande.
+func test_le_panneau_se_pose_au_dessus_de_la_bande() -> void:
+	var ecran := Rect2i(0, 0, 1920, 1080)
+	var bande := Rect2i(0, 968, 1920, 64)
+	var taille: Vector2i = Panneau.TAILLE
+	var p: Vector2i = Interface.position_hors_bande(bande, ecran, 1912 - taille.x, taille)
+	verifier_egal(p.y + taille.y, bande.position.y - Interface.ECART, "juste au-dessus de la bande")
+	verifier_egal(p.x + taille.x, 1912, "calé à droite sur le bouton")
+	var haut := Rect2i(0, 48, 1920, 64)
+	verifier_egal(Interface.position_hors_bande(haut, ecran, 100, taille).y, haut.end.y + Interface.ECART, "barre en haut : en dessous")
+	var etroite := Rect2i(2000, 968, 300, 64)
+	var q: Vector2i = Interface.position_hors_bande(etroite, Rect2i(1920, 0, 1280, 1032), -50, taille)
+	verifier(q.x >= etroite.position.x, "ne sort pas à gauche de la bande")
+	verifier(q.y + taille.y <= etroite.position.y, "jamais par-dessus la bande")
+
+
+func test_masquer_la_bande_cache_les_creatures_et_rend_leurs_clics() -> void:
+	var interface: Interface = _monter()
+	var creature: CreatureJeu = _bande.get_node("Creatures").get_child(0) as CreatureJeu
+	var x_creature: float = creature.position.x
+	var x_mine: float = _jeu().centre_du_poste("mine")
+	verifier(_garde(_polygone(), x_mine), "la mine garde ses clics")
+	interface.ouvrir_panneau()
+	interface.panneau().montrer_onglet(Panneau.Onglet.REGLAGES)
+	interface.panneau()._case_masquer.button_pressed = true
+	verifier(interface.reglages.bande_masquee, "réglage noté")
+	verifier(not _jeu().visible and not _bande.get_node("Creatures").visible, "postes et créatures cachés")
+	var masquee: PackedVector2Array = _polygone()
+	verifier(not _garde(masquee, x_creature), "créature cachée : son clic passe")
+	verifier(not _garde(masquee, x_mine), "mine cachée : son clic passe")
+	verifier(_garde(masquee, interface.centre_du_bouton().x), "le bouton reste, pour revenir")
+	var relus: Reglages = Reglages.new()
+	relus.charger("user://tests/reglages.cfg")
+	verifier(relus.bande_masquee, "réglage enregistré")
+	interface.panneau()._case_masquer.button_pressed = false
+	verifier(_jeu().visible and _garde(_polygone(), x_mine), "bande revenue")
+	_demonter()
+
+
+func test_l_infobulle_dit_nom_niveau_et_metier() -> void:
+	var interface: Interface = _monter()
+	interface.reglages.langue = "fr"
+	interface.reglages.appliquer()
+	var creature: CreatureJeu = _bande.get_node("Creatures").get_child(0) as CreatureJeu
+	var fiche: Dictionary = _jeu().partie.trouver(creature.uid)
+	interface.survoler(creature.global_position)
+	verifier(interface.infobulle_visible(), "survol d'une créature : infobulle")
+	if interface.infobulle_visible():
+		var lignes: Array[String] = interface.infobulle().lignes()
+		verifier_egal(lignes[0], Langues.nom_espece(_jeu().partie.especes[creature.espece_id]), "son nom")
+		verifier_egal(lignes[1], "Niveau %d · %s" % [int(fiche["niveau"]), Langues.metier(_jeu().partie.metier(fiche))], "niveau et métier")
+	interface.survoler(Vector2(-1.0, -1.0))
+	verifier(not interface.infobulle_visible(), "souris sortie : plus d'infobulle")
+	# Une sauvage qui traverse : son niveau vient de la partie.
+	_jeu().partie.sauvage_apparue.emit({"espece": "ornisoc", "niveau": 3})
+	var sauvage: CreatureJeu = null
+	for enfant: Node in _jeu().get_children():
+		if enfant is CreatureJeu:
+			sauvage = enfant
+	verifier(sauvage != null, "la sauvage est sur la bande")
+	if sauvage != null:
+		sauvage.position.x = 300.0  # elle entre par la gauche, hors de la bande : on la prend en chemin
+		interface.survoler(sauvage.global_position)
+		var lignes: Array[String] = interface.infobulle().lignes()
+		verifier_egal(lignes, ["Ornisoc", "Niveau 3 · Fermier", "Sauvage"], "infobulle de la sauvage")
+	_demonter()
+
+
+func test_la_collection_suit_la_partie() -> void:
+	var interface: Interface = _monter()
+	interface.reglages.langue = "en"
+	interface.reglages.appliquer()
+	interface.ouvrir_panneau()
+	var panneau: Panneau = interface.panneau()
+	verifier_egal(panneau._grille.get_child_count(), _jeu().partie.especes.size(), "une carte par espèce")
+	verifier_egal(panneau._resume[1].text, "Caught: 3/%d" % _jeu().partie.especes.size(), "l'équipe de départ est obtenue")
+	var carte_ornisoc: Node = panneau._grille.get_node("Carte_ornisoc")
+	verifier_egal((carte_ornisoc.find_child("Nom", true, false) as Label).text, "???", "pas encore vue")
+	_jeu().partie.sauvage_apparue.emit({"espece": "ornisoc", "niveau": 2})
+	carte_ornisoc = panneau._grille.get_node("Carte_ornisoc")
+	verifier_egal((carte_ornisoc.find_child("Nom", true, false) as Label).text, "Plowpus", "vue en liberté : son nom")
+	verifier(not interface.collection.est_obtenue("ornisoc"), "vue, pas obtenue")
+	var service: Node = (Engine.get_main_loop() as SceneTree).root.get_node(^"ServiceEnLigne")
+	service.emit_signal("rare_obtenue", "capioche", 2)
+	verifier(interface.collection.a_la_rare("capioche", 2), "la rare est notée")
+	verifier_egal(panneau._resume[2].text, "Rare: 1/%d" % (_jeu().partie.especes.size() * 3), "compte des rares")
+	_demonter()
+	var relue := preload("res://scripts/interface/collection.gd").new()
+	relue.relire("user://tests/collection.json")
+	verifier(relue.est_vue("ornisoc") and relue.a_la_rare("capioche", 2), "collection enregistrée à côté de la partie")
+
+
+func test_reglages_par_defaut_son_coupe_et_langue_enregistree() -> void:
+	var interface: Interface = _monter()
+	verifier(not interface.reglages.son, "son coupé par défaut")
+	verifier(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "le moteur est muet")
+	verifier(not interface.reglages.bande_masquee, "bande visible par défaut")
+	interface.ouvrir_panneau()
+	var panneau: Panneau = interface.panneau()
+	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	panneau._case_son.button_pressed = true
+	verifier(not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "son remis")
+	(panneau._boutons_langues["zh_CN"] as Button).emit_signal("pressed")
+	verifier_egal(TranslationServer.get_locale(), "zh_CN", "chinois choisi")
+	verifier_egal(panneau._boutons_onglets[0].text, "图鉴", "le panneau se retraduit aussitôt")
+	var relus: Reglages = Reglages.new()
+	relus.charger("user://tests/reglages.cfg")
+	verifier(relus.son and relus.langue == "zh_CN", "réglages enregistrés à côté de la partie")
+	panneau._case_son.button_pressed = false
+	verifier(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "son recoupé")
+	_demonter()
+	Langues.choisir("en")
+
+
+func test_demarrage_avec_windows_par_le_registre() -> void:
+	var registre: Dictionary = {}
+	var appels: Array[PackedStringArray] = []
+	var demarrage: DemarrageWindows = DemarrageWindows.new()
+	demarrage.executeur = func(arguments: PackedStringArray) -> int:
+		appels.append(arguments)
+		match arguments[0]:
+			"add":
+				registre[arguments[3]] = arguments[7]
+				return 0
+			"delete":
+				return 0 if registre.erase(arguments[3]) else 1
+			"query":
+				return 0 if registre.has(arguments[3]) else 1
+		return 1
+	if not DemarrageWindows.disponible():
+		verifier(not demarrage.activer(true), "hors Windows : rien")
+		return
+	verifier(not demarrage.est_actif(), "pas inscrit au départ")
+	verifier(demarrage.activer(true), "inscrit")
+	verifier(demarrage.est_actif(), "le registre le dit")
+	var ajout: PackedStringArray = appels.filter(func(a: PackedStringArray) -> bool: return a[0] == "add")[0]
+	verifier_egal(ajout[1], DemarrageWindows.CLE_RUN, "clé Run de l'utilisateur")
+	verifier_egal(ajout[3], DemarrageWindows.VALEUR, "valeur du jeu")
+	verifier_egal(ajout[7], DemarrageWindows.donnee_reg(DemarrageWindows.commande()), "la commande du jeu")
+	verifier(demarrage.activer(false) and not demarrage.est_actif(), "retiré")
+	# Guillemets échappés : reg.exe reçoit la commande entière, pas coupée au premier guillemet.
+	verifier_egal(DemarrageWindows.donnee_reg("\"C:\\A B\\jeu.exe\" --path \"D:\\X\""), "\\\"C:\\A B\\jeu.exe\\\" --path \\\"D:\\X\\\"", "échappement")
+	verifier(not DemarrageWindows.commande().contains("/"), "chemins Windows")
+	verifier(DemarrageWindows.commande().begins_with("\""), "exécutable entre guillemets")

@@ -1,0 +1,188 @@
+## Langues du jeu (AGENTS.md : anglais, chinois simplifié, français dès la sortie) : aucune clé de traduction ne
+## manque dans aucune des trois langues, le moteur les rend toutes, les noms des espèces existent dans les trois, et la
+## police de l'interface a chaque caractère affiché (sinon le joueur verrait des carrés vides).
+extends "res://tests/cas_de_test.gd"
+
+const Langues := preload("res://scripts/interface/langues.gd")
+const Panneau := preload("res://scripts/interface/panneau.gd")
+const Partie := preload("res://scripts/jeu/partie.gd")
+const Collection := preload("res://scripts/interface/collection.gd")
+const Reglages := preload("res://scripts/interface/reglages.gd")
+const Infobulle := preload("res://scripts/interface/infobulle.gd")
+
+const CSV := "res://traductions/interface.csv"
+const ESPECES := "res://donnees/especes.json"
+## Une clé : des majuscules en mots séparés par « _ » (ONGLET_COLLECTION).
+const MOTIF_CLE := "\"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\""
+## Textes du code qui ont la forme d'une clé sans en être une (jamais montrés au joueur).
+# fix-ok: le motif des clés prenait « REG_SZ » (argument de reg.exe) pour une clé non traduite — mesuré au banc du 2026-12-02.
+const PAS_DES_CLES := {"REG_SZ": "type de valeur passé à reg.exe (scripts/interface/demarrage_windows.gd)"}
+## Caractères que le code écrit lui-même, hors traductions (bouton fermer, séparateur de l'infobulle).
+const CARACTERES_DU_CODE := "×·0123456789+-/%: "
+
+
+## {clé: {code: texte}} lu dans traductions/interface.csv ; la première ligne nomme les colonnes.
+func _table() -> Dictionary:
+	var table: Dictionary = {}
+	var fichier: FileAccess = FileAccess.open(CSV, FileAccess.READ)
+	var entete: PackedStringArray = fichier.get_csv_line()
+	while not fichier.eof_reached():
+		var ligne: PackedStringArray = fichier.get_csv_line()
+		if ligne.size() < 2 or ligne[0] == "":
+			continue
+		var textes: Dictionary = {}
+		for i: int in range(1, entete.size()):
+			textes[entete[i]] = ligne[i] if i < ligne.size() else ""
+		verifier(not table.has(ligne[0]), "clé en double : %s" % ligne[0])
+		table[ligne[0]] = textes
+	return table
+
+
+func _cles_du_code() -> Dictionary:
+	var cles: Dictionary = {}
+	var motif := RegEx.create_from_string(MOTIF_CLE)
+	for fichier: String in DirAccess.get_files_at("res://scripts/interface"):
+		if not fichier.ends_with(".gd"):
+			continue
+		var source: String = FileAccess.get_file_as_string("res://scripts/interface".path_join(fichier))
+		for trouve: RegExMatch in motif.search_all(source):
+			if not PAS_DES_CLES.has(trouve.get_string(1)):
+				cles[trouve.get_string(1)] = fichier
+	return cles
+
+
+func _especes() -> Array:
+	return (JSON.parse_string(FileAccess.get_file_as_string(ESPECES)) as Dictionary).get("especes", [])
+
+
+func test_chaque_cle_a_ses_trois_langues() -> void:
+	var table: Dictionary = _table()
+	verifier(table.size() >= 20, "traductions lues (%d clés)" % table.size())
+	var entete: PackedStringArray = FileAccess.open(CSV, FileAccess.READ).get_csv_line()
+	for code: String in Langues.CODES:
+		verifier(entete.has(code), "colonne %s dans traductions/interface.csv" % code)
+	for cle: String in table:
+		for code: String in Langues.CODES:
+			verifier(str((table[cle] as Dictionary).get(code, "")).strip_edges() != "", "%s : texte %s manquant" % [cle, code])
+
+
+func test_chaque_cle_du_code_est_traduite_et_chaque_traduction_sert() -> void:
+	var table: Dictionary = _table()
+	var cles: Dictionary = _cles_du_code()
+	verifier(cles.size() >= 20, "clés trouvées dans scripts/interface (%d)" % cles.size())
+	for cle: String in cles:
+		verifier(table.has(cle), "%s (scripts/interface/%s) absente de traductions/interface.csv" % [cle, cles[cle]])
+	for cle: String in table:
+		verifier(cles.has(cle), "%s traduite mais jamais affichée" % cle)
+
+
+func test_le_moteur_rend_chaque_cle_dans_les_trois_langues() -> void:
+	var table: Dictionary = _table()
+	Langues.charger_traductions()
+	var avant: String = TranslationServer.get_locale()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		verifier_egal(TranslationServer.get_locale(), code, "langue %s choisie" % code)
+		for cle: String in table:
+			verifier_egal(str(TranslationServer.translate(cle)), str((table[cle] as Dictionary)[code]), "%s en %s" % [cle, code])
+	TranslationServer.set_locale(avant)
+
+
+func test_les_especes_ont_leurs_noms_dans_les_trois_langues() -> void:
+	var especes: Array = _especes()
+	verifier(especes.size() >= 10, "espèces lues (%d)" % especes.size())
+	for fiche: Variant in especes:
+		var f: Dictionary = fiche
+		for champ: String in ["noms", "noms_stade2"]:
+			for langue: String in ["en", "fr", "zh"]:
+				verifier(str((f.get(champ, {}) as Dictionary).get(langue, "")).strip_edges() != "",
+					"%s : %s.%s manquant" % [f.get("id", "?"), champ, langue])
+	# La langue du jeu choisit la bonne clé de especes.json.
+	var bouloche: Dictionary = especes.filter(func(f: Variant) -> bool: return (f as Dictionary)["id"] == "bouloche")[0]
+	var avant: String = TranslationServer.get_locale()
+	for paire: Array in [["en", "Fuzzlet", "Fuzzdozer"], ["fr", "Bouloche", "Boulodozer"], ["zh_CN", "毛绒球", "毛球挖机"]]:
+		Langues.choisir(paire[0])
+		verifier_egal(Langues.nom_espece(bouloche), paire[1], "nom en %s" % paire[0])
+		verifier_egal(Langues.nom_espece(bouloche, 2), paire[2], "nom du stade 2 en %s" % paire[0])
+	TranslationServer.set_locale(avant)
+
+
+func test_la_police_a_chaque_caractere_affiche() -> void:
+	var police: Font = load(Langues.CHEMIN_POLICE) as Font
+	verifier(police != null, "police chargée : %s" % Langues.CHEMIN_POLICE)
+	if police == null:
+		return
+	var textes: Array[String] = [CARACTERES_DU_CODE]
+	var table: Dictionary = _table()
+	for cle: String in table:
+		for code: String in Langues.CODES:
+			textes.append(str((table[cle] as Dictionary)[code]))
+	for code: String in Langues.NOMS_NATIFS:
+		textes.append(str(Langues.NOMS_NATIFS[code]))
+	for fiche: Variant in _especes():
+		for champ: String in ["noms", "noms_stade2"]:
+			for nom: Variant in ((fiche as Dictionary).get(champ, {}) as Dictionary).values():
+				textes.append(str(nom))
+	var manquants: Dictionary = {}
+	var vus: int = 0
+	for texte: String in textes:
+		for i: int in texte.length():
+			vus += 1
+			if not police.has_char(texte.unicode_at(i)):
+				manquants[texte[i]] = texte
+	verifier(vus > 300, "caractères vérifiés (%d)" % vus)
+	for c: String in manquants:
+		verifier(false, "la police n'a pas « %s » (U+%04X), dans « %s »" % [c, c.unicode_at(0), manquants[c]])
+
+
+## Le panneau monté dans chaque langue : chaque texte montré est traduit (aucune clé brute), aucun n'est vide, et la
+## police en a chaque caractère.
+func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> void:
+	var police: Font = load(Langues.CHEMIN_POLICE) as Font
+	var motif := RegEx.create_from_string("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+")
+	var avant: String = TranslationServer.get_locale()
+	var partie: Partie = Partie.new()
+	partie.nouvelle()
+	partie.ajouter_rare("capioche", 2)
+	var collection: Collection = Collection.new()
+	collection.suivre(partie)
+	collection.noter_vue("ornisoc")
+	var racine: Window = (Engine.get_main_loop() as SceneTree).root
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		var reglages: Reglages = Reglages.new()
+		reglages.langue = code
+		var panneau: Panneau = Panneau.new()
+		panneau.preparer(partie, collection, reglages, null)
+		racine.add_child(panneau)
+		var textes: Array[String] = []
+		for onglet: int in [Panneau.Onglet.COLLECTION, Panneau.Onglet.RESSOURCES, Panneau.Onglet.REGLAGES]:
+			panneau.montrer_onglet(onglet)
+			_textes(panneau, textes)
+		verifier(textes.size() >= 30, "%s : textes du panneau lus (%d)" % [code, textes.size()])
+		var infobulle: Infobulle = Infobulle.new()
+		infobulle.montrer(partie.especes["bouloche"], 4, 1, 2, false)
+		textes.append_array(infobulle.lignes())
+		infobulle.montrer(partie.especes["ornisoc"], 2, 2, 0, true)
+		textes.append_array(infobulle.lignes())
+		infobulle.free()
+		for texte: String in textes:
+			verifier(motif.search(texte) == null, "%s : clé non traduite à l'écran : « %s »" % [code, texte])
+			for i: int in texte.length():
+				if texte[i] != "\n" and not police.has_char(texte.unicode_at(i)):
+					verifier(false, "%s : « %s » sans glyphe dans « %s »" % [code, texte[i], texte])
+		racine.remove_child(panneau)
+		panneau.free()
+	TranslationServer.set_locale(avant)
+
+
+func _textes(noeud: Node, textes: Array[String]) -> void:
+	if noeud is Label:
+		verifier((noeud as Label).text != "", "étiquette vide : %s" % noeud.get_path())
+		textes.append((noeud as Label).text)
+	elif noeud is Button:
+		textes.append((noeud as Button).text)
+	if noeud is Control and (noeud as Control).tooltip_text != "":
+		textes.append((noeud as Control).tooltip_text)
+	for enfant: Node in noeud.get_children():
+		_textes(enfant, textes)

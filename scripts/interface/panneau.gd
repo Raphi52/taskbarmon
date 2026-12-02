@@ -1,0 +1,434 @@
+## Le petit panneau du joueur : Collection (espèces vues / obtenues, variantes rares), Ressources, Réglages (son,
+## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
+## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
+##
+## Le panneau ne fait que montrer et noter : un réglage changé est écrit dans `reglages`, puis signalé
+## (reglage_change) ; c'est l'interface qui l'applique et l'enregistre.
+extends PanelContainer
+
+signal fermeture_demandee
+## "son", "demarrage", "bande_masquee" ou "langue".
+signal reglage_change(cle: String)
+
+const Langues := preload("res://scripts/interface/langues.gd")
+const Style := preload("res://scripts/interface/style.gd")
+const Partie := preload("res://scripts/jeu/partie.gd")
+const Jeu := preload("res://scripts/jeu/jeu.gd")
+const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Collection := preload("res://scripts/interface/collection.gd")
+const Reglages := preload("res://scripts/interface/reglages.gd")
+const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
+## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
+const Lisse := preload("res://scripts/dessin_lisse.gd")
+
+const TAILLE := Vector2i(468, 312)
+const COLONNES := 5
+const TAILLE_CARTE := Vector2(80, 106)
+## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
+const PERIODE_RESSOURCES := 1.0
+
+enum Onglet { COLLECTION, RESSOURCES, REGLAGES }
+enum Etat { INCONNUE, VUE, OBTENUE }
+
+const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
+const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
+
+var partie: Partie = null
+var collection: Collection = null
+var reglages: Reglages = null
+var demarrage: DemarrageWindows = null
+var onglet: Onglet = Onglet.COLLECTION
+
+var _boutons_onglets: Array[Button] = []
+var _pages: Array[Control] = []
+var _fermer: Button = null
+var _resume: Array[Label] = []
+var _grille: GridContainer = null
+## Ressource → {nom, quantite, rythme} (Labels).
+var _lignes_ressources: Dictionary = {}
+var _oeuf: Label = null
+var _case_son: CheckButton = null
+var _case_demarrage: CheckButton = null
+var _case_masquer: CheckButton = null
+var _titre_langue: Label = null
+var _boutons_langues: Dictionary = {}
+var _attente: float = 0.0
+
+
+func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, p_demarrage: DemarrageWindows) -> void:
+	partie = p_partie
+	collection = p_collection
+	reglages = p_reglages
+	demarrage = p_demarrage
+	theme = Style.theme()
+	# Les textes sont traduits ici (Langues.texte), pas une deuxième fois par le moteur.
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	custom_minimum_size = TAILLE
+	size = TAILLE
+	_construire()
+	collection.changee.connect(_remplir_collection)
+	montrer_onglet(onglet)
+
+
+func montrer_onglet(nouvel_onglet: Onglet) -> void:
+	onglet = nouvel_onglet
+	for i: int in _pages.size():
+		_pages[i].visible = i == onglet
+		_boutons_onglets[i].set_pressed_no_signal(i == onglet)
+	if onglet == Onglet.REGLAGES:
+		_relire_demarrage()
+	rafraichir()
+
+
+## Remet tous les textes et toutes les valeurs à jour (langue changée, panneau rouvert).
+func rafraichir() -> void:
+	if _grille == null:
+		return
+	for i: int in _boutons_onglets.size():
+		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
+	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
+	_remplir_collection()
+	_remplir_ressources()
+	_case_son.text = Langues.texte("REGLAGE_SON")
+	_case_son.set_pressed_no_signal(reglages.son)
+	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
+	_case_masquer.text = Langues.texte("REGLAGE_MASQUER")
+	_case_masquer.set_pressed_no_signal(reglages.bande_masquee)
+	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
+	for code: String in _boutons_langues:
+		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_TRANSLATION_CHANGED:
+		rafraichir()
+
+
+func _process(delta: float) -> void:
+	if onglet != Onglet.RESSOURCES or not is_visible_in_tree():
+		return
+	_attente -= delta
+	if _attente <= 0.0:
+		_attente = PERIODE_RESSOURCES
+		_remplir_ressources()
+
+
+func _draw() -> void:
+	# Reflet brillant en haut du panneau, sous les onglets.
+	Lisse.rect(self, Rect2(8.0, 5.0, size.x - 16.0, 22.0), Color(1.0, 1.0, 1.0, 0.55), 11.0)
+
+
+# --- Construction --------------------------------------------------------------------------------------------
+
+func _construire() -> void:
+	var colonne := VBoxContainer.new()
+	colonne.add_theme_constant_override("separation", 8)
+	add_child(colonne)
+	var entete := HBoxContainer.new()
+	entete.add_theme_constant_override("separation", 6)
+	colonne.add_child(entete)
+	var groupe := ButtonGroup.new()
+	for i: int in CLES_ONGLETS.size():
+		var bouton := Button.new()
+		bouton.toggle_mode = true
+		bouton.button_group = groupe
+		bouton.focus_mode = Control.FOCUS_NONE
+		bouton.pressed.connect(montrer_onglet.bind(i))
+		entete.add_child(bouton)
+		_boutons_onglets.append(bouton)
+	var vide := Control.new()
+	vide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entete.add_child(vide)
+	_fermer = Button.new()
+	_fermer.text = "×"
+	_fermer.focus_mode = Control.FOCUS_NONE
+	_fermer.custom_minimum_size = Vector2(32, 32)
+	_fermer.add_theme_stylebox_override("normal", Style.boite(Style.ROSE, Style.CONTOUR, 2, 16, 0, 0))
+	_fermer.add_theme_stylebox_override("hover", Style.boite(Style.ROSE.lightened(0.15), Style.CONTOUR, 2, 16, 0, 0))
+	_fermer.add_theme_stylebox_override("pressed", Style.boite(Style.ROSE.darkened(0.15), Style.CONTOUR, 2, 16, 0, 0))
+	_fermer.add_theme_color_override("font_color", Color.WHITE)
+	_fermer.add_theme_color_override("font_hover_color", Color.WHITE)
+	_fermer.add_theme_font_size_override("font_size", 20)
+	_fermer.pressed.connect(fermeture_demandee.emit)
+	entete.add_child(_fermer)
+	var pages := Control.new()
+	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	colonne.add_child(pages)
+	for page: Control in [_page_collection(), _page_ressources(), _page_reglages()]:
+		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		pages.add_child(page)
+		_pages.append(page)
+
+
+func _page_collection() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 6)
+	var resume := HBoxContainer.new()
+	resume.add_theme_constant_override("separation", 14)
+	resume.alignment = BoxContainer.ALIGNMENT_CENTER
+	page.add_child(resume)
+	for i: int in 3:
+		var etiquette := Label.new()
+		etiquette.add_theme_font_size_override("font_size", 13)
+		resume.add_child(etiquette)
+		_resume.append(etiquette)
+	var defilement := ScrollContainer.new()
+	defilement.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(defilement)
+	_grille = GridContainer.new()
+	_grille.columns = COLONNES
+	_grille.add_theme_constant_override("h_separation", 6)
+	_grille.add_theme_constant_override("v_separation", 6)
+	_grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	defilement.add_child(_grille)
+	return page
+
+
+func _page_ressources() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 6)
+	for poste: Dictionary in partie.postes():
+		var ressource: String = poste["ressource"]
+		var ligne := PanelContainer.new()
+		ligne.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Color("ead8c3"), 2, 12, 12, 4))
+		page.add_child(ligne)
+		var rangee := HBoxContainer.new()
+		rangee.add_theme_constant_override("separation", 10)
+		ligne.add_child(rangee)
+		rangee.add_child(Pastille.new(Jeu.COULEURS_RESSOURCES.get(ressource, Color.WHITE)))
+		var nom := Label.new()
+		nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rangee.add_child(nom)
+		var quantite := Label.new()
+		quantite.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		quantite.custom_minimum_size = Vector2(80, 0)
+		quantite.add_theme_font_override("font", Style.gras(Style.theme().default_font))
+		quantite.add_theme_font_size_override("font_size", 16)
+		rangee.add_child(quantite)
+		var rythme := Label.new()
+		rythme.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		rythme.custom_minimum_size = Vector2(90, 0)
+		rythme.add_theme_color_override("font_color", Style.GRIS_DOUX)
+		rangee.add_child(rythme)
+		_lignes_ressources[ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme}
+	_oeuf = Label.new()
+	_oeuf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	page.add_child(_oeuf)
+	return page
+
+
+func _page_reglages() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 4)
+	_case_son = CheckButton.new()
+	_case_son.focus_mode = Control.FOCUS_NONE
+	_case_son.toggled.connect(_sur_son)
+	page.add_child(_case_son)
+	_case_demarrage = CheckButton.new()
+	_case_demarrage.focus_mode = Control.FOCUS_NONE
+	_case_demarrage.disabled = demarrage == null or not DemarrageWindows.disponible()
+	_case_demarrage.toggled.connect(_sur_demarrage)
+	page.add_child(_case_demarrage)
+	_case_masquer = CheckButton.new()
+	_case_masquer.focus_mode = Control.FOCUS_NONE
+	_case_masquer.toggled.connect(_sur_masquer)
+	page.add_child(_case_masquer)
+	var rangee := HBoxContainer.new()
+	rangee.add_theme_constant_override("separation", 6)
+	page.add_child(rangee)
+	_titre_langue = Label.new()
+	_titre_langue.custom_minimum_size = Vector2(0, 34)
+	_titre_langue.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_titre_langue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rangee.add_child(_titre_langue)
+	var groupe := ButtonGroup.new()
+	for code: String in Langues.CODES:
+		var bouton := Button.new()
+		bouton.toggle_mode = true
+		bouton.button_group = groupe
+		bouton.focus_mode = Control.FOCUS_NONE
+		bouton.text = Langues.NOMS_NATIFS[code]
+		bouton.pressed.connect(_sur_langue.bind(code))
+		rangee.add_child(bouton)
+		_boutons_langues[code] = bouton
+	return page
+
+
+# --- Contenu ---------------------------------------------------------------------------------------------------
+
+func _remplir_collection() -> void:
+	if _grille == null:
+		return
+	var rares: int = 0
+	for id: String in collection.ids():
+		for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
+			rares += 1 if collection.a_la_rare(id, variante) else 0
+	_resume[0].text = Langues.texte("COLLECTION_VUES", [collection.vues.size(), collection.nombre_especes()])
+	_resume[1].text = Langues.texte("COLLECTION_OBTENUES", [collection.obtenues.size(), collection.nombre_especes()])
+	_resume[2].text = Langues.texte("COLLECTION_RARES", [rares, collection.nombre_rares_possibles()])
+	for ancienne: Node in _grille.get_children():
+		_grille.remove_child(ancienne)
+		ancienne.queue_free()
+	for id: String in collection.ids():
+		_grille.add_child(_carte(id))
+
+
+## Carte d'une espèce : inconnue = silhouette et « ??? » ; vue = son nom et ses couleurs ; obtenue = badge vert.
+## Dessous, une étoile par variante rare, dorée quand le joueur l'a.
+func _carte(id: String) -> Control:
+	var fiche: Dictionary = collection.fiche(id)
+	var etat: Etat = Etat.OBTENUE if collection.est_obtenue(id) else (Etat.VUE if collection.est_vue(id) else Etat.INCONNUE)
+	var carte := PanelContainer.new()
+	carte.name = "Carte_%s" % id
+	carte.custom_minimum_size = TAILLE_CARTE
+	var fonds: Array[Color] = [Color("efe6f2"), Color.WHITE, Color("f3fbea")]
+	var bords: Array[Color] = [Color("d9cde0"), Color("ead8c3"), Color("8fd16a")]
+	carte.add_theme_stylebox_override("panel", Style.boite(fonds[etat], bords[etat], 2, 12, 4, 4))
+	var boite := VBoxContainer.new()
+	boite.add_theme_constant_override("separation", 1)
+	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	carte.add_child(boite)
+	boite.add_child(Vignette.new(fiche, etat))
+	var nom := Label.new()
+	nom.name = "Nom"
+	nom.text = Langues.texte("COLLECTION_INCONNUE") if etat == Etat.INCONNUE else Langues.nom_espece(fiche)
+	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nom.clip_text = true
+	nom.add_theme_font_size_override("font_size", Style.TAILLE_PETIT)
+	boite.add_child(nom)
+	var obtenues: Array[bool] = []
+	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
+		obtenues.append(collection.a_la_rare(id, variante))
+	boite.add_child(Etoiles.new(obtenues))
+	carte.tooltip_text = "%s\n%s\n%s" % [nom.text, Langues.texte(CLES_ETATS[etat]),
+		Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])]
+	return carte
+
+
+func _remplir_ressources() -> void:
+	if partie == null:
+		return
+	for ressource: String in _lignes_ressources:
+		var ligne: Dictionary = _lignes_ressources[ressource]
+		var par_heure: float = 0.0
+		for creature: Dictionary in partie.creatures:
+			if creature["poste"] != "" and partie.ressource_du_poste(creature["poste"]) == ressource:
+				par_heure += partie.production_par_seconde(creature) * 3600.0
+		(ligne["nom"] as Label).text = Langues.ressource(ressource)
+		(ligne["quantite"] as Label).text = str(int(float(partie.ressources.get(ressource, 0.0))))
+		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [roundi(par_heure)])
+	var avancement: float = partie.avancement_oeuf()
+	_oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avancement < 0.0 \
+		else Langues.texte("RESSOURCES_OEUF", [int(avancement * 100.0)])
+
+
+func _relire_demarrage() -> void:
+	if _case_demarrage != null and demarrage != null and not _case_demarrage.disabled:
+		_case_demarrage.set_pressed_no_signal(demarrage.est_actif())
+
+
+# --- Réglages ----------------------------------------------------------------------------------------------------
+
+func _sur_son(actif: bool) -> void:
+	reglages.son = actif
+	reglage_change.emit("son")
+
+
+func _sur_demarrage(actif: bool) -> void:
+	demarrage.activer(actif)
+	_relire_demarrage()
+	reglage_change.emit("demarrage")
+
+
+func _sur_masquer(actif: bool) -> void:
+	reglages.bande_masquee = actif
+	reglage_change.emit("bande_masquee")
+
+
+func _sur_langue(code: String) -> void:
+	reglages.langue = code
+	reglage_change.emit("langue")
+
+
+# --- Petits dessins (toujours lissés) ------------------------------------------------------------------------
+
+## Une créature en grand dans sa carte, immobile : celle du jeu (image de l'espèce, ou son dessin provisoire).
+class Vignette:
+	extends Control
+
+	const ECHELLE := 1.45
+	var _creature: CreatureJeu = null
+	var _obtenue: bool = false
+
+	func _init(fiche: Dictionary, etat: int) -> void:
+		custom_minimum_size = Vector2(70, 58)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_obtenue = etat == Etat.OBTENUE
+		_creature = CreatureJeu.new()
+		_creature.process_mode = Node.PROCESS_MODE_DISABLED
+		_creature.configurer(fiche, {"uid": 1, "stade": 1, "variante": 0}, 0.0)
+		_creature.scale = Vector2.ONE * ECHELLE
+		if etat == Etat.INCONNUE:
+			# Silhouette : on devine une forme, pas l'espèce.
+			_creature.modulate = Color(0.3, 0.25, 0.36, 0.8)
+		add_child(_creature)
+
+	func _notification(quoi: int) -> void:
+		if quoi == NOTIFICATION_RESIZED:
+			_creature.position = Vector2(size.x * 0.5 - 5.0, size.y - 6.0)
+
+	func _draw() -> void:
+		if not _obtenue:
+			return
+		var centre := Vector2(size.x - 9.0, 9.0)
+		Lisse.cercle(self, centre, 8.0, Style.CONTOUR)
+		Lisse.cercle(self, centre, 6.6, Style.VERT)
+		Lisse.polyligne(self, PackedVector2Array([centre + Vector2(-3.4, 0.2), centre + Vector2(-0.8, 2.8),
+			centre + Vector2(3.6, -2.6)]), Color.WHITE, 2.0)
+
+
+## Les variantes rares d'une espèce : une étoile par variante, dorée si le joueur l'a, pâle sinon.
+class Etoiles:
+	extends Control
+
+	var _obtenues: Array[bool] = []
+
+	func _init(obtenues: Array[bool]) -> void:
+		_obtenues = obtenues
+		custom_minimum_size = Vector2(70, 14)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var pas: float = 15.0
+		var depart: float = size.x * 0.5 - pas * (_obtenues.size() - 1) * 0.5
+		for i: int in _obtenues.size():
+			var forme: PackedVector2Array = etoile(Vector2(depart + pas * i, size.y * 0.5), 6.0)
+			Lisse.polygone(self, forme, Style.OR if _obtenues[i] else Color("e4dbe8"))
+			Lisse.polyligne(self, forme, Style.CONTOUR if _obtenues[i] else Color("c9bccf"), 1.2, true)
+
+	static func etoile(centre: Vector2, rayon: float) -> PackedVector2Array:
+		var points := PackedVector2Array()
+		for i: int in 10:
+			var a: float = -PI * 0.5 + PI * float(i) / 5.0
+			points.append(centre + Vector2(cos(a), sin(a)) * (rayon if i % 2 == 0 else rayon * 0.45))
+		return points
+
+
+## Pastille brillante de la couleur d'une ressource (celles des compteurs de la bande, scripts/jeu/jeu.gd).
+class Pastille:
+	extends Control
+
+	var _couleur: Color = Color.WHITE
+
+	func _init(couleur: Color) -> void:
+		_couleur = couleur
+		custom_minimum_size = Vector2(22, 26)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var centre: Vector2 = size * 0.5
+		Lisse.cercle(self, centre, 9.0, _couleur.darkened(0.35))
+		Lisse.cercle(self, centre, 7.4, _couleur)
+		Lisse.cercle(self, centre + Vector2(-2.4, -2.6), 2.4, Color(1, 1, 1, 0.8))

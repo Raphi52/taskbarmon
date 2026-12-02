@@ -1,0 +1,133 @@
+## La collection du joueur (panneau, onglet Collection) : espèces vues, espèces obtenues, variantes rares obtenues.
+##
+## Vue : une sauvage de cette espèce a traversé la bande, ou le joueur l'a eue. Obtenue : elle est (ou a été) dans
+## l'équipe — départ, éclosion, capture ou rare. Rares : couples espèce / variante 1..3 obtenus.
+## Elle suit les signaux de la partie (scripts/jeu/partie.gd) et s'écrit dans collection.json, à côté de la partie ;
+## chemin vide (mode démo) : rien n'est écrit.
+extends RefCounted
+
+const Partie := preload("res://scripts/jeu/partie.gd")
+
+const FICHIER := "collection.json"
+const NOMBRE_VARIANTES := 3
+
+## La collection a changé (le panneau se redessine).
+signal changee
+
+## Ids d'espèce → true.
+var vues: Dictionary = {}
+var obtenues: Dictionary = {}
+## "espece:variante" → true.
+var rares: Dictionary = {}
+var chemin: String = ""
+
+## Fiches de donnees/especes.json, par id, dans l'ordre du fichier (celles de la partie).
+var _especes: Dictionary = {}
+
+
+## Suit une partie : l'équipe déjà là compte comme obtenue (une partie d'avant la collection), puis chaque arrivée
+## et chaque sauvage qui passe.
+func suivre(partie: Partie) -> void:
+	_especes = partie.especes
+	for creature: Dictionary in partie.creatures:
+		_noter_obtenue(str(creature["espece"]), int(creature["variante"]))
+	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
+	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
+	enregistrer()
+
+
+func noter_vue(espece_id: String) -> void:
+	if _especes.has(espece_id) and not vues.has(espece_id):
+		vues[espece_id] = true
+		changee.emit()
+		enregistrer()
+
+
+func noter_obtenue(espece_id: String, variante: int) -> void:
+	if _noter_obtenue(espece_id, variante):
+		changee.emit()
+		enregistrer()
+
+
+func est_vue(espece_id: String) -> bool:
+	return vues.has(espece_id)
+
+
+func est_obtenue(espece_id: String) -> bool:
+	return obtenues.has(espece_id)
+
+
+func a_la_rare(espece_id: String, variante: int) -> bool:
+	return rares.has("%s:%d" % [espece_id, variante])
+
+
+## Ids des espèces du jeu, dans l'ordre de donnees/especes.json.
+func ids() -> Array[String]:
+	var liste: Array[String] = []
+	for id: Variant in _especes:
+		liste.append(str(id))
+	return liste
+
+
+func fiche(espece_id: String) -> Dictionary:
+	return _especes.get(espece_id, {})
+
+
+func nombre_especes() -> int:
+	return _especes.size()
+
+
+func nombre_rares_possibles() -> int:
+	return _especes.size() * NOMBRE_VARIANTES
+
+
+func relire(chemin_fichier: String) -> void:
+	chemin = chemin_fichier
+	if chemin == "" or not FileAccess.file_exists(chemin):
+		return
+	var lecteur := JSON.new()
+	if lecteur.parse(FileAccess.get_file_as_string(chemin)) != OK or not lecteur.data is Dictionary:
+		push_warning("%s illisible : collection repartie de l'équipe" % chemin)
+		return
+	var donnees: Dictionary = lecteur.data
+	for id: Variant in donnees.get("vues", []):
+		vues[str(id)] = true
+	for id: Variant in donnees.get("obtenues", []):
+		obtenues[str(id)] = true
+		vues[str(id)] = true
+	for rare: Variant in donnees.get("rares", []):
+		rares[str(rare)] = true
+
+
+func enregistrer() -> bool:
+	if chemin == "":
+		return false
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	var fichier: FileAccess = FileAccess.open(chemin, FileAccess.WRITE)
+	if fichier == null:
+		push_warning("Collection non écrite (%s) : %s" % [chemin, error_string(FileAccess.get_open_error())])
+		return false
+	fichier.store_string(JSON.stringify({"vues": vues.keys(), "obtenues": obtenues.keys(), "rares": rares.keys()}, "\t"))
+	fichier.close()
+	return true
+
+
+func _noter_obtenue(espece_id: String, variante: int) -> bool:
+	if not _especes.has(espece_id):
+		return false
+	var nouveau: bool = not obtenues.has(espece_id) or not vues.has(espece_id)
+	obtenues[espece_id] = true
+	vues[espece_id] = true
+	if variante > 0:
+		var cle: String = "%s:%d" % [espece_id, variante]
+		nouveau = nouveau or not rares.has(cle)
+		rares[cle] = true
+	return nouveau
+
+
+func _sur_creature_ajoutee(creature: Dictionary, _origine: String) -> void:
+	noter_obtenue(str(creature["espece"]), int(creature["variante"]))
+
+
+func _sur_sauvage_apparue(sauvage: Dictionary) -> void:
+	noter_vue(str(sauvage["espece"]))

@@ -145,11 +145,15 @@ func _masquer(masquer: bool) -> void:
 	_creatures.process_mode = Node.PROCESS_MODE_DISABLED if masquer else Node.PROCESS_MODE_INHERIT
 
 
+## Seul ce qui est visible garde les clics : une zone cachée (bande masquée par le joueur, interface) les rend.
 func _mettre_a_jour_clics() -> void:
 	var intervalles: Array[Vector2] = []
 	for creature: CreatureProvisoire in _liste_creatures():
-		intervalles.append(creature.intervalle_clic())
+		if creature.is_visible_in_tree():
+			intervalles.append(creature.intervalle_clic())
 	for zone: Node in get_tree().get_nodes_in_group(GROUPE_ZONES):
+		if zone is CanvasItem and not (zone as CanvasItem).is_visible_in_tree():
+			continue
 		for intervalle: Vector2 in zone.call("intervalles_clic"):
 			intervalles.append(intervalle)
 	var polygone: PackedVector2Array = polygone_clics(intervalles, _rect_bande.size.x, _rect_bande.size.y, GRILLE_CLIC)

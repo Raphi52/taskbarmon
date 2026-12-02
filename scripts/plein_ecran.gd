@@ -16,7 +16,7 @@ const NOM_SONDE := "sonde_plein_ecran.exe"
 ## Légèreté (AGENTS.md : 150 Mo en tâche de fond). Windows garde dans la mémoire de travail du jeu les pages que seul son
 ## démarrage a touchées (moteur, pilote graphique) : mesuré sur le jeu exporté, 157 Mo, dont il ne retouche ensuite
 ## qu'environ 36 Mo. Une fois, ce délai après le lancement, la sonde les rend à Windows (rendre_memoire_de_demarrage).
-const DELAI_MEMOIRE_MS := 5000  # fix-ok: mémoire de travail du jeu exporté vidée à t+20 s : 157 Mo → 36 Mo revenus en 60 s (EmptyWorkingSet, mesuré le 2026-12-02)
+const DELAI_MEMOIRE_MS := 5000  # fix-ok: mémoire de travail du jeu exporté vidée à t+5 s : 157 Mo → 36 Mo revenus en 60 s (EmptyWorkingSet, mesuré le 2026-12-02)
 
 var _pid: int = -1
 var _tuyau: FileAccess = null

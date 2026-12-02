@@ -65,6 +65,19 @@ Sur le site Steamworks de l'app, rubrique Inventory Service :
 - [ ] À prouver : après une sauvegarde automatique, le score (somme des niveaux de l'équipe) apparaît au classement ;
   il ne repart pas plus d'une fois par 10 minutes ; il ne baisse jamais (« garder le meilleur »).
 
+## 4 bis. Croisement des barres (équipe-fantôme des amis, lot 5)
+
+L'équipe-fantôme est un petit fichier écrit dans Steam Cloud, partagé, puis attaché à l'entrée du joueur sur
+`team_score` (`scripts/en_ligne/service_en_ligne.gd`, `publier_equipe_fantome`) ; celles des amis reviennent par les
+entrées « amis » de ce classement. Sans Steam et en démo, les équipes d'exemple de `donnees/croisement.json` passent.
+
+- [ ] Activer Steam Cloud pour l'app : page « Steam Cloud Settings » de Steamworks, régler `Byte quota per user`
+  (1 Ko suffit, le fichier fait ~250 octets) et `Number of files allowed per user` (au moins 1), puis Save et Publish
+  (source : <https://partner.steamgames.com/doc/features/cloud>, lue le 2026-12-02).
+- [ ] À prouver avec deux comptes amis : après une sauvegarde automatique (score envoyé) puis 10 minutes, l'équipe de
+  l'un traverse la bande de l'autre (30 à 60 minutes de jeu ouvert), le duel se joue, et le classement des amis montre
+  les deux scores.
+
 ## 5. Pas encore dans le jeu (à prévoir)
 
 - [ ] L'équipe ne se règle pas encore sur l'inventaire Steam : une rare vendue sur le marché reste dans l'équipe, une

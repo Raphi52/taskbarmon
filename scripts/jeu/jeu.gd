@@ -15,6 +15,8 @@ const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Apparence := preload("res://scripts/jeu/apparence.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+## Croisement des barres : les équipes-fantômes des amis traversent la bande (scripts/croisement/croisement.gd).
+const SceneCroisement := preload("res://scenes/croisement/croisement.tscn")
 
 ## Réglage de projet qui déplace la sauvegarde : le banc de tests le pose, la partie du joueur n'est jamais touchée.
 const REGLAGE_SAUVEGARDE := "taskbar_mon/sauvegarde"
@@ -51,6 +53,7 @@ var _service: Node = null
 # fix-ok: peints par _draw de ce nœud, ils passaient SOUS les créatures (nœud Creatures dessiné après) : le casque
 # du stade 2 cachait le compteur de la mine sur le film du mode démo du 2026-12-02 (images de 16 à 28 s).
 var _dessus: Node2D = null
+var croisement: Node2D = null
 
 
 func _ready() -> void:
@@ -86,6 +89,9 @@ func _ready() -> void:
 			_montrer_bilan(bilan)
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
+	croisement = SceneCroisement.instantiate() as Node2D
+	add_child(croisement)
+	croisement.call("brancher", self, _service, _largeur)
 
 
 func _process(delta: float) -> void:
@@ -134,10 +140,19 @@ func _periode_sauvegarde() -> float:
 
 func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
+	if croisement != null:
+		croisement.call("placer", _largeur)
 	for uid: int in _visuels:
+		if _retenue(uid):
+			continue
 		var creature: Dictionary = partie.trouver(uid)
 		var zone: Vector2 = zone_du_poste(str(creature.get("poste", "")))
 		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, Bande.SOL)
+
+
+## Vrai pour une créature partie loin de son poste, à la rencontre d'une équipe-fantôme : le jeu ne la rappelle pas.
+func _retenue(uid: int) -> bool:
+	return croisement != null and bool(croisement.call("retient", uid))
 
 
 ## Centre d'un poste (pixels) sur la bande.
@@ -196,7 +211,9 @@ func _synchroniser() -> void:
 			_creatures.add_child(visuel)
 			_visuels[uid] = visuel
 			visuel.borner(zone.x, zone.y, Bande.SOL)
-		elif not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y):
+		# fix-ok: une naissance pendant un croisement réaffecte les postes et rappelait ici les créatures parties au duel
+		# (film du mode démo du 2026-12-02, éclosion à 6 s) ; le croisement les renvoie lui-même à la fin du duel.
+		elif not _retenue(uid) and (not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y)):
 			visuel.rejoindre(zone.x, zone.y)
 	for uid: int in _visuels.keys():
 		if not presents.has(uid):

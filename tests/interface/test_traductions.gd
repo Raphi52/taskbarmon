@@ -16,7 +16,8 @@ const ESPECES := "res://donnees/especes.json"
 const MOTIF_CLE := "\"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\""
 ## Textes du code qui ont la forme d'une clé sans en être une (jamais montrés au joueur).
 # fix-ok: le motif des clés prenait « REG_SZ » (argument de reg.exe) pour une clé non traduite — mesuré au banc du 2026-12-02.
-const PAS_DES_CLES := {"REG_SZ": "type de valeur passé à reg.exe (scripts/interface/demarrage_windows.gd)"}
+const PAS_DES_CLES := {"REG_SZ": "type de valeur passé à reg.exe (scripts/interface/demarrage_windows.gd)",
+	"COULEURS_RESSOURCES": "nom de constante de jeu.gd lue par scripts/croisement/croisement.gd"}
 ## Caractères que le code écrit lui-même, hors traductions (bouton fermer, séparateur de l'infobulle).
 const CARACTERES_DU_CODE := "×·0123456789+-/%: "
 
@@ -38,16 +39,21 @@ func _table() -> Dictionary:
 	return table
 
 
+## Dossiers dont le code affiche des textes traduits (interface, croisement des barres).
+const DOSSIERS_DU_CODE := ["res://scripts/interface", "res://scripts/croisement"]
+
+
 func _cles_du_code() -> Dictionary:
 	var cles: Dictionary = {}
 	var motif := RegEx.create_from_string(MOTIF_CLE)
-	for fichier: String in DirAccess.get_files_at("res://scripts/interface"):
-		if not fichier.ends_with(".gd"):
-			continue
-		var source: String = FileAccess.get_file_as_string("res://scripts/interface".path_join(fichier))
-		for trouve: RegExMatch in motif.search_all(source):
-			if not PAS_DES_CLES.has(trouve.get_string(1)):
-				cles[trouve.get_string(1)] = fichier
+	for dossier: String in DOSSIERS_DU_CODE:
+		for fichier: String in DirAccess.get_files_at(dossier):
+			if not fichier.ends_with(".gd"):
+				continue
+			var source: String = FileAccess.get_file_as_string(dossier.path_join(fichier))
+			for trouve: RegExMatch in motif.search_all(source):
+				if not PAS_DES_CLES.has(trouve.get_string(1)):
+					cles[trouve.get_string(1)] = dossier.get_file().path_join(fichier)
 	return cles
 
 
@@ -69,9 +75,9 @@ func test_chaque_cle_a_ses_trois_langues() -> void:
 func test_chaque_cle_du_code_est_traduite_et_chaque_traduction_sert() -> void:
 	var table: Dictionary = _table()
 	var cles: Dictionary = _cles_du_code()
-	verifier(cles.size() >= 20, "clés trouvées dans scripts/interface (%d)" % cles.size())
+	verifier(cles.size() >= 20, "clés trouvées dans le code (%d)" % cles.size())
 	for cle: String in cles:
-		verifier(table.has(cle), "%s (scripts/interface/%s) absente de traductions/interface.csv" % [cle, cles[cle]])
+		verifier(table.has(cle), "%s (scripts/%s) absente de traductions/interface.csv" % [cle, cles[cle]])
 	for cle: String in table:
 		verifier(cles.has(cle), "%s traduite mais jamais affichée" % cle)
 

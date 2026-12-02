@@ -197,3 +197,128 @@ func test_le_faux_steam_suit_la_vraie_classe_de_godotsteam() -> void:
 				"signal Steam.%s : arguments" % nom)
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "STEAM_API_INIT_RESULT_OK"), Service.INIT_OK, "INIT_OK")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "RESULT_OK"), Service.RESULTAT_OK, "RESULTAT_OK")
+
+
+# --- Croisement des barres : équipe-fantôme et classement des amis -------------------------------------------------
+
+const EquipeFantome := preload("res://scripts/croisement/equipe_fantome.gd")
+const AMI_A := 76561190000000002
+const AMI_B := 76561190000000003
+const AMI_C := 76561190000000004
+## k_UGCHandleInvalid (0xFFFFFFFFFFFFFFFF) tel que GodotSteam le rend : une entrée sans fichier attaché.
+const SANS_FICHIER := -1
+
+
+func _service_avec_classement(faux: FauxSteam) -> Service:
+	faux.classements = {Service.CLASSEMENT_EQUIPE: 77}
+	var service: Service = _service_steam(faux)
+	faux.run_callbacks()  # classement trouvé
+	return service
+
+
+func test_equipe_fantome_publiee_puis_attachee_au_classement() -> void:
+	var faux: FauxSteam = FauxSteam.new()
+	var service: Service = _service_avec_classement(faux)
+	var equipe: Array[Dictionary] = [{"uid": 1, "espece": "bouloche", "niveau": 4, "variante": 0},
+		{"uid": 2, "espece": "patatou", "niveau": 7, "variante": 2}]
+	service.publier_equipe_fantome(equipe)
+	verifier_egal(faux.cloud.get(Service.FICHIER_FANTOME), EquipeFantome.vers_octets(EquipeFantome.resumer(equipe)),
+		"le résumé de l'équipe écrit dans Steam Cloud")
+	verifier_egal(faux.nombre_appels("fileShare"), 1, "puis partagé")
+	faux.run_callbacks()  # partage fait : attache au classement
+	var attaches: Array = faux.appels.filter(func(a: Array) -> bool: return a[0] == "attachLeaderboardUGC")
+	verifier_egal(attaches.size(), 1, "attaché à l'entrée du joueur")
+	if attaches.size() == 1:
+		verifier_egal(attaches[0][2], 77, "sur le classement team_score")
+		verifier_egal(faux.fichiers_partages.get(attaches[0][1]), faux.cloud[Service.FICHIER_FANTOME], "le fichier partagé")
+	faux.run_callbacks()  # attache confirmée
+	service.publier_equipe_fantome(equipe)
+	verifier_egal(faux.nombre_appels("fileWrite"), 1, "même équipe : rien ne repart")
+	equipe[0]["niveau"] = 5
+	service.publier_equipe_fantome(equipe)
+	verifier_egal(faux.nombre_appels("fileWrite"), 2, "équipe changée : republiée")
+	service.free()
+
+
+func test_attache_refusee_l_essai_suivant_repart() -> void:
+	var faux: FauxSteam = FauxSteam.new()
+	var service: Service = _service_avec_classement(faux)
+	faux.resultat_attache = 2  # k_EResultFail : pas encore de score au classement
+	var equipe: Array[Dictionary] = [{"uid": 1, "espece": "bouloche", "niveau": 4, "variante": 0}]
+	service.publier_equipe_fantome(equipe)
+	faux.run_callbacks()
+	faux.run_callbacks()
+	verifier(faux.attaches.is_empty(), "Steam a refusé")
+	faux.resultat_attache = 1
+	service.publier_equipe_fantome(equipe)
+	faux.run_callbacks()
+	faux.run_callbacks()
+	verifier_egal(faux.nombre_appels("fileWrite"), 2, "la même équipe repart")
+	verifier(faux.attaches.has(77), "attachée cette fois")
+	service.free()
+
+
+func test_sans_classement_ou_sans_steam_rien_n_est_publie() -> void:
+	var faux: FauxSteam = FauxSteam.new()
+	var service: Service = _service_steam(faux)
+	faux.run_callbacks()  # classement introuvable
+	service.publier_equipe_fantome([{"uid": 1, "espece": "bouloche", "niveau": 4, "variante": 0}])
+	verifier_egal(faux.nombre_appels("fileWrite"), 0, "classement absent : rien n'est écrit")
+	service.free()
+	var local: Service = Service.new()
+	local.publier_equipe_fantome([{"uid": 1, "espece": "bouloche", "niveau": 4, "variante": 0}])
+	verifier_egal(local.mode, "local", "sans Steam : ne fait rien, sans erreur")
+	local.free()
+
+
+func test_fantomes_et_classement_des_amis_par_steam() -> void:
+	var faux: FauxSteam = FauxSteam.new()
+	var service: Service = _service_avec_classement(faux)
+	var equipe_a: Array = [{"espece": "baobo", "variante": 1, "niveau": 12}, {"espece": "poelpe", "variante": 0, "niveau": 6}]
+	faux.fichiers_partages = {111: EquipeFantome.vers_octets(equipe_a), 333: "pas une équipe".to_utf8_buffer()}
+	faux.noms_amis = {AMI_A: "Alice", AMI_B: "Bruno", AMI_C: "Chloé"}
+	faux.entrees_amis = {77: [
+		{"score": 50, "steam_id": AMI_A, "global_rank": 12, "ugc_handle": 111},
+		{"score": 30, "steam_id": faux.mon_id, "global_rank": 40, "ugc_handle": 222},
+		{"score": 30, "steam_id": AMI_C, "global_rank": 41, "ugc_handle": 333},
+		{"score": 10, "steam_id": AMI_B, "global_rank": 90, "ugc_handle": SANS_FICHIER},
+	]}
+	var classements: Array[Array] = []
+	var fantomes: Array[Array] = []
+	service.classement_amis_recu.connect(func(lignes: Array[Dictionary]) -> void: classements.append(lignes))
+	service.fantomes_recus.connect(func(recus: Array[Dictionary]) -> void: fantomes.append(recus))
+	service.demander_fantomes([])
+	verifier_egal(faux.appels.filter(func(a: Array) -> bool: return a[0] == "downloadLeaderboardEntries"),
+		[["downloadLeaderboardEntries", 0, 0, 2, 77]], "les entrées des AMIS (LEADERBOARD_DATA_REQUEST_FRIENDS) de team_score")
+	for i: int in 6:
+		faux.run_callbacks()
+	verifier_egal(classements, [[
+		{"rang": 1, "nom": "Alice", "score": 50, "moi": false},
+		{"rang": 2, "nom": "", "score": 30, "moi": true},
+		{"rang": 3, "nom": "Chloé", "score": 30, "moi": false},
+		{"rang": 4, "nom": "Bruno", "score": 10, "moi": false},
+	]], "classement des amis, joueur compris, sans son identifiant Steam")
+	verifier_egal(fantomes, [[{"nom": "Alice", "score": 50, "equipe": equipe_a}]],
+		"seul le fichier valide d'un ami devient un fantôme (ni le mien, ni un fichier abîmé, ni une entrée sans fichier)")
+	verifier_egal(faux.appels.filter(func(a: Array) -> bool: return a[0] == "ugcDownload").map(func(a: Array) -> int: return a[1]),
+		[111, 333], "les fichiers des amis, un à la fois")
+	service.free()
+
+
+func test_sans_steam_les_equipes_d_exemple() -> void:
+	var service: Service = Service.new()
+	var classements: Array[Array] = []
+	var fantomes: Array[Array] = []
+	service.classement_amis_recu.connect(func(lignes: Array[Dictionary]) -> void: classements.append(lignes))
+	service.fantomes_recus.connect(func(recus: Array[Dictionary]) -> void: fantomes.append(recus))
+	service.demander_fantomes([{"niveau": 3}, {"niveau": 4}])
+	verifier_egal(fantomes.size(), 1, "réponse tout de suite")
+	verifier_egal(classements.size(), 1, "classement tout de suite")
+	if fantomes.size() == 1 and classements.size() == 1:
+		var exemples: Array = (JSON.parse_string(FileAccess.get_file_as_string(Service.CHEMIN_CROISEMENT)) as Dictionary)["exemples"]
+		verifier_egal(fantomes[0].size(), exemples.size(), "les équipes d'exemple de donnees/croisement.json")
+		var moi: Array = classements[0].filter(func(l: Dictionary) -> bool: return l["moi"])
+		verifier_egal(moi.size(), 1, "le joueur est classé")
+		if moi.size() == 1:
+			verifier_egal(int(moi[0]["score"]), 7, "avec son score d'équipe (somme des niveaux)")
+	service.free()

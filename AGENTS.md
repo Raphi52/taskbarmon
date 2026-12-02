@@ -23,7 +23,7 @@ jour ; on ne retarde pas le reste pour lui.
 | Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
 | Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
 | Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA |
-| Style | Pixel art (la barre des tâches de Windows 11 fait ~48 px de haut) |
+| Style | **Dessin lisse façon anime / cartoon, zéro pixel art** (Raphaël, 2026-12-02). Sur la barre (~48 px, la taille d'un emoji) : créatures simples, grandes formes, contour épais ; en grand (collection, éclosion, apparition d'une rare) : détaillées. Décors peints, menus brillants. Référence de rendu : les décors et menus d'Idle Pixel:Champion (on reprend la façon de dessiner, jamais ses personnages, qui copient Pokémon) |
 | Marché | **Seules les créatures rares + quelques cosmétiques** s'échangent/se vendent ; communes et ressources restent sur le compte |
 | Public | Les gens qui passent leurs journées sur PC, monde entier |
 | Langues | Anglais, chinois simplifié, français dès la sortie |
@@ -41,9 +41,10 @@ jour ; on ne retarde pas le reste pour lui.
 - **Sauvegarde** : locale (user://), puis Steam Cloud.
 - **Images** : générées par ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
   [--fond transparent] [--reference <png>]` (gratuit sur le compte ChatGPT ; `generer-image.mjs` est payant : interdit
-  sans demande de Raphaël). Une **fiche de style** unique (formes rondes, gros yeux, palette commune, contour) dans
-  chaque demande. Puis **nettoyage automatique par script** : palette commune, grille de pixels fixe, même taille. Les
-  variantes rares = changements de palette faits par script.
+  sans demande de Raphaël). Une **fiche de style** unique (dessin lisse anime / cartoon, formes rondes, gros yeux,
+  contour épais, couleurs vives) dans chaque demande. Images sources en **haute définition** (512 px), puis **nettoyage
+  automatique par script** : fond transparent, même cadrage, même taille. Le jeu les réduit **avec lissage** (filtre
+  linéaire + mipmaps, jamais Nearest). Les variantes rares = changements de teinte faits par script.
 - **Animations** : faites par le code (rebond, étirement, balancement, outil qui bouge), pas image par image.
 - **Ressemblance** : jamais de nom de Pokémon / Palworld / Digimon dans les demandes à l'IA ; chaque créature comparée aux
   créatures officielles avant d'entrer dans le jeu ; une créature douteuse est refaite.

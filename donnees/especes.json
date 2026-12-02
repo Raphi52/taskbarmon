@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "metiers": [
+    "mine",
+    "ferme",
+    "atelier",
+    "cuisine"
+  ],
+  "especes": [
+    {
+      "id": "bouloche",
+      "noms": {
+        "en": "Fuzzlet",
+        "fr": "Bouloche",
+        "zh": "毛绒球"
+      },
+      "noms_stade2": {
+        "en": "Fuzzdozer",
+        "fr": "Boulodozer",
+        "zh": "毛球挖机"
+      },
+      "metier": "mine"
+    },
+    {
+      "id": "escarwagon",
+      "noms": {
+        "en": "Cartsnail",
+        "fr": "Escarwagon",
+        "zh": "矿车蜗"
+      },
+      "noms_stade2": {
+        "en": "Gemhauler",
+        "fr": "Escargemme",
+        "zh": "宝石矿车蜗"
+      },
+      "metier": "mine"
+    },
+    {
+      "id": "capioche",
+      "noms": {
+        "en": "Capick",
+        "fr": "Capioche",
+        "zh": "水豚镐"
+      },
+      "noms_stade2": {
+        "en": "Capyhammer",
+        "fr": "Capiqueur",
+        "zh": "水豚钻"
+      },
+      "metier": "mine"
+    },
+    {
+      "id": "patatou",
+      "noms": {
+        "en": "Spudlet",
+        "fr": "Patatou",
+        "zh": "土豆豆"
+      },
+      "noms_stade2": {
+        "en": "Tractater",
+        "fr": "Tractatou",
+        "zh": "土豆拖拉机"
+      },
+      "metier": "ferme"
+    },
+    {
+      "id": "ornisoc",
+      "noms": {
+        "en": "Plowpus",
+        "fr": "Ornisoc",
+        "zh": "鸭嘴犁"
+      },
+      "noms_stade2": {
+        "en": "Platyplow",
+        "fr": "Ornilabour",
+        "zh": "大鸭嘴犁"
+      },
+      "metier": "ferme"
+    },
+    {
+      "id": "ratelou",
+      "noms": {
+        "en": "Rakelet",
+        "fr": "Râtelou",
+        "zh": "耙耙熊"
+      },
+      "noms_stade2": {
+        "en": "Harvestail",
+        "fr": "Moissoulou",
+        "zh": "收割熊"
+      },
+      "metier": "ferme"
+    },
+    {
+      "id": "tricopaga",
+      "noms": {
+        "en": "Knitpaca",
+        "fr": "Tricopaga",
+        "zh": "织织驼"
+      },
+      "noms_stade2": {
+        "en": "Sewpaca",
+        "fr": "Couturpaga",
+        "zh": "缝纫驼"
+      },
+      "metier": "atelier"
+    },
+    {
+      "id": "bricolin",
+      "noms": {
+        "en": "Gearham",
+        "fr": "Bricolin",
+        "zh": "修修鼠"
+      },
+      "noms_stade2": {
+        "en": "Weldham",
+        "fr": "Soudolin",
+        "zh": "焊工鼠"
+      },
+      "metier": "atelier"
+    },
+    {
+      "id": "baobo",
+      "noms": {
+        "en": "Baobo",
+        "fr": "Baobo",
+        "zh": "包包"
+      },
+      "noms_stade2": {
+        "en": "Wokbao",
+        "fr": "Wokbao",
+        "zh": "炒锅包"
+      },
+      "metier": "cuisine"
+    },
+    {
+      "id": "poelpe",
+      "noms": {
+        "en": "Pantopus",
+        "fr": "Poêlpe",
+        "zh": "平底章"
+      },
+      "noms_stade2": {
+        "en": "Octochef",
+        "fr": "Octopoêle",
+        "zh": "章鱼大厨"
+      },
+      "metier": "cuisine"
+    }
+  ]
+}

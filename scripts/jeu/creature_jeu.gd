@@ -174,23 +174,23 @@ func _dessiner_outil() -> void:
 	var main := Vector2(TAILLE * 0.9, -TAILLE * 0.8)
 	var axe := Vector2.RIGHT.rotated(_angle_outil * 0.5)
 	var centre: Vector2 = main + axe * 12.0
-	draw_line(main, main + axe * 6.0, accent.darkened(0.3), 3.0)
-	draw_circle(centre, 6.5, CONTOUR)
-	draw_circle(centre, 5.0, Color("5a6068"))
-	draw_circle(centre + Vector2(0.0, -1.0), 2.4, Color("ffd34d"))
+	Lisse.ligne(self, main, main + axe * 6.0, accent.darkened(0.3), 3.0)
+	Lisse.cercle(self, centre, 6.5, CONTOUR)
+	Lisse.cercle(self, centre, 5.0, Color("5a6068"))
+	Lisse.cercle(self, centre + Vector2(0.0, -1.0), 2.4, Color("ffd34d"))
 
 
 func _dessiner_casque() -> void:
 	# Casque de chantier aux couleurs de l'espèce, avec sa lampe : le stade 2 se reconnaît de loin.
 	var haut := Vector2(0.0, -TAILLE * 2.0 + 3.0)
 	var dome := PackedVector2Array()
-	for i: int in 13:
-		var a: float = PI + PI * float(i) / 12.0
+	for i: int in 17:
+		var a: float = PI + PI * float(i) / 16.0
 		dome.append(haut + Vector2(cos(a) * 10.0, sin(a) * 8.0))
-	draw_colored_polygon(dome, accent)
-	draw_polyline(dome, CONTOUR, 1.5)
-	draw_line(haut + Vector2(-12.0, 0.0), haut + Vector2(12.0, 0.0), CONTOUR, 2.5)
-	draw_circle(haut + Vector2(4.0, -4.0), 2.6, Color("fff6b0"))
+	Lisse.polygone(self, dome, accent)
+	Lisse.polyligne(self, dome, CONTOUR, 1.5)
+	Lisse.ligne(self, haut + Vector2(-12.0, 0.0), haut + Vector2(12.0, 0.0), CONTOUR, 2.5)
+	Lisse.cercle(self, haut + Vector2(4.0, -4.0), 2.6, Color("fff6b0"))
 
 
 func _dessiner_etincelles() -> void:
@@ -206,7 +206,7 @@ func _dessiner_etincelles() -> void:
 		var etoile := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.3, -r * 0.3), p + Vector2(r, 0),
 			p + Vector2(r * 0.3, r * 0.3), p + Vector2(0, r), p + Vector2(-r * 0.3, r * 0.3), p + Vector2(-r, 0),
 			p + Vector2(-r * 0.3, -r * 0.3)])
-		draw_colored_polygon(etoile, Color(1.0, 0.97, 0.6, eclat))
+		Lisse.polygone(self, etoile, Color(1.0, 0.97, 0.6, eclat))
 
 
 static func _decaler_teinte(c: Color, decalage: float) -> Color:

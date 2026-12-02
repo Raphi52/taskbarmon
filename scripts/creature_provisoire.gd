@@ -16,6 +16,8 @@ const HAUTEUR_REBOND := 5.0
 const PAS_PAR_SECONDE := 2.2
 const COUPS_PAR_SECONDE := 1.3
 const CONTOUR := Color("3b2a3a")
+## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
+const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 @export var forme: Forme = Forme.ROND
 @export var outil: Outil = Outil.PIOCHE
@@ -129,8 +131,7 @@ func _choisir_cible() -> void:
 func _draw() -> void:
 	# Ombre au sol : ne suit pas le saut, rétrécit quand la créature monte.
 	var ombre: float = 1.0 - _saut / 24.0
-	draw_set_transform(Vector2(0.0, -1.0), 0.0, Vector2(ombre, 0.28))
-	draw_circle(Vector2.ZERO, TAILLE, Color(0.0, 0.0, 0.0, 0.25))
+	Lisse.ellipse(self, Vector2(0.0, -1.0), Vector2(TAILLE * ombre, TAILLE * 0.28), Color(0.0, 0.0, 0.0, 0.25))
 	# Corps : étirement autour des pieds, regard dans le sens de la marche.
 	draw_set_transform(Vector2(0.0, -_saut), 0.0, Vector2(_etirement.x * _direction, _etirement.y))
 	_dessiner_corps()
@@ -144,25 +145,26 @@ func _dessiner_corps() -> void:
 	var centre := Vector2(0.0, -TAILLE)
 	match forme:
 		Forme.ROND:
-			draw_circle(centre, TAILLE + 1.5, CONTOUR)
-			draw_circle(centre, TAILLE, couleur)
+			Lisse.cercle(self, centre, TAILLE + 1.5, CONTOUR)
+			Lisse.cercle(self, centre, TAILLE, couleur)
 		Forme.CARRE:
+			# Un carré aux coins ronds : formes rondes de la fiche de style.
 			var cadre := Rect2(-TAILLE, -TAILLE * 2.0, TAILLE * 2.0, TAILLE * 2.0)
-			draw_rect(cadre.grow(1.5), CONTOUR)
-			draw_rect(cadre, couleur)
+			Lisse.rect(self, cadre.grow(1.5), CONTOUR, 7.5)
+			Lisse.rect(self, cadre, couleur, 6.0)
 		Forme.GOUTTE:
-			draw_colored_polygon(_goutte(TAILLE + 1.5, centre), CONTOUR)
-			draw_colored_polygon(_goutte(TAILLE, centre), couleur)
+			Lisse.polygone(self, _goutte(TAILLE + 1.5, centre), CONTOUR)
+			Lisse.polygone(self, _goutte(TAILLE, centre), couleur)
 	# Joues roses : mignon.
-	draw_circle(centre + Vector2(9.0, 4.0), 2.5, Color(1.0, 0.45, 0.5, 0.55))
+	Lisse.cercle(self, centre + Vector2(9.0, 4.0), 2.5, Color(1.0, 0.45, 0.5, 0.55))
 
 
 func _dessiner_visage() -> void:
 	var regard := Vector2(3.0, -TAILLE - 3.0)
 	for decalage: float in [-4.0, 4.0]:
-		draw_circle(regard + Vector2(decalage, 0.0), 3.6, Color.WHITE)
-		draw_circle(regard + Vector2(decalage + 0.8, 0.4), 2.0, CONTOUR)
-		draw_circle(regard + Vector2(decalage + 1.4, -0.6), 0.7, Color.WHITE)
+		Lisse.cercle(self, regard + Vector2(decalage, 0.0), 3.6, Color.WHITE)
+		Lisse.cercle(self, regard + Vector2(decalage + 0.8, 0.4), 2.0, CONTOUR)
+		Lisse.cercle(self, regard + Vector2(decalage + 1.4, -0.6), 0.7, Color.WHITE)
 
 
 func _dessiner_outil() -> void:
@@ -170,25 +172,26 @@ func _dessiner_outil() -> void:
 	var main := Vector2(TAILLE * 0.9, -TAILLE * 0.8)
 	var axe := Vector2.UP.rotated(_angle_outil + 0.6)
 	var bout: Vector2 = main + axe * 15.0
-	draw_line(main, bout, Color("8a5a3c"), 3.0)
+	Lisse.ligne(self, main, bout, Color("8a5a3c"), 3.0)
 	var travers: Vector2 = axe.orthogonal()
 	match outil:
 		Outil.PIOCHE:
-			draw_line(bout - travers * 7.0 - axe * 2.0, bout + travers * 7.0 - axe * 2.0, Color("9aa7b5"), 3.0)
+			Lisse.ligne(self, bout - travers * 7.0 - axe * 2.0, bout + travers * 7.0 - axe * 2.0, Color("9aa7b5"), 3.0)
 		Outil.MARTEAU:
 			var tete := PackedVector2Array([
 				bout - travers * 5.0 - axe * 3.0, bout + travers * 5.0 - axe * 3.0,
 				bout + travers * 5.0 + axe * 3.0, bout - travers * 5.0 + axe * 3.0])
-			draw_colored_polygon(tete, Color("6d7b8a"))
+			Lisse.polygone(self, tete, Color("6d7b8a"))
 		Outil.ARROSOIR:
-			draw_circle(bout, 5.0, Color("5fa8d3"))
-			draw_line(bout, bout + travers * 8.0 + axe * 3.0, Color("5fa8d3"), 2.0)
+			Lisse.cercle(self, bout, 5.0, Color("5fa8d3"))
+			Lisse.ligne(self, bout, bout + travers * 8.0 + axe * 3.0, Color("5fa8d3"), 2.0)
 
 
 static func _goutte(rayon: float, centre: Vector2) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	for i: int in 16:
-		var a: float = TAU * float(i) / 16.0
+	# 32 points : à 4× de zoom, un contour de 16 côtés se voit en facettes.
+	for i: int in 32:
+		var a: float = TAU * float(i) / 32.0
 		var p := Vector2(cos(a), sin(a)) * rayon
 		if p.y < 0.0:
 			# Le haut s'effile en pointe.

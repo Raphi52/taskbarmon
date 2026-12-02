@@ -13,6 +13,8 @@ const Bande := preload("res://scripts/bande.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Apparence := preload("res://scripts/jeu/apparence.gd")
+## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
+const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 ## Réglage de projet qui déplace la sauvegarde : le banc de tests le pose, la partie du joueur n'est jamais touchée.
 const REGLAGE_SAUVEGARDE := "taskbar_mon/sauvegarde"
@@ -440,19 +442,19 @@ func _peindre_dessus() -> void:
 		_peindre_effet(effet)
 
 
-## Compteur brillant d'une ressource : pastille de couleur et nombre.
+## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.
 func _peindre_compteur(x: float, ressource: String, quantite: float) -> void:
 	var police: Font = ThemeDB.fallback_font
 	var texte: String = str(int(quantite))
 	var largeur: float = police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
 	var cadre := Rect2(x, 2.0, largeur, 15.0)
-	_dessus.draw_rect(cadre.grow(1.0), Color(CONTOUR, 0.85))
-	_dessus.draw_rect(cadre, Color("fff7ea"))
-	_dessus.draw_rect(Rect2(cadre.position, Vector2(cadre.size.x, 5.0)), Color(1.0, 1.0, 1.0, 0.7))
+	Lisse.rect(_dessus, cadre.grow(1.0), Color(CONTOUR, 0.85), 5.0)
+	Lisse.rect(_dessus, cadre, Color("fff7ea"), 4.0)
+	Lisse.rect(_dessus, Rect2(cadre.position + Vector2(2.0, 1.0), Vector2(cadre.size.x - 4.0, 4.0)), Color(1.0, 1.0, 1.0, 0.7), 2.0)
 	var couleur: Color = _couleur_ressource(ressource)
-	_dessus.draw_circle(Vector2(x + 8.0, 9.5), 5.0, couleur.darkened(0.35))
-	_dessus.draw_circle(Vector2(x + 8.0, 9.5), 3.8, couleur)
-	_dessus.draw_circle(Vector2(x + 6.8, 8.2), 1.3, Color(1, 1, 1, 0.8))
+	Lisse.cercle(_dessus, Vector2(x + 8.0, 9.5), 5.0, couleur.darkened(0.35))
+	Lisse.cercle(_dessus, Vector2(x + 8.0, 9.5), 3.8, couleur)
+	Lisse.cercle(_dessus, Vector2(x + 6.8, 8.2), 1.3, Color(1, 1, 1, 0.8))
 	_dessus.draw_string(police, Vector2(x + 16.0, 14.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
 
 
@@ -460,73 +462,75 @@ func _peindre_mine(c: float) -> void:
 	var sol: float = Bande.SOL
 	var roche := PackedVector2Array([Vector2(c - 70, sol), Vector2(c - 62, sol - 22), Vector2(c - 44, sol - 36),
 		Vector2(c - 22, sol - 40), Vector2(c - 2, sol - 30), Vector2(c + 8, sol - 14), Vector2(c + 14, sol)])
-	draw_colored_polygon(roche, Color("8d7b6c"))
-	draw_polyline(roche, Color("5b4a40"), 2.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(c - 56, sol - 24), Vector2(c - 40, sol - 34),
+	Lisse.polygone(self, roche, Color("8d7b6c"))
+	Lisse.polyligne(self, roche, Color("5b4a40"), 2.0)
+	Lisse.polygone(self, PackedVector2Array([Vector2(c - 56, sol - 24), Vector2(c - 40, sol - 34),
 		Vector2(c - 24, sol - 36), Vector2(c - 34, sol - 26)]), Color("a8978a"))
 	# Entrée de galerie, étayée de bois.
 	var galerie := PackedVector2Array()
-	for i: int in 11:
-		var a: float = PI + PI * float(i) / 10.0
+	for i: int in 21:
+		var a: float = PI + PI * float(i) / 20.0
 		galerie.append(Vector2(c - 30 + cos(a) * 12.0, sol + sin(a) * 18.0))
-	draw_colored_polygon(galerie, Color("2b2230"))
-	draw_line(Vector2(c - 43, sol), Vector2(c - 43, sol - 18), Color("a0683d"), 3.0)
-	draw_line(Vector2(c - 17, sol), Vector2(c - 17, sol - 18), Color("a0683d"), 3.0)
-	draw_line(Vector2(c - 46, sol - 18), Vector2(c - 14, sol - 18), Color("a0683d"), 3.0)
+	Lisse.polygone(self, galerie, Color("2b2230"))
+	Lisse.ligne(self, Vector2(c - 43, sol), Vector2(c - 43, sol - 18), Color("a0683d"), 3.0)
+	Lisse.ligne(self, Vector2(c - 17, sol), Vector2(c - 17, sol - 18), Color("a0683d"), 3.0)
+	Lisse.ligne(self, Vector2(c - 46, sol - 18), Vector2(c - 14, sol - 18), Color("a0683d"), 3.0)
 	for gemme: Vector3 in [Vector3(-56, -14, 0), Vector3(-6, -22, 1), Vector3(-24, -32, 0)]:
 		var p := Vector2(c + gemme.x, sol + gemme.y)
 		var teinte: Color = Color("7fc8f0") if gemme.z == 0 else Color("ffd34d")
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(3, 0), p + Vector2(0, 4), p + Vector2(-3, 0)]), teinte)
+		Lisse.polygone(self, PackedVector2Array([p + Vector2(0, -4), p + Vector2(3, 0), p + Vector2(0, 4), p + Vector2(-3, 0)]), teinte)
 	# Wagonnet plein.
-	draw_rect(Rect2(c + 28, sol - 14, 26, 10), Color("6d7b8a"))
-	draw_rect(Rect2(c + 28, sol - 14, 26, 10), CONTOUR, false, 1.5)
+	var wagonnet := Rect2(c + 28, sol - 14, 26, 10)
+	Lisse.rect(self, wagonnet, Color("6d7b8a"), 2.5)
+	Lisse.cadre(self, wagonnet, CONTOUR, 1.5, 2.5)
 	for i: int in 4:
-		draw_circle(Vector2(c + 33 + i * 6, sol - 15), 3.2, Color("7fc8f0") if i % 2 == 0 else Color("b7a99c"))
-	draw_circle(Vector2(c + 33, sol - 2), 3.0, CONTOUR)
-	draw_circle(Vector2(c + 49, sol - 2), 3.0, CONTOUR)
+		Lisse.cercle(self, Vector2(c + 33 + i * 6, sol - 15), 3.2, Color("7fc8f0") if i % 2 == 0 else Color("b7a99c"))
+	Lisse.cercle(self, Vector2(c + 33, sol - 2), 3.0, CONTOUR)
+	Lisse.cercle(self, Vector2(c + 49, sol - 2), 3.0, CONTOUR)
 
 
 func _peindre_ferme(c: float) -> void:
 	var sol: float = Bande.SOL
 	for i: int in 3:
 		var x0: float = c - 64 + i * 44
-		draw_rect(Rect2(x0, sol - 6, 38, 7), Color("8a5a3c"))
-		draw_rect(Rect2(x0, sol - 6, 38, 2), Color("a8744f"))
+		Lisse.rect(self, Rect2(x0, sol - 6, 38, 7), Color("8a5a3c"), 3.0)
+		Lisse.rect(self, Rect2(x0 + 2, sol - 6, 34, 2), Color("a8744f"), 1.0)
 		for j: int in 3:
 			var x: float = x0 + 7 + j * 12
 			var balance: float = sin(_temps * 1.6 + i + j) * 1.5
 			if (i + j) % 3 == 0:
-				draw_circle(Vector2(x, sol - 9), 3.4, Color("f28c28"))
-			draw_line(Vector2(x, sol - 6), Vector2(x + balance, sol - 16), Color("4f9e3a"), 2.0)
-			draw_circle(Vector2(x - 3 + balance, sol - 15), 3.0, Color("6cc24a"))
-			draw_circle(Vector2(x + 3 + balance, sol - 16), 3.0, Color("8fd16a"))
+				Lisse.cercle(self, Vector2(x, sol - 9), 3.4, Color("f28c28"))
+			Lisse.ligne(self, Vector2(x, sol - 6), Vector2(x + balance, sol - 16), Color("4f9e3a"), 2.0)
+			Lisse.cercle(self, Vector2(x - 3 + balance, sol - 15), 3.0, Color("6cc24a"))
+			Lisse.cercle(self, Vector2(x + 3 + balance, sol - 16), 3.0, Color("8fd16a"))
 	# Petit épouvantail mignon.
-	draw_line(Vector2(c + 66, sol), Vector2(c + 66, sol - 30), Color("a0683d"), 2.5)
-	draw_line(Vector2(c + 58, sol - 22), Vector2(c + 74, sol - 22), Color("a0683d"), 2.5)
-	draw_circle(Vector2(c + 66, sol - 32), 5.0, Color("f6e6c8"))
-	draw_rect(Rect2(c + 59, sol - 39, 14, 3), Color("e9c46a"))
+	Lisse.ligne(self, Vector2(c + 66, sol), Vector2(c + 66, sol - 30), Color("a0683d"), 2.5)
+	Lisse.ligne(self, Vector2(c + 58, sol - 22), Vector2(c + 74, sol - 22), Color("a0683d"), 2.5)
+	Lisse.cercle(self, Vector2(c + 66, sol - 32), 5.0, Color("f6e6c8"))
+	Lisse.rect(self, Rect2(c + 59, sol - 39, 14, 3), Color("e9c46a"), 1.5)
 
 
 func _peindre_atelier(c: float) -> void:
 	var sol: float = Bande.SOL
 	# Établi.
-	draw_rect(Rect2(c - 62, sol - 22, 62, 6), Color("b07a4a"))
-	draw_rect(Rect2(c - 62, sol - 22, 62, 6), CONTOUR, false, 1.5)
-	draw_rect(Rect2(c - 58, sol - 16, 4, 16), Color("8a5a3c"))
-	draw_rect(Rect2(c - 8, sol - 16, 4, 16), Color("8a5a3c"))
+	var etabli := Rect2(c - 62, sol - 22, 62, 6)
+	Lisse.rect(self, etabli, Color("b07a4a"), 2.0)
+	Lisse.cadre(self, etabli, CONTOUR, 1.5, 2.0)
+	Lisse.rect(self, Rect2(c - 58, sol - 16, 4, 16), Color("8a5a3c"), 1.0)
+	Lisse.rect(self, Rect2(c - 8, sol - 16, 4, 16), Color("8a5a3c"), 1.0)
 	# Engrenage qui tourne.
 	var centre := Vector2(c - 40, sol - 32)
 	var dents := PackedVector2Array()
 	for i: int in 16:
 		var a: float = TAU * float(i) / 16.0 + _temps * 0.8
 		dents.append(centre + Vector2(cos(a), sin(a)) * (9.0 if i % 2 == 0 else 7.0))
-	draw_colored_polygon(dents, Color("9aa7b5"))
-	draw_circle(centre, 3.0, Color("5b6570"))
-	draw_rect(Rect2(c - 24, sol - 30, 14, 8), Color("f2a541"))
+	Lisse.polygone(self, dents, Color("9aa7b5"))
+	Lisse.cercle(self, centre, 3.0, Color("5b6570"))
+	Lisse.rect(self, Rect2(c - 24, sol - 30, 14, 8), Color("f2a541"), 2.0)
 	# Enclume.
-	draw_colored_polygon(PackedVector2Array([Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Vector2(c + 54, sol - 10),
+	Lisse.polygone(self, PackedVector2Array([Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Vector2(c + 54, sol - 10),
 		Vector2(c + 48, sol - 10), Vector2(c + 50, sol), Vector2(c + 32, sol), Vector2(c + 34, sol - 10), Vector2(c + 28, sol - 10)]), Color("5b6570"))
-	draw_line(Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Color("9aa7b5"), 2.0)
+	Lisse.ligne(self, Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Color("9aa7b5"), 2.0)
 
 
 func _peindre_cuisine(c: float) -> void:
@@ -535,29 +539,31 @@ func _peindre_cuisine(c: float) -> void:
 	for i: int in 3:
 		var haut: float = 9.0 + sin(_temps * 7.0 + i * 1.7) * 3.0
 		var x: float = c - 40 + i * 8
-		draw_colored_polygon(PackedVector2Array([Vector2(x - 5, sol), Vector2(x, sol - haut), Vector2(x + 5, sol)]), Color("f28c28"))
-		draw_colored_polygon(PackedVector2Array([Vector2(x - 2.5, sol), Vector2(x, sol - haut * 0.55), Vector2(x + 2.5, sol)]), Color("ffd34d"))
+		Lisse.polygone(self, PackedVector2Array([Vector2(x - 5, sol), Vector2(x, sol - haut), Vector2(x + 5, sol)]), Color("f28c28"))
+		Lisse.polygone(self, PackedVector2Array([Vector2(x - 2.5, sol), Vector2(x, sol - haut * 0.55), Vector2(x + 2.5, sol)]), Color("ffd34d"))
 	var marmite := Rect2(c - 50, sol - 30, 36, 20)
-	draw_rect(marmite.grow(1.5), CONTOUR)
-	draw_rect(marmite, Color("c9504c"))
-	draw_rect(Rect2(c - 53, sol - 32, 42, 4), Color("e06a5f"))
+	Lisse.rect(self, marmite.grow(1.5), CONTOUR, 4.5)
+	Lisse.rect(self, marmite, Color("c9504c"), 3.0)
+	Lisse.rect(self, Rect2(c - 53, sol - 32, 42, 4), Color("e06a5f"), 2.0)
 	# Vapeur qui monte.
 	for i: int in 3:
 		var age: float = fmod(_temps * 0.6 + i / 3.0, 1.0)
-		draw_circle(Vector2(c - 32 + sin(age * 6.0 + i) * 4.0, sol - 34 - age * 18.0), 3.0 + age * 3.0, Color(1, 1, 1, 0.55 * (1.0 - age)))
+		Lisse.cercle(self, Vector2(c - 32 + sin(age * 6.0 + i) * 4.0, sol - 34 - age * 18.0), 3.0 + age * 3.0, Color(1, 1, 1, 0.55 * (1.0 - age)))
 	# Comptoir et brioches.
-	draw_rect(Rect2(c + 6, sol - 14, 54, 14), Color("f6e6c8"))
-	draw_rect(Rect2(c + 6, sol - 14, 54, 14), CONTOUR, false, 1.5)
+	var comptoir := Rect2(c + 6, sol - 14, 54, 14)
+	Lisse.rect(self, comptoir, Color("f6e6c8"), 2.0)
+	Lisse.cadre(self, comptoir, CONTOUR, 1.5, 2.0)
 	for i: int in 3:
-		draw_circle(Vector2(c + 16 + i * 17, sol - 18), 5.5, Color("f7f2e8"))
-		draw_circle(Vector2(c + 16 + i * 17, sol - 21), 1.8, Color("f29bb2"))
+		Lisse.cercle(self, Vector2(c + 16 + i * 17, sol - 18), 5.5, Color("f7f2e8"))
+		Lisse.cercle(self, Vector2(c + 16 + i * 17, sol - 21), 1.8, Color("f29bb2"))
 
 
 func _peindre_couveuse(c: float) -> void:
 	var sol: float = Bande.SOL
 	# Socle douillet.
-	draw_rect(Rect2(c - 26, sol - 8, 52, 8), Color("e9a6c0"))
-	draw_rect(Rect2(c - 26, sol - 8, 52, 8), CONTOUR, false, 1.5)
+	var socle := Rect2(c - 26, sol - 8, 52, 8)
+	Lisse.rect(self, socle, Color("e9a6c0"), 3.0)
+	Lisse.cadre(self, socle, CONTOUR, 1.5, 3.0)
 	var avancement: float = partie.avancement_oeuf()
 	if avancement >= 0.0:
 		var espece: Dictionary = partie.especes.get(partie.oeuf["espece"], {})
@@ -566,36 +572,36 @@ func _peindre_couveuse(c: float) -> void:
 		var tremble: float = sin(_temps * 18.0) * (0.25 * maxf(0.0, avancement - 0.75) / 0.25)
 		draw_set_transform(Vector2(c, sol - 8), tremble, Vector2.ONE)
 		var oeuf := PackedVector2Array()
-		for i: int in 24:
-			var a: float = TAU * float(i) / 24.0
+		for i: int in 32:
+			var a: float = TAU * float(i) / 32.0
 			var p := Vector2(cos(a) * 11.0, sin(a) * 14.0)
 			if p.y < 0.0:
 				p.x *= 0.86
 			oeuf.append(p + Vector2(0, -14))
-		draw_colored_polygon(oeuf, Color("fff7ea"))
-		draw_polyline(oeuf + PackedVector2Array([oeuf[0]]), CONTOUR, 1.5)
-		draw_circle(Vector2(-4, -18), 3.0, tache)
-		draw_circle(Vector2(5, -10), 2.5, tache)
-		draw_circle(Vector2(3, -23), 1.8, tache)
+		Lisse.polygone(self, oeuf, Color("fff7ea"))
+		Lisse.polyligne(self, oeuf, CONTOUR, 1.5, true)
+		Lisse.cercle(self, Vector2(-4, -18), 3.0, tache)
+		Lisse.cercle(self, Vector2(5, -10), 2.5, tache)
+		Lisse.cercle(self, Vector2(3, -23), 1.8, tache)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Cloche de verre et anneau d'avancement doré.
 	var cloche := PackedVector2Array()
-	for i: int in 17:
-		var a: float = PI + PI * float(i) / 16.0
+	for i: int in 33:
+		var a: float = PI + PI * float(i) / 32.0
 		cloche.append(Vector2(c + cos(a) * 22.0, sol - 8 + sin(a) * 40.0))
-	draw_colored_polygon(cloche, Color(0.75, 0.9, 1.0, 0.25))
-	draw_polyline(cloche, Color(0.55, 0.75, 0.95, 0.9), 2.0)
-	draw_line(Vector2(c - 12, sol - 40), Vector2(c - 16, sol - 26), Color(1, 1, 1, 0.8), 2.0)
+	Lisse.polygone(self, cloche, Color(0.75, 0.9, 1.0, 0.25))
+	Lisse.polyligne(self, cloche, Color(0.55, 0.75, 0.95, 0.9), 2.0)
+	Lisse.ligne(self, Vector2(c - 12, sol - 40), Vector2(c - 16, sol - 26), Color(1, 1, 1, 0.8), 2.0)
 	if avancement >= 0.0:
-		draw_arc(Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, 24, Color("ffc93c"), 3.0)
+		Lisse.arc(self, Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, Color("ffc93c"), 3.0)
 
 
 func _peindre_bulle_sauvage() -> void:
 	if _sauvage == null or _phase_sauvage == PhaseSauvage.FUITE:
 		return
 	var p := Vector2(_sauvage.position.x + 12.0, 8.0)
-	_dessus.draw_circle(p, 7.0, CONTOUR)
-	_dessus.draw_circle(p, 5.8, Color("fff7ea"))
+	Lisse.cercle(_dessus, p, 7.0, CONTOUR)
+	Lisse.cercle(_dessus, p, 5.8, Color("fff7ea"))
 	var texte: String = "!" if _phase_sauvage == PhaseSauvage.APPROCHE else "?"
 	_dessus.draw_string(ThemeDB.fallback_font, p + Vector2(-2.5, 4.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e0483c"))
 
@@ -619,29 +625,32 @@ func _peindre_effet(effet: Dictionary) -> void:
 				_coeur(Vector2(x + dx, 30.0 - t * 26.0 - absf(i - 2) * 3.0), 5.0 + (i % 2), 1.0 - t * t)
 		"fuite":
 			for i: int in 4:
-				_dessus.draw_circle(Vector2(x - 8.0 - i * 9.0 - t * 20.0, Bande.SOL - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
+				Lisse.cercle(_dessus, Vector2(x - 8.0 - i * 9.0 - t * 20.0, Bande.SOL - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
 		"eclosion":
 			for i: int in 6:
 				var a: float = -PI * float(i) / 5.0
 				var p: Vector2 = Vector2(x, Bande.SOL - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
-				_dessus.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
-			_dessus.draw_circle(Vector2(x, Bande.SOL - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
+				Lisse.polygone(_dessus, PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
+			Lisse.cercle(_dessus, Vector2(x, Bande.SOL - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
 		"rare":
 			var centre := Vector2(x, Bande.SOL - 24.0)
 			for i: int in 10:
 				var a: float = TAU * float(i) / 10.0 + t * 2.0
-				_dessus.draw_line(centre + Vector2(cos(a), sin(a)) * 8.0, centre + Vector2(cos(a), sin(a)) * (18.0 + 14.0 * sin(t * PI)), Color(1.0, 0.85, 0.2, 1.0 - t), 2.5)
-			_dessus.draw_circle(centre, 10.0 + 6.0 * sin(t * 20.0), Color(1.0, 0.95, 0.5, 0.5 * (1.0 - t)))
+				Lisse.ligne(_dessus, centre + Vector2(cos(a), sin(a)) * 8.0, centre + Vector2(cos(a), sin(a)) * (18.0 + 14.0 * sin(t * PI)), Color(1.0, 0.85, 0.2, 1.0 - t), 2.5)
+			Lisse.cercle(_dessus, centre, 10.0 + 6.0 * sin(t * 20.0), Color(1.0, 0.95, 0.5, 0.5 * (1.0 - t)))
 		"evolution":
-			_dessus.draw_arc(Vector2(x, Bande.SOL - 22.0), 8.0 + t * 26.0, 0.0, TAU, 32, Color(1, 1, 1, 1.0 - t), 3.0)
-			_dessus.draw_arc(Vector2(x, Bande.SOL - 22.0), 4.0 + t * 16.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
+			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 8.0 + t * 26.0, 0.0, TAU, Color(1, 1, 1, 1.0 - t), 3.0, 32)
+			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
 
 
+## Un cœur d'un seul contour (courbe classique du cœur) : rien ne se recouvre, il s'efface sans foncer nulle part.
 func _coeur(p: Vector2, r: float, alpha: float) -> void:
-	var couleur := Color(1.0, 0.42, 0.6, alpha)
-	_dessus.draw_circle(p + Vector2(-r * 0.5, 0.0), r * 0.6, couleur)
-	_dessus.draw_circle(p + Vector2(r * 0.5, 0.0), r * 0.6, couleur)
-	_dessus.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 1.08, r * 0.2), p + Vector2(r * 1.08, r * 0.2), p + Vector2(0.0, r * 1.3)]), couleur)
+	var points := PackedVector2Array()
+	for i: int in 28:
+		var a: float = TAU * float(i) / 28.0
+		var haut: float = 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)
+		points.append(p + Vector2(16.0 * pow(sin(a), 3.0), -haut) * (r / 16.0) + Vector2(0.0, 0.2 * r))
+	Lisse.polygone(_dessus, points, Color(1.0, 0.42, 0.6, alpha))
 
 
 func _regle(section: String, cle: String, defaut: Variant) -> Variant:

@@ -29,3 +29,7 @@ REGLAGE_SON,Sound,Son,声音
 REGLAGE_DEMARRAGE,Start with Windows,Démarrer avec Windows,开机时自动启动
 REGLAGE_MASQUER,Hide the strip,Masquer la bande,隐藏游戏栏
 REGLAGE_LANGUE,Language,Langue,语言
+CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
+CROISEMENT_EGALITE,Draw,Égalité,平局
+CROISEMENT_DEFAITE,Defeat,Défaite,落败
+CROISEMENT_TOI,You,Toi,你

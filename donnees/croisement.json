@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "_lisez_moi": "Croisement des barres (scripts/croisement/) : l'équipe-fantôme d'un ami Steam traverse la bande, un duel automatique se joue, une petite récompense tombe. Durées en minutes ou secondes comme le dit chaque nom. 'exemples' : les équipes-fantômes locales du mode sans Steam et du mode démo (ServiceEnLigne), jamais montrées quand Steam répond.",
+  "passage": {
+    "intervalle_min_minutes": 30,
+    "intervalle_max_minutes": 60,
+    "rafraichir_amis_minutes": 15,
+    "publier_minutes": 10,
+    "point_rencontre": 0.56,
+    "vitesse_pixels_seconde": 85,
+    "ecart_pixels": 34,
+    "duel_secondes": 4.0,
+    "resultat_secondes": 4.0,
+    "classement_secondes": 5.0
+  },
+  "duel": {
+    "_lisez_moi": "Points de vie = (pv_base + pv_par_niveau x niveau), attaque = (attaque_base + attaque_par_niveau x niveau), les deux x multiplicateur_stade2 au stade 2. Espèce et variante ne comptent pas.",
+    "pv_base": 10,
+    "pv_par_niveau": 2,
+    "attaque_base": 2,
+    "attaque_par_niveau": 1,
+    "multiplicateur_stade2": 1.5
+  },
+  "recompenses": {
+    "joueur": { "minerai": 6, "recolte": 6, "outils": 4 },
+    "egalite": { "minerai": 3, "recolte": 3, "outils": 2 },
+    "fantome": { "recolte": 2, "plats": 2 }
+  },
+  "demo": {
+    "premier_fantome_secondes": 1.0,
+    "intervalle_secondes": 45
+  },
+  "exemples": [
+    {
+      "nom": "Mochi",
+      "score": 23,
+      "equipe": [
+        { "espece": "poelpe", "variante": 0, "niveau": 4 },
+        { "espece": "ornisoc", "variante": 2, "niveau": 3 },
+        { "espece": "capioche", "variante": 0, "niveau": 2 }
+      ]
+    },
+    {
+      "nom": "Plume",
+      "score": 61,
+      "equipe": [
+        { "espece": "baobo", "variante": 0, "niveau": 12 },
+        { "espece": "tricopaga", "variante": 1, "niveau": 10 },
+        { "espece": "ratelou", "variante": 0, "niveau": 8 },
+        { "espece": "escarwagon", "variante": 0, "niveau": 7 },
+        { "espece": "patatou", "variante": 0, "niveau": 6 }
+      ]
+    },
+    {
+      "nom": "Tonio",
+      "score": 34,
+      "equipe": [
+        { "espece": "bricolin", "variante": 0, "niveau": 7 },
+        { "espece": "bouloche", "variante": 3, "niveau": 5 },
+        { "espece": "capioche", "variante": 0, "niveau": 5 },
+        { "espece": "patatou", "variante": 0, "niveau": 4 }
+      ]
+    }
+  ]
+}

@@ -35,9 +35,17 @@ window/vsync/vsync_mode=0
 ; Un jeu de fond ne doit pas empêcher l'écran de se mettre en veille.
 window/energy_saving/keep_screen_on=false
 
+[importer_defaults]
+
+; Mipmaps à l'import de chaque image : le filtre « Linear Mipmap » s'en sert pour réduire 512 px à ~48 px sans scintiller.
+texture={
+"mipmaps/generate": true
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/canvas_textures/default_texture_filter=0
+; Zéro pixel art (AGENTS.md, Style) : les images 512 px des créatures sont réduites en douceur, jamais en Nearest.
+textures/canvas_textures/default_texture_filter=2
 viewport/transparent_background=true

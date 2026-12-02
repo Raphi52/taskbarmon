@@ -1,4 +1,4 @@
-"""Test de la chaîne d'images, sans réseau : images sources fabriquées ici.
+"""Test de la chaîne d'images (dessin lisse, 512 px), sans réseau : images sources fabriquées ici.
 
 Lancer : python -I -m unittest discover -s outils-art -p "test_*.py"   (code 0 = vert)
 """
@@ -13,27 +13,32 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chaine  # noqa: E402
 
-ORANGE_IA = (238, 136, 58)  # proche de « orange » sans y être : la réduction à la palette doit l'y ranger
+ORANGE_IA = (238, 136, 58)
+BLANC_CORPS = (250, 246, 238)
+DORE_IA = (240, 190, 60)
 CONTOUR_IA = (40, 30, 50)
+BLANC_OEIL = (255, 255, 255)
+GRIS_METAL = (138, 135, 163)
 
 
-def creature(dessin: ImageDraw.ImageDraw, cx: int, cy: int, r: int, outil: bool) -> None:
-    """Un corps rond orange cerné de sombre, un gros œil blanc à pupille ; un outil gris si `outil`."""
+def creature(dessin: ImageDraw.ImageDraw, cx: int, cy: int, r: int, outil: bool, corps=ORANGE_IA) -> None:
+    """Un corps rond cerné de sombre, un gros œil blanc à pupille ; un outil gris métal si `outil`."""
     if outil:
-        dessin.rectangle((cx + r - 10, cy - 20, cx + r + 40, cy - 8), fill=(138, 135, 163), outline=CONTOUR_IA, width=5)
-    dessin.ellipse((cx - r, cy - r, cx + r, cy + r), fill=ORANGE_IA, outline=CONTOUR_IA, width=7)
+        dessin.rectangle((cx + r - 10, cy - 20, cx + r + 40, cy - 8), fill=GRIS_METAL, outline=CONTOUR_IA, width=5)
+    dessin.ellipse((cx - r, cy - r, cx + r, cy + r), fill=corps, outline=CONTOUR_IA, width=7)
     oeil = r // 3
-    dessin.ellipse((cx + r // 4, cy - r // 2, cx + r // 4 + 2 * oeil, cy - r // 2 + 2 * oeil), fill=(255, 250, 240),
+    dessin.ellipse((cx + r // 4, cy - r // 2, cx + r // 4 + 2 * oeil, cy - r // 2 + 2 * oeil), fill=BLANC_OEIL,
                    outline=CONTOUR_IA, width=4)
     dessin.ellipse((cx + r // 4 + oeil, cy - r // 2 + oeil // 2, cx + r // 4 + 2 * oeil - 4, cy - r // 2 + oeil + 6),
                    fill=CONTOUR_IA)
 
 
-def source(fond: str = "uni") -> Image.Image:
+def source(fond: str = "uni", corps=ORANGE_IA) -> Image.Image:
     """Image comme celles de ChatGPT : stade 1 à gauche, stade 2 (plus grand, outillé) à droite."""
     if fond == "transparent":
         image = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
@@ -46,33 +51,29 @@ def source(fond: str = "uni") -> Image.Image:
                 if (x // 20 + y // 20) % 2:
                     d.rectangle((x, y, x + 19, y + 19), fill=(204, 204, 204, 255))
     d = ImageDraw.Draw(image)
-    creature(d, 140, 300, 60, outil=False)
-    creature(d, 420, 270, 95, outil=True)
+    creature(d, 140, 300, 60, outil=False, corps=corps)
+    creature(d, 420, 270, 95, outil=True, corps=corps)
     return image
 
 
-class Palette(unittest.TestCase):
-    def test_24_couleurs_uniques_au_plus(self):
-        self.assertLessEqual(len(chaine.PALETTE), 24)
-        self.assertEqual(len({h for _, h in chaine.PALETTE}), len(chaine.PALETTE))
+def stades(corps=ORANGE_IA, fond: str = "uni") -> dict[int, np.ndarray]:
+    rgba, masque = chaine.detourer(source(fond, corps))
+    return {s: chaine.cadrer(r, s) for s, r in chaine.decouper(rgba, masque).items()}
 
-    def test_image_de_reference_conforme(self):
-        with tempfile.TemporaryDirectory() as d:
-            chemin = Path(d) / "palette.png"
-            chaine.ecrire_palette(chemin)
-            couleurs = np.unique(np.asarray(Image.open(chemin).convert("RGB")).reshape(-1, 3), axis=0)
-        self.assertEqual({tuple(c) for c in couleurs}, {tuple(c) for c in chaine.RGB})
 
-    def test_fichier_du_depot_a_jour(self):
-        couleurs = np.unique(np.asarray(Image.open(chaine.RACINE / "art" / "palette.png").convert("RGB")).reshape(-1, 3),
-                             axis=0)
-        self.assertEqual({tuple(c) for c in couleurs}, {tuple(c) for c in chaine.RGB})
+def couleur_majoritaire(rgba: np.ndarray) -> np.ndarray:
+    plein = rgba[rgba[..., 3] == 255][:, :3]
+    couleurs, comptes = np.unique(plein, axis=0, return_counts=True)
+    return couleurs[comptes.argmax()].astype(int)
 
-    def test_familles_dans_la_palette_et_disjointes(self):
-        vues = [i for f in chaine.FAMILLES.values() for i in f if i is not None]
-        self.assertEqual(len(vues), len(set(vues)))
-        self.assertNotIn(chaine.CONTOUR, vues)
-        self.assertTrue(all(0 <= i < len(chaine.RGB) for i in vues))
+
+def teinte_de(rgb) -> float:
+    h, _, _ = chaine.rgb_vers_hsv(np.asarray(rgb, np.float32).reshape(1, 3) / 255.0)
+    return float(h[0])
+
+
+def ecart_teinte(a: float, b: float) -> float:
+    return abs((a - b + 180) % 360 - 180)
 
 
 class Demandes(unittest.TestCase):
@@ -80,6 +81,12 @@ class Demandes(unittest.TestCase):
         texte = chaine.texte_commun()
         self.assertIn("facing RIGHT", texte)
         self.assertIn("transparent", texte)
+
+    def test_texte_commun_dessin_lisse_lisible_a_48_px(self):
+        texte = chaine.texte_commun()
+        self.assertIn("NOT pixel art", texte)
+        self.assertIn("48 pixels", texte)
+        self.assertIn("Thick, bold", texte)
 
     def test_refuse_un_nom_de_franchise(self):
         with self.assertRaises(ValueError):
@@ -96,6 +103,11 @@ class Demandes(unittest.TestCase):
         commun = chaine.texte_commun()
         for espece in (k for k in demandes if not k.startswith("_")):
             chaine.demande_complete(espece, demandes, commun)
+
+    def test_une_demande_par_espece(self):
+        demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
+        ids = [e["id"] for e in chaine.lire_especes()["especes"]]
+        self.assertEqual(sorted(k for k in demandes if not k.startswith("_")), sorted(ids))
 
 
 class Detourage(unittest.TestCase):
@@ -117,7 +129,16 @@ class Detourage(unittest.TestCase):
     def test_retire_les_poussieres(self):
         image = source("uni")
         ImageDraw.Draw(image).rectangle((20, 20, 22, 22), fill=(0, 0, 0, 255))
-        self.assertFalse(chaine.detourer(image)[1][21, 21])
+        rgba, masque = chaine.detourer(image)
+        self.assertFalse(masque[21, 21])
+        self.assertEqual(rgba[21, 21, 3], 0)
+
+    def test_transparence_douce_gardee(self):
+        """Le bord lissé d'une image déjà transparente garde sa demi-transparence : pas de bord en escalier."""
+        image = source("transparent")
+        image.putpixel((140, 300 - 61), (40, 30, 50, 100))  # juste au-dessus du contour du stade 1
+        rgba, _ = chaine.detourer(image)
+        self.assertEqual(rgba[300 - 61, 140, 3], 100)
 
 
 class Decoupe(unittest.TestCase):
@@ -132,155 +153,237 @@ class Decoupe(unittest.TestCase):
         with self.assertRaises(ValueError):
             chaine.separer(chaine.detourer(image)[1])
 
+    def test_chaque_stade_garde_sa_creature_seule(self):
+        rgba, masque = chaine.detourer(source())
+        parts = chaine.decouper(rgba, masque)
+        self.assertGreater(parts[1][300, 140, 3], 0)
+        self.assertEqual(parts[1][270, 420, 3], 0, "le stade 2 n'est pas dans l'image du stade 1")
+        self.assertEqual(parts[2][300, 140, 3], 0)
+        self.assertGreater(parts[2][270, 420, 3], 0)
 
-class PixelArt(unittest.TestCase):
+
+class Cadrage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        rgb, masque = chaine.detourer(source())
-        (g0, g1), (d0, d1) = chaine.separer(masque)
-        cls.sprites = {}
-        for stade, (x0, x1) in ((1, (g0, g1)), (2, (d0, d1))):
-            sous = np.zeros_like(masque)
-            sous[:, x0:x1] = masque[:, x0:x1]
-            cls.sprites[stade] = chaine.vers_pixel_art(rgb, sous, chaine.TAILLES[stade])
+        cls.sprites = stades()
 
-    def test_taille_fixe(self):
-        self.assertEqual(self.sprites[1].shape, (32, 32))
-        self.assertEqual(self.sprites[2].shape, (40, 40))
-
-    def test_couleurs_de_la_palette_seulement(self):
+    def test_taille_512_rgba(self):
         for s in self.sprites.values():
-            self.assertTrue(((s >= -1) & (s < len(chaine.RGB))).all())
-            image = chaine.en_image(s)
-            np.testing.assert_array_equal(chaine.depuis_image(image), s)  # aller-retour exact, sans demi-teinte
+            self.assertEqual(s.shape, (512, 512, 4))
+            self.assertEqual(s.dtype, np.uint8)
 
-    def test_orange_ia_range_dans_orange(self):
-        self.assertEqual(chaine.famille_dominante(self.sprites[1]), "orange")
-        self.assertIn(8, self.sprites[1])
-
-    def test_pieds_en_bas_et_centree(self):
+    def test_bords_lisses_pas_de_pixel_art(self):
         for s in self.sprites.values():
-            plein = s >= 0
-            self.assertTrue(plein[-1].any(), "les pieds touchent la dernière ligne")
-            self.assertTrue((s[0][plein[0]] == chaine.CONTOUR).all(), "en haut, rien de coupé : seul le contour")
-            colonnes = np.flatnonzero(plein.any(0))
-            self.assertLessEqual(abs(colonnes[0] - (s.shape[1] - 1 - colonnes[-1])), 1)
+            alpha = s[..., 3]
+            self.assertGreater(((alpha > 0) & (alpha < 255)).sum(), 200, "bords en demi-transparence")
+            couleurs = np.unique(s[alpha == 255][:, :3], axis=0)
+            self.assertGreater(len(couleurs), 64, "aucune réduction à une palette")
 
-    def test_contour_tout_autour(self):
+    def test_couleurs_du_dessin_gardees(self):
         for s in self.sprites.values():
-            plein = np.pad(s >= 0, 1)
-            vide_a_cote = ~plein[:-2, 1:-1] | ~plein[2:, 1:-1] | ~plein[1:-1, :-2] | ~plein[1:-1, 2:]
-            bordure = (s >= 0) & vide_a_cote
-            self.assertTrue((s[bordure] == chaine.CONTOUR).all())
+            np.testing.assert_allclose(couleur_majoritaire(s), ORANGE_IA, atol=2)
 
-    def test_bloc_a_moitie_vide_reste_transparent(self):
-        """Un poil de 3 px qui dépasse d'un corps carré couvre moins de la moitié de ses blocs : il disparaît."""
-        image = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
-        d = ImageDraw.Draw(image)
-        d.rectangle((50, 50, 150, 150), fill=ORANGE_IA + (255,))
-        d.rectangle((151, 98, 390, 100), fill=ORANGE_IA + (255,))
-        rgb, masque = chaine.detourer(image)
-        s = chaine.vers_pixel_art(rgb, masque, 32)
-        self.assertTrue((s[:, -6:] == -1).all(), "le bout du poil ne doit pas faire de pixels")
-        self.assertTrue((s[:, 1:5] >= 0).any(), "le corps reste")
+    def test_pieds_sur_la_ligne_de_base_et_centree(self):
+        base = chaine.TAILLE - chaine.MARGE
+        for s in self.sprites.values():
+            alpha = s[..., 3]
+            self.assertGreater(alpha[base - 1].max(), 0, "les pieds touchent la ligne de base")
+            self.assertEqual(alpha[base:].max(), 0, "rien sous la ligne de base")
+            self.assertEqual(alpha[:chaine.MARGE].max(), 0, "marge du haut vide")
+            self.assertEqual(alpha[:, :chaine.MARGE].max(), 0, "marge de gauche vide")
+            self.assertEqual(alpha[:, -chaine.MARGE:].max(), 0, "marge de droite vide")
+            colonnes = np.flatnonzero((alpha > 0).any(0))
+            self.assertLessEqual(abs(colonnes[0] - (chaine.TAILLE - 1 - colonnes[-1])), 1)
 
-    def test_gros_oeil_garde(self):
-        self.assertIn(1, self.sprites[2], "le blanc de l'œil survit à la réduction")
+    def test_stade_1_dans_80_pourcent_stade_2_dans_toute_la_case(self):
+        boite = chaine.TAILLE - 2 * chaine.MARGE
+        for stade, part in ((1, 0.8), (2, 1.0)):
+            alpha = self.sprites[stade][..., 3] > 0
+            lignes, colonnes = np.flatnonzero(alpha.any(1)), np.flatnonzero(alpha.any(0))
+            cote = max(lignes[-1] - lignes[0] + 1, colonnes[-1] - colonnes[0] + 1)
+            self.assertAlmostEqual(cote, round(boite * part), delta=2, msg=f"stade {stade}")
 
     def test_stade_2_plus_grand(self):
-        self.assertGreater((self.sprites[2] >= 0).sum(), (self.sprites[1] >= 0).sum())
+        self.assertGreater((self.sprites[2][..., 3] > 0).sum(), (self.sprites[1][..., 3] > 0).sum())
+
+    def test_gros_oeil_garde(self):
+        blanc = (self.sprites[2][..., :3].astype(int) - BLANC_OEIL).__abs__().sum(-1) < 6
+        self.assertGreater((blanc & (self.sprites[2][..., 3] == 255)).sum(), 500)
+
+    def test_pas_de_couleur_sous_la_transparence(self):
+        for s in self.sprites.values():
+            self.assertEqual(s[s[..., 3] == 0][:, :3].max(), 0)
 
 
 class Variantes(unittest.TestCase):
-    def test_teintes_et_brillante(self):
-        base = PixelArt.sprites[1] if hasattr(PixelArt, "sprites") else None
-        if base is None:
-            PixelArt.setUpClass()
-            base = PixelArt.sprites[1]
-        teintes = []
-        for rang in (1, 2, 3):
-            table, teinte = chaine.table_variante("orange", rang)
-            v = chaine.appliquer(base, table)
-            teintes.append(teinte)
-            np.testing.assert_array_equal(v >= 0, base >= 0)  # même silhouette
-            self.assertFalse((v == base).all())
-            self.assertTrue((v[v >= 0] < len(chaine.RGB)).all())
-            self.assertNotIn(8, v, "l'orange du corps a changé de famille")
-        self.assertEqual(teintes, ["vert", "violet", "or"])
-        table, _ = chaine.table_variante("orange", 3)
-        self.assertEqual(table[chaine.CONTOUR], chaine.CONTOUR_BRILLANT)
-        self.assertEqual(tuple(table[i] for i in (7, 8, 9)), (10, 11, 12), "corps orange -> or")
-        table, _ = chaine.table_variante("jaune", 3)
-        self.assertEqual(tuple(table[i] for i in (10, 11, 12)), (11, 12, 1), "corps déjà jaune -> or clair")
+    @classmethod
+    def setUpClass(cls):
+        cls.orange = stades()
+        cls.blanc = stades(BLANC_CORPS, "transparent")
+        cls.dore = stades(DORE_IA, "damier")
 
-    def test_yeux_et_metal_inchanges_sur_teinte_rare(self):
-        for dominante in chaine.CYCLE + ["brun"]:
+    def masque(self, rgba, couleur, tol=6):
+        return ((rgba[..., :3].astype(int) - couleur).__abs__().sum(-1) < tol) & (rgba[..., 3] == 255)
+
+    def test_corps_orange_trouve(self):
+        corps = chaine.analyser_corps(self.orange[1])
+        self.assertEqual(corps["genre"], "colore")
+        self.assertLess(ecart_teinte(corps["teinte"], teinte_de(ORANGE_IA)), 3)
+
+    def test_rares_tournent_la_teinte_du_corps(self):
+        corps = chaine.analyser_corps(self.orange[1])
+        for stade in (1, 2):
+            base = self.orange[stade]
+            corps_px, oeil_px = self.masque(base, ORANGE_IA), self.masque(base, BLANC_OEIL)
+            sombre_px = self.masque(base, CONTOUR_IA, 4)
+            metal_px = self.masque(base, GRIS_METAL)
             for rang in (1, 2):
-                table, _ = chaine.table_variante(dominante, rang)
-                for fixe in (0, 1, 2, 3):
-                    self.assertEqual(table[fixe], fixe, f"{dominante} rang {rang} indice {fixe}")
+                v = chaine.variante(base, corps, rang)
+                np.testing.assert_array_equal(v[..., 3], base[..., 3], "même silhouette")
+                teinte = teinte_de(np.median(v[corps_px][:, :3], 0))
+                self.assertLess(ecart_teinte(teinte, teinte_de(ORANGE_IA) + 120 * rang), 4, f"rang {rang}")
+                np.testing.assert_array_equal(v[oeil_px], base[oeil_px], "le blanc des yeux ne change pas")
+                np.testing.assert_array_equal(v[sombre_px], base[sombre_px], "le contour ne change pas")
+                np.testing.assert_array_equal(v[metal_px], base[metal_px], "le métal gris ne change pas")
 
-    def test_corps_brun_et_blanc(self):
-        self.assertEqual(chaine.table_variante("brun", 1)[1], "bleu")
-        table, teinte = chaine.table_variante("pale", 2)
-        self.assertEqual(teinte, "vert")
-        self.assertEqual((table[2], table[1]), (14, 15))
+    def test_brillante_doree_contour_brun(self):
+        corps = chaine.analyser_corps(self.orange[1])
+        base = self.orange[2]
+        v = chaine.variante(base, corps, 3)
+        self.assertLess(ecart_teinte(teinte_de(np.median(v[self.masque(base, ORANGE_IA)][:, :3], 0)), 45), 6)
+        contour = np.median(v[self.masque(base, CONTOUR_IA, 4)][:, :3], 0)
+        self.assertTrue(15 <= teinte_de(contour) <= 40, f"contour brun, obtenu {contour}")
+        np.testing.assert_array_equal(v[..., 3], base[..., 3])
 
-    def test_les_trois_variantes_different_entre_elles(self):
-        for dominante in chaine.FAMILLES:
-            tables = [tuple(chaine.table_variante(dominante, r)[0]) for r in (1, 2, 3)]
-            self.assertEqual(len(set(tables)), 3, dominante)
+    def test_noms_des_teintes(self):
+        corps = chaine.analyser_corps(self.orange[1])
+        self.assertEqual([chaine.nom_variante(corps, r) for r in (1, 2, 3)], ["vert", "violet", "or"])
+
+    def test_corps_blanc_teinte_bleu_et_rose_yeux_intacts(self):
+        corps = chaine.analyser_corps(self.blanc[1])
+        self.assertEqual(corps["genre"], "pale")
+        self.assertEqual([chaine.nom_variante(corps, r) for r in (1, 2, 3)], ["bleu", "rose", "or"])
+        base = self.blanc[2]
+        # Le cœur du blanc de l'œil : l'agrandissement laisse aussi un mince liseré presque blanc dans le corps,
+        # près du contour, qui n'est pas l'œil.
+        corps_px = self.masque(base, BLANC_CORPS, 4)
+        oeil_px = ndimage.binary_erosion(self.masque(base, BLANC_OEIL, 3), np.ones((7, 7), bool))
+        self.assertGreater(oeil_px.sum(), 1000)
+        for rang, cible in ((1, 205), (2, 335), (3, 45)):
+            v = chaine.variante(base, corps, rang)
+            milieu = np.median(v[corps_px][:, :3], 0)
+            _, s, _ = chaine.rgb_vers_hsv(milieu.reshape(1, 3).astype(np.float32) / 255.0)
+            self.assertGreater(float(s[0]), 0.25, f"rang {rang} : corps vraiment teinté")
+            self.assertLess(ecart_teinte(teinte_de(milieu), cible), 8, f"rang {rang}")
+            np.testing.assert_array_equal(v[oeil_px], base[oeil_px], f"rang {rang} : le blanc des yeux reste blanc")
+
+    def test_corps_deja_dore_brillante_platine(self):
+        corps = chaine.analyser_corps(self.dore[1])
+        self.assertEqual(corps["genre"], "colore")
+        self.assertEqual(chaine.nom_variante(corps, 3), "platine")
+        base = self.dore[1]
+        v = chaine.variante(base, corps, 3)
+        milieu = np.median(v[self.masque(base, DORE_IA)][:, :3], 0)
+        _, s, _ = chaine.rgb_vers_hsv(milieu.reshape(1, 3).astype(np.float32) / 255.0)
+        self.assertLess(float(s[0]), 0.3, "platine : argent, pas or")
+
+    def test_les_trois_variantes_different(self):
+        for jeu in (self.orange, self.blanc, self.dore):
+            corps = chaine.analyser_corps(jeu[1])
+            images = [jeu[1]] + [chaine.variante(jeu[1], corps, r) for r in (1, 2, 3)]
+            for i in range(4):
+                for j in range(i + 1, 4):
+                    self.assertGreater(chaine.ecart_moyen(images[i], images[j]), chaine.ECART_MINIMAL, (i, j))
+
+    def test_noms_de_teinte_par_plage(self):
+        self.assertEqual([chaine.nom_teinte(h) for h in (5, 30, 50, 120, 180, 220, 270, 320, 355)],
+                         ["rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "rouge"])
 
 
 class ChaineComplete(unittest.TestCase):
-    """De l'image source à especes.json, la planche et le contrôle, dans un dépôt jetable."""
+    """De l'image source à especes.json, la planche et le contrôle, dans un dépôt jetable (fait une fois)."""
 
-    def setUp(self):
-        self.racine = Path(tempfile.mkdtemp())
-        (self.racine / "art" / "sources").mkdir(parents=True)
-        (self.racine / "donnees").mkdir()
+    @classmethod
+    def setUpClass(cls):
+        cls.modele = Path(tempfile.mkdtemp())
+        (cls.modele / "art" / "sources").mkdir(parents=True)
+        (cls.modele / "donnees").mkdir()
         especes, avis = [], ["# Ressemblance"]
+        corps = [ORANGE_IA, BLANC_CORPS, DORE_IA, (90, 160, 230), (156, 106, 211)]
         for k in range(10):
             ident = f"essai{k}"
-            source(["uni", "damier", "transparent"][k % 3]).save(self.racine / "art" / "sources" / f"{ident}.png")
+            source(["uni", "damier", "transparent"][k % 3], corps[k % len(corps)]).save(
+                cls.modele / "art" / "sources" / f"{ident}.png")
             especes.append({"id": ident, "noms": {"en": "A", "fr": "B", "zh": "丙"},
                             "noms_stade2": {"en": "C", "fr": "D", "zh": "丁"}, "metier": "mine"})
             avis.append(f"## {ident}\n**Avis** : original.\n")
-        chaine.ecrire_especes({"version": 1, "metiers": chaine.METIERS, "especes": especes}, self.racine)
-        (self.racine / "art" / "ressemblance.md").write_text("\n".join(avis), "utf-8")
+        chaine.ecrire_especes({"version": 1, "metiers": chaine.METIERS, "especes": especes}, cls.modele)
+        (cls.modele / "art" / "ressemblance.md").write_text("\n".join(avis), "utf-8")
+        cls.code_nettoyer = chaine.nettoyer([], cls.modele)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.modele, ignore_errors=True)
+
+    def setUp(self):
+        self.racine = Path(tempfile.mkdtemp()) / "depot"
+        shutil.copytree(self.modele, self.racine)
 
     def tearDown(self):
-        shutil.rmtree(self.racine, ignore_errors=True)
+        shutil.rmtree(self.racine.parent, ignore_errors=True)
+
+    def image(self, espece: str, nom: str) -> Path:
+        return self.racine / "assets" / "creatures" / espece / f"{nom}.png"
 
     def test_bout_en_bout(self):
-        self.assertEqual(chaine.nettoyer([], self.racine), 0)
+        self.assertEqual(self.code_nettoyer, 0)
         donnees = chaine.lire_especes(self.racine)
         e = donnees["especes"][0]
-        self.assertEqual(e["images"]["stade1"], "res://assets/creatures/essai0/stade1.png")
+        self.assertEqual(e["images"], {"stade1": "res://assets/creatures/essai0/stade1.png",
+                                       "stade2": "res://assets/creatures/essai0/stade2.png"})
         self.assertEqual([v["indice"] for v in e["variantes"]], [1, 2, 3])
-        self.assertTrue(e["variantes"][2]["brillante"])
+        self.assertEqual([v["brillante"] for v in e["variantes"]], [False, False, True])
+        self.assertEqual(e["variantes"][0]["stade2"], "res://assets/creatures/essai0/stade2-v1.png")
+        self.assertEqual([v["teinte"] for v in e["variantes"]], ["vert", "violet", "or"])
         self.assertEqual(len(list((self.racine / "assets" / "creatures" / "essai0").glob("*.png"))), 8)
+        for png in (self.racine / "assets" / "creatures").rglob("*.png"):
+            with Image.open(png) as image:
+                self.assertEqual((image.size, image.mode), ((512, 512), "RGBA"), png.name)
         self.assertEqual(chaine.verifier(self.racine), [])
-        planche = Image.open(chaine.planche(self.racine))
-        self.assertEqual(planche.size[1], 28 + 10 * (40 * 3 + 12))
+        with Image.open(chaine.planche(self.racine)) as planche:
+            taille = planche.size
+        self.assertEqual(taille, (chaine.PLANCHE_NOMS + chaine.PLANCHE_BARRE + 8 * chaine.PLANCHE_CASE,
+                                        chaine.PLANCHE_ENTETE + 10 * chaine.PLANCHE_CASE))
 
     def test_controle_voit_une_image_manquante(self):
-        chaine.nettoyer([], self.racine)
-        (self.racine / "assets" / "creatures" / "essai3" / "stade2-v2.png").unlink()
+        self.image("essai3", "stade2-v2").unlink()
         self.assertTrue(any("essai3" in p and "absente" in p for p in chaine.verifier(self.racine)))
 
-    def test_controle_voit_une_couleur_hors_palette(self):
-        chaine.nettoyer([], self.racine)
-        chemin = self.racine / "assets" / "creatures" / "essai1" / "stade1.png"
-        image = Image.open(chemin).convert("RGBA")
-        image.putpixel((16, 31), (1, 2, 3, 255))
-        image.save(chemin)
-        self.assertTrue(any("hors palette" in p for p in chaine.verifier(self.racine)))
+    def test_controle_voit_une_mauvaise_taille(self):
+        chemin = self.image("essai1", "stade1")
+        with Image.open(chemin) as image:
+            petite = image.resize((256, 256))
+        petite.save(chemin)
+        self.assertTrue(any("essai1/stade1.png" in p and "512" in p for p in chaine.verifier(self.racine)))
+
+    def test_controle_voit_un_mauvais_cadrage(self):
+        chemin = self.image("essai2", "stade2")
+        with Image.open(chemin) as image:
+            decalee = Image.new("RGBA", image.size, (0, 0, 0, 0))
+            decalee.paste(image, (0, -6))
+        decalee.putpixel((1, 1), (200, 0, 0, 255))
+        decalee.save(chemin)
+        problemes = [p for p in chaine.verifier(self.racine) if "essai2/stade2.png" in p]
+        self.assertTrue(any("ligne de base" in p for p in problemes), problemes)
+        self.assertTrue(any("marge" in p for p in problemes), problemes)
+
+    def test_controle_voit_une_variante_identique(self):
+        shutil.copyfile(self.image("essai4", "stade1"), self.image("essai4", "stade1-v2"))
+        self.assertIn("essai4 stade 1 : une variante identique à l'image normale", chaine.verifier(self.racine))
 
     def test_controle_voit_un_avis_manquant(self):
-        chaine.nettoyer([], self.racine)
-        texte = (self.racine / "art" / "ressemblance.md").read_text("utf-8").replace("## essai7", "## autre")
-        (self.racine / "art" / "ressemblance.md").write_text(texte, "utf-8")
+        chemin = self.racine / "art" / "ressemblance.md"
+        chemin.write_text(chemin.read_text("utf-8").replace("## essai7", "## autre"), "utf-8")
         self.assertIn("essai7 : pas d'avis dans art/ressemblance.md", chaine.verifier(self.racine))
 
     def test_source_absente_signalee(self):

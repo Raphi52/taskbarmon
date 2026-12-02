@@ -13,9 +13,14 @@ const QUNS_PRESENTATION := 4
 ## Fenêtres du bureau et de la barre des tâches : elles couvrent l'écran sans être un plein écran.
 const CLASSES_DU_BUREAU: Array[String] = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"]
 const NOM_SONDE := "sonde_plein_ecran.exe"
+## Légèreté (AGENTS.md : 150 Mo en tâche de fond). Windows garde dans la mémoire de travail du jeu les pages que seul son
+## démarrage a touchées (moteur, pilote graphique) : mesuré sur le jeu exporté, 157 Mo, dont il ne retouche ensuite
+## qu'environ 36 Mo. Une fois, ce délai après le lancement, la sonde les rend à Windows (rendre_memoire_de_demarrage).
+const DELAI_MEMOIRE_MS := 5000  # fix-ok: mémoire de travail du jeu exporté vidée à t+20 s : 157 Mo → 36 Mo revenus en 60 s (EmptyWorkingSet, mesuré le 2026-12-02)
 
 var _pid: int = -1
 var _tuyau: FileAccess = null
+var _memoire_rendue: bool = false
 
 
 ## Règle du plein écran. `etat` = une réponse de la sonde (voir natif/sonde_plein_ecran.c) ; {} = pas de sonde.
@@ -62,7 +67,22 @@ func demarrer(chemin: String) -> bool:
 func interroger() -> Dictionary:
 	if _tuyau == null or not OS.is_process_running(_pid):
 		return {}
+	if not _memoire_rendue and Time.get_ticks_msec() >= DELAI_MEMOIRE_MS:
+		rendre_memoire_de_demarrage()
 	_tuyau.store_line("?")
+	_tuyau.flush()
+	var reponse: Variant = JSON.parse_string(_tuyau.get_line())
+	return reponse as Dictionary if reponse is Dictionary else {}
+
+
+## Demande à la sonde de rendre à Windows la mémoire de travail du jeu (son parent) et la sienne ; les pages que le jeu
+## retouche reviennent seules. Réponse : {"memoire_rendue": bool, "avant": octets, "apres": octets} (mémoire de travail
+## du jeu), {} sans sonde. Une seule fois par sonde : interroger() l'appelle après DELAI_MEMOIRE_MS.
+func rendre_memoire_de_demarrage() -> Dictionary:
+	_memoire_rendue = true
+	if _tuyau == null or not OS.is_process_running(_pid):
+		return {}
+	_tuyau.store_line("m")
 	_tuyau.flush()
 	var reponse: Variant = JSON.parse_string(_tuyau.get_line())
 	return reponse as Dictionary if reponse is Dictionary else {}

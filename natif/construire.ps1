@@ -17,7 +17,9 @@ $travail = Join-Path ([IO.Path]::GetTempPath()) ("sonde-plein-ecran-" + [Guid]::
 New-Item -ItemType Directory -Path $travail | Out-Null
 try {
   # /MT : runtime C lié dans l'exe (rien à installer chez le joueur). /utf-8 : commentaires accentués.
-  $commande = "`"$vcvars`" >nul && cl /nologo /utf-8 /O2 /MT /W4 /WX `"$source`" /Fe:`"$sortie`" /Fo:`"$travail\\`" user32.lib shell32.lib dwmapi.lib"
+  # /SUBSYSTEM:WINDOWS : pas de console (sinon Windows en ouvre une cachée, conhost.exe, à chaque lancement par le jeu
+  # exporté) ; main() reste le point d'entrée, et les tuyaux du jeu restent son entrée et sa sortie.
+  $commande = "`"$vcvars`" >nul && cl /nologo /utf-8 /O2 /MT /W4 /WX `"$source`" /Fe:`"$sortie`" /Fo:`"$travail\\`" user32.lib shell32.lib dwmapi.lib /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
   & cmd.exe /d /c $commande
   if ($LASTEXITCODE -ne 0) { throw "cl a échoué (code $LASTEXITCODE)." }
 } finally {

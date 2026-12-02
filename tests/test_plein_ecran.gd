@@ -66,6 +66,31 @@ func test_la_sonde_native_repond_puis_s_arrete() -> void:
 	verifier(not OS.is_process_running(pid), "la sonde s'arrête quand le jeu le demande")
 
 
+## Une fois le jeu démarré, la sonde rend à Windows les pages que seul le démarrage a touchées (AGENTS.md, Légèreté).
+## Ici le « jeu » est le banc : sa mémoire de travail doit baisser, et la sonde répondre ensuite au plein écran.
+func test_la_sonde_rend_la_memoire_du_demarrage() -> void:
+	var sonde: PleinEcran = PleinEcran.new()
+	verifier(sonde.demarrer(PleinEcran.chemin_sonde()), "la sonde démarre : " + PleinEcran.chemin_sonde())
+	var reponse: Dictionary = sonde.rendre_memoire_de_demarrage()
+	verifier(bool(reponse.get("memoire_rendue", false)), "la sonde n'a pas rendu la mémoire du jeu : %s" % reponse)
+	verifier(int(reponse.get("apres", 0)) < int(reponse.get("avant", 0)),
+		"mémoire de travail du jeu pas réduite : %s" % reponse)
+	verifier(sonde.interroger().has("quns"), "la sonde répond encore au plein écran après avoir rendu la mémoire")
+	sonde.arreter()
+
+
+## Lancée par le jeu exporté (qui n'a pas de console), une sonde « console » fait ouvrir à Windows une console cachée
+## (conhost.exe : 7,2 Mo de mémoire de travail mesurés). Sous-système du fichier PE : 2 = Windows, 3 = console.
+func test_la_sonde_ne_fait_pas_ouvrir_de_console() -> void:
+	var octets: PackedByteArray = FileAccess.get_file_as_bytes(PleinEcran.chemin_sonde())
+	verifier(octets.size() > 0x40, "sonde illisible : " + PleinEcran.chemin_sonde())
+	if octets.size() <= 0x40:
+		return
+	var pe: int = octets.decode_u32(0x3C)
+	verifier_egal(octets.decode_u32(pe), 0x4550, "signature PE de la sonde")
+	verifier_egal(octets.decode_u16(pe + 0x5C), 2, "sous-système de la sonde (2 = Windows, 3 = console)")
+
+
 func test_la_bande_se_masque_puis_revient() -> void:
 	var arbre: SceneTree = Engine.get_main_loop() as SceneTree
 	var bande: Node = (load("res://scenes/bande.tscn") as PackedScene).instantiate()

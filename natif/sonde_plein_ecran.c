@@ -15,13 +15,22 @@
  *   barre_titre : la fenêtre a une barre de titre (une fenêtre agrandie en a une, un plein écran non)
  *   classe      : classe Windows de la fenêtre (le bureau et la barre des tâches sont exclus par le jeu)
  *
+ * Ligne commençant par « m » (mémoire, une fois le jeu démarré) : Windows garde dans la mémoire de travail du jeu les
+ * pages que seul son démarrage a touchées (moteur, pilote graphique ; mesuré sur le jeu exporté : 157 Mo, dont il ne
+ * retouche ensuite qu'environ 36 Mo). La sonde les rend à Windows (SetProcessWorkingSetSize à -1, -1), pour le jeu
+ * (son parent) et pour elle-même ; les pages encore utiles reviennent seules. Réponse :
+ *   {"memoire_rendue":true,"avant":<octets>,"apres":<octets>}   (mémoire de travail du jeu, avant et après)
+ *
  * Fin : stdin fermé (le jeu s'est arrêté) ou ligne commençant par « q ».
- * Construire : natif\construire.ps1 (MSVC).
+ * Construire : natif\construire.ps1 (MSVC), sans console : lancée par le jeu exporté (qui n'en a pas), une sonde
+ * « console » ferait ouvrir à Windows une console cachée (conhost.exe, 7,2 Mo de mémoire de travail mesurés).
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shellapi.h>
 #include <dwmapi.h>
+#include <psapi.h>
+#include <tlhelp32.h>
 #include <fcntl.h>
 #include <io.h>
 #include <stdio.h>
@@ -68,6 +77,66 @@ static void repondre(void) {
 	fflush(stdout);
 }
 
+/* Le jeu = le processus parent, s'il vit encore : un numéro de processus réutilisé désignerait un processus plus récent
+   que la sonde, refusé. 0 si introuvable. */
+static HANDLE ouvrir_le_jeu(void) {
+	DWORD moi = GetCurrentProcessId();
+	DWORD parent = 0;
+	HANDLE cliche = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+	if (cliche == INVALID_HANDLE_VALUE) {
+		return NULL;
+	}
+	PROCESSENTRY32W entree;
+	entree.dwSize = sizeof entree;
+	for (BOOL suite = Process32FirstW(cliche, &entree); suite; suite = Process32NextW(cliche, &entree)) {
+		if (entree.th32ProcessID == moi) {
+			parent = entree.th32ParentProcessID;
+			break;
+		}
+	}
+	CloseHandle(cliche);
+	if (parent == 0) {
+		return NULL;
+	}
+	HANDLE jeu = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, parent);
+	if (jeu == NULL) {
+		return NULL;
+	}
+	FILETIME ne_jeu, ne_sonde, fin, noyau, utilisateur;
+	if (!GetProcessTimes(jeu, &ne_jeu, &fin, &noyau, &utilisateur) ||
+		!GetProcessTimes(GetCurrentProcess(), &ne_sonde, &fin, &noyau, &utilisateur) ||
+		CompareFileTime(&ne_jeu, &ne_sonde) > 0) {
+		CloseHandle(jeu);
+		return NULL;
+	}
+	return jeu;
+}
+
+/* fix-ok: jeu exporté à 157 Mo de mémoire de travail, dont ~36 Mo retouchés après un EmptyWorkingSet (mesuré le
+   2026-12-02) ; conhost.exe de la sonde console : 7,2 Mo mesurés. */
+static void rendre_memoire(void) {
+	SIZE_T avant = 0;
+	SIZE_T apres = 0;
+	BOOL rendue = FALSE;
+	HANDLE jeu = ouvrir_le_jeu();
+	if (jeu != NULL) {
+		PROCESS_MEMORY_COUNTERS compteurs;
+		compteurs.cb = sizeof compteurs;
+		if (GetProcessMemoryInfo(jeu, &compteurs, sizeof compteurs)) {
+			avant = compteurs.WorkingSetSize;
+		}
+		rendue = SetProcessWorkingSetSize(jeu, (SIZE_T)-1, (SIZE_T)-1);
+		if (GetProcessMemoryInfo(jeu, &compteurs, sizeof compteurs)) {
+			apres = compteurs.WorkingSetSize;
+		}
+		CloseHandle(jeu);
+	}
+	SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+	printf("{\"memoire_rendue\":%s,\"avant\":%llu,\"apres\":%llu}\n", rendue ? "true" : "false",
+		(unsigned long long)avant, (unsigned long long)apres);
+	fflush(stdout);
+}
+
 int main(void) {
 	/* Mêmes pixels physiques que Godot (qui est « per-monitor DPI aware ») : sans cela, à 150 % d'échelle,
 	   Windows rendrait des coordonnées réduites et un plein écran ne couvrirait plus l'écran mesuré. */
@@ -78,6 +147,10 @@ int main(void) {
 	while (fgets(ligne, (int)sizeof ligne, stdin) != NULL) {
 		if (ligne[0] == 'q') {
 			break;
+		}
+		if (ligne[0] == 'm') {
+			rendre_memoire();
+			continue;
 		}
 		repondre();
 	}

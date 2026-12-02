@@ -15,6 +15,10 @@ var temps := 0.0
 var fini := false
 
 func _initialize() -> void:
+	# La sonde mène Steam seule : le service du jeu (autoload ServiceEnLigne) reste local. Sinon il redémarre Steam
+	# (« Steam is already initialized ») et sa recherche de classement remplace celle de la sonde : GodotSteam n'en
+	# suit qu'une à la fois (mesuré le 2026-12-02 : « Quickest Win » jamais rendu, sonde en code 1).
+	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
 	if not Engine.has_singleton("Steam"):
 		print("SONDE KO : module Steam non chargé")
 		quit(2)

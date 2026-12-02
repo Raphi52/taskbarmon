@@ -104,6 +104,9 @@ func _process(delta: float) -> void:
 		if _attente_sauvegarde <= 0.0:
 			_attente_sauvegarde = _periode_sauvegarde()
 			enregistrer()
+			# Classement Steam (score d'équipe) : le service décide s'il envoie (mode Steam, score monté, période).
+			if _service != null:
+				_service.call("envoyer_score_equipe", partie.creatures)
 	queue_redraw()
 	_dessus.queue_redraw()
 

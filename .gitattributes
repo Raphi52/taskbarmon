@@ -1,0 +1,5 @@
+# Fins de ligne LF dans les copies de travail, comme les écrit Godot (réglage par défaut d'un projet Godot 4 :
+# editor/project_manager/project_dialog.cpp). Sans lui, core.autocrlf=true + un .import réécrit en LF par Godot =
+# un fichier « modifié » sans aucune différence, qui fait échouer en silence le commit de fin de lot.
+# Normalize EOL for all files that Git considers text files.
+* text=auto eol=lf

@@ -13,6 +13,8 @@ const CasDeTest := preload("res://tests/cas_de_test.gd")
 func _initialize() -> void:
 	# Un test qui monte la scène du jeu enregistre la partie : ailleurs que celle du joueur (scripts/jeu/jeu.gd).
 	ProjectSettings.set_setting("taskbar_mon/sauvegarde", "user://tests/sauvegarde.json")
+	# Jamais le vrai Steam pendant les tests (scripts/en_ligne/service_en_ligne.gd) : un faux Steam les remplace.
+	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
 	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
 
 

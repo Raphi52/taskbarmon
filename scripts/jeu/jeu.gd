@@ -1,0 +1,648 @@
+## La boucle de jeu sur la bande : fait tourner la partie (scripts/jeu/partie.gd) et la montre.
+##
+## Postes de travail (mine, ferme, atelier, cuisine) et couveuse sont peints le long de la bande ; chaque créature
+## au travail y est une scripts/jeu/creature_jeu.gd (dans le nœud Creatures de la bande, qui gère ses clics).
+## Une sauvage traverse la bande, l'équipe saute autour d'elle, puis cœurs (attrapée) ou fuite.
+## Clics, jamais obligatoires : caresse d'une créature, récolte d'un poste, œuf réchauffé.
+## Sauvegarde : user://sauvegarde.json toutes les N secondes et à la fermeture ; au lancement, le temps passé
+## jeu fermé est rattrapé (plafonné à 8 h, sans rares ni sauvages).
+## Mode démo (« -- --demo », lancer.ps1 -Demo) : temps accéléré, état de démonstration, rien n'est enregistré.
+extends Node2D
+
+const Bande := preload("res://scripts/bande.gd")
+const Partie := preload("res://scripts/jeu/partie.gd")
+const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Apparence := preload("res://scripts/jeu/apparence.gd")
+
+## Réglage de projet qui déplace la sauvegarde : le banc de tests le pose, la partie du joueur n'est jamais touchée.
+const REGLAGE_SAUVEGARDE := "taskbar_mon/sauvegarde"
+const SAUVEGARDE := "user://sauvegarde.json"
+const CONTOUR := Color("3b2a3a")
+const COULEURS_RESSOURCES := {"minerai": Color("7fc8f0"), "recolte": Color("8fd16a"), "outils": Color("f2a541"),
+	"plats": Color("f27c8c")}
+
+enum PhaseSauvage { AUCUNE, APPROCHE, SUSPENSE, FUITE }
+
+@export var chemin_creatures: NodePath = ^"../Creatures"
+
+var partie: Partie = null
+var demo: bool = OS.get_cmdline_user_args().has("--demo")
+## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
+var facteur_temps: float = 1.0
+var chemin_sauvegarde: String = SAUVEGARDE
+
+var _creatures: Node2D = null
+var _visuels: Dictionary = {}
+var _largeur: float = 0.0
+var _attente_sauvegarde: float = 0.0
+var _sauvage: CreatureJeu = null
+var _sauvage_donnees: Dictionary = {}
+var _phase_sauvage: PhaseSauvage = PhaseSauvage.AUCUNE
+var _minuteur_sauvage: float = 0.0
+## Effets passagers : {genre, x, y, age, duree, texte, couleur}.
+var _effets: Array[Dictionary] = []
+## Dernier coup de pouce par créature, poste ou couveuse (millisecondes) : un délai entre deux gains.
+var _derniers_coups: Dictionary = {}
+var _temps: float = 0.0
+var _service: Node = null
+## Calque au-dessus des créatures : compteurs, bulle de la sauvage, effets (jamais cachés par une créature).
+# fix-ok: peints par _draw de ce nœud, ils passaient SOUS les créatures (nœud Creatures dessiné après) : le casque
+# du stade 2 cachait le compteur de la mine sur le film du mode démo du 2026-12-02 (images de 16 à 28 s).
+var _dessus: Node2D = null
+
+
+func _ready() -> void:
+	add_to_group(Bande.GROUPE_ZONES)
+	_dessus = Node2D.new()
+	_dessus.name = "Dessus"
+	_dessus.z_index = 2
+	_dessus.draw.connect(_peindre_dessus)
+	add_child(_dessus)
+	_creatures = get_node(chemin_creatures) as Node2D
+	var bande: Node = get_parent()
+	if bande != null and bande.has_signal("place_changee"):
+		bande.connect("place_changee", _sur_place_changee)
+	_largeur = get_viewport_rect().size.x
+	partie = Partie.new()
+	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
+	partie.postes_changes.connect(_synchroniser)
+	partie.evolution.connect(_sur_evolution)
+	partie.niveau_gagne.connect(_sur_niveau_gagne)
+	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
+	_service = get_node_or_null(^"/root/ServiceEnLigne")
+	if _service != null:
+		partie.demandeur_rare = Callable(_service, "demander_tirage_rare")
+		_service.connect("rare_obtenue", _sur_rare_obtenue)
+	chemin_sauvegarde = str(ProjectSettings.get_setting(REGLAGE_SAUVEGARDE, SAUVEGARDE))
+	if demo:
+		_preparer_demo()
+	else:
+		var bilan: Dictionary = partie.charger(chemin_sauvegarde, Time.get_unix_time_from_system())
+		if bilan.is_empty():
+			partie.nouvelle()
+		else:
+			_montrer_bilan(bilan)
+	_attente_sauvegarde = _periode_sauvegarde()
+	_synchroniser()
+
+
+func _process(delta: float) -> void:
+	_temps += delta
+	partie.avancer(delta * facteur_temps, true)
+	_suivre_sauvage(delta)
+	for effet: Dictionary in _effets:
+		effet["age"] = float(effet["age"]) + delta
+	var vivants: Array[Dictionary] = []
+	for effet: Dictionary in _effets:
+		if float(effet["age"]) < float(effet["duree"]):
+			vivants.append(effet)
+	_effets = vivants
+	if not demo:
+		_attente_sauvegarde -= delta
+		if _attente_sauvegarde <= 0.0:
+			_attente_sauvegarde = _periode_sauvegarde()
+			enregistrer()
+	queue_redraw()
+	_dessus.queue_redraw()
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+		enregistrer()
+
+
+func _exit_tree() -> void:
+	enregistrer()
+
+
+## Écrit la partie (rien en démo, rien avant que la partie soit chargée).
+func enregistrer() -> void:
+	if partie != null and not demo:
+		partie.sauvegarder(chemin_sauvegarde, Time.get_unix_time_from_system())
+
+
+func _periode_sauvegarde() -> float:
+	return float((partie.reglages.get("temps", {}) as Dictionary).get("sauvegarde_auto_secondes", 30))
+
+
+# --- Disposition le long de la bande ---------------------------------------------------------------------
+
+func _sur_place_changee(taille: Vector2i) -> void:
+	_largeur = float(taille.x)
+	for uid: int in _visuels:
+		var creature: Dictionary = partie.trouver(uid)
+		var zone: Vector2 = zone_du_poste(str(creature.get("poste", "")))
+		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, Bande.SOL)
+
+
+## Centre d'un poste (pixels) sur la bande.
+func centre_du_poste(poste_id: String) -> float:
+	for poste: Dictionary in partie.postes():
+		if poste["id"] == poste_id:
+			return float(poste.get("position", 0.5)) * _largeur
+	return _largeur * 0.5
+
+
+## Zone où marchent les créatures d'un poste : [gauche, droite].
+func zone_du_poste(poste_id: String) -> Vector2:
+	var centre: float = centre_du_poste(poste_id)
+	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72)) - CreatureJeu.DEMI_LARGEUR * 0.5
+	return Vector2(centre - demi, centre + demi)
+
+
+func centre_couveuse() -> float:
+	return float(_regle("couveuse", "position", 0.88)) * _largeur
+
+
+## Zones qui gardent les clics, donc aussi les seules dessinées (scripts/bande.gd, région de la fenêtre) :
+## postes, couveuse et sauvage. Les créatures de l'équipe donnent les leurs elles-mêmes.
+func intervalles_clic() -> Array[Vector2]:
+	var zones: Array[Vector2] = []
+	if partie == null:
+		return zones
+	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72))
+	for poste: Dictionary in partie.postes():
+		var centre: float = centre_du_poste(str(poste["id"]))
+		zones.append(Vector2(centre - demi, centre + demi))
+	var couveuse: float = centre_couveuse()
+	var demi_couveuse: float = float(_regle("couveuse", "demi_largeur", 40))
+	zones.append(Vector2(couveuse - demi_couveuse, couveuse + demi_couveuse))
+	if _sauvage != null:
+		zones.append(_sauvage.intervalle_clic())
+	return zones
+
+
+# --- L'équipe sur la bande -------------------------------------------------------------------------------
+
+## Une créature au travail = une créature sur la bande, à son poste ; au repos = hors de la bande.
+func _synchroniser() -> void:
+	var presents: Dictionary = {}
+	for creature: Dictionary in partie.creatures:
+		var poste: String = creature["poste"]
+		if poste == "":
+			continue
+		var uid: int = creature["uid"]
+		presents[uid] = true
+		var zone: Vector2 = zone_du_poste(poste)
+		var visuel: CreatureJeu = _visuels.get(uid) as CreatureJeu
+		if visuel == null:
+			visuel = _creer_visuel(creature)
+			visuel.position = Vector2(randf_range(zone.x, zone.y), Bande.SOL)
+			_creatures.add_child(visuel)
+			_visuels[uid] = visuel
+			visuel.borner(zone.x, zone.y, Bande.SOL)
+		elif not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y):
+			visuel.rejoindre(zone.x, zone.y)
+	for uid: int in _visuels.keys():
+		if not presents.has(uid):
+			(_visuels[uid] as CreatureJeu).queue_free()
+			_visuels.erase(uid)
+
+
+func _creer_visuel(creature: Dictionary) -> CreatureJeu:
+	var visuel: CreatureJeu = CreatureJeu.new()
+	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
+	visuel.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
+	visuel.caressee.connect(_sur_caresse)
+	return visuel
+
+
+## Décalage de teinte d'une variante rare : celui de especes.json s'il existe, sinon equilibrage.json (rares.teintes).
+func decalage_teinte(fiche: Dictionary, variante: int) -> float:
+	if variante <= 0:
+		return 0.0
+	for v: Variant in fiche.get("variantes", []):
+		if v is Dictionary and int((v as Dictionary).get("indice", 0)) == variante and (v as Dictionary).has("teinte"):
+			return float((v as Dictionary)["teinte"])
+	var teintes: Array = _regle("rares", "teintes", [0.33, 0.55, 0.8])
+	return float(teintes[(variante - 1) % teintes.size()])
+
+
+func visuel(uid: int) -> CreatureJeu:
+	return _visuels.get(uid) as CreatureJeu
+
+
+func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
+	var v: CreatureJeu = visuel(int(creature["uid"]))
+	var depart: float = -1.0
+	match origine:
+		"eclosion":
+			depart = centre_couveuse()
+			_effet("eclosion", depart, 1.4)
+		"rare":
+			depart = centre_couveuse()
+			_effet("rare", depart, 3.0)
+		"capture":
+			depart = _sauvage.position.x if _sauvage != null else -1.0
+	if v != null and depart >= 0.0:
+		v.position.x = depart
+		var zone: Vector2 = zone_du_poste(str(creature["poste"]))
+		v.rejoindre(zone.x, zone.y)
+
+
+func _sur_evolution(creature: Dictionary) -> void:
+	var v: CreatureJeu = visuel(int(creature["uid"]))
+	if v == null:
+		return
+	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
+	v.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
+	_effet("evolution", v.position.x, 1.6)
+
+
+func _sur_niveau_gagne(creature: Dictionary) -> void:
+	var v: CreatureJeu = visuel(int(creature["uid"]))
+	if v != null:
+		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
+
+
+## Réponse du service en ligne : la rare naît à la couveuse, avec sa variante (teinte et étincelles).
+func _sur_rare_obtenue(espece_id: String, variante: int) -> void:
+	partie.ajouter_rare(espece_id, variante)
+
+
+# --- Sauvages --------------------------------------------------------------------------------------------
+
+func _sur_sauvage_apparue(donnees: Dictionary) -> void:
+	if _sauvage != null or _largeur <= 0.0:
+		return  # une sauvage traverse déjà : celle-ci passe sans être vue
+	_sauvage_donnees = donnees
+	_sauvage = CreatureJeu.new()
+	_sauvage.sauvage = true
+	var fiche: Dictionary = partie.especes.get(donnees["espece"], {})
+	_sauvage.configurer(fiche, {"uid": 0, "stade": 2 if int(donnees["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)) else 1}, 0.0)
+	_sauvage.z_index = 1
+	_sauvage.position = Vector2(-CreatureJeu.DEMI_LARGEUR, Bande.SOL)
+	add_child(_sauvage)
+	_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _largeur, float(_regle("sauvages", "vitesse_pixels_seconde", 70)))
+	_phase_sauvage = PhaseSauvage.APPROCHE
+
+
+func _suivre_sauvage(delta: float) -> void:
+	if _sauvage == null:
+		return
+	match _phase_sauvage:
+		PhaseSauvage.APPROCHE:
+			if _sauvage.est_arrivee():
+				_phase_sauvage = PhaseSauvage.SUSPENSE
+				_minuteur_sauvage = float(_regle("sauvages", "suspense_secondes", 1.6))
+				# L'équipe l'entoure et saute : c'est elle qui l'attrape, sans rien lancer.
+				for v: CreatureJeu in _visuels.values():
+					if absf(v.position.x - _sauvage.position.x) < 320.0:
+						v.sauter()
+		PhaseSauvage.SUSPENSE:
+			_minuteur_sauvage -= delta
+			if _minuteur_sauvage <= 0.0:
+				var x: float = _sauvage.position.x
+				if partie.tenter_capture(_sauvage_donnees):
+					_effet("coeurs", x, 1.8)
+					_liberer_sauvage()
+				else:
+					_effet("fuite", x, 1.2)
+					_phase_sauvage = PhaseSauvage.FUITE
+					_sauvage.aller_vers(_largeur + CreatureJeu.DEMI_LARGEUR * 2.0, float(_regle("sauvages", "vitesse_pixels_seconde", 70)) * 2.5)
+		PhaseSauvage.FUITE:
+			if _sauvage.est_arrivee():
+				_liberer_sauvage()
+
+
+func _liberer_sauvage() -> void:
+	_sauvage.queue_free()
+	_sauvage = null
+	_phase_sauvage = PhaseSauvage.AUCUNE
+
+
+# --- Coups de pouce ----------------------------------------------------------------------------------------
+
+func _sur_caresse(uid: int) -> void:
+	if not _delai_passe("c%d" % uid):
+		return
+	var gain: Dictionary = partie.coup_de_pouce(uid)
+	var v: CreatureJeu = visuel(uid)
+	if v != null and not gain.is_empty():
+		_effet("coeur", v.position.x, 1.0)
+		if float(gain["quantite"]) >= 1.0:
+			_effet("gain", v.position.x, 1.4, "+%d" % int(gain["quantite"]), _couleur_ressource(str(gain["ressource"])))
+
+
+func _unhandled_input(evenement: InputEvent) -> void:
+	var clic := evenement as InputEventMouseButton
+	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+		return
+	for v: CreatureJeu in _visuels.values():
+		if v.contient(clic.position):
+			return  # la bande donne le coup de pouce à la créature
+	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72))
+	for poste: Dictionary in partie.postes():
+		var id: String = poste["id"]
+		var centre: float = centre_du_poste(id)
+		if absf(clic.position.x - centre) <= demi:
+			get_viewport().set_input_as_handled()
+			if _delai_passe("p" + id):
+				var quantite: float = partie.recolter_poste(id)
+				if quantite >= 1.0:
+					_effet("gain", centre, 1.4, "+%d" % int(quantite), _couleur_ressource(str(poste["ressource"])))
+			return
+	if absf(clic.position.x - centre_couveuse()) <= float(_regle("couveuse", "demi_largeur", 40)):
+		get_viewport().set_input_as_handled()
+		if _delai_passe("couveuse") and partie.rechauffer_oeuf():
+			_effet("coeur", centre_couveuse(), 1.0)
+
+
+func _delai_passe(cle: String) -> bool:
+	var maintenant: int = Time.get_ticks_msec()
+	var attente: int = int(float(_regle("coup_de_pouce", "attente_secondes", 4)) * 1000.0)
+	if _derniers_coups.has(cle) and maintenant - int(_derniers_coups[cle]) < attente:
+		return false
+	_derniers_coups[cle] = maintenant
+	return true
+
+
+# --- Mode démo et retour après une absence -----------------------------------------------------------------
+
+## Démo : temps accéléré, une équipe variée, un œuf presque prêt, une créature presque évoluée, une sauvage
+## qui arrive vite. Tout vient de equilibrage.json (demo) ; rien n'est enregistré.
+func _preparer_demo() -> void:
+	var regles: Dictionary = partie.reglages.get("demo", {})
+	facteur_temps = float(regles.get("facteur_temps", 60))
+	partie.hasard.seed = int(regles.get("graine", 1))
+	if _service != null:
+		_service.call("regler_graine", int(regles.get("graine", 1)))
+		# Le faux service local (sans Steam) peut rendre une rare à chaque naissance, pour la montrer en démo.
+		if "chance_faux_local" in _service and regles.has("chance_rare_faux_local"):
+			_service.set("chance_faux_local", float(regles["chance_rare_faux_local"]))
+	partie.nouvelle()
+	partie.creatures.clear()
+	for espece: Variant in regles.get("especes", []):
+		partie.ajouter_creature(str(espece), 1 + partie.hasard.randi_range(0, 4), 0, "depart")
+	for nom: String in (regles.get("ressources", {}) as Dictionary):
+		partie.ressources[nom] = float(regles["ressources"][nom])
+	var presque: String = str(regles.get("niveau_presque_evolue", ""))
+	for creature: Dictionary in partie.creatures:
+		if creature["espece"] == presque:
+			var evolution_a: int = int(_regle("niveaux", "niveau_evolution", 10))
+			creature["niveau"] = evolution_a - 1
+			creature["xp"] = partie.xp_pour_niveau(evolution_a - 1) - 2.0
+			break
+	partie.affecter()
+	var duree: float = float(_regle("couveuse", "duree_heures", 3)) * 3600.0
+	partie.oeuf = {"espece": "tricopaga", "avancement": duree * float(regles.get("oeuf_avancement", 0.9)), "duree": duree}
+	partie.prochain_sauvage = float(regles.get("premier_sauvage_secondes_reelles", 6)) * facteur_temps
+	print("Taskbar Mon — mode démo : temps x%d, rien n'est enregistré." % int(facteur_temps))
+
+
+## Retour après une absence : les gains du temps hors ligne s'affichent au-dessus des postes.
+func _montrer_bilan(bilan: Dictionary) -> void:
+	print("Taskbar Mon — absence rattrapée : %d min, %d naissance(s)." % [int(float(bilan["secondes"]) / 60.0), int(bilan["naissances"])])
+	var gains: Dictionary = bilan.get("gains", {})
+	for poste: Dictionary in partie.postes():
+		var quantite: float = float(gains.get(poste["ressource"], 0.0))
+		if quantite >= 1.0:
+			_effets.append({"genre": "gain_poste", "poste": poste["id"], "x": 0.0, "age": 0.0, "duree": 6.0,
+				"texte": "+%d" % int(quantite), "couleur": _couleur_ressource(str(poste["ressource"]))})
+
+
+# --- Dessin ------------------------------------------------------------------------------------------------
+
+func _effet(genre: String, x: float, duree: float, texte: String = "", couleur: Color = Color.WHITE) -> void:
+	_effets.append({"genre": genre, "x": x, "age": 0.0, "duree": duree, "texte": texte, "couleur": couleur})
+
+
+func _couleur_ressource(ressource: String) -> Color:
+	return COULEURS_RESSOURCES.get(ressource, Color.WHITE)
+
+
+func _draw() -> void:
+	if partie == null or _largeur <= 0.0:
+		return
+	for poste: Dictionary in partie.postes():
+		var id: String = poste["id"]
+		var centre: float = centre_du_poste(id)
+		match id:
+			"mine":
+				_peindre_mine(centre)
+			"ferme":
+				_peindre_ferme(centre)
+			"atelier":
+				_peindre_atelier(centre)
+			"cuisine":
+				_peindre_cuisine(centre)
+	_peindre_couveuse(centre_couveuse())
+
+
+func _peindre_dessus() -> void:
+	if partie == null or _largeur <= 0.0:
+		return
+	for poste: Dictionary in partie.postes():
+		_peindre_compteur(centre_du_poste(str(poste["id"])) - float(partie.reglages.get("demi_largeur_poste", 72)) + 4.0,
+			str(poste["ressource"]), float(partie.ressources.get(poste["ressource"], 0.0)))
+	_peindre_bulle_sauvage()
+	for effet: Dictionary in _effets:
+		_peindre_effet(effet)
+
+
+## Compteur brillant d'une ressource : pastille de couleur et nombre.
+func _peindre_compteur(x: float, ressource: String, quantite: float) -> void:
+	var police: Font = ThemeDB.fallback_font
+	var texte: String = str(int(quantite))
+	var largeur: float = police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
+	var cadre := Rect2(x, 2.0, largeur, 15.0)
+	_dessus.draw_rect(cadre.grow(1.0), Color(CONTOUR, 0.85))
+	_dessus.draw_rect(cadre, Color("fff7ea"))
+	_dessus.draw_rect(Rect2(cadre.position, Vector2(cadre.size.x, 5.0)), Color(1.0, 1.0, 1.0, 0.7))
+	var couleur: Color = _couleur_ressource(ressource)
+	_dessus.draw_circle(Vector2(x + 8.0, 9.5), 5.0, couleur.darkened(0.35))
+	_dessus.draw_circle(Vector2(x + 8.0, 9.5), 3.8, couleur)
+	_dessus.draw_circle(Vector2(x + 6.8, 8.2), 1.3, Color(1, 1, 1, 0.8))
+	_dessus.draw_string(police, Vector2(x + 16.0, 14.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
+
+
+func _peindre_mine(c: float) -> void:
+	var sol: float = Bande.SOL
+	var roche := PackedVector2Array([Vector2(c - 70, sol), Vector2(c - 62, sol - 22), Vector2(c - 44, sol - 36),
+		Vector2(c - 22, sol - 40), Vector2(c - 2, sol - 30), Vector2(c + 8, sol - 14), Vector2(c + 14, sol)])
+	draw_colored_polygon(roche, Color("8d7b6c"))
+	draw_polyline(roche, Color("5b4a40"), 2.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(c - 56, sol - 24), Vector2(c - 40, sol - 34),
+		Vector2(c - 24, sol - 36), Vector2(c - 34, sol - 26)]), Color("a8978a"))
+	# Entrée de galerie, étayée de bois.
+	var galerie := PackedVector2Array()
+	for i: int in 11:
+		var a: float = PI + PI * float(i) / 10.0
+		galerie.append(Vector2(c - 30 + cos(a) * 12.0, sol + sin(a) * 18.0))
+	draw_colored_polygon(galerie, Color("2b2230"))
+	draw_line(Vector2(c - 43, sol), Vector2(c - 43, sol - 18), Color("a0683d"), 3.0)
+	draw_line(Vector2(c - 17, sol), Vector2(c - 17, sol - 18), Color("a0683d"), 3.0)
+	draw_line(Vector2(c - 46, sol - 18), Vector2(c - 14, sol - 18), Color("a0683d"), 3.0)
+	for gemme: Vector3 in [Vector3(-56, -14, 0), Vector3(-6, -22, 1), Vector3(-24, -32, 0)]:
+		var p := Vector2(c + gemme.x, sol + gemme.y)
+		var teinte: Color = Color("7fc8f0") if gemme.z == 0 else Color("ffd34d")
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(3, 0), p + Vector2(0, 4), p + Vector2(-3, 0)]), teinte)
+	# Wagonnet plein.
+	draw_rect(Rect2(c + 28, sol - 14, 26, 10), Color("6d7b8a"))
+	draw_rect(Rect2(c + 28, sol - 14, 26, 10), CONTOUR, false, 1.5)
+	for i: int in 4:
+		draw_circle(Vector2(c + 33 + i * 6, sol - 15), 3.2, Color("7fc8f0") if i % 2 == 0 else Color("b7a99c"))
+	draw_circle(Vector2(c + 33, sol - 2), 3.0, CONTOUR)
+	draw_circle(Vector2(c + 49, sol - 2), 3.0, CONTOUR)
+
+
+func _peindre_ferme(c: float) -> void:
+	var sol: float = Bande.SOL
+	for i: int in 3:
+		var x0: float = c - 64 + i * 44
+		draw_rect(Rect2(x0, sol - 6, 38, 7), Color("8a5a3c"))
+		draw_rect(Rect2(x0, sol - 6, 38, 2), Color("a8744f"))
+		for j: int in 3:
+			var x: float = x0 + 7 + j * 12
+			var balance: float = sin(_temps * 1.6 + i + j) * 1.5
+			if (i + j) % 3 == 0:
+				draw_circle(Vector2(x, sol - 9), 3.4, Color("f28c28"))
+			draw_line(Vector2(x, sol - 6), Vector2(x + balance, sol - 16), Color("4f9e3a"), 2.0)
+			draw_circle(Vector2(x - 3 + balance, sol - 15), 3.0, Color("6cc24a"))
+			draw_circle(Vector2(x + 3 + balance, sol - 16), 3.0, Color("8fd16a"))
+	# Petit épouvantail mignon.
+	draw_line(Vector2(c + 66, sol), Vector2(c + 66, sol - 30), Color("a0683d"), 2.5)
+	draw_line(Vector2(c + 58, sol - 22), Vector2(c + 74, sol - 22), Color("a0683d"), 2.5)
+	draw_circle(Vector2(c + 66, sol - 32), 5.0, Color("f6e6c8"))
+	draw_rect(Rect2(c + 59, sol - 39, 14, 3), Color("e9c46a"))
+
+
+func _peindre_atelier(c: float) -> void:
+	var sol: float = Bande.SOL
+	# Établi.
+	draw_rect(Rect2(c - 62, sol - 22, 62, 6), Color("b07a4a"))
+	draw_rect(Rect2(c - 62, sol - 22, 62, 6), CONTOUR, false, 1.5)
+	draw_rect(Rect2(c - 58, sol - 16, 4, 16), Color("8a5a3c"))
+	draw_rect(Rect2(c - 8, sol - 16, 4, 16), Color("8a5a3c"))
+	# Engrenage qui tourne.
+	var centre := Vector2(c - 40, sol - 32)
+	var dents := PackedVector2Array()
+	for i: int in 16:
+		var a: float = TAU * float(i) / 16.0 + _temps * 0.8
+		dents.append(centre + Vector2(cos(a), sin(a)) * (9.0 if i % 2 == 0 else 7.0))
+	draw_colored_polygon(dents, Color("9aa7b5"))
+	draw_circle(centre, 3.0, Color("5b6570"))
+	draw_rect(Rect2(c - 24, sol - 30, 14, 8), Color("f2a541"))
+	# Enclume.
+	draw_colored_polygon(PackedVector2Array([Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Vector2(c + 54, sol - 10),
+		Vector2(c + 48, sol - 10), Vector2(c + 50, sol), Vector2(c + 32, sol), Vector2(c + 34, sol - 10), Vector2(c + 28, sol - 10)]), Color("5b6570"))
+	draw_line(Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Color("9aa7b5"), 2.0)
+
+
+func _peindre_cuisine(c: float) -> void:
+	var sol: float = Bande.SOL
+	# Feu sous la marmite.
+	for i: int in 3:
+		var haut: float = 9.0 + sin(_temps * 7.0 + i * 1.7) * 3.0
+		var x: float = c - 40 + i * 8
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 5, sol), Vector2(x, sol - haut), Vector2(x + 5, sol)]), Color("f28c28"))
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 2.5, sol), Vector2(x, sol - haut * 0.55), Vector2(x + 2.5, sol)]), Color("ffd34d"))
+	var marmite := Rect2(c - 50, sol - 30, 36, 20)
+	draw_rect(marmite.grow(1.5), CONTOUR)
+	draw_rect(marmite, Color("c9504c"))
+	draw_rect(Rect2(c - 53, sol - 32, 42, 4), Color("e06a5f"))
+	# Vapeur qui monte.
+	for i: int in 3:
+		var age: float = fmod(_temps * 0.6 + i / 3.0, 1.0)
+		draw_circle(Vector2(c - 32 + sin(age * 6.0 + i) * 4.0, sol - 34 - age * 18.0), 3.0 + age * 3.0, Color(1, 1, 1, 0.55 * (1.0 - age)))
+	# Comptoir et brioches.
+	draw_rect(Rect2(c + 6, sol - 14, 54, 14), Color("f6e6c8"))
+	draw_rect(Rect2(c + 6, sol - 14, 54, 14), CONTOUR, false, 1.5)
+	for i: int in 3:
+		draw_circle(Vector2(c + 16 + i * 17, sol - 18), 5.5, Color("f7f2e8"))
+		draw_circle(Vector2(c + 16 + i * 17, sol - 21), 1.8, Color("f29bb2"))
+
+
+func _peindre_couveuse(c: float) -> void:
+	var sol: float = Bande.SOL
+	# Socle douillet.
+	draw_rect(Rect2(c - 26, sol - 8, 52, 8), Color("e9a6c0"))
+	draw_rect(Rect2(c - 26, sol - 8, 52, 8), CONTOUR, false, 1.5)
+	var avancement: float = partie.avancement_oeuf()
+	if avancement >= 0.0:
+		var espece: Dictionary = partie.especes.get(partie.oeuf["espece"], {})
+		var tache: Color = Apparence.de(str(espece.get("id", "")), str(espece.get("metier", "")))["accent"]
+		# Plus il est près d'éclore, plus il tremble.
+		var tremble: float = sin(_temps * 18.0) * (0.25 * maxf(0.0, avancement - 0.75) / 0.25)
+		draw_set_transform(Vector2(c, sol - 8), tremble, Vector2.ONE)
+		var oeuf := PackedVector2Array()
+		for i: int in 24:
+			var a: float = TAU * float(i) / 24.0
+			var p := Vector2(cos(a) * 11.0, sin(a) * 14.0)
+			if p.y < 0.0:
+				p.x *= 0.86
+			oeuf.append(p + Vector2(0, -14))
+		draw_colored_polygon(oeuf, Color("fff7ea"))
+		draw_polyline(oeuf + PackedVector2Array([oeuf[0]]), CONTOUR, 1.5)
+		draw_circle(Vector2(-4, -18), 3.0, tache)
+		draw_circle(Vector2(5, -10), 2.5, tache)
+		draw_circle(Vector2(3, -23), 1.8, tache)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Cloche de verre et anneau d'avancement doré.
+	var cloche := PackedVector2Array()
+	for i: int in 17:
+		var a: float = PI + PI * float(i) / 16.0
+		cloche.append(Vector2(c + cos(a) * 22.0, sol - 8 + sin(a) * 40.0))
+	draw_colored_polygon(cloche, Color(0.75, 0.9, 1.0, 0.25))
+	draw_polyline(cloche, Color(0.55, 0.75, 0.95, 0.9), 2.0)
+	draw_line(Vector2(c - 12, sol - 40), Vector2(c - 16, sol - 26), Color(1, 1, 1, 0.8), 2.0)
+	if avancement >= 0.0:
+		draw_arc(Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, 24, Color("ffc93c"), 3.0)
+
+
+func _peindre_bulle_sauvage() -> void:
+	if _sauvage == null or _phase_sauvage == PhaseSauvage.FUITE:
+		return
+	var p := Vector2(_sauvage.position.x + 12.0, 8.0)
+	_dessus.draw_circle(p, 7.0, CONTOUR)
+	_dessus.draw_circle(p, 5.8, Color("fff7ea"))
+	var texte: String = "!" if _phase_sauvage == PhaseSauvage.APPROCHE else "?"
+	_dessus.draw_string(ThemeDB.fallback_font, p + Vector2(-2.5, 4.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e0483c"))
+
+
+func _peindre_effet(effet: Dictionary) -> void:
+	var t: float = float(effet["age"]) / float(effet["duree"])
+	var x: float = float(effet["x"])
+	match str(effet["genre"]):
+		"gain", "gain_poste":
+			if effet["genre"] == "gain_poste":
+				x = centre_du_poste(str(effet["poste"]))
+			var p := Vector2(x - 8.0, 30.0 - t * 18.0)
+			var couleur: Color = effet["couleur"]
+			_dessus.draw_string_outline(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(CONTOUR, 1.0 - t))
+			_dessus.draw_string(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(couleur, 1.0 - t))
+		"coeur":
+			_coeur(Vector2(x, 18.0 - t * 12.0), 5.0, 1.0 - t)
+		"coeurs":
+			for i: int in 5:
+				var dx: float = (i - 2) * 11.0 + sin(t * 6.0 + i) * 3.0
+				_coeur(Vector2(x + dx, 30.0 - t * 26.0 - absf(i - 2) * 3.0), 5.0 + (i % 2), 1.0 - t * t)
+		"fuite":
+			for i: int in 4:
+				_dessus.draw_circle(Vector2(x - 8.0 - i * 9.0 - t * 20.0, Bande.SOL - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
+		"eclosion":
+			for i: int in 6:
+				var a: float = -PI * float(i) / 5.0
+				var p: Vector2 = Vector2(x, Bande.SOL - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
+				_dessus.draw_colored_polygon(PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
+			_dessus.draw_circle(Vector2(x, Bande.SOL - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
+		"rare":
+			var centre := Vector2(x, Bande.SOL - 24.0)
+			for i: int in 10:
+				var a: float = TAU * float(i) / 10.0 + t * 2.0
+				_dessus.draw_line(centre + Vector2(cos(a), sin(a)) * 8.0, centre + Vector2(cos(a), sin(a)) * (18.0 + 14.0 * sin(t * PI)), Color(1.0, 0.85, 0.2, 1.0 - t), 2.5)
+			_dessus.draw_circle(centre, 10.0 + 6.0 * sin(t * 20.0), Color(1.0, 0.95, 0.5, 0.5 * (1.0 - t)))
+		"evolution":
+			_dessus.draw_arc(Vector2(x, Bande.SOL - 22.0), 8.0 + t * 26.0, 0.0, TAU, 32, Color(1, 1, 1, 1.0 - t), 3.0)
+			_dessus.draw_arc(Vector2(x, Bande.SOL - 22.0), 4.0 + t * 16.0, 0.0, TAU, 24, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
+
+
+func _coeur(p: Vector2, r: float, alpha: float) -> void:
+	var couleur := Color(1.0, 0.42, 0.6, alpha)
+	_dessus.draw_circle(p + Vector2(-r * 0.5, 0.0), r * 0.6, couleur)
+	_dessus.draw_circle(p + Vector2(r * 0.5, 0.0), r * 0.6, couleur)
+	_dessus.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 1.08, r * 0.2), p + Vector2(r * 1.08, r * 0.2), p + Vector2(0.0, r * 1.3)]), couleur)
+
+
+func _regle(section: String, cle: String, defaut: Variant) -> Variant:
+	return (partie.reglages.get(section, {}) as Dictionary).get(cle, defaut)

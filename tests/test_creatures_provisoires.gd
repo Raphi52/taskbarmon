@@ -1,15 +1,15 @@
-## Scène principale et créatures provisoires (scenes/bande.tscn, scripts/creature_provisoire.gd).
+## Scène principale et dessin des créatures par le code (scenes/bande.tscn, scripts/creature_provisoire.gd).
+## Les vraies créatures du jeu (scripts/jeu/creature_jeu.gd) en héritent : tests/jeu/test_jeu_sur_la_bande.gd.
 extends "res://tests/cas_de_test.gd"
 
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 
 
-func test_la_scene_principale_porte_trois_creatures() -> void:
+func test_la_scene_principale_porte_la_boucle_de_jeu_et_plus_de_creature_provisoire() -> void:
 	verifier_egal(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/bande.tscn", "scène principale")
 	var bande: Node = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
-	var creatures: Array[Node] = bande.get_node("Creatures").get_children().filter(
-		func(n: Node) -> bool: return n is CreatureProvisoire)
-	verifier_egal(creatures.size(), 3, "créatures provisoires")
+	verifier(bande.get_node_or_null("Jeu") != null, "la boucle de jeu est sur la bande")
+	verifier_egal(bande.get_node("Creatures").get_child_count(), 0, "plus de créature posée à la main : le jeu met les siennes")
 	bande.free()
 
 

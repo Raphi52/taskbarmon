@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "_lisez_moi": "Équilibrage de la boucle de jeu (scripts/jeu/partie.gd). Durées en heures, minutes ou secondes comme le dit chaque nom. 'production_par_heure' et 'xp_par_heure' valent pour une créature de niveau 1 à son métier. Une valeur changée ici change le jeu sans toucher au code ; tests/jeu/ vérifie les règles, pas ces nombres.",
+  "temps": {
+    "hors_ligne_max_heures": 8,
+    "pas_hors_ligne_secondes": 60,
+    "sauvegarde_auto_secondes": 30
+  },
+  "postes": [
+    { "id": "mine", "ressource": "minerai", "places": 3, "position": 0.10 },
+    { "id": "ferme", "ressource": "recolte", "places": 3, "position": 0.29 },
+    { "id": "atelier", "ressource": "outils", "places": 3, "position": 0.48 },
+    { "id": "cuisine", "ressource": "plats", "places": 3, "position": 0.67 }
+  ],
+  "demi_largeur_poste": 72,
+  "travail": {
+    "production_par_heure": 60,
+    "xp_par_heure": 30,
+    "bonus_par_niveau": 0.1,
+    "multiplicateur_stade2": 1.5,
+    "efficacite_hors_metier": 0.5
+  },
+  "niveaux": {
+    "xp_base": 20,
+    "croissance": 1.25,
+    "niveau_max": 30,
+    "niveau_evolution": 10
+  },
+  "couveuse": {
+    "position": 0.88,
+    "demi_largeur": 40,
+    "cout": { "minerai": 30, "recolte": 30, "outils": 20 },
+    "duree_heures": 3,
+    "acceleration_jeu_ouvert": 3
+  },
+  "sauvages": {
+    "intervalle_min_minutes": 20,
+    "intervalle_max_minutes": 40,
+    "ecart_niveau": 2,
+    "vitesse_pixels_seconde": 70,
+    "point_rencontre": 0.40,
+    "suspense_secondes": 1.6
+  },
+  "capture": {
+    "poids_sauvage": 2.0,
+    "multiplicateur_stade2": 1.5,
+    "chance_min": 0.1,
+    "chance_max": 0.9
+  },
+  "coup_de_pouce": {
+    "xp": 2,
+    "recolte_minutes": 3,
+    "attente_secondes": 4
+  },
+  "rares": {
+    "_lisez_moi": "Le jeu ne tire jamais les rares : il les demande à ServiceEnLigne (Steam au lot 4). 'chance_faux_local' ne sert qu'au faux service local, sans Steam. 'teintes' = décalage de teinte (0..1) des variantes 1, 2, 3 quand especes.json n'en donne pas.",
+    "chance_faux_local": 0.05,
+    "teintes": [0.33, 0.55, 0.8]
+  },
+  "depart": {
+    "especes": ["bouloche", "patatou", "bricolin"],
+    "ressources": { "minerai": 0, "recolte": 0, "outils": 0, "plats": 0 }
+  },
+  "demo": {
+    "_lisez_moi": "Mode démo (lancer.ps1 -Demo, ou « -- --demo ») : le temps du jeu va 'facteur_temps' fois plus vite, la partie repart de cet état à chaque lancement et rien n'est enregistré (la vraie sauvegarde n'est jamais touchée). 'chance_rare_faux_local' : le faux service local (sans Steam) rend une rare à chaque naissance, pour la montrer.",
+    "facteur_temps": 60,
+    "graine": 4,
+    "premier_sauvage_secondes_reelles": 6,
+    "oeuf_avancement": 0.9,
+    "chance_rare_faux_local": 1.0,
+    "especes": ["bouloche", "escarwagon", "patatou", "ratelou", "bricolin", "tricopaga", "baobo"],
+    "niveau_presque_evolue": "bouloche",
+    "ressources": { "minerai": 25, "recolte": 40, "outils": 18, "plats": 0 }
+  }
+}

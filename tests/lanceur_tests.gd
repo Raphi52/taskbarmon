@@ -11,6 +11,8 @@ const CasDeTest := preload("res://tests/cas_de_test.gd")
 ## fenêtre racine dans l'arbre (scene/main/scene_tree.cpp, SceneTree::initialize), et un test qui ajoute une
 ## scène à root n'aurait ni _ready ni fenêtre.
 func _initialize() -> void:
+	# Un test qui monte la scène du jeu enregistre la partie : ailleurs que celle du joueur (scripts/jeu/jeu.gd).
+	ProjectSettings.set_setting("taskbar_mon/sauvegarde", "user://tests/sauvegarde.json")
 	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
 
 

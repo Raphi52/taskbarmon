@@ -1,0 +1,213 @@
+## Une vraie créature de l'équipe (ou une sauvage) sur la bande : espèce de donnees/especes.json, stade, variante.
+##
+## Elle garde la marche, le travail et le coup de pouce de scripts/creature_provisoire.gd. Son image : celle de
+## l'espèce (assets/creatures/<id>/stadeN[-vK].png, 512 px réduits avec lissage) quand elle existe, sinon un dessin
+## du code aux couleurs de l'espèce (scripts/jeu/apparence.gd). Stade 2 : plus grande, casque à lampe.
+## Variante rare : teinte décalée et étincelles qui scintillent.
+extends "res://scripts/creature_provisoire.gd"
+
+## Un clic sur la créature (la bande appelle coup_de_pouce) : le jeu en fait une caresse.
+signal caressee(uid: int)
+
+const Apparence := preload("res://scripts/jeu/apparence.gd")
+const ECHELLE_STADE2 := 1.3
+## Hauteur de l'image d'une créature sur la bande (pixels, stade 1) : la taille d'un emoji.
+const HAUTEUR_IMAGE := 40.0
+## Hors de sa zone (elle rejoint son poste), elle court.
+const ACCELERATION_RALLIEMENT := 3.0
+
+var uid: int = 0
+var espece_id: String = ""
+var stade: int = 1
+var variante: int = 0
+var accent: Color = Color.WHITE
+var poele: bool = false
+## Sauvage : pas d'outil, et elle suit un but donné (aller_vers) au lieu de travailler.
+var sauvage: bool = false
+var texture: Texture2D = null
+
+var _guidee: bool = false
+var _temps: float = 0.0
+
+
+## Habille la créature : `fiche` de especes.json, `creature` de la partie, `decalage_teinte` de sa variante.
+func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float) -> void:
+	uid = int(creature.get("uid", 0))
+	espece_id = str(fiche.get("id", ""))
+	stade = int(creature.get("stade", 1))
+	variante = int(creature.get("variante", 0))
+	graine = uid * 7919 + 1
+	var allure: Dictionary = Apparence.de(espece_id, str(fiche.get("metier", "")))
+	couleur = allure["couleur"]
+	accent = allure["accent"]
+	forme = allure["forme"] as Forme
+	outil = allure["outil"] as Outil
+	poele = allure["poele"]
+	if variante > 0:
+		couleur = _decaler_teinte(couleur, decalage_teinte)
+		accent = _decaler_teinte(accent, decalage_teinte)
+	texture = charger_image(fiche, stade, variante)
+	if texture != null and variante > 0 and not ResourceLoader.exists(chemin_image(fiche, stade, variante)):
+		# Image de la variante pas encore faite : l'image normale, teintée.
+		self_modulate = _decaler_teinte(Color(1.0, 0.8, 0.8), decalage_teinte)
+	scale = Vector2.ONE * (ECHELLE_STADE2 if stade == 2 else 1.0)
+	queue_redraw()
+
+
+## Chemin de l'image d'un stade (et d'une variante) : celui de especes.json s'il est donné, sinon la convention
+## assets/creatures/<id>/stadeN[-vK].png.
+static func chemin_image(fiche: Dictionary, stade_voulu: int, variante_voulue: int) -> String:
+	var cle: String = "stade%d" % stade_voulu
+	var chemin: String = ""
+	if variante_voulue > 0:
+		for v: Variant in fiche.get("variantes", []):
+			if v is Dictionary and int((v as Dictionary).get("indice", 0)) == variante_voulue:
+				chemin = str((v as Dictionary).get(cle, ""))
+		if chemin == "":
+			chemin = "assets/creatures/%s/%s-v%d.png" % [fiche.get("id", ""), cle, variante_voulue]
+	else:
+		chemin = str((fiche.get("images", {}) as Dictionary).get(cle, ""))
+		if chemin == "":
+			chemin = "assets/creatures/%s/%s.png" % [fiche.get("id", ""), cle]
+	return chemin if chemin.begins_with("res://") else "res://" + chemin
+
+
+## L'image du stade (de la variante si elle existe, sinon la normale), ou null : la créature est alors dessinée.
+static func charger_image(fiche: Dictionary, stade_voulu: int, variante_voulue: int) -> Texture2D:
+	for v: int in ([variante_voulue, 0] if variante_voulue > 0 else [0]):
+		var chemin: String = chemin_image(fiche, stade_voulu, v)
+		if ResourceLoader.exists(chemin):
+			return load(chemin) as Texture2D
+	return null
+
+
+## Rejoint une zone de travail depuis où elle est (en courant tant qu'elle en est dehors).
+func rejoindre(gauche: float, droite: float) -> void:
+	x_min = gauche
+	x_max = maxf(gauche, droite)
+	_guidee = false
+	_etat = Etat.MARCHE
+	_choisir_cible()
+
+
+## Marche jusqu'à x puis attend là (sauvage qui traverse la bande).
+func aller_vers(x: float, nouvelle_vitesse: float) -> void:
+	_guidee = true
+	vitesse = nouvelle_vitesse
+	x_min = minf(x, position.x)
+	x_max = maxf(x, position.x)
+	_cible_x = x
+	_etat = Etat.MARCHE
+
+
+func est_arrivee() -> bool:
+	return absf(_cible_x - position.x) < 0.5
+
+
+## Saut de joie, sans effet sur la partie (l'équipe encourage une capture).
+func sauter() -> void:
+	_joie = 0.6
+
+
+func coup_de_pouce() -> void:
+	super.coup_de_pouce()
+	caressee.emit(uid)
+
+
+func intervalle_clic() -> Vector2:
+	return Vector2(position.x - DEMI_LARGEUR * scale.x, position.x + DEMI_LARGEUR * scale.x)
+
+
+func _process(delta: float) -> void:
+	_temps += delta
+	super._process(delta)
+
+
+func _marcher(delta: float) -> void:
+	var base: float = vitesse
+	if not _guidee and (position.x < x_min - 1.0 or position.x > x_max + 1.0):
+		vitesse = base * ACCELERATION_RALLIEMENT
+	super._marcher(delta)
+	vitesse = base
+
+
+func _travailler(delta: float) -> void:
+	if not _guidee:
+		super._travailler(delta)
+		return
+	# Guidée et arrivée : elle attend en respirant.
+	_saut = 0.0
+	_etirement = Vector2(1.0, 1.0 + 0.04 * sin(_temps * 4.0))
+	_angle_outil = 0.4
+
+
+func _draw() -> void:
+	super._draw()
+	if variante > 0:
+		_dessiner_etincelles()
+
+
+func _dessiner_corps() -> void:
+	if texture == null:
+		super._dessiner_corps()
+		return
+	var taille: Vector2 = texture.get_size()
+	var largeur: float = HAUTEUR_IMAGE * taille.x / maxf(1.0, taille.y)
+	draw_texture_rect(texture, Rect2(-largeur / 2.0, -HAUTEUR_IMAGE, largeur, HAUTEUR_IMAGE), false)
+
+
+func _dessiner_visage() -> void:
+	if texture != null:
+		return
+	super._dessiner_visage()
+	if stade == 2:
+		_dessiner_casque()
+
+
+func _dessiner_outil() -> void:
+	if texture != null or sauvage:
+		return
+	if not poele:
+		super._dessiner_outil()
+		return
+	# Cuisine : une poêle qui saute.
+	var main := Vector2(TAILLE * 0.9, -TAILLE * 0.8)
+	var axe := Vector2.RIGHT.rotated(_angle_outil * 0.5)
+	var centre: Vector2 = main + axe * 12.0
+	draw_line(main, main + axe * 6.0, accent.darkened(0.3), 3.0)
+	draw_circle(centre, 6.5, CONTOUR)
+	draw_circle(centre, 5.0, Color("5a6068"))
+	draw_circle(centre + Vector2(0.0, -1.0), 2.4, Color("ffd34d"))
+
+
+func _dessiner_casque() -> void:
+	# Casque de chantier aux couleurs de l'espèce, avec sa lampe : le stade 2 se reconnaît de loin.
+	var haut := Vector2(0.0, -TAILLE * 2.0 + 3.0)
+	var dome := PackedVector2Array()
+	for i: int in 13:
+		var a: float = PI + PI * float(i) / 12.0
+		dome.append(haut + Vector2(cos(a) * 10.0, sin(a) * 8.0))
+	draw_colored_polygon(dome, accent)
+	draw_polyline(dome, CONTOUR, 1.5)
+	draw_line(haut + Vector2(-12.0, 0.0), haut + Vector2(12.0, 0.0), CONTOUR, 2.5)
+	draw_circle(haut + Vector2(4.0, -4.0), 2.6, Color("fff6b0"))
+
+
+func _dessiner_etincelles() -> void:
+	# Trois étoiles qui scintillent tour à tour autour de la rare.
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var places: Array[Vector2] = [Vector2(-17.0, -34.0), Vector2(18.0, -26.0), Vector2(-14.0, -8.0)]
+	for i: int in places.size():
+		var eclat: float = maxf(0.0, sin(_temps * 3.0 + i * 2.1))
+		if eclat <= 0.05:
+			continue
+		var r: float = 2.0 + 3.5 * eclat
+		var p: Vector2 = places[i] + Vector2(0.0, -_saut)
+		var etoile := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.3, -r * 0.3), p + Vector2(r, 0),
+			p + Vector2(r * 0.3, r * 0.3), p + Vector2(0, r), p + Vector2(-r * 0.3, r * 0.3), p + Vector2(-r, 0),
+			p + Vector2(-r * 0.3, -r * 0.3)])
+		draw_colored_polygon(etoile, Color(1.0, 0.97, 0.6, eclat))
+
+
+static func _decaler_teinte(c: Color, decalage: float) -> Color:
+	return Color.from_hsv(fmod(c.h + decalage, 1.0), clampf(c.s + 0.15, 0.0, 1.0), c.v, c.a)

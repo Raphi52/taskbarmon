@@ -14,6 +14,11 @@ run/max_fps=15
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0, 0, 0, 0)
 
+[autoload]
+
+; Tout ce qui est en ligne (tirage des rares, Steam au lot 4) : le jeu n'appelle jamais Steam directement.
+ServiceEnLigne="*res://scripts/en_ligne/service_en_ligne.gd"
+
 [debug]
 
 gdscript/warnings/untyped_declaration=1

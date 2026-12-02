@@ -8,6 +8,9 @@
 ## scene/main/window.cpp « Can't change visibility of main window ») et ses créatures s'arrêtent.
 extends Node2D
 
+## La bande vient d'être posée ou reposée (taille en pixels) : le jeu y range ses postes et ses créatures.
+signal place_changee(taille: Vector2i)
+
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 
@@ -21,6 +24,9 @@ const MARGE_BORDS := 40.0
 const GRILLE_CLIC := 8
 ## Position d'une bande masquée : en dehors de tout écran.
 const POSITION_MASQUEE := Vector2i(-32000, -32000)
+## Nœuds de ce groupe (scripts/jeu/jeu.gd) : intervalles_clic() donne leurs zones visibles et cliquables en plus
+## des créatures (postes, couveuse, sauvage), car hors de la région de la fenêtre rien n'est dessiné.
+const GROUPE_ZONES := &"zones_de_clic"
 ## Toutes les secondes : plein écran ? zone utile changée (barre des tâches déplacée, autre résolution) ?
 const PERIODE_SURVEILLANCE := 1.0
 
@@ -128,6 +134,7 @@ func _placer() -> void:
 		creature.borner(MARGE_BORDS, maxf(MARGE_BORDS, rect.size.x - MARGE_BORDS), SOL)
 	_polygone = PackedVector2Array()
 	queue_redraw()
+	place_changee.emit(rect.size)
 
 
 func _masquer(masquer: bool) -> void:
@@ -142,6 +149,9 @@ func _mettre_a_jour_clics() -> void:
 	var intervalles: Array[Vector2] = []
 	for creature: CreatureProvisoire in _liste_creatures():
 		intervalles.append(creature.intervalle_clic())
+	for zone: Node in get_tree().get_nodes_in_group(GROUPE_ZONES):
+		for intervalle: Vector2 in zone.call("intervalles_clic"):
+			intervalles.append(intervalle)
 	var polygone: PackedVector2Array = polygone_clics(intervalles, _rect_bande.size.x, _rect_bande.size.y, GRILLE_CLIC)
 	if polygone != _polygone:
 		_polygone = polygone

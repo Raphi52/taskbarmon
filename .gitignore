@@ -1,8 +1,9 @@
 # Godot portable (téléchargé, pas versionné)
 .outils/
-# Cache et exports de Godot
+# Cache et exports de Godot (build/ : version à distribuer, refaite par exporter.ps1)
 .godot/
 export/
+build/
 *.tmp
 # Fichiers de travail des agents
 .autowin-tmp/

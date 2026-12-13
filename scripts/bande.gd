@@ -135,8 +135,17 @@ static func position_compacte(utile: Rect2i, ecran: Rect2i, barre: Dictionary, r
 	if not r.au_dessus and hauteur >= 40 and hauteur == int(barre.get("hauteur", 0)) \
 			and utile.size.x == ecran.size.x and int(barre.get("largeur", ecran.size.x)) == ecran.size.x \
 			and dpi == int(barre.get("dpi", 0)) and h <= ecran.size.y:
+		var libres := emplacements(barre, utile.size.x, dpi)
+		# Garder la largeur souhaitée si un emplacement la permet. Sinon,
+		# ajuster seulement la fenêtre, sans modifier la préférence du joueur.
+		if not r.largeur_manuelle:
+			var disponible := 0
+			for libre: Vector2i in libres:
+				disponible = maxi(disponible, libre.y - libre.x)
+			if disponible >= Reglages.LARGEUR_MIN:
+				w = mini(w, disponible)
 		var meilleur := -1
-		for libre: Vector2i in emplacements(barre, utile.size.x, dpi):
+		for libre: Vector2i in libres:
 			if libre.y - libre.x < w:
 				continue
 			var candidat := clampi(x, libre.x, libre.y - w)

@@ -87,7 +87,7 @@ func test_trio_anime_face_aux_trois_cibles_et_progression_village_cache() -> voi
 	jeu._process(1.0)
 	verifier(a.dernier_gain.is_empty() and resident.xp > xp and p.ressources[produit] > revenus[produit],
 		"le résident masqué produit et progresse avant tout butin")
-	for largeur: int in [320, 365, 480]:
+	for largeur: int in [320, 349, 353, 355, 357, 365, 480]:
 		_vue("aventure", largeur)
 		var precedentes := {}
 		var especes := {}
@@ -115,6 +115,24 @@ func test_trio_anime_face_aux_trois_cibles_et_progression_village_cache() -> voi
 	verifier_egal(cibles.size(), 3, "combat, récolte, boss")
 	verifier(not a.dernier_gain.is_empty() and a.dernier_gain.quantite > 0, "gain de la partie")
 	verifier(p.ressources != revenus, "ressources créditées")
+	_demonter()
+
+
+func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
+	_monter()
+	var vue := jeu.affichage
+	var langue := TranslationServer.get_locale()
+	var gain := {"poste": "mine", "quantite": 7, "xp": 4}
+	var attendus := {"fr": "+7 Minerai · +4 XP", "en": "+7 Ore · +4 XP", "zh_CN": "+7 矿石 · +4经验"}
+	for code: String in attendus:
+		Reglages.Langues.choisir(code)
+		for largeur: int in [349, 357]:
+			_vue("aventure", largeur)
+			var place := vue.largeur - vue._terrain - 6
+			verifier_egal(vue._texte_gain(gain, place), attendus[code], "%s à %d px" % [code, largeur])
+	Reglages.Langues.choisir("fr")
+	verifier_egal(vue._texte_gain(gain, 60), "+7 Minerai", "priorité à la quantité si la place manque")
+	TranslationServer.set_locale(langue)
 	_demonter()
 
 

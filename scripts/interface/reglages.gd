@@ -12,7 +12,13 @@ const LARGEUR_MIN := 320
 const LARGEUR_DEFAUT := 365
 
 var vue := "aventure"
-var largeur := LARGEUR_DEFAUT
+## La poignée peut aussi être ramenée exactement à 365 px. Seule la largeur
+## initiale peut s'adapter à l'espace entre les boutons de Windows.
+var largeur_manuelle := false
+var largeur := LARGEUR_DEFAUT:
+	set(valeur):
+		largeur = valeur
+		largeur_manuelle = true
 ## En pixels depuis le bord utile, indépendant de l'origine du bureau virtuel.
 var decalage := 0
 var au_dessus := false
@@ -37,6 +43,8 @@ func charger(chemin: String) -> void:
 	var choix := str(fichier.get_value(SECTION, "vue", vue))
 	vue = choix if choix in VUES else "aventure"
 	largeur = maxi(LARGEUR_MIN, str(fichier.get_value(SECTION, "largeur", largeur)).to_int())
+	# Les anciens fichiers écrivaient toujours la largeur, même sans redimensionnement.
+	largeur_manuelle = largeur != LARGEUR_DEFAUT or fichier.get_value(SECTION, "largeur_manuelle", false) == true
 	decalage = maxi(0, str(fichier.get_value(SECTION, "decalage", decalage)).to_int())
 	au_dessus = fichier.get_value(SECTION, "au_dessus", false) == true
 
@@ -52,6 +60,7 @@ func enregistrer(chemin: String) -> bool:
 	fichier.set_value(SECTION, "langue", langue)
 	fichier.set_value(SECTION, "vue", vue)
 	fichier.set_value(SECTION, "largeur", largeur)
+	fichier.set_value(SECTION, "largeur_manuelle", largeur_manuelle)
 	fichier.set_value(SECTION, "decalage", decalage)
 	fichier.set_value(SECTION, "au_dessus", au_dessus)
 	return fichier.save(chemin) == OK

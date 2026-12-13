@@ -12,6 +12,7 @@ const OR := Color("ffd45c")
 const VERT := Color("67ddaa")
 const ROSE := Color("f67383")
 const MARGE_DROITE := 118.0
+const TAILLE_MIN := 9
 
 var partie: Partie
 var heros: Dictionary = {}
@@ -175,8 +176,15 @@ func titre() -> String:
 	return Langues.texte("AVENTURE_BOSS" if a.cible.type == "boss" else "AVENTURE_ENNEMI", [nom])
 
 
+## Le gain reste prioritaire si le libellé complet ne tient pas dans la langue du joueur.
+func _texte_gain(gain: Dictionary, place: float) -> String:
+	var quantite := "+%d %s" % [gain.quantite, Langues.ressource(partie.ressource_du_poste(gain.poste))]
+	var complet := quantite + " · " + Langues.texte("AVENTURE_XP", [gain.xp])
+	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x <= place else quantite
+
+
 func _texte(texte: String, x: float, y: float, place: float, taille: int, couleur: Color) -> void:
-	while taille > 9 and _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > place:
+	while taille > TAILLE_MIN and _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > place:
 		taille -= 1
 	draw_string(_police, Vector2(x, y), texte, HORIZONTAL_ALIGNMENT_CENTER, place, taille, couleur)
 
@@ -223,9 +231,8 @@ func _draw() -> void:
 		draw_string(_police, pos, pv, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, CREME)
 	var gain: Dictionary = a.dernier_gain
 	if not gain.is_empty() and not gain.defaite:
-		var butin := "+%d %s · %s" % [gain.quantite, Langues.ressource(partie.ressource_du_poste(gain.poste)),
-			Langues.texte("AVENTURE_XP", [gain.xp])]
-		_texte(butin, _terrain + 3, 53, panneau.size.x - 6, 11, ENCRE)
+		var place := panneau.size.x - 6
+		_texte(_texte_gain(gain, place), _terrain + 3, 53, place, 11, ENCRE)
 	else:
 		for i: int in a.etapes.size():
 			var p := Vector2(_terrain + panneau.size.x * 0.5 + (i - 2) * 13, 48)
@@ -300,10 +307,8 @@ func _dessiner_compact() -> void:
 	draw_string_outline(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, 3, ENCRE)
 	draw_string(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, CREME)
 	if butin:
-		var texte := "+%d %s" % [gain.quantite, Langues.ressource(partie.ressource_du_poste(gain.poste))]
-		if panneau.size.x >= 115:
-			texte += " · " + Langues.texte("AVENTURE_XP", [gain.xp])
-		_texte(texte, _terrain + 2, 42, panneau.size.x - 4, 12, ENCRE)
+		var place := panneau.size.x - 4
+		_texte(_texte_gain(gain, place), _terrain + 2, 42, place, 12, ENCRE)
 	elif not objectif.is_empty():
 		_texte(objectif, _terrain + 2, 42, panneau.size.x - 4, 11, ENCRE)
 	else:

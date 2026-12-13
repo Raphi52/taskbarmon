@@ -2,6 +2,7 @@
 extends "res://tests/cas_de_test.gd"
 
 const Bande := preload("res://scripts/bande.gd")
+const Reglages := preload("res://scripts/interface/reglages.gd")
 
 const ECRAN := Rect2i(0, 0, 1920, 1080)
 const UTILE := Rect2i(0, 0, 1920, 1032)
@@ -9,7 +10,7 @@ const BARRE := {"hauteur": 48, "dpi": 96, "occupes": [[550, 1600], [0, 150], [16
 
 
 func test_compacte_dans_le_vide_mesure_ou_au_dessus() -> void:
-	var r := preload("res://scripts/interface/reglages.gd").new()
+	var r := Reglages.new()
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, BARRE, r, 96), Rect2i(154, 1032, 365, 48), "entre widgets et Démarrer")
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, {}, r, 96), Rect2i(0, 984, 365, 48), "sans Explorer")
 	r.largeur = 445
@@ -25,8 +26,78 @@ func test_compacte_dans_le_vide_mesure_ou_au_dessus() -> void:
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, BARRE, r, 96).end.y, UTILE.end.y, "ancrage forcé")
 
 
+func test_365_pixels_libres_marges_comprises_et_retour_a_la_largeur_normale() -> void:
+	var r := Reglages.new()
+	for dpi: int in [96, 120, 144, 192]:
+		var barre := {"dpi": dpi, "hauteur": 48, "largeur": 1920, "occupes": [[0, 150], [515, 1920]]}
+		var marge: int = {96: 4, 120: 5, 144: 6, 192: 8}[dpi]
+		for vue: String in ["aventure", "village", "deux"]:
+			r.vue = vue
+			var h := 96 if vue == "deux" else 48
+			verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, dpi),
+				Rect2i(150 + marge, 1080 - h, 365 - 2 * marge, h), "%s à %d ppp" % [vue, dpi])
+		r.vue = "aventure"
+		verifier_egal(r.largeur, 365, "l'ajustement reste local à la fenêtre")
+		barre.occupes[1][0] = 515 + 2 * marge
+		verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, dpi),
+			Rect2i(150 + marge, 1032, 365, 48), "les boutons s'éloignent")
+
+
+func test_limites_du_placement_automatique_et_choix_manuel() -> void:
+	var r := Reglages.new()
+	var barre := {"dpi": 96, "hauteur": 48, "occupes": [[0, 150], [478, 1920]]}
+	var repli := Rect2i(0, 984, 365, 48)
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(154, 1032, 320, 48), "minimum exact")
+	barre.occupes[1][0] -= 1
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), repli, "un pixel manque")
+	barre.occupes[1][0] = 515
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 120), repli, "mesure périmée")
+	r.au_dessus = true
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), repli, "repli forcé")
+	r.au_dessus = false
+	r.largeur = 350
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(154, 1032, 350, 48), "choix plus petit")
+	r.largeur = 360
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(0, 984, 360, 48), "choix trop large")
+	r.largeur = 365
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), repli, "365 choisis à la main")
+
+
+func test_choix_du_meilleur_espace_puis_du_plus_proche() -> void:
+	var r := Reglages.new()
+	var barre := {"dpi": 96, "hauteur": 48, "occupes": [[0, 150], [515, 600], [980, 1920]]}
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(604, 1032, 365, 48), "365 si possible")
+	barre.occupes[2][0] = 965
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(154, 1032, 357, 48), "premier espace")
+	r.decalage = 650
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), Rect2i(604, 1032, 357, 48), "déplacé à droite")
+
+
+func test_largeur_automatique_ou_manuelle_apres_relance_et_anciens_reglages() -> void:
+	var chemin := "user://tests/largeur-%d.cfg" % Time.get_ticks_usec()
+	var barre := {"dpi": 96, "hauteur": 48, "occupes": [[0, 150], [515, 1920]]}
+	var r := Reglages.new()
+	var relus := Reglages.new()
+	for manuel: bool in [false, true]:
+		if manuel:
+			r.largeur = 365
+		r.vue = "village"
+		verifier(r.enregistrer(chemin), "sauvegarde")
+		relus.charger(chemin)
+		verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, relus, 96),
+			Rect2i(0, 984, 365, 48) if manuel else Rect2i(154, 1032, 357, 48), "relance, manuel = %s" % manuel)
+	var ancien := ConfigFile.new()
+	for largeur: int in [365, 480]:
+		ancien.set_value("joueur", "largeur", largeur)
+		verifier_egal(ancien.save(chemin), OK, "ancien fichier")
+		relus.charger(chemin)
+		verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, relus, 96),
+			Rect2i(154, 1032, 357, 48) if largeur == 365 else Rect2i(0, 984, 480, 48), "ancienne largeur %d" % largeur)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
+
+
 func test_changement_ecran_barre_ou_dpi() -> void:
-	var r := preload("res://scripts/interface/reglages.gd").new()
+	var r := Reglages.new()
 	r.decalage = 2500
 	var barre := {"dpi": 96, "hauteur": 40, "largeur": 1920, "occupes": [[0, 130], [575, 1920]]}
 	verifier_egal(Bande.position_compacte(Rect2i(0, 0, 1920, 1040), ECRAN, barre, r, 96),

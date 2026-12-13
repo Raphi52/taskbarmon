@@ -11,12 +11,14 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
+const Nurserie := preload("res://scripts/interface/nurserie.gd")
 
 var partie: Partie
 var uid := 0
 var temoin := 0
 var village: Village
 var atelier: Atelier
+var nurserie: Nurserie
 ## Les actions de nurserie et d'inventaire peuvent suivre selection_changee et se
 ## placer ici sans recopier la liste des Mons ni la logique de changement de fiche.
 var actions := HBoxContainer.new()
@@ -25,6 +27,7 @@ var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
 var _boutons := {}
 var _comparer := Button.new()
+var _entete := PanelContainer.new()
 var _titre := Label.new()
 var _detail := Label.new()
 var _stats := {}
@@ -37,6 +40,9 @@ func _init(p: Partie) -> void:
 	gauche.custom_minimum_size.x = 174
 	add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Au retour au village, le bouton Comparer raccourcit la vue. La barre
+	# recalcule sa page après le redimensionnement du conteneur.
+	_defilement.get_v_scroll_bar().changed.connect(_montrer_selection, CONNECT_DEFERRED)
 	_defilement.size_flags_vertical = SIZE_EXPAND_FILL
 	gauche.add_child(_defilement)
 	_liste.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -48,12 +54,11 @@ func _init(p: Partie) -> void:
 	droite.size_flags_horizontal = SIZE_EXPAND_FILL
 	droite.add_theme_constant_override("separation", 5)
 	add_child(droite)
-	var entete := PanelContainer.new()
-	entete.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Style.PECHE, 2, 12, 8, 5))
-	droite.add_child(entete)
+	_entete.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Style.PECHE, 2, 12, 8, 5))
+	droite.add_child(_entete)
 	var identite := VBoxContainer.new()
 	identite.add_theme_constant_override("separation", 1)
-	entete.add_child(identite)
+	_entete.add_child(identite)
 	_titre.add_theme_font_override("font", Style.gras(Style.theme().default_font))
 	_titre.add_theme_font_size_override("font_size", 16)
 	identite.add_child(_titre)
@@ -72,15 +77,21 @@ func _init(p: Partie) -> void:
 		_stats[cle] = note
 	village = Village.new(p)
 	atelier = Atelier.new(p)
-	for page: Control in [village, atelier]:
+	nurserie = Nurserie.new(p)
+	for page: Control in [village, atelier, nurserie]:
 		droite.add_child(page)
 		page.connect("modification", _apres_action)
+	nurserie.actualiser(uid)
+	nurserie.hide()
 	rafraichir()
 
 
-func montrer(fabrication: bool) -> void:
+func montrer(fabrication: bool, elevage: bool = false) -> void:
+	nurserie.visible = elevage
+	_entete.visible = not elevage
+	_comparer.visible = not elevage
 	atelier.visible = fabrication
-	village.visible = not fabrication
+	village.visible = not fabrication and not elevage
 
 
 func _apres_action() -> void:
@@ -94,8 +105,12 @@ func choisir(id: int) -> void:
 	uid = id
 	rafraichir()
 	selection_changee.emit(uid)
+	_montrer_selection.call_deferred()
+
+
+func _montrer_selection() -> void:
 	if is_inside_tree() and is_instance_valid(_boutons.get(uid)):
-		_defilement.ensure_control_visible.call_deferred(_boutons[uid])
+		_defilement.ensure_control_visible(_boutons[uid])
 
 
 func _comparer_avec() -> void:
@@ -122,6 +137,8 @@ func _nom(c: Dictionary) -> String:
 
 
 func _role(c: Dictionary) -> String:
+	if partie.reproduction.reserve(c.uid):
+		return Langues.texte("ONGLET_NURSERIE")
 	if partie.aventuriers.has(c.uid):
 		return Langues.texte("ROLE_AVENTURE")
 	var poste := Village.nom(c.poste) if c.poste != "" else Langues.texte("ROLE_RESERVE")
@@ -182,6 +199,9 @@ func rafraichir() -> void:
 	if partie.trouver(uid).is_empty():
 		uid = partie.creatures[0].uid
 	_relire_liste()
+	if nurserie.visible:
+		nurserie.actualiser(uid)
+		return
 	var c := partie.trouver(uid)
 	var autre := partie.trouver(temoin)
 	if autre.is_empty():
@@ -201,11 +221,16 @@ func rafraichir() -> void:
 		_detail.text += "   ·   " + Langues.texte("FICHE_PARCOURS", [village.temps(partie.duree_parcours())])
 	elif c.variante > 0:
 		_detail.text += "   ·   %s %d" % [Langues.texte("INFOBULLE_RARE"), c.variante]
+	elif c.has("ascendance"):
+		_detail.text += "   ·   " + Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
 	var valeurs := partie.stats(c)
 	var reference := partie.stats(autre) if temoin != 0 else {}
 	for cle: String in _stats:
 		var note: Label = _stats[cle]
 		note.tooltip_text = Langues.texte("FICHE_POTENTIEL", [c.potentiel[cle]])
+		if c.has("ascendance"):
+			var parent: Dictionary = c.ascendance[c.ascendance.sources[cle]]
+			note.tooltip_text += "\n" + Langues.texte("NUR_ORIGINE", [parent.uid, parent.potentiel[cle], c.ascendance.gain])
 		var ecart: float = valeurs[cle] - float(reference.get(cle, valeurs[cle]))
 		var valeur := "%.1f" % float(valeurs[cle])
 		if temoin != 0:

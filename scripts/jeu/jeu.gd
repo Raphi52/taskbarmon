@@ -4,8 +4,8 @@
 ## au travail y est une scripts/jeu/creature_jeu.gd (dans le nœud Creatures de la bande, qui gère ses clics).
 ## Une sauvage traverse la bande, l'équipe saute autour d'elle, puis cœurs (attrapée) ou fuite.
 ## Clics, jamais obligatoires : caresse d'une créature, récolte d'un poste, œuf réchauffé.
-## Sauvegarde : user://sauvegarde.json toutes les N secondes et à la fermeture ; au lancement, le temps passé
-## jeu fermé est rattrapé (plafonné à 8 h, sans rares ni sauvages).
+## Sauvegarde : user://sauvegarde.json à chaque action du panneau et naissance de la nurserie,
+## toutes les N secondes et à la fermeture. Rattrapage limité à 8 h, sans rares ni sauvages.
 ## Mode démo (« -- --demo », lancer.ps1 -Demo) : temps accéléré, état de démonstration, rien n'est enregistré.
 extends Node2D
 
@@ -93,6 +93,9 @@ func _ready() -> void:
 		if bilan.is_empty():
 			partie.nouvelle()
 		else:
+			# Ne pas rejouer une naissance si le jeu s'arrête dès la reprise.
+			if bilan.naissances > 0:
+				enregistrer()
 			_montrer_bilan(bilan)
 	# Ne pas monter les visuels intermédiaires de la migration, de l'absence ou de la démo.
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
@@ -103,6 +106,7 @@ func _ready() -> void:
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
 	croisement = SceneCroisement.instantiate() as Croisement
+	partie.en_duel = croisement.retient
 	add_child(croisement)
 	croisement.ligne_des_stocks_changee.connect(_adapter_hauteur_village)
 	croisement.brancher(self, _service, _largeur, affichage.position.x)
@@ -110,6 +114,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_temps += delta
+	var incubation := not partie.reproduction.oeuf.is_empty()
 	partie.avancer(delta * facteur_temps, true)
 	affichage.animer(delta)
 	_suivre_sauvage(delta)
@@ -128,6 +133,9 @@ func _process(delta: float) -> void:
 			# Classement Steam (score d'équipe) : le service décide s'il envoie (mode Steam, score monté, période).
 			if _service != null:
 				_service.call("envoyer_score_equipe", partie.creatures)
+		elif incubation and partie.reproduction.oeuf.is_empty():
+			# La simulation de cette image est complète. Le score reste périodique.
+			enregistrer()
 	queue_redraw()
 	_dessus.queue_redraw()
 
@@ -412,7 +420,7 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 	var v: CreatureJeu = visuel(int(creature["uid"]))
 	var depart: float = -1.0
 	match origine:
-		"eclosion":
+		"eclosion", "reproduction":
 			depart = centre_couveuse()
 			_effet("eclosion", depart, 1.4)
 		"rare":
@@ -790,18 +798,7 @@ func _peindre_couveuse(c: float) -> void:
 		# Plus il est près d'éclore, plus il tremble.
 		var tremble: float = sin(_temps * 18.0) * (0.25 * maxf(0.0, avancement - 0.75) / 0.25)
 		draw_set_transform_matrix(base * Transform2D(tremble, Vector2(c, sol - 8)))
-		var oeuf := PackedVector2Array()
-		for i: int in 32:
-			var a: float = TAU * float(i) / 32.0
-			var p := Vector2(cos(a) * 11.0, sin(a) * 14.0)
-			if p.y < 0.0:
-				p.x *= 0.86
-			oeuf.append(p + Vector2(0, -14))
-		Lisse.polygone(self, oeuf, Color("fff7ea"))
-		Lisse.polyligne(self, oeuf, CONTOUR, 1.5, true)
-		Lisse.cercle(self, Vector2(-4, -18), 3.0, tache)
-		Lisse.cercle(self, Vector2(5, -10), 2.5, tache)
-		Lisse.cercle(self, Vector2(3, -23), 1.8, tache)
+		dessiner_oeuf(self, tache)
 		draw_set_transform_matrix(base)
 	# Cloche de verre et anneau d'avancement doré.
 	var cloche := PackedVector2Array()
@@ -814,6 +811,22 @@ func _peindre_couveuse(c: float) -> void:
 	if avancement >= 0.0:
 		Lisse.arc(self, Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, Color("ffc93c"), 3.0)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## Même coquille sur la bande et à la nurserie, origine au bas de l'œuf.
+static func dessiner_oeuf(cible: CanvasItem, tache: Color) -> void:
+	var oeuf := PackedVector2Array()
+	for i: int in 32:
+		var a: float = TAU * float(i) / 32.0
+		var p := Vector2(cos(a) * 11.0, sin(a) * 14.0)
+		if p.y < 0.0:
+			p.x *= 0.86
+		oeuf.append(p + Vector2(0, -14))
+	Lisse.polygone(cible, oeuf, Color("fff7ea"))
+	Lisse.polyligne(cible, oeuf, CONTOUR, 1.5, true)
+	Lisse.cercle(cible, Vector2(-4, -18), 3.0, tache)
+	Lisse.cercle(cible, Vector2(5, -10), 2.5, tache)
+	Lisse.cercle(cible, Vector2(3, -23), 1.8, tache)
 
 
 func _peindre_bulle_sauvage(p: Vector2) -> void:

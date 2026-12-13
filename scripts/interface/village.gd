@@ -10,7 +10,7 @@ const Style := preload("res://scripts/interface/style.gd")
 const NOMS := {"mine": "BATIMENT_MINE", "ferme": "BATIMENT_FERME", "atelier": "BATIMENT_ATELIER",
 	"cuisine": "BATIMENT_CUISINE", "combat": "FICHE_COMBAT"}
 const REFUS := {"dernier": "VILLAGE_DERNIER", "plein": "VILLAGE_PLEIN", "trio": "VILLAGE_TRIO",
-	"travail": "VILLAGE_TRAVAIL", "inconnu": "VILLAGE_GUIDE"}
+	"travail": "VILLAGE_TRAVAIL", "inconnu": "VILLAGE_GUIDE", "nurserie": "NUR_RESERVE"}
 
 var partie: Partie
 var uid := 0

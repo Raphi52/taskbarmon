@@ -2,6 +2,7 @@
 extends RefCounted
 
 const APTITUDES := ["combat", "mine", "ferme", "atelier", "cuisine"]
+const PLAFOND := 100
 
 
 ## Les valeurs manquantes (notamment en v1) se reconstituent sans consommer le hasard de la partie.
@@ -9,7 +10,7 @@ static func potentiel(uid: int, espece: String, valeurs: Dictionary = {}) -> Dic
 	var resultat := {}
 	for cle: String in APTITUDES:
 		var empreinte: int = ("%s/%d/%s" % [espece, uid, cle]).hash()
-		resultat[cle] = clampi(int(valeurs.get(cle, empreinte % 101)), 0, 100)
+		resultat[cle] = clampi(int(valeurs.get(cle, empreinte % (PLAFOND + 1))), 0, PLAFOND)
 	return resultat
 
 

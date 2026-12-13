@@ -4,12 +4,12 @@
 ## produisent des ressources ; la couveuse les consomme et fait éclore des œufs ; une créature sauvage passe de
 ## temps en temps, jeu ouvert seulement, et l'équipe tente de l'attraper seule (chance selon sa force) ; les
 ## niveaux se gagnent en travaillant, et un niveau fixé fait évoluer au stade 2.
-## Rares : la partie ne les tire jamais ; à chaque naissance JEU OUVERT, elle appelle demandeur_rare
+## Rares : la partie ne les tire jamais ; à chaque éclosion automatique JEU OUVERT, elle appelle demandeur_rare
 ## (ServiceEnLigne.demander_tirage_rare), et ajouter_rare() accueille la réponse. Hors ligne : ni rare, ni sauvage.
 ## Le village et l'aventure partagent la même équipe, les stocks, les niveaux et la sauvegarde.
 extends RefCounted
 
-## origine : "depart", "eclosion", "capture", "boss" ou "rare".
+## origine : "depart", "eclosion", "reproduction", "capture", "boss" ou "rare".
 signal creature_ajoutee(creature: Dictionary, origine: String)
 ## Une fois par boss vaincu, même en rejeu. La capture est alors vide. Jamais pendant le rattrapage.
 signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
@@ -30,6 +30,7 @@ const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Village := preload("res://scripts/jeu/village.gd")
 const Atelier := preload("res://scripts/jeu/atelier.gd")
 const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
+const Reproduction := preload("res://scripts/jeu/reproduction.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
@@ -51,11 +52,13 @@ var ressources: Dictionary = {}
 var creatures: Array[Dictionary] = []
 ## {} = couveuse vide ; sinon {espece, avancement, duree} en secondes « réelles » (jeu ouvert : plus vite).
 var oeuf: Dictionary = {}
+var reproduction := Reproduction.new()
+var en_duel: Callable
 ## Secondes de jeu ouvert avant la prochaine sauvage.
 var prochain_sauvage: float = 0.0
 var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
-## Appelée à chaque naissance jeu ouvert, jamais hors ligne (le jeu y branche ServiceEnLigne.demander_tirage_rare).
+## Seulement pour l'œuf automatique jeu ouvert.
 var demandeur_rare: Callable = Callable()
 
 
@@ -93,6 +96,7 @@ func nouvelle() -> void:
 	fraction_seconde = 0.0
 	creatures.clear()
 	oeuf = {}
+	reproduction.depuis_dict({}, especes)
 	prochain_uid = 1
 	ressources = {}
 	for poste: Dictionary in postes():
@@ -127,6 +131,7 @@ func avancer(secondes: float, ouvert: bool) -> void:
 	for i: int in pas:
 		_travailler(1.0)
 		_couver(1.0, true)
+		_incuber(1.0)
 		_explorer()
 		prochain_sauvage = _quantite(prochain_sauvage - 1.0)
 		if prochain_sauvage <= 0.0:
@@ -185,8 +190,11 @@ func _rattraper(duree: float, pas: float) -> void:
 		# Une éclosion entre deux pas rend le temps restant à l'œuf suivant.
 		if not oeuf.is_empty() and oeuf.avancement < oeuf.duree:
 			morceau = minf(morceau, float(oeuf.duree) - float(oeuf.avancement))
+		if not reproduction.oeuf.is_empty() and reproduction.oeuf.restant > 0.0:
+			morceau = minf(morceau, reproduction.oeuf.restant)
 		_travailler(morceau)
 		_couver(morceau, false)
+		_incuber(morceau)
 		duree -= morceau
 	_hors_ligne = false
 	affecter()
@@ -319,9 +327,55 @@ func _couver(secondes: float, ouvert: bool) -> void:
 	var espece: String = oeuf["espece"]
 	oeuf = {}
 	ajouter_creature(espece, 1, 0, "eclosion")
-	# Une naissance jeu ouvert peut être rare : c'est le service en ligne qui tire, jamais la partie.
+	# Seul l'œuf automatique jeu ouvert demande ce tirage au service en ligne.
 	if ouvert and demandeur_rare.is_valid():
 		demandeur_rare.call()
+
+
+## Toutes les espèces peuvent se croiser. Le village prête ses travailleurs pour
+## la durée de l'incubation, sans retirer le dernier et sans changer les consignes.
+func prevoir_reproduction(a: int, b: int) -> Dictionary:
+	var regles: Dictionary = reglages.nurserie
+	var offre := {"refus": "", "cout": {"plats": int(regles.plats)}, "duree": int(regles.duree_secondes),
+		"gain": int(regles.gain_potentiel)}
+	var premier := trouver(a)
+	var second := trouver(b)
+	if not reproduction.oeuf.is_empty():
+		offre.refus = "occupe"
+	elif a == 0 or b == 0:
+		offre.refus = "choix"
+	elif premier.is_empty() or second.is_empty():
+		offre.refus = "absent"
+	elif a == b:
+		offre.refus = "identique"
+	else:
+		offre.objectifs = Reproduction.objectifs(premier, second, offre.gain)
+		var absents := aventuriers.duplicate()
+		absents.append_array([a, b])
+		if aventuriers.has(a) or aventuriers.has(b):
+			offre.refus = "aventure"
+		elif en_duel.is_valid() and (en_duel.call(a) or en_duel.call(b)):
+			offre.refus = "duel"
+		elif not _a_un_travailleur(village.repartir(creatures, absents)):
+			offre.refus = "travail"
+		elif not peut_payer(offre.cout):
+			offre.refus = "plats"
+	return offre
+
+
+func reproduire(a: int, b: int) -> bool:
+	var offre := prevoir_reproduction(a, b)
+	if offre.refus != "" or not payer(offre.cout):
+		return false
+	reproduction.commencer(trouver(a), trouver(b), offre, hasard)
+	affecter(true)
+	return true
+
+
+func _incuber(secondes: float) -> void:
+	var naissance := reproduction.avancer(secondes)
+	if not naissance.is_empty():
+		ajouter_creature(naissance.a.espece, 1, 0, "reproduction", naissance)
 
 
 func peut_payer(cout: Dictionary) -> bool:
@@ -434,18 +488,25 @@ func _niveau_sauvage() -> int:
 
 # --- Équipe ------------------------------------------------------------------------------------------------
 
-func ajouter_creature(espece: String, niveau: int, variante: int, origine: String) -> Dictionary:
+func ajouter_creature(espece: String, niveau: int, variante: int, origine: String, ascendance: Dictionary = {}) -> Dictionary:
 	if not especes.has(espece):
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
 	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": maxi(1, niveau), "xp": 0.0,
 		"consigne": Village.AUTO, "equipement": 0,
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
-		"potentiel": Caracteristiques.potentiel(prochain_uid, espece)}
+		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
+	if not ascendance.is_empty():
+		creature.ascendance = ascendance
 	prochain_uid += 1
 	creatures.append(creature)
 	_verifier_evolution(creature)
-	affecter()
+	# Un départ pendant l'incubation peut ne laisser qu'un travailleur à la
+	# reprise. Reformer l'équipe dès la libération des parents, avant le signal.
+	if not ascendance.is_empty() and aventuriers.is_empty():
+		_equipe_initiale()
+	else:
+		affecter()
 	creature_ajoutee.emit(creature, origine)
 	return creature
 
@@ -456,13 +517,15 @@ func ajouter_rare(espece: String, variante: int) -> Dictionary:
 
 
 func _equipe_initiale() -> void:
-	if creatures.size() >= 2:
-		var choix: Dictionary = creatures[-1]
-		for membre: Dictionary in creatures:
-			if metier(membre) == "atelier":
-				choix = membre
-				break
-		choisir_aventuriers([choix.uid])
+	var choix := 0
+	for membre: Dictionary in creatures:
+		if reproduction.reserve(membre.uid):
+			continue
+		choix = membre.uid
+		if metier(membre) == "atelier":
+			break
+	if choix == 0 or not choisir_aventuriers([choix]):
+		affecter()
 
 
 func choisir_aventuriers(uids: Array) -> bool:
@@ -471,10 +534,10 @@ func choisir_aventuriers(uids: Array) -> bool:
 	var choix: Array[int] = []
 	for valeur: Variant in uids:
 		var uid := int(valeur)
-		if choix.has(uid) or trouver(uid).is_empty():
+		if choix.has(uid) or trouver(uid).is_empty() or reproduction.reserve(uid):
 			return false
 		choix.append(uid)
-	var repartition := village.repartir(creatures, choix)
+	var repartition := village.repartir(creatures, reproduction.absents(choix))
 	if not _a_un_travailleur(repartition):
 		return false
 	for uid: int in choix:
@@ -496,6 +559,8 @@ static func _a_un_travailleur(repartition: Dictionary) -> bool:
 func prevoir(uid: int, role: String) -> Dictionary:
 	var c := trouver(uid)
 	var equipe := aventuriers.duplicate()
+	if reproduction.reserve(uid):
+		return {"refus": "nurserie"}
 	if c.is_empty() or (not village.niveaux.has(role) and role not in [Village.RESERVE, Village.AUTO, Village.AVENTURE]):
 		return {"refus": "inconnu"}
 	if role == Village.AVENTURE:
@@ -507,14 +572,21 @@ func prevoir(uid: int, role: String) -> Dictionary:
 		equipe.erase(uid)
 		if equipe.is_empty():
 			return {"refus": "dernier"}
-	if village.niveaux.has(role) and c.poste != role:
+	if village.niveaux.has(role):
+		# Un remplaçant automatique peut déjà être sur place. Vérifier aussi
+		# les consignes qui s'appliqueront au retour des parents.
 		var occupes := 0
+		var reserves := 0
 		for membre: Dictionary in creatures:
+			if membre.uid == uid:
+				continue
 			if membre.poste == role:
 				occupes += 1
-		if occupes >= village.places(role):
+			if membre.consigne == role:
+				reserves += 1
+		if maxi(occupes, reserves) >= village.places(role):
 			return {"refus": "plein"}
-	var repartition := village.repartir(creatures, equipe, uid, role)
+	var repartition := village.repartir(creatures, reproduction.absents(equipe), uid, role)
 	if not _a_un_travailleur(repartition):
 		return {"refus": "travail"}
 	return {"refus": "", "equipe": equipe, "revenus": revenus(repartition),
@@ -533,8 +605,10 @@ func deplacer(uid: int, role: String) -> bool:
 
 
 func automatique() -> void:
+	aventuriers.clear()
 	for c: Dictionary in creatures:
-		c.consigne = Village.AUTO
+		if not reproduction.reserve(c.uid):
+			c.consigne = Village.AUTO
 	_equipe_initiale()
 
 
@@ -542,9 +616,10 @@ func affecter(equipe_changee: bool = false) -> void:
 	var absents: Array[int] = []
 	if not _hors_ligne:
 		absents = aventuriers
-	var repartition := village.repartir(creatures, absents)
+	var repartition := village.repartir(creatures, reproduction.absents(absents))
 	var change := equipe_changee
 	for c: Dictionary in creatures:
+		c.en_nurserie = reproduction.reserve(c.uid)
 		if c.poste != repartition[c.uid]:
 			change = true
 			c.poste = repartition[c.uid]
@@ -594,7 +669,7 @@ func ressource_du_poste(poste_id: String) -> String:
 ## Caresse d'une créature : un peu d'XP et une petite récolte de son poste. Rend {ressource, quantite, xp}.
 func coup_de_pouce(uid: int) -> Dictionary:
 	var creature: Dictionary = trouver(uid)
-	if creature.is_empty():
+	if creature.is_empty() or reproduction.reserve(uid):
 		return {}
 	var regles: Dictionary = reglages.get("coup_de_pouce", {})
 	var xp: float = float(regles.get("xp", 2))
@@ -628,7 +703,10 @@ func vers_dict() -> Dictionary:
 			"consigne": creature.consigne, "equipement": creature.equipement,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
+		if creature.has("ascendance"):
+			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
+		"reproduction": reproduction.oeuf.duplicate(true),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
@@ -641,6 +719,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	aventure.depuis_dict(donnees.get("aventure", {}))
 	village.depuis_dict(donnees.get("village", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
+	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
 	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
 	ressources = {}
 	for poste: Dictionary in postes():
@@ -678,6 +757,10 @@ func depuis_dict(donnees: Dictionary) -> void:
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
+		if f.has("ascendance"):
+			var parents := Reproduction.relire(f.ascendance, especes)
+			if not parents.is_empty():
+				creatures[-1].ascendance = parents
 	var o: Dictionary = donnees.get("oeuf", {})
 	oeuf = {} if o.is_empty() or not especes.has(str(o.get("espece", ""))) else {"espece": str(o["espece"]),
 		"avancement": float(o.get("avancement", 0.0)), "duree": float(o.get("duree", 3600.0))}
@@ -694,8 +777,6 @@ func depuis_dict(donnees: Dictionary) -> void:
 		programmer_sauvage()
 	if not choisir_aventuriers(donnees.get("aventuriers", [])):
 		automatique()
-		if aventuriers.is_empty():
-			affecter()
 
 
 ## Écrit la partie (JSON) avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage :

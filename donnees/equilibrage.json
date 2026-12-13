@@ -40,6 +40,11 @@
     "duree_heures": 3,
     "acceleration_jeu_ouvert": 3
   },
+  "nurserie": {
+    "plats": 2,
+    "duree_secondes": 120,
+    "gain_potentiel": 5
+  },
   "sauvages": {
     "intervalle_min_minutes": 20,
     "intervalle_max_minutes": 40,

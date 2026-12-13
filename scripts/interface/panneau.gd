@@ -1,4 +1,4 @@
-## Le panneau du joueur : Collection, Village, Atelier, Ressources, Réglages (son,
+## Le panneau du joueur : Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -27,10 +27,11 @@ const TAILLE_CARTE := Vector2(112, 147)
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
-const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
+const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
+	"ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -79,8 +80,8 @@ func montrer_onglet(nouvel_onglet: Onglet) -> void:
 		_boutons_onglets[i].set_pressed_no_signal(i == onglet)
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
-	if onglet in [Onglet.VILLAGE, Onglet.ATELIER]:
-		fiche_mon.montrer(onglet == Onglet.ATELIER)
+	if onglet in [Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE]:
+		fiche_mon.montrer(onglet == Onglet.ATELIER, onglet == Onglet.NURSERIE)
 	rafraichir()
 
 
@@ -117,7 +118,7 @@ func _notification(quoi: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if onglet not in [Onglet.RESSOURCES, Onglet.VILLAGE, Onglet.ATELIER] or not is_visible_in_tree():
+	if onglet not in [Onglet.RESSOURCES, Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE] or not is_visible_in_tree():
 		return
 	_attente -= delta
 	if _attente <= 0.0:
@@ -140,11 +141,12 @@ func _construire() -> void:
 	colonne.add_theme_constant_override("separation", 8)
 	add_child(colonne)
 	var entete := HBoxContainer.new()
-	entete.add_theme_constant_override("separation", 6)
+	entete.add_theme_constant_override("separation", 4)
 	colonne.add_child(entete)
 	var groupe := ButtonGroup.new()
 	for i: int in CLES_ONGLETS.size():
 		var bouton := Button.new()
+		bouton.add_theme_font_size_override("font_size", 13)
 		bouton.toggle_mode = true
 		bouton.button_group = groupe
 		bouton.focus_mode = Control.FOCUS_NONE
@@ -170,7 +172,8 @@ func _construire() -> void:
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	colonne.add_child(pages)
 	fiche_mon = FicheMon.new(partie)
-	for page: Control in [_page_collection(), fiche_mon, fiche_mon, _page_ressources(), _page_reglages()]:
+	fiche_mon.nurserie.ouvrir_fiche.connect(ouvrir_fiche)
+	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages()]:
 		if page.get_parent() == null:
 			page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
@@ -354,9 +357,7 @@ func _remplir_ressources() -> void:
 		(ligne["nom"] as Label).text = Langues.ressource(ressource)
 		(ligne["quantite"] as Label).text = FicheMon.Village.stock(partie.ressources[ressource])
 		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [gains[ligne.poste]])
-	var avancement: float = partie.avancement_oeuf()
-	_oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avancement < 0.0 \
-		else Langues.texte("RESSOURCES_OEUF", [int(avancement * 100.0)])
+	_oeuf.text = fiche_mon.nurserie.etat_automatique()
 
 
 func _relire_demarrage() -> void:
@@ -393,7 +394,10 @@ func _sur_langue(code: String) -> void:
 class Vignette:
 	extends Control
 
-	const ECHELLE := 2.0
+	# Pose immobile : corps et ombre jusqu'à -17, outil jusqu'à +32
+	# (poêle : main à 13,5 + manche de 12 + rayon de 6,5).
+	const GAUCHE := 17.0
+	const DROITE := 32.0
 	var _creature: CreatureJeu = null
 	var _obtenue: bool = false
 
@@ -404,7 +408,6 @@ class Vignette:
 		_creature = CreatureJeu.new()
 		_creature.process_mode = Node.PROCESS_MODE_DISABLED
 		_creature.configurer(fiche, {"uid": 1, "stade": 1, "variante": 0}, 0.0)
-		_creature.scale = Vector2.ONE * ECHELLE
 		if etat == Etat.INCONNUE:
 			# Silhouette : on devine une forme, pas l'espèce.
 			_creature.modulate = Color(0.3, 0.25, 0.36, 0.8)
@@ -412,7 +415,12 @@ class Vignette:
 
 	func _notification(quoi: int) -> void:
 		if quoi == NOTIFICATION_RESIZED:
-			_creature.position = Vector2(size.x * 0.5 - 5.0, size.y - 6.0)
+			var image := _creature.texture != null
+			var largeur := CreatureJeu.HAUTEUR_IMAGE if image else GAUCHE + DROITE
+			var echelle := minf(2.0, (size.x - 6.0) / largeur)
+			_creature.scale = Vector2.ONE * echelle
+			var decalage := 0.0 if image else (DROITE - GAUCHE) * echelle * 0.5
+			_creature.position = Vector2(size.x * 0.5 - decalage, size.y - 8.0)
 
 	func _draw() -> void:
 		if not _obtenue:

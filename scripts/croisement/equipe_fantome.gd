@@ -23,7 +23,7 @@ const VARIANTE_MAX := 3
 static func choisir(creatures: Array) -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
 	for creature: Variant in creatures:
-		if creature is Dictionary:
+		if creature is Dictionary and not creature.get("en_nurserie", false):
 			liste.append(creature as Dictionary)
 	liste.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a.get("niveau", 1)) != int(b.get("niveau", 1)):

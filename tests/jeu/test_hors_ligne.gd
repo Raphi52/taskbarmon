@@ -55,3 +55,23 @@ func test_une_horloge_qui_recule_ne_fait_rien_gagner() -> void:
 	var bilan: Dictionary = partie.simuler_hors_ligne(-3600.0)
 	verifier_egal(float(bilan["secondes"]), 0.0, "durée négative ramenée à 0")
 	verifier_egal(partie.vers_dict(), avant, "partie inchangée")
+
+
+func test_nurserie_plafonnee_et_reprise_des_postes_a_la_seconde_de_naissance() -> void:
+	var p := _partie(2)
+	p.ajouter_creature("baobo", 1, 0, "capture")
+	p.ressources.plats = 5.0
+	p.reglages.nurserie.duree_secondes = int(HUIT_HEURES) + 7
+	var appels: Array[int] = []
+	p.demandeur_rare = func() -> void: appels.append(1)
+	verifier(p.reproduire(1, 2), "incubation payée")
+	var bilan := p.simuler_hors_ligne(86400)
+	verifier_egal(bilan.secondes, HUIT_HEURES, "plafond partagé")
+	verifier_egal(p.reproduction.oeuf.restant, 7.0, "la nurserie ne dépasse pas huit heures")
+	verifier_egal([p.trouver(1).xp, p.trouver(2).xp], [0.0, 0.0], "aucune XP pendant l'absence")
+	var reprise := p.simuler_hors_ligne(10)
+	verifier_egal(reprise.naissances, 1, "une naissance dans le bilan")
+	verifier(p.reproduction.oeuf.is_empty() and appels.is_empty(), "fin sans tirage")
+	for uid: int in [1, 2]:
+		verifier(is_equal_approx(p.trouver(uid).xp, 3.0 * p.reglages.travail.xp_par_heure / 3600.0),
+			"seules les trois secondes après naissance sont travaillées")

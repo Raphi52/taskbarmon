@@ -90,3 +90,33 @@ ATELIER_RETIRER,Unequip,Retirer,卸下
 ATELIER_STOCK,%s · Available: %d,%s · Disponibles : %d,%s · 可用：%d
 ATELIER_PORTEURS,On Mon #%s,Sur Mon nº %s,已装备伙伴：%s
 ATELIER_FILE,Queue %d/%d,File %d/%d,队列 %d/%d
+NUR_RESERVE,Parent in the nursery until hatching.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。
+ONGLET_NURSERIE,Nursery,Nurserie,育幼室
+NUR_AUTO,Auto incubator · %s,Couveuse auto · %s,自动孵化 · %s
+NUR_COMPATIBLE,All species can pair,Toutes les espèces sont compatibles,所有物种均可配对
+NUR_POSSIBLE,Baby (A/B),Bébé possible (A/B),宝宝潜力 (A/B)
+NUR_PARENTS,Parents #%d + #%d,Parents nº %d + nº %d,亲本 #%d + #%d
+NUR_ORIGINE,Parent #%d · %d + %d (max 100),Parent nº %d · %d + %d (max 100),亲本 #%d · %d + %d（上限100）
+NUR_BASE,Base / 100,Base / 100,基础潜力 / 100
+NUR_PLACER,Set #%d as %s,Placer nº %d en %s,将 #%d 设为亲本 %s
+NUR_GUIDE,Pick a Mon on the left then assign A and B.,Choisis un Mon à gauche puis place-le en A ou B.,先从左侧选择伙伴，再设为亲本 A 或 B。
+NUR_ESPECE,%s · Species of A · Common only,%s · Espèce de A · Toujours commun,%s · 继承 A 的物种 · 仅普通
+NUR_REGLE,Each stat takes A or B (50/50) + %d · Max 100,Par potentiel · A ou B à 50/50 puis +%d · Max 100,每项潜力各有一半概率来自 A 或 B，再加 %d · 上限100
+NUR_CHANCE,%s ≥ %d and %s ≥ %d · %d%%,%s ≥ %d et %s ≥ %d · %d %%,%s ≥ %d 且 %s ≥ %d · %d%%
+NUR_COUT,%d dishes · %d s · Stock %s,%d plats · %d s · Stock %s,消耗 %d 份菜肴 · %d 秒 · 库存 %s
+NUR_LANCER,Start incubation,Lancer l'incubation,开始孵化
+NUR_OCCUPE,Parents rest until hatching.,Parents au repos jusqu'à la naissance.,孵化期间亲本暂停工作和战斗。
+NUR_IDENTIQUE,Pick two different individuals.,Choisis deux individus différents.,请选择两个不同的个体。
+NUR_ABSENT,Parent gone. Pick another.,Parent parti. Choisis-en un autre.,亲本已离开，请重新选择。
+NUR_AVENTURE,Recall the adventurer in Village first.,Rappelle d'abord l'aventurier dans Village.,请先在村庄中召回冒险队员。
+NUR_DUEL,Wait until the duel ends.,Attends la fin du duel.,请等待对战结束。
+NUR_TRAVAIL,Keep one worker. Recruit or reassign a Mon.,Garde un travailleur. Recrute ou réaffecte un Mon.,至少保留一名工人。请招募或重新分配伙伴。
+NUR_PLATS,Make more dishes in the kitchen.,Produis plus de plats en cuisine.,请在厨房制作更多菜肴。
+NUR_INCUBATION,%d dishes paid · %d of %d s left,%d plats payés · Reste %d s sur %d,已付 %d 份菜肴 · 剩余 %d 秒（共 %d 秒）
+NUR_DEPART,Parent gone · Egg safe,Parent parti · Œuf conservé,亲本已离开 · 蛋仍在孵化
+NUR_BEBE,Baby #%d,Bébé nº %d,宝宝 #%d
+NUR_NAISSANCE,%s hatched · A/B shows the source,%s est né · A/B indique le parent,%s 已孵化 · A/B 表示遗传来源
+NUR_FICHE,Open #%d,Voir la fiche nº %d,查看 #%d 档案
+NUR_NOUVEAU,New pair,Nouveau duo,重新配对
+NUR_SUCCES,Both targets reached,Deux objectifs atteints,两项目标均达成
+NUR_ECART,Targets reached · %d/2,Objectifs atteints · %d/2,达成目标 · %d/2

@@ -400,13 +400,7 @@ func _creer_visuel(creature: Dictionary) -> CreatureJeu:
 
 ## Décalage de teinte d'une variante rare : celui de especes.json s'il existe, sinon equilibrage.json (rares.teintes).
 func decalage_teinte(fiche: Dictionary, variante: int) -> float:
-	if variante <= 0:
-		return 0.0
-	for v: Variant in fiche.get("variantes", []):
-		if v is Dictionary and int((v as Dictionary).get("indice", 0)) == variante and (v as Dictionary).has("teinte"):
-			return float((v as Dictionary)["teinte"])
-	var teintes: Array = _regle("rares", "teintes", [0.33, 0.55, 0.8])
-	return float(teintes[(variante - 1) % teintes.size()])
+	return partie.decalage_teinte(fiche, variante)
 
 
 func visuel(uid: int) -> CreatureJeu:

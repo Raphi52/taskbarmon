@@ -1,9 +1,8 @@
-## Le petit panneau du joueur : Collection (espèces vues / obtenues, variantes rares), Ressources, Réglages (son,
+## Le panneau du joueur : Collection, Village, Atelier, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
-## Le panneau ne fait que montrer et noter : un réglage changé est écrit dans `reglages`, puis signalé
-## (reglage_change) ; c'est l'interface qui l'applique et l'enregistre.
+## Le jeu reste maître des règles. L'interface enregistre les choix acceptés.
 extends PanelContainer
 
 signal fermeture_demandee
@@ -16,21 +15,22 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
+const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
-const TAILLE := Vector2i(468, 312)
+const TAILLE := Vector2i(624, 472)
 const COLONNES := 5
-const TAILLE_CARTE := Vector2(80, 106)
+const TAILLE_CARTE := Vector2(112, 147)
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, RESSOURCES, REGLAGES }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
-const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
+const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -38,12 +38,14 @@ var collection: Collection = null
 var reglages: Reglages = null
 var demarrage: DemarrageWindows = null
 var onglet: Onglet = Onglet.COLLECTION
+var fiche_mon: FicheMon
 
 var _boutons_onglets: Array[Button] = []
 var _pages: Array[Control] = []
 var _fermer: Button = null
 var _resume: Array[Label] = []
 var _grille: GridContainer = null
+var _guide_collection := Label.new()
 ## Ressource → {nom, quantite, rythme} (Labels).
 var _lignes_ressources: Dictionary = {}
 var _oeuf: Label = null
@@ -73,11 +75,18 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 func montrer_onglet(nouvel_onglet: Onglet) -> void:
 	onglet = nouvel_onglet
 	for i: int in _pages.size():
-		_pages[i].visible = i == onglet
+		_pages[i].visible = _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(i == onglet)
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
+	if onglet in [Onglet.VILLAGE, Onglet.ATELIER]:
+		fiche_mon.montrer(onglet == Onglet.ATELIER)
 	rafraichir()
+
+
+func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
+	montrer_onglet(cible)
+	fiche_mon.choisir(uid)
 
 
 ## Remet tous les textes et toutes les valeurs à jour (langue changée, panneau rouvert).
@@ -87,8 +96,11 @@ func rafraichir() -> void:
 	for i: int in _boutons_onglets.size():
 		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
+	_guide_collection.text = Langues.texte("FICHE_GUIDE")
 	_remplir_collection()
 	_remplir_ressources()
+	if fiche_mon != null and fiche_mon.visible:
+		fiche_mon.rafraichir()
 	_case_son.text = Langues.texte("REGLAGE_SON")
 	_case_son.set_pressed_no_signal(reglages.son)
 	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
@@ -105,12 +117,15 @@ func _notification(quoi: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if onglet != Onglet.RESSOURCES or not is_visible_in_tree():
+	if onglet not in [Onglet.RESSOURCES, Onglet.VILLAGE, Onglet.ATELIER] or not is_visible_in_tree():
 		return
 	_attente -= delta
 	if _attente <= 0.0:
 		_attente = PERIODE_RESSOURCES
-		_remplir_ressources()
+		if onglet == Onglet.RESSOURCES:
+			_remplir_ressources()
+		else:
+			fiche_mon.rafraichir()
 
 
 func _draw() -> void:
@@ -154,9 +169,11 @@ func _construire() -> void:
 	var pages := Control.new()
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	colonne.add_child(pages)
-	for page: Control in [_page_collection(), _page_ressources(), _page_reglages()]:
-		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		pages.add_child(page)
+	fiche_mon = FicheMon.new(partie)
+	for page: Control in [_page_collection(), fiche_mon, fiche_mon, _page_ressources(), _page_reglages()]:
+		if page.get_parent() == null:
+			page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			pages.add_child(page)
 		_pages.append(page)
 
 
@@ -182,15 +199,19 @@ func _page_collection() -> Control:
 	_grille.add_theme_constant_override("v_separation", 6)
 	_grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	defilement.add_child(_grille)
+	_guide_collection.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_guide_collection.custom_minimum_size.y = 36
+	page.add_child(_guide_collection)
 	return page
 
 
 func _page_ressources() -> Control:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 6)
+	page.add_theme_constant_override("separation", 12)
 	for poste: Dictionary in partie.postes():
 		var ressource: String = poste["ressource"]
 		var ligne := PanelContainer.new()
+		ligne.custom_minimum_size.y = 65
 		ligne.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Color("ead8c3"), 2, 12, 12, 4))
 		page.add_child(ligne)
 		var rangee := HBoxContainer.new()
@@ -211,7 +232,7 @@ func _page_ressources() -> Control:
 		rythme.custom_minimum_size = Vector2(90, 0)
 		rythme.add_theme_color_override("font_color", Style.GRIS_DOUX)
 		rangee.add_child(rythme)
-		_lignes_ressources[ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme}
+		_lignes_ressources[ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme, "poste": poste.id}
 	_oeuf = Label.new()
 	_oeuf.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	page.add_child(_oeuf)
@@ -220,7 +241,7 @@ func _page_ressources() -> Control:
 
 func _page_reglages() -> Control:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 4)
+	page.add_theme_constant_override("separation", 12)
 	_case_son = CheckButton.new()
 	_case_son.focus_mode = Control.FOCUS_NONE
 	_case_son.toggled.connect(_sur_son)
@@ -234,6 +255,8 @@ func _page_reglages() -> Control:
 	_case_masquer.focus_mode = Control.FOCUS_NONE
 	_case_masquer.toggled.connect(_sur_masquer)
 	page.add_child(_case_masquer)
+	for case_option: CheckButton in [_case_son, _case_demarrage, _case_masquer]:
+		case_option.custom_minimum_size.y = 55
 	var rangee := HBoxContainer.new()
 	rangee.add_theme_constant_override("separation", 6)
 	page.add_child(rangee)
@@ -304,21 +327,33 @@ func _carte(id: String) -> Control:
 	boite.add_child(Etoiles.new(obtenues))
 	carte.tooltip_text = "%s\n%s\n%s" % [nom.text, Langues.texte(CLES_ETATS[etat]),
 		Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])]
+	for c: Dictionary in partie.creatures:
+		if c.espece == id:
+			carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			carte.gui_input.connect(_clic_carte.bind(id))
+			carte.tooltip_text += "\n" + Langues.texte("FICHE_OUVRIR")
+			break
 	return carte
+
+
+func _clic_carte(evenement: InputEvent, id: String) -> void:
+	var clic := evenement as InputEventMouseButton
+	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT:
+		for c: Dictionary in partie.creatures:
+			if c.espece == id:
+				ouvrir_fiche(c.uid)
+				return
 
 
 func _remplir_ressources() -> void:
 	if partie == null:
 		return
+	var gains := partie.revenus()
 	for ressource: String in _lignes_ressources:
 		var ligne: Dictionary = _lignes_ressources[ressource]
-		var par_heure: float = 0.0
-		for creature: Dictionary in partie.creatures:
-			if creature["poste"] != "" and partie.ressource_du_poste(creature["poste"]) == ressource:
-				par_heure += partie.production_par_seconde(creature) * 3600.0
 		(ligne["nom"] as Label).text = Langues.ressource(ressource)
-		(ligne["quantite"] as Label).text = str(int(float(partie.ressources.get(ressource, 0.0))))
-		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [roundi(par_heure)])
+		(ligne["quantite"] as Label).text = FicheMon.Village.stock(partie.ressources[ressource])
+		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [gains[ligne.poste]])
 	var avancement: float = partie.avancement_oeuf()
 	_oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avancement < 0.0 \
 		else Langues.texte("RESSOURCES_OEUF", [int(avancement * 100.0)])
@@ -358,12 +393,12 @@ func _sur_langue(code: String) -> void:
 class Vignette:
 	extends Control
 
-	const ECHELLE := 1.45
+	const ECHELLE := 2.0
 	var _creature: CreatureJeu = null
 	var _obtenue: bool = false
 
 	func _init(fiche: Dictionary, etat: int) -> void:
-		custom_minimum_size = Vector2(70, 58)
+		custom_minimum_size = Vector2(94, 94)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_obtenue = etat == Etat.OBTENUE
 		_creature = CreatureJeu.new()

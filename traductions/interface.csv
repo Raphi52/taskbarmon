@@ -15,7 +15,7 @@ RESSOURCE_MINERAI,Ore,Minerai,矿石
 RESSOURCE_RECOLTE,Crops,Récolte,作物
 RESSOURCE_OUTILS,Tools,Outils,工具
 RESSOURCE_PLATS,Dishes,Plats,菜肴
-RESSOURCES_PAR_HEURE,+%d/h,+%d/h,+%d/小时
+RESSOURCES_PAR_HEURE,+%.2f/h,+%.2f/h,+%.2f/小时
 RESSOURCES_OEUF,Egg: %d%%,Œuf : %d %%,蛋：%d%%
 RESSOURCES_COUVEUSE_VIDE,Incubator empty,Couveuse vide,孵化器空着
 METIER_MINE,Miner,Mineur,矿工
@@ -40,3 +40,53 @@ AVENTURE_CAPTURE,Caught %s !,%s capturé !,已捕获%s！
 AVENTURE_REPLI,Retry · Lv. %d,Repli · Niv. %d,撤退 · 第%d关
 AVENTURE_XP,+%d XP,+%d XP,+%d经验
 AVENTURE_REJOUER,Replay %d,Rejouer %d,重玩%d
+ONGLET_VILLAGE,Village,Village,村庄
+ONGLET_ATELIER,Crafting,Fabrication,制作
+FICHE_OUVRIR,Open profile,Ouvrir la fiche,打开档案
+FICHE_GUIDE,Select a Mon you own to manage its role and gear.,Choisis un Mon obtenu pour gérer son rôle et son équipement.,选择已有伙伴来分配岗位和装备。
+FICHE_PARCOURS,Route %s,Parcours %s,路线 %s
+FICHE_COMBAT,Combat,Combat,战斗
+FICHE_NIVEAU,Lv. %d,Niv. %d,%d级
+FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100
+FICHE_COMPARER,Compare,Comparer,对比
+FICHE_FIN,Compared to #%d ×,Écarts avec #%d ×,对比 #%d ×
+FICHE_AIDE,Pin this Mon then pick another.,Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
+ROLE_AVENTURE,Adventure,Aventure,冒险
+ROLE_RESERVE,Reserve,Réserve,待命
+ROLE_AUTO,Auto,Auto,自动
+BATIMENT_MINE,Mine,Mine,矿场
+BATIMENT_FERME,Farm,Ferme,农场
+BATIMENT_ATELIER,Workshop,Atelier,工坊
+BATIMENT_CUISINE,Kitchen,Cuisine,厨房
+VILLAGE_AUTO,Auto all,Tout auto,全自动
+VILLAGE_AUTO_AIDE,Reset the party and all assignments.,Réinitialiser l’équipe et tous les postes.,重置队伍与所有岗位。
+VILLAGE_DERNIER,Send another adventurer first.,Envoie un autre aventurier avant de rappeler le dernier.,请先派出另一只伙伴再召回最后一只。
+VILLAGE_PLEIN,Full. Free a slot or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
+VILLAGE_TRIO,Three adventurers already. Recall one first.,Déjà trois aventuriers. Rappelle-en un d’abord.,冒险队已满。请先召回一只。
+VILLAGE_TRAVAIL,Keep one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
+VILLAGE_GUIDE,Drag a Mon or select one and click a destination.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
+VILLAGE_PARCOURS,Level %d · Est. route time %s,Niveau %d · Parcours estimé · %s,第%d关 · 预计用时 %s
+VILLAGE_ESTIMATION,Full level at current stats without rest.,Niveau entier à forces constantes et hors repos.,以当前能力估算整关用时且不含休息。
+VILLAGE_REPLI,Retreat,Repli,撤退
+VILLAGE_TEMPS,%d s,%d s,%d秒
+VILLAGE_TAUX,%s/h,%s/h,%s/小时
+VILLAGE_BOSS,From defeated bosses: +%d%%,Dont boss vaincus : +%d %%,其中击败首领加成：+%d%%
+VILLAGE_AMELIORER,To %d slots +%d%%,Vers %d pl. +%d %%,升至%d位 +%d%%
+VILLAGE_MAX,Max level,Niveau max,满级
+OBJET_BRASSARD,Bracer,Brassard,护腕
+OBJET_PANIER,Basket,Panier,背篓
+OBJET_CASQUE,Helmet,Casque,头盔
+OBJET_GANTS,Gloves,Gants,手套
+OBJET_TABLIER,Apron,Tablier,围裙
+OBJET_TOQUE,Chef's hat,Toque,厨师帽
+ATELIER_SANS,No gear,Sans équipement,未装备
+ATELIER_RECOLTE,Route gathering,Récolte en aventure,冒险采集
+ATELIER_EFFET,%s +%d%%   ·   Craft in %d s,%s +%d %%   ·   Fabrication en %d s,%s +%d%%   ·   制作需%d秒
+ATELIER_COUT,Owned/cost  ·  %s,Stock/coût  ·  %s,库存/消耗  ·  %s
+ATELIER_CREER,Craft,Fabriquer,制作
+ATELIER_PLEIN,Queue full,File pleine,队列已满
+ATELIER_EQUIPER,Equip,Équiper,装备
+ATELIER_RETIRER,Unequip,Retirer,卸下
+ATELIER_STOCK,%s · Available: %d,%s · Disponibles : %d,%s · 可用：%d
+ATELIER_PORTEURS,On Mon #%s,Sur Mon nº %s,已装备伙伴：%s
+ATELIER_FILE,Queue %d/%d,File %d/%d,队列 %d/%d

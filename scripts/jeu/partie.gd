@@ -27,13 +27,17 @@ const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
 const VERSION_SAUVEGARDE := 2
 const Aventure := preload("res://scripts/jeu/aventure.gd")
+const Village := preload("res://scripts/jeu/village.gd")
+const Atelier := preload("res://scripts/jeu/atelier.gd")
 const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
-const PRECISION := 3600.0 * 100000.0
+const PRECISION := float(Atelier.UNITES_PAR_SECONDE)
 
 var aventure: Aventure
+var village: Village
+var atelier: Atelier
 var aventuriers: Array[int] = []
 var fraction_seconde := 0.0
 var _hors_ligne := false
@@ -63,6 +67,8 @@ func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	for fiche: Variant in fiches.get("especes", []):
 		if fiche is Dictionary:
 			especes[str((fiche as Dictionary).get("id", ""))] = fiche
+	village = Village.new(reglages, especes, aventure.boss_vaincus)
+	atelier = Atelier.new(lire_json("res://donnees/recettes.json"))
 
 
 static func lire_json(chemin: String) -> Dictionary:
@@ -81,6 +87,8 @@ static func lire_json(chemin: String) -> Dictionary:
 func nouvelle() -> void:
 	var depart: Dictionary = reglages.get("depart", {})
 	aventure.depuis_dict({})
+	village.depuis_dict({})
+	atelier.depuis_dict({})
 	aventuriers.clear()
 	fraction_seconde = 0.0
 	creatures.clear()
@@ -109,8 +117,9 @@ func avancer(secondes: float, ouvert: bool) -> void:
 		return
 	if not ouvert:
 		# La rencontre reste exactement en place. Pendant l'absence, tous rentrent au village.
-		_rattraper(secondes, secondes)
+		simuler_hors_ligne(secondes)
 		return
+	atelier.avancer(secondes)
 	# Le village et les récompenses avancent dans le même ordre quel que soit le découpage des images.
 	var total: float = _quantite(fraction_seconde + secondes)
 	var pas: int = floori(total)
@@ -133,7 +142,7 @@ func _explorer() -> void:
 		var membre: Dictionary = trouver(uid)
 		if not membre.is_empty() and membre.poste == "":
 			equipe.append(membre)
-			force += float(stats(membre)[aventure.aptitude()])
+			force += float(forces_aventure(membre)[aventure.aptitude()])
 	if equipe.is_empty():
 		return
 	var gain: Dictionary = aventure.avancer(force)
@@ -169,9 +178,13 @@ func simuler_hors_ligne(secondes: float) -> Dictionary:
 
 func _rattraper(duree: float, pas: float) -> void:
 	_hors_ligne = true
+	atelier.avancer(duree)
 	affecter()
 	while duree > 0.0:
 		var morceau: float = minf(pas, duree)
+		# Une éclosion entre deux pas rend le temps restant à l'œuf suivant.
+		if not oeuf.is_empty() and oeuf.avancement < oeuf.duree:
+			morceau = minf(morceau, float(oeuf.duree) - float(oeuf.avancement))
 		_travailler(morceau)
 		_couver(morceau, false)
 		duree -= morceau
@@ -204,18 +217,60 @@ func _travailler(secondes: float) -> void:
 
 func stats(creature: Dictionary) -> Dictionary:
 	var bonus: float = float(aventure.specialites.get(creature.espece, 0.0)) if creature.boss else 0.0
-	return Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), bonus)
+	var valeurs := Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), bonus)
+	for cle: String in valeurs:
+		valeurs[cle] *= 1.0 + atelier.bonus(creature, cle)
+	return valeurs
+
+
+## Le panier ne s'applique qu'aux récoltes du parcours. Les outils de métier, eux,
+## renforcent l'aptitude correspondante au village comme en aventure.
+func forces_aventure(creature: Dictionary) -> Dictionary:
+	var valeurs := stats(creature)
+	var bonus := atelier.bonus(creature, "recolte")
+	for cle: String in valeurs:
+		if cle != "combat":
+			valeurs[cle] *= 1.0 + bonus
+	return valeurs
+
+
+func duree_parcours(equipe: Array[int] = aventuriers) -> int:
+	var forces := {}
+	for uid: int in equipe:
+		var membre := trouver(uid)
+		if membre.is_empty():
+			continue
+		var valeurs := forces_aventure(membre)
+		for cle: String in valeurs:
+			forces[cle] = float(forces.get(cle, 0.0)) + float(valeurs[cle])
+	return aventure.duree_parcours(forces) if not forces.is_empty() else -1
 
 
 ## Production d'une créature à son poste (unités par seconde).
 func production_par_seconde(creature: Dictionary) -> float:
-	if creature["poste"] == "":
+	return _production(creature, creature.poste)
+
+
+func _production(creature: Dictionary, poste: String) -> float:
+	if poste == "":
 		return 0.0
 	var travail: Dictionary = reglages.get("travail", {})
 	var taux: float = float(travail.get("production_par_heure", 60.0)) / 3600.0
-	taux *= float(stats(creature)[creature.poste]) / 10.0
-	if creature["poste"] != metier(creature):
+	taux *= float(stats(creature)[poste]) / 10.0
+	taux *= 1.0 + village.bonus(poste)
+	if poste != metier(creature):
 		taux *= float(travail.get("efficacite_hors_metier", 0.5))
+	return _quantite(taux)
+
+
+func revenus(repartition: Dictionary = {}) -> Dictionary:
+	var taux := {}
+	for poste: Dictionary in postes():
+		taux[poste.id] = 0.0
+	for c: Dictionary in creatures:
+		var id: String = repartition.get(c.uid, c.poste)
+		if id != "":
+			taux[id] += _production(c, id) * 3600.0
 	return taux
 
 
@@ -254,10 +309,8 @@ func _couver(secondes: float, ouvert: bool) -> void:
 	var regles: Dictionary = reglages.get("couveuse", {})
 	if oeuf.is_empty():
 		var cout: Dictionary = regles.get("cout", {})
-		if especes.is_empty() or not peut_payer(cout):
+		if especes.is_empty() or not payer(cout):
 			return
-		for nom: String in cout:
-			_crediter(nom, -float(cout[nom]))
 		oeuf = {"espece": _espece_au_hasard(), "avancement": 0.0, "duree": float(regles.get("duree_heures", 3)) * 3600.0}
 		oeuf_commence.emit(oeuf)
 	oeuf["avancement"] = _quantite(float(oeuf["avancement"]) + secondes * (float(regles.get("acceleration_jeu_ouvert", 3)) if ouvert else 1.0))
@@ -273,8 +326,54 @@ func _couver(secondes: float, ouvert: bool) -> void:
 
 func peut_payer(cout: Dictionary) -> bool:
 	for nom: String in cout:
-		if float(ressources.get(nom, 0.0)) < float(cout[nom]):
+		var prix := float(cout[nom])
+		if not ressources.has(nom) or not is_finite(prix) or prix < 0.0 or float(ressources[nom]) < prix:
 			return false
+	return true
+
+
+## Une seule caisse pour la couveuse, les bâtiments et les commandes.
+func payer(cout: Dictionary) -> bool:
+	if not peut_payer(cout):
+		return false
+	for nom: String in cout:
+		_crediter(nom, -float(cout[nom]))
+	return true
+
+
+func ameliorer(poste: String) -> bool:
+	var offre := village.amelioration(poste)
+	if offre.is_empty() or not payer(offre.cout):
+		return false
+	village.niveaux[poste] += 1
+	affecter()
+	return true
+
+
+func fabriquer(recette: String) -> bool:
+	return atelier.commander(recette, payer)
+
+
+func porteur(piece: int) -> int:
+	for c: Dictionary in creatures:
+		if c.equipement == piece:
+			return c.uid
+	return 0
+
+
+func equiper(uid: int, piece: int) -> bool:
+	var c := trouver(uid)
+	if c.is_empty() or c.equipement != 0 or not atelier.pieces.has(piece) or porteur(piece) != 0:
+		return false
+	c.equipement = piece
+	return true
+
+
+func retirer(uid: int) -> bool:
+	var c := trouver(uid)
+	if c.is_empty() or c.equipement == 0:
+		return false
+	c.equipement = 0
 	return true
 
 
@@ -340,6 +439,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
 	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": maxi(1, niveau), "xp": 0.0,
+		"consigne": Village.AUTO, "equipement": 0,
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece)}
 	prochain_uid += 1
@@ -366,7 +466,7 @@ func _equipe_initiale() -> void:
 
 
 func choisir_aventuriers(uids: Array) -> bool:
-	if uids.is_empty() or uids.size() > Aventure.MAX_AVENTURIERS or uids.size() >= creatures.size():
+	if uids.is_empty() or uids.size() > Aventure.MAX_AVENTURIERS:
 		return false
 	var choix: Array[int] = []
 	for valeur: Variant in uids:
@@ -374,58 +474,82 @@ func choisir_aventuriers(uids: Array) -> bool:
 		if choix.has(uid) or trouver(uid).is_empty():
 			return false
 		choix.append(uid)
+	var repartition := village.repartir(creatures, choix)
+	if not _a_un_travailleur(repartition):
+		return false
+	for uid: int in choix:
+		trouver(uid).consigne = Village.AUTO
 	aventuriers = choix
-	# Deux membres au repos peuvent s'échanger sans que le moindre poste du village change.
 	affecter(true)
 	return true
 
 
-## Chaque poste prend d'abord les créatures de son métier (boss, puis rares et plus hauts niveaux),
-## puis ses places libres se remplissent avec le reste (moins efficace hors métier). Le reste se repose.
+static func _a_un_travailleur(repartition: Dictionary) -> bool:
+	for poste: String in repartition.values():
+		if poste != "":
+			return true
+	return false
+
+
+## Un aperçu est recalculé au dépôt : une naissance ou un changement d'équipe
+## entre les deux ne peut ni dépasser la capacité ni évincer un choix explicite.
+func prevoir(uid: int, role: String) -> Dictionary:
+	var c := trouver(uid)
+	var equipe := aventuriers.duplicate()
+	if c.is_empty() or (not village.niveaux.has(role) and role not in [Village.RESERVE, Village.AUTO, Village.AVENTURE]):
+		return {"refus": "inconnu"}
+	if role == Village.AVENTURE:
+		if not equipe.has(uid):
+			if equipe.size() >= Aventure.MAX_AVENTURIERS:
+				return {"refus": "trio"}
+			equipe.append(uid)
+	else:
+		equipe.erase(uid)
+		if equipe.is_empty():
+			return {"refus": "dernier"}
+	if village.niveaux.has(role) and c.poste != role:
+		var occupes := 0
+		for membre: Dictionary in creatures:
+			if membre.poste == role:
+				occupes += 1
+		if occupes >= village.places(role):
+			return {"refus": "plein"}
+	var repartition := village.repartir(creatures, equipe, uid, role)
+	if not _a_un_travailleur(repartition):
+		return {"refus": "travail"}
+	return {"refus": "", "equipe": equipe, "revenus": revenus(repartition),
+		"duree": duree_parcours(equipe), "poste": repartition[uid]}
+
+
+func deplacer(uid: int, role: String) -> bool:
+	var projet := prevoir(uid, role)
+	if projet.refus != "":
+		return false
+	var c := trouver(uid)
+	c.consigne = Village.AUTO if role == Village.AVENTURE else role
+	aventuriers = projet.equipe
+	affecter(true)
+	return true
+
+
+func automatique() -> void:
+	for c: Dictionary in creatures:
+		c.consigne = Village.AUTO
+	_equipe_initiale()
+
+
 func affecter(equipe_changee: bool = false) -> void:
-	var avant: Array[String] = []
-	for creature: Dictionary in creatures:
-		avant.append(creature["poste"])
-		creature["poste"] = ""
-	var libres: Dictionary = {}
-	for poste: Dictionary in postes():
-		libres[str(poste["id"])] = int(poste.get("places", 3))
-	var ordre: Array[Dictionary] = []
-	for creature: Dictionary in creatures:
-		if _hors_ligne or not aventuriers.has(creature.uid):
-			ordre.append(creature)
-	ordre.sort_custom(_passe_avant)
-	for creature: Dictionary in ordre:
-		var prefere: String = metier(creature)
-		if int(libres.get(prefere, 0)) > 0:
-			creature["poste"] = prefere
-			libres[prefere] = int(libres[prefere]) - 1
-	for creature: Dictionary in ordre:
-		if creature["poste"] != "":
-			continue
-		for poste: Dictionary in postes():
-			var id: String = poste["id"]
-			if int(libres[id]) > 0:
-				creature["poste"] = id
-				libres[id] = int(libres[id]) - 1
-				break
-	if _hors_ligne:
-		return
-	for i: int in creatures.size():
-		if equipe_changee or creatures[i]["poste"] != avant[i]:
-			postes_changes.emit()
-			return
-
-
-static func _passe_avant(a: Dictionary, b: Dictionary) -> bool:
-	if a.boss != b.boss:
-		return a.boss
-	var rare_a: bool = int(a["variante"]) > 0
-	if rare_a != (int(b["variante"]) > 0):
-		return rare_a
-	if int(a["niveau"]) != int(b["niveau"]):
-		return int(a["niveau"]) > int(b["niveau"])
-	return int(a["uid"]) < int(b["uid"])
+	var absents: Array[int] = []
+	if not _hors_ligne:
+		absents = aventuriers
+	var repartition := village.repartir(creatures, absents)
+	var change := equipe_changee
+	for c: Dictionary in creatures:
+		if c.poste != repartition[c.uid]:
+			change = true
+			c.poste = repartition[c.uid]
+	if change and not _hors_ligne:
+		postes_changes.emit()
 
 
 func trouver(uid: int) -> Dictionary:
@@ -437,6 +561,17 @@ func trouver(uid: int) -> Dictionary:
 
 func metier(creature: Dictionary) -> String:
 	return str((especes.get(creature["espece"], {}) as Dictionary).get("metier", ""))
+
+
+## Même couleur sur la bande, sur la fiche et dans les icônes de collection.
+func decalage_teinte(fiche: Dictionary, variante: int) -> float:
+	if variante <= 0:
+		return 0.0
+	for v: Variant in fiche.get("variantes", []):
+		if v is Dictionary and int(v.get("indice", 0)) == variante and v.has("teinte"):
+			return float(v.teinte)
+	var teintes: Array = _regle("rares", "teintes", [0.33, 0.55, 0.8])
+	return float(teintes[(variante - 1) % teintes.size()])
 
 
 func postes() -> Array[Dictionary]:
@@ -490,9 +625,11 @@ func vers_dict() -> Dictionary:
 	var equipe: Array[Dictionary] = []
 	for creature: Dictionary in creatures:
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
+			"consigne": creature.consigne, "equipement": creature.equipement,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
+		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
 
@@ -502,6 +639,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 	if donnees.has("etat_hasard"):
 		hasard.state = int(donnees.etat_hasard)
 	aventure.depuis_dict(donnees.get("aventure", {}))
+	village.depuis_dict(donnees.get("village", {}))
+	atelier.depuis_dict(donnees.get("atelier", {}))
 	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
 	ressources = {}
 	for poste: Dictionary in postes():
@@ -514,6 +653,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 		if fiche is Dictionary:
 			prochain_uid = maxi(prochain_uid, int(fiche.get("uid", 0)) + 1)
 	var vus := {}
+	var portes := {}
+	var reserves := {}
 	for fiche: Variant in donnees.get("creatures", []):
 		if not fiche is Dictionary or not especes.has(str((fiche as Dictionary).get("espece", ""))):
 			continue
@@ -523,7 +664,17 @@ func depuis_dict(donnees: Dictionary) -> void:
 			uid = prochain_uid
 			prochain_uid += 1
 		vus[uid] = true
+		var piece := int(f.get("equipement", 0))
+		if not atelier.pieces.has(piece) or portes.has(piece):
+			piece = 0
+		portes[piece] = true
+		var consigne := str(f.get("consigne", Village.AUTO))
+		if village.niveaux.has(consigne) and reserves.get(consigne, 0) < village.places(consigne):
+			reserves[consigne] = int(reserves.get(consigne, 0)) + 1
+		elif consigne != Village.RESERVE:
+			consigne = Village.AUTO
 		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": maxi(1, int(f.get("niveau", 1))),
+			"consigne": consigne, "equipement": piece,
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
@@ -542,7 +693,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	if prochain_sauvage <= 0.0:
 		programmer_sauvage()
 	if not choisir_aventuriers(donnees.get("aventuriers", [])):
-		_equipe_initiale()
+		automatique()
 		if aventuriers.is_empty():
 			affecter()
 

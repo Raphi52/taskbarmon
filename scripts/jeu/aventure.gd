@@ -47,9 +47,33 @@ func _commencer(numero: int, index: int) -> void:
 		espece = fiche.boss
 	elif regle.type == "ennemi":
 		espece = fiche.ennemis[etape >> 1]
-	restant = maxi(1, roundi(float(fiche.pv) * float(regle.force)))
+	restant = _resistance(fiche, regle)
 	cible = {"type": regle.type, "espece": espece, "total": restant,
-		"poste": fiche.postes[mini(etape >> 1, 1)], "riposte": int(fiche.riposte)}
+		"poste": _poste(fiche, etape), "riposte": int(fiche.riposte)}
+
+
+static func _resistance(fiche: Dictionary, regle: Dictionary) -> int:
+	return maxi(1, roundi(float(fiche.pv) * float(regle.force)))
+
+
+static func _poste(fiche: Dictionary, index: int) -> String:
+	return fiche.postes[mini(index >> 1, 1)]
+
+
+## Temps d'un parcours complet du niveau actuel à forces constantes, hors repos.
+## Chaque cible repart à pleine vie. Une victoire impossible est indiquée par -1.
+func duree_parcours(forces: Dictionary) -> int:
+	var fiche: Dictionary = niveaux[niveau - 1]
+	var total := 0
+	for i: int in etapes.size():
+		var regle: Dictionary = etapes[i]
+		var recolte: bool = regle.type == "ressource"
+		var force: float = forces[_poste(fiche, i) if recolte else "combat"]
+		var coups := ceili(float(_resistance(fiche, regle)) / maxi(1, roundi(force)))
+		if not recolte and (coups - 1) * int(fiche.riposte) >= vie_max:
+			return -1
+		total += coups
+	return total * secondes_par_coup
 
 
 ## Le choix d'une étape débloquée recommence au premier ennemi, même au dernier niveau.

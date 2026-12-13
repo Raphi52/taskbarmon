@@ -40,11 +40,12 @@ func test_le_temps_passe_jeu_ferme_est_rattrape_au_rechargement() -> void:
 	partie.sauvegarder(CHEMIN, MAINTENANT)
 	var attendue: Partie = Partie.new()
 	attendue.charger(CHEMIN, MAINTENANT)
-	attendue.hasard.seed = 5
+	# Les deux chemins repartent du tirage sauvegardé, y compris si un œuf éclot pendant ces deux heures.
+	verifier_egal(attendue.hasard.state, partie.hasard.state, "état du hasard relu avant rattrapage")
 	attendue.simuler_hors_ligne(2.0 * 3600.0)
 	var relue: Partie = Partie.new()
-	relue.hasard.seed = 5
 	var bilan: Dictionary = relue.charger(CHEMIN, MAINTENANT + 2.0 * 3600.0)
+	verifier_egal(relue.hasard.state, attendue.hasard.state, "mêmes tirages pendant l'absence")
 	verifier_egal(float(bilan["secondes"]), 2.0 * 3600.0, "2 h d'absence rattrapées")
 	verifier_egal(relue.vers_dict(), attendue.vers_dict(), "comme 2 h de simulation hors ligne")
 	var longue: Partie = Partie.new()

@@ -147,6 +147,7 @@ func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
 	queue_redraw()
 	if _fenetre_panneau != null:
+		_fenetre_panneau.size = _taille_panneau()
 		_fenetre_panneau.position = _position_panneau()
 
 
@@ -180,9 +181,12 @@ func ouvrir_panneau() -> void:
 	# Vraie fenêtre « surgissante » : un clic ailleurs sur la bande la referme (close_requested), et ce clic-là ne
 	# fait rien d'autre. Intégrée à la bande (sans écran), elle reste une fenêtre simple, que seul le bouton ferme.
 	_fenetre_panneau.popup_window = not get_tree().root.gui_embed_subwindows
-	_fenetre_panneau.size = Panneau.TAILLE
+	_fenetre_panneau.size = _taille_panneau()
+	_fenetre_panneau.content_scale_size = Panneau.TAILLE
+	_fenetre_panneau.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_panneau = Panneau.new()
 	_panneau.preparer(_jeu.partie, collection, reglages, demarrage)
+	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)
 	_fenetre_panneau.close_requested.connect(fermer_panneau)
@@ -203,11 +207,20 @@ func fermer_panneau() -> void:
 	queue_redraw()
 
 
+func _taille_panneau() -> Vector2i:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
+		return Panneau.TAILLE
+	var disponible := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen()).size
+	disponible.y -= Bande.HAUTEUR + ECART
+	var facteur := minf(1.0, minf(float(disponible.x) / Panneau.TAILLE.x, float(disponible.y) / Panneau.TAILLE.y))
+	return Vector2i(Vector2(Panneau.TAILLE) * facteur) if facteur > 0 else Panneau.TAILLE
+
+
 ## Coin haut-gauche du panneau, en coordonnées d'écran : calé à droite sur le bouton, au-dessus de la bande
 ## (en dessous si la barre des tâches est en haut de l'écran).
 func _position_panneau() -> Vector2i:
 	var droite: float = centre_du_bouton().x + DEMI_ZONE_BOUTON
-	return _hors_de_la_bande(int(droite) - Panneau.TAILLE.x, Panneau.TAILLE)
+	return _hors_de_la_bande(int(droite) - _fenetre_panneau.size.x, _fenetre_panneau.size)
 
 
 func _hors_de_la_bande(x_bande: int, taille: Vector2i) -> Vector2i:

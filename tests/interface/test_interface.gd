@@ -192,6 +192,38 @@ func test_la_collection_suit_la_partie() -> void:
 	verifier(relue.est_vue("ornisoc") and relue.a_la_rare("capioche", 2), "collection enregistrée à côté de la partie")
 
 
+func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
+	var interface := _monter()
+	var jeu := _jeu()
+	var p := jeu.partie
+	for i: int in 150:
+		if p.aventure.boss_vaincus.has("tricopaga"):
+			break
+		p.avancer(1.0, true)
+	var uid: int = p.aventure.boss_vaincus.tricopaga
+	interface.ouvrir_panneau()
+	var panneau := interface.panneau()
+	panneau.ouvrir_fiche(uid)
+	panneau.fiche_mon.village.cibles.mine.pressed.emit()
+	verifier(jeu._occupants.mine.has(uid) and not jeu._occupants.has("atelier"), "la bande suit la fiche")
+	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)
+	var rythme: Label = panneau._lignes_ressources.minerai.rythme
+	verifier_egal(rythme.text, Langues.texte("RESSOURCES_PAR_HEURE", [p.revenus().mine]), "taux de la mine")
+	panneau.ouvrir_fiche(3, Panneau.Onglet.ATELIER)
+	panneau.fiche_mon.atelier.fabriquer.pressed.emit()
+	var relue := Jeu.Partie.new()
+	relue.depuis_dict(Jeu.Partie.lire_json(jeu.chemin_sauvegarde))
+	verifier_egal(relue.vers_dict(), p.vers_dict(), "paiement et file enregistrés ensemble avant fermeture")
+	p.avancer(p.atelier.recettes.brassard.secondes, true)
+	panneau._process(1.0)
+	panneau.fiche_mon.atelier.equiper.pressed.emit()
+	relue.depuis_dict(Jeu.Partie.lire_json(jeu.chemin_sauvegarde))
+	verifier_egal(relue.trouver(uid).poste, "mine", "boss toujours à la mine")
+	verifier_egal(relue.trouver(3).equipement, 1, "équipement relu sans sauvegarde périodique")
+	verifier_egal(relue.vers_dict(), p.vers_dict(), "toute la partie rejouable")
+	_demonter()
+
+
 func test_reglages_par_defaut_son_coupe_et_langue_enregistree() -> void:
 	var interface: Interface = _monter()
 	verifier(not interface.reglages.son, "son coupé par défaut")

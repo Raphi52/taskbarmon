@@ -13,6 +13,13 @@
     { "id": "cuisine", "ressource": "plats", "places": 3, "position": 0.67 }
   ],
   "demi_largeur_poste": 72,
+  "village": {
+    "bonus_par_boss_du_metier": 0.05,
+    "ameliorations": [
+      { "cout_local": 12, "places_en_plus": 1, "bonus": 0.20 },
+      { "cout_local": 45, "places_en_plus": 2, "bonus": 0.50 }
+    ]
+  },
   "travail": {
     "production_par_heure": 60,
     "xp_par_heure": 30,

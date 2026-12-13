@@ -16,7 +16,6 @@ const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
-const Apparence := preload("res://scripts/jeu/apparence.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 ## Croisement des barres : les équipes-fantômes des amis traversent la bande (scripts/croisement/croisement.gd).
@@ -26,7 +25,7 @@ const Croisement := preload("res://scripts/croisement/croisement.gd")
 ## Réglage de projet qui déplace la sauvegarde : le banc de tests le pose, la partie du joueur n'est jamais touchée.
 const REGLAGE_SAUVEGARDE := "taskbar_mon/sauvegarde"
 const SAUVEGARDE := "user://sauvegarde.json"
-const CONTOUR := Color("3b2a3a")
+const CONTOUR := Bande.ENCRE
 const RAYON_COUVEUSE := 28.0 # socle de 52 px, contour compris
 const PLACE_ALERTE := 18.0
 const HAUTEUR_BANDEAU := 19.0
@@ -50,6 +49,7 @@ var _occupants: Dictionary = {}
 var _largeur: float = 0.0
 var compacte := false
 var village_visible := true
+@onready var _verger := Polygon2D.new()
 var _attente_sauvegarde: float = 0.0
 var _sauvage: CreatureJeu = null
 var _sauvage_donnees: Dictionary = {}
@@ -72,6 +72,8 @@ var croisement: Croisement = null
 
 func _ready() -> void:
 	add_to_group(Bande.GROUPE_ZONES)
+	material = Bande.encrage()
+	add_child(_verger)
 	_dessus = Node2D.new()
 	_dessus.name = "Dessus"
 	_dessus.z_index = 2
@@ -119,6 +121,7 @@ func _ready() -> void:
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
+	affichage.suivre_coup(0.0)
 	croisement = SceneCroisement.instantiate() as Croisement
 	partie.en_duel = croisement.retient
 	add_child(croisement)
@@ -130,9 +133,12 @@ func _process(delta: float) -> void:
 	_temps += delta
 	var incubation := not partie.reproduction.oeuf.is_empty()
 	partie.avancer(delta * facteur_temps, true)
-	affichage.animer(delta)
+	# Une capture pendant avancer() réorganise aussi les visuels. Mesurer le
+	# coup une seule fois après la simulation, jamais lors de ces redessins.
+	affichage.suivre_coup(delta)
 	if compacte:
 		_actualiser_visibilite()
+	affichage.animer(delta)
 	_suivre_sauvage(delta)
 	for effet: Dictionary in _effets:
 		effet["age"] = float(effet["age"]) + delta
@@ -182,6 +188,9 @@ func _sur_place_changee(taille: Vector2i) -> void:
 	compacte = taille.y != Bande.HAUTEUR
 	var vue: String = get_parent().get_node("Interface").reglages.vue if compacte else "grand"
 	village_visible = vue != "aventure"
+	_verger.visible = compacte and village_visible
+	if _verger.visible:
+		Bande.placer_verger(_verger, Bande.cadre_jeu(_largeur))
 	affichage.visible = vue != "village"
 	var y := float(Bande.LIGNE) if vue == "deux" else 0.0
 	affichage.placer(_largeur, compacte, y)
@@ -254,7 +263,9 @@ func _redimensionner(v: CreatureJeu, poste: String) -> void:
 	elif croisement != null and croisement.bandeau.deux_lignes:
 		maximum = minf(maximum, (_sol() - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
 	var occupants: Array = _occupants.get(poste, [])
-	var demi_place := _demi_poste() / maxi(1, occupants.size())
+	var demi_place := _demi_poste()
+	if not occupants.is_empty():
+		demi_place = (demi_place - _place_batiment(occupants.size()) * 0.5) / occupants.size()
 	if occupants.size() > 1:
 		maximum = minf(maximum, _rayon_travail(demi_place) / CreatureJeu.DEMI_LARGEUR)
 	v.scale = Vector2.ONE * minf(maximum, 2.0 * demi_place / CreatureJeu.HAUTEUR_IMAGE)
@@ -279,6 +290,13 @@ func centre_du_poste(poste_id: String) -> float:
 	return _village() * 0.5
 
 
+## La façade à gauche reste visible et récoltable quand des résidents se déplacent.
+func _place_batiment(nombre: int) -> float:
+	var disponible := 2.0 * _demi_poste()
+	var cote := 26.0 if compacte else 42.0
+	return minf(cote, disponible / (nombre + 1))
+
+
 ## Le poste se partage entre ses occupants. Même sur 640 px, chacun garde une petite
 ## zone de marche, sinon une créature née à la couveuse y reste faute de destination.
 func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
@@ -287,6 +305,9 @@ func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 	var occupants: Array = _occupants.get(poste_id, [])
 	var rang: int = occupants.find(uid)
 	if rang >= 0:
+		var retrait := _place_batiment(occupants.size()) * 0.5
+		centre += retrait
+		demi -= retrait
 		demi /= occupants.size()
 		centre += (2 * rang + 1 - occupants.size()) * demi
 	var marche := demi - _rayon_travail(demi)
@@ -498,6 +519,7 @@ func _synchroniser() -> void:
 
 func _creer_visuel(creature: Dictionary) -> CreatureJeu:
 	var visuel: CreatureJeu = CreatureJeu.new()
+	visuel.material = Bande.encrage()
 	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
 	visuel.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
 	visuel.caressee.connect(_sur_caresse)
@@ -608,6 +630,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 		return  # une sauvage traverse déjà : celle-ci passe sans être vue
 	_sauvage_donnees = donnees
 	_sauvage = CreatureJeu.new()
+	_sauvage.material = Bande.encrage()
 	_sauvage.sauvage = true
 	var fiche: Dictionary = partie.especes.get(donnees["espece"], {})
 	_sauvage.configurer(fiche, {"uid": 0, "stade": 2 if int(donnees["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)) else 1}, 0.0)
@@ -777,21 +800,15 @@ func _couleur_ressource(ressource: String) -> Color:
 func _draw() -> void:
 	if partie == null or not village_visible or _largeur <= 0.0:
 		return
-	var echelle: float = minf(1.0, _demi_poste() / 74.0)
+	# Laisser l'illustration visible à côté du résident quand le poste est occupé.
+	var demi := _demi_poste()
 	for poste: Dictionary in partie.postes():
-		var id: String = poste["id"]
-		var centre: float = centre_du_poste(id)
-		draw_set_transform(Vector2(centre, _sol()) * (1.0 - echelle), 0.0, Vector2.ONE * echelle)
-		match id:
-			"mine":
-				_peindre_mine(centre)
-			"ferme":
-				_peindre_ferme(centre)
-			"atelier":
-				_peindre_atelier(centre)
-			"cuisine":
-				_peindre_cuisine(centre)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var centre := centre_du_poste(poste.id)
+		var nombre: int = _occupants.get(poste.id, []).size()
+		var cote := _place_batiment(nombre)
+		if nombre:
+			centre -= demi - cote * 0.5
+		draw_texture_rect(Bande.ILLUSTRATIONS[poste.id], Rect2(centre - cote * 0.5, _sol() - cote, cote, cote), false)
 	_peindre_couveuse(centre_couveuse())
 
 
@@ -828,17 +845,15 @@ func _peindre_dessus() -> void:
 		var centre := 16 + _village() * 0.5 if compacte else (centre_du_poste("atelier") + centre_du_poste("cuisine")) * 0.5
 		if largeur < _village():
 			var y := 18 if compacte else 23
-			Lisse.rect(_dessus, Rect2(centre - largeur / 2, y, largeur, taille + 6), CONTOUR, 8)
+			Bande.cuir(_dessus, Rect2(centre - largeur / 2, y, largeur, taille + 6))
 			_dessus.draw_string(POLICE_BANDE, Vector2(centre - largeur / 2, y + taille + 1), texte,
-				HORIZONTAL_ALIGNMENT_CENTER, largeur, taille, Color.WHITE)
+				HORIZONTAL_ALIGNMENT_CENTER, largeur, taille, Bande.IVOIRE)
 
 
 ## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.
 func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
 	var police: Font = ThemeDB.fallback_font
-	Lisse.rect(_dessus, cadre.grow(1.0), Color(CONTOUR, 0.85), 5.0)
-	Lisse.rect(_dessus, cadre, Color("fff7ea"), 4.0)
-	Lisse.rect(_dessus, Rect2(cadre.position + Vector2(2.0, 1.0), Vector2(cadre.size.x - 4.0, 4.0)), Color(1.0, 1.0, 1.0, 0.7), 2.0)
+	Bande.cuir(_dessus, cadre.grow(1.0))
 	var couleur: Color = _couleur_ressource(ressource)
 	var centre := cadre.position + Vector2(7.0, 7.5)
 	Lisse.cercle(_dessus, centre, 5.0, couleur.darkened(0.35))
@@ -847,142 +862,34 @@ func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
 	var largeur := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	var facteur := minf(1.0, (cadre.size.x - 16.0) / largeur)
 	_dessus.draw_set_transform(cadre.position + Vector2(14, 12), 0.0, Vector2(facteur, 1.0))
-	_dessus.draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
+	_dessus.draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Bande.IVOIRE)
 	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _peindre_mine(c: float) -> void:
-	var sol: float = _sol()
-	var roche := PackedVector2Array([Vector2(c - 70, sol), Vector2(c - 62, sol - 22), Vector2(c - 44, sol - 36),
-		Vector2(c - 22, sol - 40), Vector2(c - 2, sol - 30), Vector2(c + 8, sol - 14), Vector2(c + 14, sol)])
-	Lisse.polygone(self, roche, Color("8d7b6c"))
-	Lisse.polyligne(self, roche, Color("5b4a40"), 2.0)
-	Lisse.polygone(self, PackedVector2Array([Vector2(c - 56, sol - 24), Vector2(c - 40, sol - 34),
-		Vector2(c - 24, sol - 36), Vector2(c - 34, sol - 26)]), Color("a8978a"))
-	# Entrée de galerie, étayée de bois.
-	var galerie := PackedVector2Array()
-	for i: int in 21:
-		var a: float = PI + PI * float(i) / 20.0
-		galerie.append(Vector2(c - 30 + cos(a) * 12.0, sol + sin(a) * 18.0))
-	Lisse.polygone(self, galerie, Color("2b2230"))
-	Lisse.ligne(self, Vector2(c - 43, sol), Vector2(c - 43, sol - 18), Color("a0683d"), 3.0)
-	Lisse.ligne(self, Vector2(c - 17, sol), Vector2(c - 17, sol - 18), Color("a0683d"), 3.0)
-	Lisse.ligne(self, Vector2(c - 46, sol - 18), Vector2(c - 14, sol - 18), Color("a0683d"), 3.0)
-	for gemme: Vector3 in [Vector3(-56, -14, 0), Vector3(-6, -22, 1), Vector3(-24, -32, 0)]:
-		var p := Vector2(c + gemme.x, sol + gemme.y)
-		var teinte: Color = Color("7fc8f0") if gemme.z == 0 else Color("ffd34d")
-		Lisse.polygone(self, PackedVector2Array([p + Vector2(0, -4), p + Vector2(3, 0), p + Vector2(0, 4), p + Vector2(-3, 0)]), teinte)
-	# Wagonnet plein.
-	var wagonnet := Rect2(c + 28, sol - 14, 26, 10)
-	Lisse.rect(self, wagonnet, Color("6d7b8a"), 2.5)
-	Lisse.cadre(self, wagonnet, CONTOUR, 1.5, 2.5)
-	for i: int in 4:
-		Lisse.cercle(self, Vector2(c + 33 + i * 6, sol - 15), 3.2, Color("7fc8f0") if i % 2 == 0 else Color("b7a99c"))
-	Lisse.cercle(self, Vector2(c + 33, sol - 2), 3.0, CONTOUR)
-	Lisse.cercle(self, Vector2(c + 49, sol - 2), 3.0, CONTOUR)
-
-
-func _peindre_ferme(c: float) -> void:
-	var sol: float = _sol()
-	for i: int in 3:
-		var x0: float = c - 64 + i * 44
-		Lisse.rect(self, Rect2(x0, sol - 6, 38, 7), Color("8a5a3c"), 3.0)
-		Lisse.rect(self, Rect2(x0 + 2, sol - 6, 34, 2), Color("a8744f"), 1.0)
-		for j: int in 3:
-			var x: float = x0 + 7 + j * 12
-			var balance: float = sin(_temps * 1.6 + i + j) * 1.5
-			if (i + j) % 3 == 0:
-				Lisse.cercle(self, Vector2(x, sol - 9), 3.4, Color("f28c28"))
-			Lisse.ligne(self, Vector2(x, sol - 6), Vector2(x + balance, sol - 16), Color("4f9e3a"), 2.0)
-			Lisse.cercle(self, Vector2(x - 3 + balance, sol - 15), 3.0, Color("6cc24a"))
-			Lisse.cercle(self, Vector2(x + 3 + balance, sol - 16), 3.0, Color("8fd16a"))
-	# Petit épouvantail mignon.
-	Lisse.ligne(self, Vector2(c + 66, sol), Vector2(c + 66, sol - 30), Color("a0683d"), 2.5)
-	Lisse.ligne(self, Vector2(c + 58, sol - 22), Vector2(c + 74, sol - 22), Color("a0683d"), 2.5)
-	Lisse.cercle(self, Vector2(c + 66, sol - 32), 5.0, Color("f6e6c8"))
-	Lisse.rect(self, Rect2(c + 59, sol - 39, 14, 3), Color("e9c46a"), 1.5)
-
-
-func _peindre_atelier(c: float) -> void:
-	var sol: float = _sol()
-	# Établi.
-	var etabli := Rect2(c - 62, sol - 22, 62, 6)
-	Lisse.rect(self, etabli, Color("b07a4a"), 2.0)
-	Lisse.cadre(self, etabli, CONTOUR, 1.5, 2.0)
-	Lisse.rect(self, Rect2(c - 58, sol - 16, 4, 16), Color("8a5a3c"), 1.0)
-	Lisse.rect(self, Rect2(c - 8, sol - 16, 4, 16), Color("8a5a3c"), 1.0)
-	# Engrenage qui tourne.
-	var centre := Vector2(c - 40, sol - 32)
-	var dents := PackedVector2Array()
-	for i: int in 16:
-		var a: float = TAU * float(i) / 16.0 + _temps * 0.8
-		dents.append(centre + Vector2(cos(a), sin(a)) * (9.0 if i % 2 == 0 else 7.0))
-	Lisse.polygone(self, dents, Color("9aa7b5"))
-	Lisse.cercle(self, centre, 3.0, Color("5b6570"))
-	Lisse.rect(self, Rect2(c - 24, sol - 30, 14, 8), Color("f2a541"), 2.0)
-	# Enclume.
-	Lisse.polygone(self, PackedVector2Array([Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Vector2(c + 54, sol - 10),
-		Vector2(c + 48, sol - 10), Vector2(c + 50, sol), Vector2(c + 32, sol), Vector2(c + 34, sol - 10), Vector2(c + 28, sol - 10)]), Color("5b6570"))
-	Lisse.ligne(self, Vector2(c + 24, sol - 16), Vector2(c + 60, sol - 16), Color("9aa7b5"), 2.0)
-
-
-func _peindre_cuisine(c: float) -> void:
-	var sol: float = _sol()
-	# Feu sous la marmite.
-	for i: int in 3:
-		var haut: float = 9.0 + sin(_temps * 7.0 + i * 1.7) * 3.0
-		var x: float = c - 40 + i * 8
-		Lisse.polygone(self, PackedVector2Array([Vector2(x - 5, sol), Vector2(x, sol - haut), Vector2(x + 5, sol)]), Color("f28c28"))
-		Lisse.polygone(self, PackedVector2Array([Vector2(x - 2.5, sol), Vector2(x, sol - haut * 0.55), Vector2(x + 2.5, sol)]), Color("ffd34d"))
-	var marmite := Rect2(c - 50, sol - 30, 36, 20)
-	Lisse.rect(self, marmite.grow(1.5), CONTOUR, 4.5)
-	Lisse.rect(self, marmite, Color("c9504c"), 3.0)
-	Lisse.rect(self, Rect2(c - 53, sol - 32, 42, 4), Color("e06a5f"), 2.0)
-	# Vapeur qui monte.
-	for i: int in 3:
-		var age: float = fmod(_temps * 0.6 + i / 3.0, 1.0)
-		Lisse.cercle(self, Vector2(c - 32 + sin(age * 6.0 + i) * 4.0, sol - 34 - age * 18.0), 3.0 + age * 3.0, Color(1, 1, 1, 0.55 * (1.0 - age)))
-	# Comptoir et brioches.
-	var comptoir := Rect2(c + 6, sol - 14, 54, 14)
-	Lisse.rect(self, comptoir, Color("f6e6c8"), 2.0)
-	Lisse.cadre(self, comptoir, CONTOUR, 1.5, 2.0)
-	for i: int in 3:
-		Lisse.cercle(self, Vector2(c + 16 + i * 17, sol - 18), 5.5, Color("f7f2e8"))
-		Lisse.cercle(self, Vector2(c + 16 + i * 17, sol - 21), 1.8, Color("f29bb2"))
-
-
 func _peindre_couveuse(c: float) -> void:
-	var sol: float = _sol()
-	var echelle := cadre_couveuse().size.x / (2.0 * RAYON_COUVEUSE)
-	var base := Transform2D(0.0, Vector2.ONE * echelle, 0.0, Vector2(c, sol) * (1.0 - echelle))
-	draw_set_transform_matrix(base)
-	# Socle douillet.
-	var socle := Rect2(c - 26, sol - 8, 52, 8)
-	Lisse.rect(self, socle, Color("e9a6c0"), 3.0)
-	Lisse.cadre(self, socle, CONTOUR, 1.5, 3.0)
-	var avancement: float = partie.avancement_oeuf()
-	if avancement >= 0.0:
-		var espece: Dictionary = partie.especes.get(partie.oeuf["espece"], {})
-		var tache: Color = Apparence.de(str(espece.get("id", "")), str(espece.get("metier", "")))["accent"]
-		# Plus il est près d'éclore, plus il tremble.
-		var tremble: float = sin(_temps * 18.0) * (0.25 * maxf(0.0, avancement - 0.75) / 0.25)
-		draw_set_transform_matrix(base * Transform2D(tremble, Vector2(c, sol - 8)))
-		dessiner_oeuf(self, tache)
-		draw_set_transform_matrix(base)
-	# Cloche de verre et anneau d'avancement doré.
-	var cloche := PackedVector2Array()
-	for i: int in 33:
-		var a: float = PI + PI * float(i) / 32.0
-		cloche.append(Vector2(c + cos(a) * 22.0, sol - 8 + sin(a) * 40.0))
-	Lisse.polygone(self, cloche, Color(0.75, 0.9, 1.0, 0.25))
-	Lisse.polyligne(self, cloche, Color(0.55, 0.75, 0.95, 0.9), 2.0)
-	Lisse.ligne(self, Vector2(c - 12, sol - 40), Vector2(c - 16, sol - 26), Color(1, 1, 1, 0.8), 2.0)
-	if avancement >= 0.0:
-		Lisse.arc(self, Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, Color("ffc93c"), 3.0)
+	var cadre := cadre_couveuse()
+	var avancement := partie.avancement_oeuf()
+	var largeur := cadre.size.x
+	var pied := Vector2(c, _sol())
+	draw_texture_rect(Bande.ILLUSTRATIONS.socle, Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
+		Vector2(largeur, largeur * 0.36)), false)
+	if avancement < 0:
+		return
+	# La coquille s'agite à l'approche de l'éclosion. Le socle vide ne montre jamais d'œuf.
+	var tremble := sin(_temps * 18.0) * maxf(0.0, avancement - 0.75)
+	var cote := largeur * 0.79
+	draw_set_transform(pied - Vector2(0, largeur * 0.11), tremble)
+	draw_texture_rect(Bande.ILLUSTRATIONS.oeuf, Rect2(-cote * 0.5, -cote, cote, cote), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var jauge := Rect2(cadre.position.x + 2, pied.y - 3, largeur - 4, 5)
+	Lisse.rect(self, jauge, CONTOUR, 2.5)
+	var charge := jauge.grow(-1)
+	charge.size.x *= clampf(avancement, 0.0, 1.0)
+	if charge.size.x > 0:
+		Lisse.rect(self, charge, Bande.OR, 1.5)
 
 
-## Même coquille sur la bande et à la nurserie, origine au bas de l'œuf.
+## Coquille du panneau de nurserie, dessinée depuis la base de l'œuf.
 static func dessiner_oeuf(cible: CanvasItem, tache: Color) -> void:
 	var oeuf := PackedVector2Array()
 	for i: int in 32:

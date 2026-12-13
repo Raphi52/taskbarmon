@@ -478,8 +478,9 @@ func _sur_classement_recu(lignes: Array[Dictionary]) -> void:
 func _draw() -> void:
 	if _compacte:
 		var centre := _centre_coupe()
-		Lisse.cercle(self, centre, 14, CONTOUR)
-		Lisse.cercle(self, centre, 12, Color("695068"))
+		Lisse.cercle(self, centre, 14, Bande.ENCRE)
+		Lisse.cercle(self, centre, 13, Bande.OR)
+		Lisse.cercle(self, centre, 12, Bande.FAUVE)
 		draw_set_transform(centre - Vector2(0, 0.78 * (Bande.SOL - 11)), 0, Vector2.ONE * 0.78)
 		_peindre_coupe(Vector2(-14, 14))
 		draw_set_transform_matrix(Transform2D.IDENTITY)

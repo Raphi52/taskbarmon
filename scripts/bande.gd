@@ -7,6 +7,22 @@ signal place_changee(taille: Vector2i)
 
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+const VERGER := preload("res://assets/caravane/verger.png")
+const ILLUSTRATIONS := {
+	"mine": preload("res://assets/caravane/mine.png"),
+	"ferme": preload("res://assets/caravane/ferme.png"),
+	"atelier": preload("res://assets/caravane/atelier.png"),
+	"cuisine": preload("res://assets/caravane/cuisine.png"),
+	"oeuf": preload("res://assets/caravane/oeuf.png"),
+	"socle": preload("res://assets/caravane/socle.png"),
+}
+const ENCRE := Color("39221c")
+const FAUVE := Color("8a4224")
+const OR := Color("ffdc89")
+const IVOIRE := Color("fff5d4")
+static var _cuir: GradientTexture2D
+static var _police: SystemFont
+static var _encrage: ShaderMaterial
 const LIGNE := 48
 const POIGNEE := 14
 const COMMANDES := 82
@@ -188,6 +204,71 @@ static func centre_coupe(largeur: float, y: float) -> Vector2:
 	return Vector2(largeur - COMMANDES + 15, y + LIGNE / 2.0)
 
 
+static func police() -> Font:
+	if _police == null:
+		_police = SystemFont.new()
+		_police.font_names = PackedStringArray(["Georgia"])
+		_police.font_weight = 700
+		_police.fallbacks = [preload(Reglages.Langues.CHEMIN_POLICE)]
+	return _police
+
+
+## À vingt pixels, le trait original du portrait se fond dans le verger.
+## Reprendre l'alpha filtré à un pixel de la silhouette, sans toucher aux
+## étoiles, à la teinte des rares ou aux portraits des autres fenêtres.
+static func encrage() -> ShaderMaterial:
+	if _encrage == null:
+		_encrage = ShaderMaterial.new()
+		_encrage.shader = Shader.new()
+		_encrage.shader.code = """
+shader_type canvas_item;
+void fragment() {
+	if (TEXTURE_PIXEL_SIZE.x < 1.0) {
+		vec2 pas = fwidth(UV) * 0.85;
+		vec2 dx = vec2(pas.x, 0.0);
+		vec2 dy = vec2(0.0, pas.y);
+		float bord = max(max(texture(TEXTURE, UV + dx).a, texture(TEXTURE, UV - dx).a),
+		                 max(texture(TEXTURE, UV + dy).a, texture(TEXTURE, UV - dy).a));
+		COLOR.rgb = mix(vec3(0.18, 0.085, 0.065), COLOR.rgb, smoothstep(0.10, 0.72, COLOR.a));
+		COLOR.a = max(COLOR.a, bord * 0.92);
+	}
+}
+"""
+	return _encrage
+
+
+## Le cadrage du verger suit le format de la rangée. Les coins restent réellement
+## transparents, y compris dans le masque de clics que Windows déduit des pixels.
+static func placer_verger(fond: Polygon2D, cadre: Rect2) -> void:
+	fond.texture = VERGER
+	fond.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	fond.antialiased = true
+	fond.z_index = -1
+	fond.z_as_relative = false
+	fond.polygon = Lisse.points_rect(cadre, 9.0)
+	var taille := VERGER.get_size()
+	# Cadrer la clairière sous les pieds même à 320 px : en réduisant tout
+	# le paysage à cette largeur, les feuillages recouvrent les silhouettes.
+	var zoom := maxf(cadre.size.x / taille.x, 0.66)
+	var origine := (taille - cadre.size / zoom) * Vector2(0.35, 0.73)
+	var uv := PackedVector2Array()
+	for point: Vector2 in fond.polygon:
+		uv.append(origine + (point - cadre.position) / zoom)
+	fond.uv = uv
+
+
+static func cuir(cible: CanvasItem, cadre: Rect2, bord := OR) -> void:
+	if _cuir == null:
+		_cuir = GradientTexture2D.new()
+		_cuir.gradient = Gradient.new()
+		_cuir.gradient.colors = PackedColorArray([FAUVE, ENCRE])
+		_cuir.fill_to = Vector2.DOWN
+	Lisse.rect(cible, cadre, ENCRE, 5)
+	Lisse.rect(cible, cadre.grow(-1), bord, 4)
+	Lisse.rect(cible, cadre.grow(-2), FAUVE, 3)
+	cible.draw_texture_rect(_cuir, cadre.grow(-2.5), false)
+
+
 func _ready() -> void:
 	# La fenêtre racine est bornée à 64 × 64 à sa création par SceneTree.
 	# https://github.com/godotengine/godot/blob/master/scene/main/scene_tree.cpp
@@ -286,14 +367,6 @@ func _unhandled_input(evenement: InputEvent) -> void:
 
 
 func _draw() -> void:
-	if _compacte and not $Interface.reglages.bande_masquee:
-		for ligne: int in _lignes:
-			var cadre := cadre_jeu(get_window().content_scale_size.x, ligne * LIGNE)
-			var village: bool = $Interface.reglages.vue == "village" or (_lignes == 2 and ligne == 0)
-			Lisse.rect(self, cadre, Color("302436"), 9)
-			Lisse.rect(self, cadre.grow(-1), Color("315051") if village else Color("423651"), 8)
-			Lisse.rect(self, Rect2(cadre.position + Vector2(6, 40), Vector2(cadre.size.x - 12, 6)),
-				Color("77b986") if village else Color("796888"), 3)
 	if _montrer_zones:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(_rect_bande.size)), Color(1.0, 0.85, 0.2, 0.35))
 

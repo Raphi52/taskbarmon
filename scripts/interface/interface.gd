@@ -12,7 +12,6 @@ const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
-const Style := preload("res://scripts/interface/style.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
@@ -240,32 +239,31 @@ func _draw() -> void:
 		for droite: bool in [false, true]:
 			var cadre := Bande.cadre_poignee(_largeur, droite, _y)
 			var centre := cadre.get_center()
-			Lisse.rect(self, cadre, Style.CONTOUR, 5)
-			Lisse.rect(self, cadre.grow(-1), Color("76677f"), 4)
+			Bande.cuir(self, cadre)
 			for i: int in [-1, 1]:
 				if droite:
-					Lisse.ligne(self, centre + Vector2(2 * i, -7), centre + Vector2(2 * i, 7), Color.WHITE, 1.6)
+					Lisse.ligne(self, centre + Vector2(2 * i, -7), centre + Vector2(2 * i, 7), Bande.IVOIRE, 1.6)
 				else:
 					for j: int in [-1, 0, 1]:
-						Lisse.cercle(self, centre + Vector2(i * 2, j * 5), 1.35, Color.WHITE)
+						Lisse.cercle(self, centre + Vector2(i * 2, j * 5), 1.35, Bande.IVOIRE)
 	var c: Vector2 = centre_du_bouton()
-	Lisse.cercle(self, c + Vector2(0.0, 2.0), RAYON_BOUTON + 2.0, Color(0.0, 0.0, 0.0, 0.22))
-	Lisse.cercle(self, c, RAYON_BOUTON + 2.0, Style.CONTOUR)
-	Lisse.cercle(self, c, RAYON_BOUTON, Style.ORANGE.darkened(0.15) if panneau_ouvert() else Style.ORANGE)
+	Lisse.cercle(self, c, RAYON_BOUTON + 2.0, Bande.ENCRE)
+	Lisse.cercle(self, c, RAYON_BOUTON + 1.0, Bande.OR)
+	Lisse.cercle(self, c, RAYON_BOUTON, Bande.ENCRE if panneau_ouvert() else Bande.FAUVE)
 	# Reflet brillant en haut du bouton.
 	Lisse.ellipse(self, c + Vector2(0.0, -RAYON_BOUTON * 0.5), Vector2(RAYON_BOUTON * 0.68, RAYON_BOUTON * 0.34),
-		Color(1.0, 1.0, 1.0, 0.45))
+		Color(Bande.OR, 0.22))
 	# La patte ouvre l'équipe, même quand les trois Mons sont déjà partis.
 	var p: Vector2 = c + Vector2(0.0, -1.0 if _compacte else 3.0)
-	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Color.WHITE)
+	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Bande.IVOIRE)
 	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
-		Lisse.cercle(self, p + doigt, 2.3, Color.WHITE)
+		Lisse.cercle(self, p + doigt, 2.3, Bande.IVOIRE)
 	if not reglages.bande_masquee:
 		var etiquette := Langues.texte("BANDE_EQUIPE")
 		var cadre := _cadre_equipe()
-		Lisse.rect(self, cadre, Style.CONTOUR, 5)
-		draw_string(Style.theme().default_font, cadre.position + Vector2(0, cadre.size.y - 3), etiquette,
-			HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, 10 if _compacte else 12, Style.CREME)
+		Bande.cuir(self, cadre)
+		draw_string(Bande.police(), cadre.position + Vector2(0, cadre.size.y - 4), etiquette,
+			HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, 9 if _compacte else 11, Bande.IVOIRE)
 
 
 func _sur_place_changee(taille: Vector2i) -> void:

@@ -17,6 +17,24 @@ function Verifier-Rejet([scriptblock]$Action, [string]$Motif) {
   Verifier ($erreur -match $Motif) "attendu '$Motif', reçu '$erreur'"
 }
 
+# Même géométrie que position_compacte et calculer_rect_bande, en pixels.
+Initialize-Fenetres
+function Test-Position([int]$X, [int]$Y, [int]$Largeur, [int]$Hauteur, [int]$Haut=0, [int]$Bas=1032) {
+  [BandeMon]::Position($X,$Y,$X+$Largeur,$Y+$Hauteur,0,$Haut,1920,$Bas,1080)
+}
+Verifier (Test-Position 120 984 365 48) 'repli au-dessus de la barre'
+Verifier (Test-Position 1571 1032 349 48) 'compacte dans la barre'
+Verifier (Test-Position 120 984 357 96) 'deux rangées dans la barre'
+Verifier (Test-Position 0 1040 320 40 0 1040) 'barre basse de 40 px'
+Verifier (Test-Position 0 968 1920 64) 'grand format'
+Verifier (Test-Position 40 48 365 48 48 1080) 'barre haute'
+Verifier (!(Test-Position -32000 -32000 365 48)) 'masquée'
+Verifier (!(Test-Position 1572 984 349 48)) 'fenêtre partiellement hors écran'
+Verifier (!(Test-Position 0 500 365 48)) 'bande flottante'
+Verifier (!(Test-Position 0 430 864 602)) 'panneau au bord'
+Verifier (!(Test-Position 0 984 319 48)) 'trop étroite'
+Verifier (!(Test-Position 0 984 365 48 0 1040)) 'mauvaise hauteur de barre'
+
 function Compteur($Id, $Moteur, $Temps, $Valeur) {
   [pscustomobject]@{
     Name = "pid_${Id}_luid_0x0_0x1_phys_0_eng_$Moteur"

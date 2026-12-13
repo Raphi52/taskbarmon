@@ -80,6 +80,24 @@ function Assert-Distribution {
         else { $prevus += ".godot/exported/*/export-*-$($f.BaseName).scn" }
     }
     $prevus += '.godot/imported/NotoSansSC-Regular.otf-*.fontdata'
+    # Les dix portraits ont tous le même nom. Exiger le chemin exact de chaque
+    # texture déclaré par Godot, jamais un joker commun à tous les stade1.png.
+    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/creatures/*/stade1.png'
+    if ($LASTEXITCODE -ne 0 -or !$images) { throw 'Illustrations du jeu introuvables.' }
+    foreach ($image in $images) {
+        $import = Get-Content -LiteralPath "$racine\$image.import" -Encoding UTF8
+        $chemins = @($import -cmatch '^path=')
+        if ($chemins.Count -ne 1 -or $chemins[0] -cnotmatch '^path="res://(\.godot/imported/[a-z0-9_]+\.png-[0-9a-f]{32}\.ctex)"$') {
+            throw "Texture absente ou ambiguë ($image)."
+        }
+        $texture = $Matches[1]
+        if ($prevus -contains $texture) { throw "Texture en double ($image)." }
+        # -Tests vient de réimporter les sources avec le même moteur.
+        if ($Tests -and $paquet.$texture -ne (Get-FileHash -LiteralPath "$racine\$texture").Hash) {
+            throw "Texture absente ou différente dans le paquet ($image)."
+        }
+        $prevus += "$image.import", $texture
+    }
     $bruts = @{ 'steam/itemdefs.json' = $catalogue }
     foreach ($nom in 'aventure','croisement','equilibrage','especes','recettes') {
         $bruts["donnees/$nom.json"] = "$racine\donnees\$nom.json"

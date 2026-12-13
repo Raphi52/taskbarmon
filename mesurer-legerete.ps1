@@ -154,19 +154,34 @@ public static class BandeMon {
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint action, uint param, out Rect r, uint flags);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
     struct Rect { public int x, y, droite, bas; }
+    // scripts/bande.gd : grand format (64), repli (48 par ligne) ou une à
+    // deux lignes alignées sur le bas de la barre des tâches (40 à 48).
+    public static bool Position(int x, int y, int droite, int bas,
+                                int gaucheUtile, int hautUtile, int droiteUtile, int basUtile, int basEcran) {
+        if (x < gaucheUtile || droite > droiteUtile || y < hautUtile || bas > basEcran) return false;
+        int h = bas - y;
+        bool enBord = bas == basUtile || (hautUtile > 0 && basUtile == basEcran && y == hautUtile);
+        if (h == 64) return enBord && x == gaucheUtile && droite == droiteUtile;
+        if (droite - x < 320) return false;
+        if (enBord && (h == 48 || h == 96)) return true;
+        int barre = basEcran - basUtile;
+        int ligne = Math.Min(48, barre);
+        return barre >= 40 && bas == basEcran && (h == ligne || h == 2 * ligne);
+    }
     public static bool Visible(System.Diagnostics.Process jeu) {
         // SPI_GETWORKAREA : rectangle utile de l'écran principal, hors barre des tâches.
         // https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-systemparametersinfow
         Rect zone;
         if (!SystemParametersInfo(0x0030, 0, out zone, 0)) return false;
+        int basEcran = GetSystemMetrics(1); // SM_CYSCREEN
         bool ok = false;
         foreach (System.Diagnostics.ProcessThread t in jeu.Threads) {
             EnumThreadWindows(t.Id, (h, param) => {
                 Rect r;
                 ok = IsWindowVisible(h) && !IsIconic(h) && GetWindowRect(h, out r)
-                     && r.x == zone.x && r.droite == zone.droite && r.bas > r.y
-                     && r.y >= zone.y && r.bas <= zone.bas && (r.bas == zone.bas || r.y == zone.y);
+                     && Position(r.x, r.y, r.droite, r.bas, zone.x, zone.y, zone.droite, zone.bas, basEcran);
                 return !ok;
             }, IntPtr.Zero);
             if (ok) break;

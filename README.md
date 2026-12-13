@@ -1,6 +1,7 @@
 # Taskbar Mon (nom de travail)
 
-Jeu gratuit pour Windows. Les Mons vivent dans une bande transparente au-dessus de la barre des tâches.
+Jeu gratuit pour Windows. Les Mons vivent dans un espace libre de la barre des tâches.
+Si le jeu ne peut pas vérifier la place disponible, la bande reste juste au-dessus.
 L'aventure se termine **sans clic, sans achat et sans Steam**. Le marché Steam reste à valider sur le véritable
 AppID du jeu.
 
@@ -10,12 +11,32 @@ Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lanc
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
 isolée sans sauvegarde. Sur l'export Windows, `TaskbarMon.exe -- --sans-steam` force le mode local.
 
-- **Aventure** — Bricolin part seul pendant que Bouloche et Patatou travaillent. Chaque niveau alterne
+### Premiers gestes
+
+Le jeu démarre en anglais. Pour changer de langue, ouvrir la patte **Team → Settings → Language**.
+
+1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
+   La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
+   Si seule la patte reste visible, cliquer dessus puis décocher **Settings → Hide the game strip**.
+2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**. Au départ, Amewthyst,
+   Spudbud et Gearbil partent ensemble. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
+   Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Les trois combattent et récoltent.
+   Le village reçoit leur butin même sans résident.
+3. **Cibler une carte** — Dans **Expedition**, choisir le bâtiment, comparer les cartes avec les flèches,
+   puis **Repeat map → Apply changes**. Le rendement par minute inclut le repos et dépend des aptitudes
+   de l’équipe et de la richesse de la carte. Pour repartir, **Resume map → Apply changes**.
+   **Replay** sur la bande ne rejoue la carte qu’une fois.
+4. **Améliorer le village** — Quand la mine affiche **Ready**, ouvrir **Expedition → Upgrade · Mine → Pay 12 Ore**.
+   **Mine → 3** indique le prochain niveau visé. **Got** indique le dernier gain reçu, pas le stock.
+
+### Progression
+
+- **Aventure** — Chaque niveau alterne
   deux combats et deux récoltes avant le boss. La première victoire capture ce boss et améliore son métier.
   Après une défaite, l'équipe s'entraîne au niveau précédent puis revient. Rejouer rapporte de l'expérience et
   des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le dernier niveau se répète.
 - **Village et Fabrication** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches, améliorer un bâtiment
-  ou commander un équipement. Un à trois aventuriers, un seul rôle par Mon et toujours un travailleur au village.
+  ou commander un équipement. Les résidents produisent en plus de l’équipe en expédition.
   Six recettes, cinq commandes en attente au maximum, une pièce par porteur. Les stocks sont plafonnés à
   9 999 par ressource. Un ancien excédent reste disponible jusqu'à sa dépense.
 - **Couveuse et Nurserie** — La couveuse consomme automatiquement du minerai, des récoltes et des outils.
@@ -25,7 +46,6 @@ isolée sans sauvegarde. Sur l'export Windows, `TaskbarMon.exe -- --sans-steam` 
 - **Retour** — Sauvegarde locale toutes les 30 s, lors des actions du panneau, des victoires de boss,
   des naissances de la nurserie et à la fermeture. Le village, les œufs et la fabrication avancent pendant
   huit heures d'absence au maximum. Le combat attend le retour. Aucune sauvage ni tirage de rare pendant l'absence.
-  Dans Réglages, « Masquer la bande » laisse uniquement la patte et le jeu continue.
 
 ## Amis, variantes et Steam
 

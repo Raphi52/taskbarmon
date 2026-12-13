@@ -51,6 +51,7 @@ const REGLAGE_SANS_STEAM := "taskbar_mon/sans_steam"
 ## Codes de GodotSteam 4.24 : Steam.STEAM_API_INIT_RESULT_OK et Steam.RESULT_OK.
 const INIT_OK := 0
 const RESULTAT_OK := 1
+const RESULTAT_EN_ATTENTE := 22  # https://partner.steamgames.com/doc/api/steam_api#EResult
 const PERIODE_INVENTAIRE := 300.0
 
 ## Nombre de tirages demandés depuis le lancement (journal et tests).
@@ -74,6 +75,7 @@ var _app_id: int = 0
 var _compte: int = 0
 var _attentes: Dictionary[int, Dictionary] = {}
 var _liberes: Array[int] = []
+var _zero_abandonne := false
 # Les poignées Steam ne donnent pas l'ordre des demandes et deux réponses peuvent dater de la même seconde.
 var _lecture_demandee: int = 0
 var _lecture_traitee: int = 0
@@ -202,6 +204,7 @@ func _fermer() -> void:
 		_retour_page = false
 		_confirmation_vide = false
 		_liberes.clear()
+		_zero_abandonne = false
 		_compte = 0
 		_app_id = 0
 		etat_steam = "indisponible"
@@ -480,8 +483,14 @@ func _prevoir_lecture(date_changement: int = 0) -> void:
 
 
 func _suivre(poignee: int, boss: String) -> bool:
-	# -1 = INVENTORY_RESULT_INVALID. 0 désigne le dernier résultat implicite de GodotSteam.
-	if poignee <= 0 or _attentes.has(poignee):
+	# Valve invalide -1. Sur 480, la première lecture reçoit réellement 0.
+	# https://partner.steamgames.com/doc/api/ISteamInventory#GetResultStatus
+	# GodotSteam utilise aussi 0 pour le dernier résultat. Ne suivre ce numéro que
+	# sur une première lecture identifiable, jamais sur une demande concurrente ou un tirage.
+	if poignee < 0 or _attentes.has(poignee):
+		return false
+	if poignee == 0 and (not boss.is_empty() or not _attentes.is_empty() or not _liberes.is_empty() \
+			or int(_steam.call("getResultStatus", 0)) not in [RESULTAT_EN_ATTENTE, RESULTAT_OK]):
 		return false
 	_liberes.erase(poignee)
 	_attentes[poignee] = {"boss": boss, "expiration": Time.get_ticks_msec() + 60000}
@@ -491,9 +500,14 @@ func _suivre(poignee: int, boss: String) -> bool:
 	return true
 
 
-func _liberer(poignee: int) -> void:
+func _liberer(poignee: int, dans_rappel: bool = false) -> void:
 	_attentes.erase(poignee)
-	_steam.call("destroyResult", poignee)
+	# inventory_result_ready remet la poignée courante juste avant le signal.
+	# https://codeberg.org/godotsteam/godotsteam/src/tag/v4.24-gde/godotsteam.cpp
+	if poignee == 0 and not dans_rappel:
+		_zero_abandonne = true  # Hors rappel, destroyResult(0) pourrait détruire une autre demande.
+	else:
+		_steam.call("destroyResult", poignee)
 	# Valve envoie un seul rappel par résultat. Tolérer aussi un rappel tardif après abandon.
 	_liberes.append(poignee)
 	if _liberes.size() > 64:
@@ -524,10 +538,15 @@ func _sur_mise_a_jour(poignee: int) -> void:
 
 ## Seul un getAllItems lancé ici peut remplacer la collection.
 func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
-	if poignee <= 0 or _liberes.has(poignee):
+	if poignee < 0 or (poignee != 0 and _liberes.has(poignee)):
 		return
 	var session: bool = _session_jeu()
-	if _liberes.has(poignee):
+	# La vérification de session elle-même peut avoir annulé la demande.
+	if poignee == 0 and _zero_abandonne and resultat != 0:
+		_zero_abandonne = false
+		_steam.call("destroyResult", 0)
+		return
+	if (poignee == 0 and not _attentes.has(0)) or _liberes.has(poignee):
 		return  # Perte de session pendant la vérification.
 	var demande: Dictionary = _attentes.get(poignee, {})
 	var boss: String = demande.get("boss", "")
@@ -543,7 +562,7 @@ func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
 	var objets: Array = []
 	if valide and (lecture or not boss.is_empty()):
 		objets = _steam.call("getResultItems", poignee)
-	_liberer(poignee)
+	_liberer(poignee, resultat != 0)  # 0 comme résultat est l'expiration simulée par _process.
 	if demande.is_empty():
 		if valide:
 			# Achat, échange, etc. Jeu seul propriétaire des résultats. Aucune fusion partielle.

@@ -1,88 +1,103 @@
-# Steam — ce qui reste à faire ou à prouver (Raphaël)
+# Steam — décisions et preuves privées à réunir
 
-État au 2026-12-02 (lot 4). Le jeu démarre et se joue **sans Steam** (faux service local) ; avec Steam, il se branche
-sur l'**app de test 480** de Valve. Ce qui suit ne se prouve **qu'avec Steam installé et connecté**, et pour la plupart
-**qu'avec le vrai compte Steamworks du jeu** : l'app 480 appartient à Valve, on ne peut pas y charger notre schéma
-d'objets ni y créer notre classement.
+**13 décembre 2026. Aucune publication, aucun objet créé, aucune transaction.**
+Le [guide local](LISEZMOI.md) contient les commandes de préparation, de contrôle et de lecture.
+Le contrôle Windows et la sonde de développement sur Spacewar (480) ont réussi. L’AppID du jeu
+et la base d’images publique ne sont pas fournis. Le marché du jeu reste **non vérifié**.
 
-## Déjà prouvé sur ce poste (Steam installé et connecté, app 480)
+## 1. Obtenir l’accès du jeu
 
-- [x] GodotSteam 4.24 se charge dans Godot 4.7.2 et démarre Steam : `tests/steam/sonde_steam.gd`, code 0
-  (classement « Quickest Win » trouvé, 5 scores lus, inventaire lu).
-- [x] Le jeu lancé normalement écrit `Steam connecté (app 480) : app de test, rares tirées par le faux local.` puis
-  cherche son classement `team_score` (absent de l'app 480 : rien n'est envoyé).
-- [x] Sans Steam (`-- --sans-steam`), le jeu écrit `Steam absent, mode local : lancé avec --sans-steam.` et se joue.
+- [ ] Confirmer l’AppID attribué, les droits Steamworks de gestion de l’inventaire et de l’économie,
+  une licence de test et deux comptes autorisés. Si nécessaire, accomplir les formalités
+  [Steam Direct](https://partner.steamgames.com/steamdirect) depuis le compte partenaire.
+  Accords, identité, banque, fiscalité et paiement restent privés. Vérifier les échéances propres à l’application.
+- [ ] Pour la vérification en lecture seule, autoriser **l’AppID exact**, utiliser un client Steam déjà
+  connecté et donner seulement la base HTTPS publique des images. Ne fournir ni clé ni mot de passe.
+  Garder les identifiants de compte, journaux natifs et justificatifs hors du dépôt.
 
-## 1. Ouvrir le compte Steamworks (Steam Direct)
+## 2. Images et définitions, après accord pour chaque envoi
 
-Source : <https://partner.steamgames.com/steamdirect> (lue le 2026-12-02).
+- [ ] Choisir une adresse HTTPS stable, de préférence versionnée. Publier uniquement les 60 PNG de
+  `icones/`, sans planche, relevé de contrôle ni JSON de développement. Vérifier hors session les 60
+  réponses HTTPS, le type PNG, les dimensions, le décodage et la correspondance avec les empreintes locales.
+  Valve récupère et conserve les images en cache. Les formats recommandés sont 200 × 200 et 2 048 × 2 048.
+  Voir [les propriétés des objets](https://partner.steamgames.com/doc/features/inventory/schema).
+- [ ] Créer le catalogue **Reel** avec le même couple AppID et base HTTPS que l’export. Vérifier
+  `steam/verifier-marche.ps1 -Mode Reel`. Ce contrôle ne contacte aucun hébergeur.
+- [ ] Dans [Steam Inventory](https://partner.steamgames.com/apps/inventoryservice/), sélectionner l’application,
+  conserver une copie du schéma précédent, charger uniquement le **nouveau** `itemdefs.json` préparé.
+  Examiner les erreurs et avertissements avant toute validation. Comparer les 43 définitions relues aux
+  données envoyées, y compris les liens, noms EN/FR/zh simplifié, types, droits et champs du jeu.
+  Contrôler en particulier la réaffectation du 100 à Bouloche et l’absence de ses anciens paramètres.
+- [ ] Activer « Enable Inventory Service » une fois le schéma validé. Avec la visibilité « Private »,
+  seuls les membres du groupe partenaire ont accès aux objets en jeu. Garder la visibilité adaptée à
+  l’essai autorisé. Confirmer quelles modifications doivent être publiées pour ce test avant de les appliquer.
+  Voir le [guide Valve](https://partner.steamgames.com/doc/features/inventory).
+- [ ] Confirmer que seuls les 30 shinies ont `tradable` et `marketable` à vrai, sans tarif direct.
+  Les générateurs 100–109 n’ont aucun droit de vente ou d’échange. Les cosmétiques 5001–5003 sont
+  masqués, réservés au jeu, sans prix ni image publique et non échangeables. Aucun objet pour les
+  communes, bébés, ressources, équipements ou niveaux.
 
-- [ ] Créer le compte partenaire sur <https://partner.steamgames.com>, signer les accords numériques.
-- [ ] Donner la banque (le titulaire du compte doit être le nom de la pièce d'identité), remplir le questionnaire
-  fiscal, passer la vérification d'identité. Compter **15 à 30 jours** pour ces papiers.
-- [ ] Payer le **droit d'entrée de 100 $ US** par jeu (non remboursable ; récupéré sur un paiement une fois que le jeu a
-  fait au moins 1 000 $ US de revenus).
-- [ ] Noter l'**AppID** du jeu reçu en échange. Délais ensuite : **21 jours** entre le paiement et la première sortie ;
-  page « à venir » publique **au moins 2 semaines** avant la sortie ; revue de la page et du jeu en 1 à 5 jours.
+## 3. Plafond commun et abus
 
-## 2. Brancher le vrai AppID
+- [ ] Dans **Community → Inventory Service → Playtime Item Grants**, viser **60 minutes de jeu**,
+  une fenêtre activée de **10 080 minutes** et **3 gains maximum par compte**, tous boss confondus.
+  Relire les valeurs application et les dix générateurs. Ne mettre sur aucun des dix les propriétés
+  `drop_interval`, `use_drop_window`, `drop_window` ou `drop_max_per_window`, même vides.
+  Une telle propriété séparerait son compteur selon [Playtime Item Drops](https://partner.steamgames.com/doc/features/inventory/schema#PlaytimeDrops).
+  Vérifier la période effective et son renouvellement avant de parler de semaine glissante.
+- [ ] Contrôler les restrictions d’échange disponibles pour l’application, dont une éventuelle durée
+  minimale de jeu. Déterminer avec Valve ce qui est applicable aux comptes récents et aux comptes multiples.
+  Un plafond par compte ne garantit aucune limite par personne. Aucune sanction sur un seul signal local.
+- [ ] Décider si le risque de choix arbitraire du générateur par un client modifié est acceptable.
+  Steam gère temps de jeu, cadence et attribution. Le combat, le boss choisi et la victoire sont déclarés
+  par le client. Si la victoire doit être certifiée, il faut une autorité de confiance qui maîtrise
+  elle-même l’état du jeu avant toute attribution. Aucune clé privilégiée dans le jeu.
+  Voir les [deux modèles de confiance de Valve](https://partner.steamgames.com/doc/features/inventory).
 
-- [ ] Remplacer `480` par l'AppID du jeu dans `steam_appid.txt` et dans `steam/itemdefs.json` (`"appid"`).
-- [ ] Vérifier que `steam_appid.txt` n'est **pas** livré dans la version exportée (lot 7) : lancé par Steam, le jeu
-  reçoit son AppID de Steam.
+## 4. Échanges, marché et rémunération
 
-## 3. Inventaire Steam (rares et cosmétiques)
+- [ ] Obtenir séparément pour cet AppID la confirmation des droits d’échange et celle de l’accès au
+  marché de la communauté. Vérifier dans Steamworks les restrictions de visibilité et les éventuelles
+  conditions d’ouverture avec Valve. Un lien de recherche ou un champ du catalogue ne prouve aucune activation.
+- [ ] Vérifier les conditions de chaque compte. La [FAQ du marché](https://help.steampowered.com/en/faqs/view/61F0-72B7-9A18-C70B)
+  indique notamment Steam Guard actif depuis 15 jours et, pour le marché, un achat réussi datant de
+  plus de 7 jours et d’au plus un an. Vérifier aussi les comptes limités, appareils récents, moyens de
+  paiement, suspensions et [retenues de sécurité](https://help.steampowered.com/en/faqs/view/451E-96B3-D194-50FC).
+- [ ] **Sept jours après obtention** est un objectif à établir séparément pour gain, achat et réception
+  par échange. Vérifier les premières dates d’échange et de revente indiquées par Steam et les droits
+  avant et après ces dates. Les restrictions de compte et les retenues de transaction ont d’autres causes.
+  Les anciens champs `market_tradable_restriction` et `market_marketable_restriction` ne figurent pas
+  dans le schéma envoyé. Si Valve ne permet pas ce délai pour les gains, ne pas l’annoncer.
+- [ ] Obtenir la confirmation de la **commission propre au jeu**, de son bénéficiaire et du versement.
+  La FAQ distingue les frais Steam payés par l’acheteur (actuellement 5 %, minimum 0,01 USD) des frais
+  éditeur de certains jeux. Aucun taux éditeur n’est établi ici. Comparer les lignes de frais affichées,
+  le montant net et le relevé partenaire avant toute prévision de revenu.
 
-Sur le site Steamworks de l'app, rubrique Inventory Service :
+## 5. Deux comptes, uniquement après autorisation
 
-- [ ] Activer le service d'inventaire, puis charger `steam/itemdefs.json` (format :
-  <https://partner.steamgames.com/doc/features/inventory/schema>). Vérifier qu'il est accepté sans erreur.
-- [ ] **Délai de 7 jours** : le schéma porte `market_tradable_restriction` et `market_marketable_restriction` = 7 (noms
-  de <https://partner.steamgames.com/doc/features/inventory/economy/GetAssetClassInfo>). Cette page dit que ces valeurs
-  « ne sont pas imposées » par Steam dans le cas d'un serveur d'objets à soi : vérifier, sur une rare reçue, que Steam
-  affiche bien « échangeable / vendable dans 7 jours » ; sinon trouver le réglage du délai dans les options de l'app.
-- [ ] Activer les échanges et le **marché de la communauté** pour l'app, et régler la commission du jeu (revenu prévu).
-- [ ] Héberger les images des objets à une adresse publique (`icon_url` 200 × 200, `icon_url_large` 2048 × 2048) et les
-  ajouter au schéma (aucune image d'objet n'existe encore).
-- [ ] **Prix des 3 cosmétiques** : `price_category` est à `1;VLV100` (0,99 $), valeur provisoire — à décider.
-- [ ] **Réglages du générateur** (itemdefid 100), provisoires — à décider : 60 minutes de jeu avant un tirage,
-  **3 rares au plus par semaine**, les 30 rares à chances égales.
+Distinguer l’autorisation de lire, celle de jouer en ligne (peut écrire dans Steam), celle de transférer
+un objet et celle d’effectuer une transaction. Ne jamais automatiser d’achat ou de vente. Un achat sur
+le marché est définitif selon la [FAQ Valve](https://help.steampowered.com/en/faqs/view/61F0-72B7-9A18-C70B).
 
-À prouver ensuite, jeu lancé avec le vrai AppID et Steam connecté :
-
-- [ ] Une naissance jeu ouvert déclenche `TriggerItemDrop(100)` ; après 60 minutes de jeu, une rare arrive dans
-  l'inventaire Steam **et** dans l'équipe, avec la bonne espèce et la bonne variante.
-- [ ] Le plafond tient : pas plus de 3 rares en 7 jours sur un même compte.
-- [ ] L'inventaire est relu au lancement (les rares du compte sont reconnues ; un cosmétique n'est pas pris pour une
-  créature).
-- [ ] Une rare se met en vente sur le marché et s'échange avec un ami, **après** le délai de 7 jours ; une créature
-  commune n'apparaît jamais dans l'inventaire Steam.
-
-## 4. Classement (score d'équipe)
-
-- [ ] Créer sur Steamworks le classement **`team_score`** (Stats & Achievements > Leaderboards) : tri décroissant,
-  affichage numérique, envoi par le jeu permis. Le jeu ne le crée jamais lui-même.
-- [ ] À prouver : après une sauvegarde automatique, le score (somme des niveaux de l'équipe) apparaît au classement ;
-  il ne repart pas plus d'une fois par 10 minutes ; il ne baisse jamais (« garder le meilleur »).
-
-## 4 bis. Croisement des barres (équipe-fantôme des amis, lot 5)
-
-L'équipe-fantôme est un petit fichier écrit dans Steam Cloud, partagé, puis attaché à l'entrée du joueur sur
-`team_score` (`scripts/en_ligne/service_en_ligne.gd`, `publier_equipe_fantome`) ; celles des amis reviennent par les
-entrées « amis » de ce classement. Sans Steam et en démo, les équipes d'exemple de `donnees/croisement.json` passent.
-
-- [ ] Activer Steam Cloud pour l'app : page « Steam Cloud Settings » de Steamworks, régler `Byte quota per user`
-  (1 Ko suffit, le fichier fait ~250 octets) et `Number of files allowed per user` (au moins 1), puis Save et Publish
-  (source : <https://partner.steamgames.com/doc/features/cloud>, lue le 2026-12-02).
-- [ ] À prouver avec deux comptes amis : après une sauvegarde automatique (score envoyé) puis 10 minutes, l'équipe de
-  l'un traverse la bande de l'autre (30 à 60 minutes de jeu ouvert), le duel se joue, et le classement des amis montre
-  les deux scores.
-
-## 5. Pas encore dans le jeu (à prévoir)
-
-- [ ] L'équipe ne se règle pas encore sur l'inventaire Steam : une rare vendue sur le marché reste dans l'équipe, une
-  rare achetée n'y entre pas. Le service lit déjà l'inventaire (signal `inventaire_lu`).
-- [ ] Les cosmétiques existent dans le schéma, pas encore dans le jeu.
-- [ ] Défense contre les robots côté Steam (échanges ouverts après quelques heures de jeu, plafond d'objets
-  échangeables par compte et par semaine) : le plafond du générateur en couvre une partie ; le reste est à régler sur
-  Steamworks.
+1. Sur A et B, démarrer par la sonde en lecture seule. Contrôler AppID, compte, inventaire, définitions
+   et présence de `team_score`. Pour les amis, configurer au préalable le [classement](https://partner.steamgames.com/doc/features/leaderboards)
+   numérique décroissant avec écriture client autorisée, et [Steam Cloud](https://partner.steamgames.com/doc/features/cloud)
+   avec quotas de fichiers et d’octets suffisants pour `equipe_fantome.json`. Vérifier le meilleur score,
+   le passage des équipes et les duels sans avantage de rareté. Un score envoyé par le client reste déclaratif.
+2. Sur une version privée autorisée lancée via Steam, faire vaincre un boss à A. Observer séparément
+   le refus ou le résultat vide, puis un gain effectif. Recouper espèce et variante avec le générateur du boss,
+   l’inventaire Steam et la relecture complète du jeu. Vérifier l’absence de tirage hors ligne et à la naissance.
+   Alterner les boss sur A jusqu’au plafond, documenter le refus du quatrième gain et le renouvellement.
+   Un seul résultat vide ne suffit pas à démontrer le plafond.
+3. Choisir B sans victoire sur cette espèce. Après les délais applicables, tester d’abord un échange
+   autorisé A → B. Contrôler le retrait du seul exemplaire transféré chez A et la fiche bloquée chez B.
+   Vérifier après victoire personnelle de B les garanties de la variante, sans transfert d’XP, d’équipement,
+   d’ascendance, de ressources ni de bébé. Contrôler les doublons, le dernier exemplaire et le parent en nurserie.
+4. Si le marché est autorisé, vérifier séparément l’éligibilité, la confirmation d’annonce, sa présence
+   effective puis, uniquement avec accord financier, l’historique d’une transaction réalisée et les deux
+   inventaires après retour. Ne pas supposer que B sera la contrepartie d’une annonce publique.
+   Comparer frais et délais. Une annonce seule ne prouve aucune vente.
+5. Couper la connexion, la rétablir, changer de compte, recharger puis contrôler que seul l’inventaire
+   confirmé du compte actif ouvre les droits. Conserver des preuves datées et expurgées pour chaque résultat.
+   Tant que ces preuves privées manquent, garder le marché indiqué comme non vérifié.

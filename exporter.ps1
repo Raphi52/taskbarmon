@@ -1,8 +1,8 @@
-﻿# Fabrique la version à distribuer de Taskbar Mon dans build\windows\ (ignoré par git) :
+﻿# Fabrique Taskbar Mon dans un dossier neuf (-Sortie), sans toucher aux versions précédentes.
 #   TaskbarMon.exe + TaskbarMon.pck : le jeu exporté par Godot 4.7.2 (préréglage « Windows » d'export_presets.cfg,
 #     modèle d'export officiel « release ») ;
 #   sonde_plein_ecran.exe : la sonde du plein écran (natif\), que scripts\plein_ecran.gd cherche à côté de l'exe ;
-#   GodotSteam (si addons\godotsteam existe) : libgodotsteam.windows.template_release.x86_64.dll + steam_api64.dll,
+#   GodotSteam : libgodotsteam.windows.template_release.x86_64.dll + steam_api64.dll,
 #     posés par l'export de Godot (addons\godotsteam\godotsteam.gdextension).
 #   Jamais steam_appid.txt : lancé par Steam, le jeu reçoit son AppID de Steam (steam\LISEZMOI.md).
 # Modèles d'export : .outils\export_templates\4.7.2.stable\ (ignoré par git). Au premier passage, ils sont tirés de
@@ -11,7 +11,12 @@
 # Usage : powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1 [-Godot <Godot_..._console.exe>]
 # Code de sortie : 0 = dossier complet ; 1 = échec (message sur la sortie d'erreur) ; 2 = Godot introuvable.
 param(
-  [string]$Godot = (Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe')
+  [string]$Godot = (Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
+  [string]$Sortie = (Join-Path $PSScriptRoot ('build\windows-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))),
+  [ValidateSet('Apercu','Reel')][string]$Mode = 'Apercu',
+  [string]$AppId,
+  [string]$BaseHttps,
+  [string]$DossierCatalogue = (Join-Path $PSScriptRoot '.outils\preparation-steam\lot5-verifie')
 )
 if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {
   [Console]::Error.WriteLine("Godot introuvable : $Godot (Godot 4.7.2 portable attendu dans .outils\godot\, voir AGENTS.md).")
@@ -25,9 +30,13 @@ $Version = '4.7.2.stable'
 $Publication = 'https://github.com/godotengine/godot/releases/download/4.7.2-stable'
 $NomArchive = 'Godot_v4.7.2-stable_export_templates.tpz'
 # Le même chemin que custom_template/release d'export_presets.cfg (relatif au projet).
+$Godot = (Resolve-Path -LiteralPath $Godot).Path
 $Modeles = Join-Path $PSScriptRoot ".outils\export_templates\$Version"
+$portables = Join-Path (Split-Path (Split-Path $Godot)) "export_templates\$Version"
+if (Test-Path -LiteralPath "$portables\windows_release_x86_64.exe" -PathType Leaf) { $Modeles = $portables }
 $Modele = Join-Path $Modeles 'windows_release_x86_64.exe'
-$Sortie = Join-Path $PSScriptRoot 'build\windows'
+$Sortie = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie)
+if (Test-Path -LiteralPath $Sortie) { throw "Dossier déjà présent, rien de remplacé. Choisir une autre -Sortie ($Sortie)." }
 $Exe = Join-Path $Sortie 'TaskbarMon.exe'
 
 # 1. Modèle d'export officiel.
@@ -69,47 +78,45 @@ if (-not (Test-Path -LiteralPath $Modele -PathType Leaf)) {
   Write-Output "Modèle d'export prêt : $Modele"
 }
 
-# 2. Import (sans fenêtre) : les images et données ajoutées depuis le dernier passage partent dans l'export.
-$ErrorActionPreference = 'Continue'
-& $Godot --headless --path $PSScriptRoot --import 2>&1 | Out-Null
-if ($LASTEXITCODE -ne 0) { [Console]::Error.WriteLine("Import Godot en échec (code $LASTEXITCODE)."); exit 1 }
-
-# 3. Dossier neuf : rien d'un export précédent ne reste (un ancien steam_appid.txt, une sonde périmée).
-$ErrorActionPreference = 'Stop'
-if (Test-Path -LiteralPath $Sortie) { Remove-Item -LiteralPath $Sortie -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $Sortie | Out-Null
-# Godot n'importe rien de build\ (sinon il verrait l'export comme une partie du projet).
-New-Item -ItemType File -Force -Path (Join-Path $PSScriptRoot 'build\.gdignore') | Out-Null
-
-# 4. Export par Godot (préréglage « Windows »).
-$ErrorActionPreference = 'Continue'
-$journal = & $Godot --headless --path $PSScriptRoot --export-release 'Windows' $Exe 2>&1 | ForEach-Object { "$_" }
-$codeGodot = $LASTEXITCODE
-$erreurs = @($journal | Where-Object { $_ -match '^\s*(SCRIPT ERROR|ERROR):' })
-if ($codeGodot -ne 0 -or $erreurs.Count -gt 0) {
-  $journal | Write-Output
-  [Console]::Error.WriteLine("Export Godot en échec (code $codeGodot, $($erreurs.Count) erreur(s)).")
-  exit 1
+# 2. Le projet de préparation n'a ni sauvegarde, ni réglage privé, ni fichier AppID.
+# Le catalogue choisi y porte le nom exact attendu par ServiceEnLigne. Aucun remplacement dans le dépôt.
+$copie = Join-Path ([IO.Path]::GetTempPath()) ('Mon-export-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path "$copie\steam" | Out-Null
+& "$PSScriptRoot\steam\preparer-catalogue.ps1" -Mode $Mode -AppId $AppId -BaseHttps $BaseHttps `
+    -Dossier $DossierCatalogue -Godot $Godot -SortieJeu "$copie\steam\itemdefs.json"
+# Ne pas importer de fichiers personnels ou d'essais placés à côté des sources.
+# Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
+$entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions
+if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
+foreach ($entree in $entrees) {
+    if ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$') { continue }
+    $source = Join-Path $PSScriptRoot $entree
+    $parent = Split-Path (Join-Path $copie $entree)
+    [void][IO.Directory]::CreateDirectory($parent)
+    Copy-Item -LiteralPath $source -Destination $parent
 }
-$ErrorActionPreference = 'Stop'
+$modelesCopie = New-Item -ItemType Directory -Path "$copie\.outils\export_templates\$Version"
+Copy-Item -LiteralPath $Modele -Destination $modelesCopie
 
-# 5. Ce que l'export de Godot ne pose pas : la sonde du plein écran.
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'natif\sonde_plein_ecran.exe') -Destination $Sortie
+function Invoke-GodotExport([string[]]$Options) {
+    $ErrorActionPreference = 'Continue'
+    $journal = & $Godot --headless --path $copie @Options 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    if ($code -ne 0 -or ($journal -match '^\s*(SCRIPT ERROR|ERROR):')) {
+        $journal | Write-Output
+        throw "Échec de Godot $($Options[0]) (code $code)."
+    }
+}
 
-# 6. Dossier complet ?
-$requis = @('TaskbarMon.exe', 'TaskbarMon.pck', 'sonde_plein_ecran.exe')
-if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'addons\godotsteam') -PathType Container) {
-  $requis += @('libgodotsteam.windows.template_release.x86_64.dll', 'steam_api64.dll')
+# 3. Créer sans -Force : même une deuxième commande lancée simultanément ne remplace rien.
+Invoke-GodotExport @('--import')
+New-Item -ItemType Directory -Path $Sortie | Out-Null
+Invoke-GodotExport @('--export-release', 'Windows', $Exe)
+Copy-Item -LiteralPath "$PSScriptRoot\natif\sonde_plein_ecran.exe" -Destination $Sortie
+$attendus = 'TaskbarMon.exe','TaskbarMon.pck','sonde_plein_ecran.exe','libgodotsteam.windows.template_release.x86_64.dll','steam_api64.dll'
+$contenu = Get-ChildItem -LiteralPath $Sortie -Force
+if ((Compare-Object $attendus $contenu.Name -CaseSensitive) -or ($contenu | Where-Object { $_.PSIsContainer -or !$_.Length })) {
+    throw "Dossier Windows inattendu ($Sortie) : $($contenu.Name -join ', ')"
 }
-$manquants = @($requis | Where-Object { -not (Test-Path -LiteralPath (Join-Path $Sortie $_) -PathType Leaf) })
-if ($manquants.Count -gt 0) {
-  [Console]::Error.WriteLine("Dossier incomplet ($Sortie), il manque : $($manquants -join ', ').")
-  exit 1
-}
-if (Test-Path -LiteralPath (Join-Path $Sortie 'steam_appid.txt')) {
-  [Console]::Error.WriteLine("steam_appid.txt ne doit pas être livré (steam\LISEZMOI.md).")
-  exit 1
-}
-Get-ChildItem -LiteralPath $Sortie -File | ForEach-Object { Write-Output ("  {0,-52} {1,12} octets" -f $_.Name, $_.Length) }
-Write-Output "Version à distribuer prête : $Sortie"
+Write-Output "Export Windows local ($Mode) : $Exe"
 exit 0

@@ -4,6 +4,127 @@
 déduit du banc local. Le jeu passe par [ServiceEnLigne](../scripts/en_ligne/service_en_ligne.gd).
 [InventaireSteam](../scripts/en_ligne/inventaire_steam.gd) décode les objets, sans accès au client.
 
+## Ce qui a été vérifié le 13 décembre 2026
+
+Depuis la racine du dépôt sous Windows PowerShell, avec Git, Godot 4.7.2 et les modèles Windows.
+Les chemins de cette livraison sur le poste sont les suivants.
+
+| Usage | Chemin |
+|---|---|
+| Jeu Windows local | `D:\TaskbarMon-Windows\20261213-L8-final\TaskbarMon.exe` |
+| Paquet contrôlé | `D:\TaskbarMon-Windows\20261213-L8-final\TaskbarMon.pck` |
+| Catalogue local, 480 seulement | `D:\TaskbarMon\.outils\preparation-steam\lot5-verifie\apercu.hors-ligne.json` |
+| 60 PNG et planche | `D:\TaskbarMon\.outils\preparation-steam\lot5-verifie\icones\` et `planche.png` dans le dossier parent |
+| Captures et journaux temporaires | `%TEMP%\Mon-L8-2499\final\` et `%TEMP%\Mon-L8-2499\controle\` |
+
+Le paquet contient 87 fichiers, dont les cinq données de jeu et le catalogue lu par `FileAccess`.
+L’exécutable et le paquet datent de 15 h 20 min 54 s et 55 s, après la dernière source de jeu à
+15 h 19 min 54 s. Empreinte SHA-256 du paquet
+`33E3A716D7B0EDE55497097783A1E04405A83DB28FD7640D5F9D5C4A6444C371`.
+
+- **En temps réel**, le premier boss a été capturé au cours de la mesure de l’export hors du dépôt.
+  En bureau caché, le contrôle du parcours a ensuite utilisé directement le même exécutable avec un
+  observateur temporaire, une sauvegarde séparée et `-- --sans-steam`. L’observateur avance le jeu
+  seconde par seconde, sans mode démo. Dix boss en 2 289 secondes simulées, duel, fabrication, équipement,
+  naissance puis reprise du bébé et du brassard. Deux sorties 0, aucun tirage. Captures relues dans
+  `final\`, dont `capture.png`, `collection.png`, `atelier.png` et `reprise.png`. L’observateur et son
+  réglage sont hors distribution.
+- **Sans capture**, sur ce poste, après 10 s de démarrage, 60,26 s de mesure de la bande avec la sonde
+  native. CPU moyen 0,515 %, GPU moyen 2,67 %, mémoire de travail maximale 37,28 Mo en jeu et 173,30 Mo
+  au lancement. Mémoire privée engagée en jeu 166,83 Mo. Par rapport à la référence 58504c1,
+  le CPU baisse de 0,066 point, le pic de travail augmente de 1,01 Mo et l’engagement de 7,88 Mo.
+  Le seuil de 150 Mo est respecté pour la mémoire de travail en jeu uniquement. Le plein écran reste
+  non observé, Windows indique `premier=0` sur ce bureau.
+- **Lecture de développement**, sonde 480 réussie sur ce paquet. La branche de configuration réelle
+  a été exercée hors ligne avec un identifiant synthétique et une base simulée. Associer ce catalogue à
+  l’export 480 donne un refus. Aucun test sur l’AppID du jeu, aucune écriture Steam.
+
+## Refaire le contrôle local
+
+```powershell
+$dist = 'D:\TaskbarMon-Windows\20261213-L8-final'
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution $dist -Tests
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\verifier-legerete.ps1 -Rejouer "$env:TEMP\Mon-L8-2499\controle\export\mesure.json"
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Publication -Distribution $dist
+```
+
+Le premier contrôle a donné **216 tests Godot** réussis, les contrôles des icônes avec rejet d’une
+permutation et 33 contrôles de mesure. Le deuxième a donné 51 contrôles réussis, tous deux en code 0.
+Le troisième refuse la publication en code 2. Ces commandes n’ouvrent pas le jeu sur le bureau du joueur.
+
+Pour refaire une version après un changement, utiliser un dossier **inexistant**. Le script prend les
+fichiers suivis dans leur état de travail, prépare une copie sans fichier AppID dans le dossier temporaire
+puis utilise le modèle Windows de Godot. Il refuse un dossier existant, même vide. Un fichier de jeu plus
+récent que les binaires, même après réintégration ou recopie, impose de refaire l’export pour le revalider.
+
+```powershell
+$dist = Join-Path 'D:\TaskbarMon-Windows' ('local-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1 -Sortie $dist
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution $dist -Tests
+```
+
+Pour jouer hors ligne, lancer soi-même `& "$dist\TaskbarMon.exe" -- --sans-steam`. Cette commande
+utilise la sauvegarde du joueur. Ajouter `--demo` pour la démonstration sans enregistrement.
+
+Le contrôle monte le PCK seul depuis un dossier vide. Il vérifie la liste des ressources du moteur,
+les scènes, scripts, traductions, police et extension, et compare par SHA-256 les cinq JSON
+(`aventure`, `croisement`, `equilibrage`, `especes`, `recettes`) et `steam/itemdefs.json`.
+À côté du jeu, seules les deux DLL de distribution et `sonde_plein_ecran.exe` sont admises en plus
+de l’EXE et du PCK. Le contrôle compare ces trois fichiers à ceux du projet. Les tests, sauvegardes,
+`steam_appid.txt`, réglages privés, outils de rendu et scène d’aperçu restent exclus.
+Un contrôle de contenu et de date ne remplace pas un lancement du nouvel export.
+
+## Même configuration pour le catalogue et le jeu
+
+Voir [CATALOGUE.md](CATALOGUE.md) pour refaire les images en bureau caché. Les deux variables
+d’environnement ci-dessous désignent l’AppID autorisé et le dossier HTTPS **parent** de `icones/`.
+Un seul couple sert aux trois commandes. Le premier appel crée le fichier
+`D:\TaskbarMon\.outils\preparation-steam\lot5-verifie\itemdefs.json` uniquement s’il est absent.
+S’il existe, utiliser `-Verifier` ou choisir un nouveau dossier de rendu. Réserver cette préparation
+aux données du jeu. Aucune commande ne téléverse le schéma ou les images.
+
+```powershell
+$lot = 'D:\TaskbarMon\.outils\preparation-steam\lot5-verifie'
+$dist = Join-Path 'D:\TaskbarMon-Windows' ('reel-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$jeu = @('-AppId', $env:STEAM_APP_ID, '-BaseHttps', $env:STEAM_BASE_HTTPS)
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\preparer-catalogue.ps1 -Mode Reel -Dossier $lot @jeu
+if ($LASTEXITCODE) { throw 'Catalogue refusé' }
+powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1 -Mode Reel -Sortie $dist -DossierCatalogue $lot @jeu
+if ($LASTEXITCODE) { throw 'Export refusé' }
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Reel -Distribution $dist -DossierCatalogue $lot @jeu -Tests
+```
+
+Seul le catalogue **Reel** vérifié est copié dans un export Reel. Le fichier du dépôt reste en
+480, tout comme `steam_appid.txt`. Ne modifier ni l’un ni l’autre. En local, l’export reconstruit
+l’aperçu normalisé à partir du dépôt, même sur une copie sans les icônes. Le contrôle complet exige
+les images et le catalogue préparés. Dans une copie sans outils, préciser `-Godot` avec le chemin du
+moteur console et `-DossierCatalogue` avec le dossier du rendu (`-Dossier` pour la préparation).
+
+## Sonde facultative en lecture seule
+
+Uniquement avec Steam déjà connecté, l’accès autorisé et sur le bureau caché pour les essais automatisés.
+Exécuter séparément selon le cas. La première commande emploie la configuration réelle ci-dessus.
+La seconde est exclusivement un diagnostic de développement avec l’export local 480.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Sonde -Distribution $dist -DossierCatalogue $lot @jeu
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Sonde480 -Distribution 'D:\TaskbarMon-Windows\20261213-L8-final'
+```
+
+La [sonde](../tests/steam/sonde_steam.gd) charge le paquet vérifié avec le moteur console sans fenêtre et
+son extension de diagnostic dans un répertoire temporaire, sans démarrer la scène. L’autoload reste
+local. Une instance de ServiceEnLigne initialise la session une seule fois, sans reconnexion automatique.
+Le mode Sonde exige le bon AppID, le même compte connecté, une lecture d’inventaire validée, les
+43 identifiants de définitions et le classement `team_score`. Le mode Sonde480 lit l’inventaire de test
+et des scores de « Quickest Win ». Aucun tirage, envoi de score, partage, création, achat ou vente.
+Le pilote filtre les sorties natives. Garder les journaux bruts privés.
+
+Code **0** pour les seules lectures ou vérifications demandées. Code **1** en cas d’erreur de fichier,
+de paquet périmé, de lecture refusée ou de résultat incomplet. Code **2** pour les prérequis réels
+manquants et pour le refus de certification automatique en mode Publication, y compris si le contrôle
+local réussit. Les propriétés réellement enregistrées, les restrictions, les droits et les transactions
+exigent les [preuves privées](A-FAIRE-PAR-RAPHAEL.md).
+
 ## Catalogue et tirage commun
 
 [Le schéma Valve](https://partner.steamgames.com/doc/features/inventory/schema) décrit le fichier
@@ -28,9 +149,9 @@ Les champs propres au jeu sont `boss` sur les générateurs, `espece` et `varian
 
 Chaque variante a le même poids (1 par défaut). Le générateur **100** est réaffecté à Bouloche.
 L’ancien tirage couvrant toutes les espèces disparaît. Les dix générateurs ont `tradable` et
-`marketable` à `false`. Les 30 variantes et les cosmétiques 5001 (casque), 5002 (écharpe) et
-5003 (couveuse) conservent leurs identifiants et les deux indicateurs à `true`. Aucun prix
-direct sur les rares. Aucune créature commune, ressource ou progression personnelle dans le catalogue.
+`marketable` à `false`. Seules les 30 variantes ont ces deux indicateurs à `true` dans le catalogue préparé.
+Les cosmétiques 5001–5003 y sont cachés, réservés au jeu, non échangeables et invendables.
+Les anciens tarifs du fichier de développement sont supprimés à la préparation. Aucun prix direct. Aucune créature commune, ressource ou progression personnelle dans le catalogue.
 
 Dans **Community → Inventory Service → Playtime Item Grants**, régler sur l’application du jeu
 un intervalle de **60 minutes de jeu** et une fenêtre activée de **10 080 minutes** avec **3 gains
@@ -41,13 +162,13 @@ précise que la seule présence de `drop_interval`, `use_drop_window`, `drop_win
 même vides ou à faux, y compris sur le 100.
 
 [Steam Inventory Service](https://partner.steamgames.com/doc/features/inventory) explique le partage
-des responsabilités. Le client demande l’évaluation lors de la capture d’un boss, jeu ouvert.
+des responsabilités. Le client demande l’évaluation à chaque victoire de boss en jeu ouvert, rejeux compris.
 Steam compte le temps, applique ses règles de fréquence et peut ne rien donner. **Sans serveur de
 confiance, Steam ne certifie ni la victoire ni le choix du boss.** Un client modifié peut demander
 un générateur de son choix. Les vérifications locales de progression restent utiles pour le jeu,
 sans constituer une preuve pour Steam.
 
-## Contrat de ServiceEnLigne pour le lot 6
+## Propriété et progression dans le jeu
 
 Le service compare `getAppID()` à l’AppID du **catalogue livré avec le jeu**. L’identifiant passé
 à `steamInitEx` doit aussi correspondre s’il est non nul. Il vient de `steam_appid.txt` en
@@ -56,32 +177,35 @@ ne suffit jamais. Le faux Steam injecte son propre catalogue en mémoire.
 
 | `etat_inventaire().etat` | Sens |
 |---|---|
-| `local` | Démo, `--sans-steam`, banc ou sonde. Ancien tirage local des naissances pour compatibilité, sans objet Steam. |
+| `local` | Démo, `--sans-steam`, banc ou autoload de la sonde. Seule la démo simule des rares, sans objet Steam. |
 | `test_480` | Spacewar. Aucun inventaire du jeu, tirage, envoi de score ou publication d’équipe. |
 | `indisponible` | Module ou connexion absent, initialisation refusée, compte invalide ou changé. |
 | `app_inattendue` | AppID nul ou incohérent. Aucune propriété reconnue. |
 | `jeu` | AppID réel attendu, compte connecté et identique à celui du démarrage. La lecture peut encore être en attente ou en échec. |
 
-1. S’abonner à `inventaire_lu(rares: Array[Dictionary])` et `inventaire_indisponible()`, puis appeler
+1. S’abonner à `inventaire_lu`, `inventaire_en_verification` et `inventaire_indisponible`, puis appeler
    `etat_inventaire() -> Dictionary`. Cette copie contient `etat`, `compte` (texte), `charge` (booléen),
    `fiable` (booléen) et `rares`. N’appliquer une collection que dans l’état `jeu` avec `charge` et
-   `fiable` vrais. Une erreur conserve la dernière lecture du même compte avec `fiable=false`.
+   `fiable` vrais. Une vérification ou une erreur suspend les droits. Le jeu conserve une copie du même compte
+   avec `fiable=false`. Après retour du marché, seule une lecture commencée après ce retour rétablit les droits.
    Une session différente n’accède pas à cette copie. La fermeture de la session efface les
    exemplaires et les annonces du compte précédent. L’indisponibilité ne signifie jamais une vente.
 2. Chaque entrée a la forme `{"objet":"9007199254740993","definition":1011,"espece":"bouloche","variante":1,"quantite":1}`.
    Identifier l’exemplaire par `objet` et séparer les sauvegardes par compte. Garder les deux
    identifiants en **chaînes décimales**, y compris en JSON. Deux objets de même définition restent
    distincts. L’empilement automatique est désactivé par défaut. Une pile éventuelle reste une
-   instance avec sa quantité. Seule la collection complète établit la propriété. Le lot 6 doit
-   encore exiger la victoire personnelle pour jouer le boss acquis, sans transférer XP, équipement,
-   ascendance, ressources ou bébés.
-3. À la capture, appeler une fois `demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool`.
+   instance avec sa quantité. Seule la collection complète établit la propriété. Le jeu exige une victoire personnelle pour
+   jouer le boss acquis. Les victoires locales antérieures sont reprises pour le premier compte.
+   Seules espèce et variante déterminent les garanties de combat et métier (I 100/90, II 95/95,
+   III 90/100), également accessibles par élevage. XP, équipement, ascendance, ressources et bébés restent
+   locaux. Boss et variantes partagent une place en duel et au classement, sans bonus de rareté.
+3. Chaque victoire en jeu ouvert peut demander une fois `demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool`.
    Faux signifie refus immédiat (hors ligne, espèce inconnue, session non vérifiée, autre tirage
    en cours ou requête invalide). Aucun rappel dans ce cas. Une demande acceptée reçoit
    `tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)`. Succès avec `{}` signifie
    zéro gain. Succès avec objet indique l’instance exacte, au format ci-dessus. Échec avec `{}`
    signifie résultat inexploitable. Ce signal sert à l’annonce. **Ne pas ajouter une créature sur
-   ce signal**, ni sur `rare_obtenue` pour Steam. Réconcilier la collection par identifiant sur
+   ce signal**. Réconcilier la collection par identifiant sur
    `inventaire_lu`. Aucun tirage de rattrapage hors ligne.
 
 Le service lance `getAllItems()` à la connexion, puis toutes les cinq minutes pour repérer les
@@ -120,7 +244,10 @@ signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
 
 - `steamInitEx` rend `status` (0 au succès) et `verbal`. Les deux appels d’inventaire renvoient
   directement un identifiant de résultat. Fournir cet identifiant explicitement, même à la
-  destruction. Écarter 0 (valeur implicite de l’extension) et −1 (invalide). Le contrôle du
+  destruction. Valve réserve −1 au résultat invalide. Sur Spacewar la première lecture a rendu
+  **0** avec statut 1, compte et date contrôlés. L’extension réutilise aussi 0 pour désigner le dernier
+  résultat. Le service accepte 0 uniquement pour une première lecture isolée au statut en attente ou
+  réussi, vérifie son propre rappel et n’appelle `destroyResult(0)` que dans celui-ci. Le contrôle du
   propriétaire prend **le SteamID en premier** dans GodotSteam, ordre inverse de la fonction Valve.
 - [`inventory_full_update`](https://partner.steamgames.com/doc/api/ISteamInventory#SteamInventoryFullUpdate_t)
   est facultatif. Steam ne le répète pas quand le contenu reste identique. Seul
@@ -130,7 +257,8 @@ signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
   pour écarter les réponses arrivées après une réponse plus récente, même à la même seconde.
   Un achat ou un gain confirmé invalide les lectures lancées avant lui.
   Une réponse d’achat ou de tirage reste partielle. Libérer les résultats, erreurs comprises,
-  ainsi que ceux encore attendus à la fermeture ou après une minute sans réponse.
+  y compris à fermeture ou expiration après une minute. Pour le numéro 0, attendre son rappel
+  ou la fermeture de session afin de ne pas libérer un autre résultat.
 - `getResultItems` renvoie un tableau de dictionnaires d’entiers. `item_id` représente un uint64
   converti par [String.num_uint64](https://docs.godotengine.org/en/stable/classes/class_string.html#class-string-method-num-uint64).
   `item_definition` est un int32, `quantity` et `flags` des uint16. Exclure quantité nulle,
@@ -145,23 +273,3 @@ signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
   Une panne pendant la confirmation conserve la première observation pour le même compte. Sans avis
   valide, même plusieurs réponses vides laissent la collection intacte avec `fiable=false`.
   Deux erreurs de copie silencieuses malgré un avis valide restent indiscernables d’un inventaire vide.
-
-## Contrôles avant activation sur le vrai AppID
-
-- [ ] Préparer le catalogue avec le véritable AppID et les icônes accessibles. Livrer le même AppID
-  dans le catalogue lu par le jeu. Exclure `steam_appid.txt` de l’export. Vérifier la connexion
-  via Steam et l’identité de l’application et du compte.
-- [ ] Vérifier les définitions effectivement enregistrées dans Steamworks, notamment le remplacement
-  du 100 et l’effacement de ses quatre anciennes valeurs. Contrôler le plafond d’application avec
-  plusieurs boss différents sur un même compte, y compris le refus du quatrième gain dans la fenêtre.
-- [ ] Vérifier les droits d’échange, l’accès au marché de la communauté, les prix des cosmétiques
-  et la commission. **Sept jours avant échange et revente restent une cible à confirmer** sur
-  des objets reçus et achetés. Les anciens champs personnalisés `market_tradable_restriction` et
-  `market_marketable_restriction` ont été retirés. Le schéma ItemDef ne garantit aucun délai par ces champs.
-- [ ] Prouver sur le vrai jeu le tirage vide, le gain du bon boss, l’achat, la vente d’un seul
-  exemplaire, la reprise après déconnexion et le verrou de victoire. Vérifier séparément
-  `team_score` et les équipes d’amis. Une rare n’ajoute aucun point au classement.
-
-**Preuve locale reproductible** — lancer `powershell -NoProfile -ExecutionPolicy Bypass -File .\lancer-tests.ps1`
-à la racine. Les scénarios de `tests/steam/test_*.gd` utilisent le faux Steam et l’introspection
-de l’extension, sans connexion réelle, achat, écriture distante ni publication.

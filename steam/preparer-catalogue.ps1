@@ -7,6 +7,7 @@ param(
     [string]$Dossier = (Join-Path $PSScriptRoot '..\.outils\preparation-steam\lot5-verifie'),
     [string]$Godot = (Join-Path $PSScriptRoot '..\.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
     [switch]$Verifier,
+    [string]$SortieJeu,
     [switch]$Rendre,
     [string]$Fil = $env:AUTOWIN_CONVERSATION_ID,
     [string]$LanceurCache = 'D:\AutoWinOS\scripts\hdesk-lancer.ps1'
@@ -214,6 +215,7 @@ function Write-SchemaCatalogue($Schema, [string]$Fichier, [switch]$Verifier) {
 }
 
 if ($MyInvocation.InvocationName -eq '.') { return }
+if ($SortieJeu -and ($Verifier -or $Rendre)) { throw 'La copie du jeu demande une sortie neuve.' }
 $prefixe = Get-BaseCatalogue $Mode $AppId $BaseHttps
 if ($Mode -eq 'Apercu') {
     $AppId = '480'
@@ -227,8 +229,15 @@ $source = Get-Content -LiteralPath "$PSScriptRoot\itemdefs.json" -Raw -Encoding 
 $especes = Get-Content -LiteralPath "$projetCatalogue\donnees\especes.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $aventure = Get-Content -LiteralPath "$projetCatalogue\donnees\aventure.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 $schema = New-SchemaCatalogue $source $especes.especes $aventure.niveaux $AppId $prefixe
+# L'export local fonctionne aussi sur une copie sans les PNG hors dépôt. Aucun fichier
+# commercial ne peut être produit ainsi : en réel on exige le catalogue préparé et ses images.
+if ($SortieJeu -and $Mode -eq 'Apercu') {
+    Write-SchemaCatalogue $schema $SortieJeu
+    return
+}
 if ($Rendre) { Invoke-RenduCatalogue }
 Assert-IconesCatalogue $Dossier $schema $Godot $prefixe
 $fichier = Join-Path $Dossier $nomFichier
-Write-SchemaCatalogue $schema $fichier -Verifier:$Verifier
+Write-SchemaCatalogue $schema $fichier -Verifier:($Verifier -or $SortieJeu)
+if ($SortieJeu) { [IO.File]::Copy($fichier, $SortieJeu) }
 Write-Output "$Mode local, AppID $AppId. 10 générateurs, 30 variantes, 60 PNG et 3 cosmétiques masqués. $fichier"

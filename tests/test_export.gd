@@ -1,13 +1,11 @@
-## Contenu de la version à distribuer : build/windows/, fabriqué par exporter.ps1.
+## Le contrôle du paquet lui-même est dans steam/verifier-marche.ps1.
 ## L'exécutable exporté cherche la sonde du plein écran à côté de lui (scripts/plein_ecran.gd, chemin_sonde) : sans
 ## elle, la bande ne se masque plus devant un jeu ou une vidéo en plein écran, sans aucune erreur visible.
-## Un dépôt sans export (copie neuve, banc d'un autre poste) n'a pas build/windows/ : le test du vrai dossier le dit
-## et ne vérifie rien ; la règle, elle, est toujours vérifiée sur un faux dossier.
+## TASKBARMON_EXPORT désigne explicitement le dossier à tester, même hors du dépôt.
 extends "res://tests/cas_de_test.gd"
 
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
 
-const DOSSIER_EXPORT := "res://build/windows"
 const EXE := "TaskbarMon.exe"
 const PCK := "TaskbarMon.pck"
 ## Posés par l'export de Godot depuis addons/godotsteam/godotsteam.gdextension (bibliothèque « release »).
@@ -30,16 +28,27 @@ static func defauts(dossier: String, avec_steam: bool) -> Array[String]:
 	return trouves
 
 
-static func avec_godotsteam() -> bool:
-	return DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://addons/godotsteam"))
+func test_la_selection_windows_couvre_les_lectures_fileaccess() -> void:
+	var config := ConfigFile.new()
+	verifier_egal(config.load("res://export_presets.cfg"), OK, "préréglage Windows")
+	var inclus: String = config.get_value("preset.0", "include_filter", "")
+	var exclus: String = config.get_value("preset.0", "exclude_filter", "")
+	for nom: String in ["aventure", "croisement", "equilibrage", "especes", "recettes"]:
+		verifier(inclus.split(",").has("donnees/%s.json" % nom), "JSON explicite " + nom)
+	verifier(inclus.split(",").has("steam/itemdefs.json"), "catalogue")
+	for nom: String in ["tests/*", "steam/rendre_icones.gd", "steam_appid.txt", "scripts/interface/apercu_panneau.gd",
+			"scenes/interface/apercu_panneau.tscn"]:
+		verifier(exclus.split(",").has(nom), "hors distribution " + nom)
 
 
 func test_le_dossier_exporte_a_la_sonde_du_plein_ecran() -> void:
-	var dossier: String = ProjectSettings.globalize_path(DOSSIER_EXPORT)
-	if not FileAccess.file_exists(dossier.path_join(EXE)):
-		print("        (pas d'export dans %s : lancer exporter.ps1 pour le vérifier)" % dossier)
-		return
-	verifier_egal(defauts(dossier, avec_godotsteam()), [] as Array[String], "dossier exporté " + dossier)
+	var dossier := OS.get_environment("TASKBARMON_EXPORT")
+	if dossier.is_empty():
+		dossier = ProjectSettings.globalize_path("res://build/windows")
+		if not DirAccess.dir_exists_absolute(dossier):
+			print("        (aucun export dans build/windows ni désigné par TASKBARMON_EXPORT)")
+			return
+	verifier_egal(defauts(dossier, true), [] as Array[String], "dossier exporté " + dossier)
 
 
 func test_un_dossier_sans_sonde_est_refuse_et_complet_accepte() -> void:

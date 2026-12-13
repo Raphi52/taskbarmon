@@ -1,20 +1,7 @@
 ## Tout ce qui est en ligne passe par ici (autoload ServiceEnLigne, project.godot) : le jeu n'appelle jamais Steam.
 ##
-## Tirage des rares (AGENTS.md, Steam) : le jeu ne tire JAMAIS une rare lui-même. Il appelle demander_tirage_rare()
-## quand une naissance a lieu jeu ouvert ; la réponse arrive, peut-être plus tard, par le signal rare_obtenue.
-## Le jeu ne doit donc rien supposer de l'instant de la réponse : elle peut venir pendant l'appel, ou bien après.
-##
-## Deux modes :
-## - « steam » : GodotSteam (addons/godotsteam) est chargé et le client Steam répond. Le tirage est fait par le
-##   générateur au temps de jeu de steam/itemdefs.json (ISteamInventory::TriggerItemDrop) : Steam décide s'il donne
-##   un objet (intervalle et plafond par semaine du générateur) ; le jeu lit l'objet reçu et le traduit en espèce +
-##   variante. L'inventaire est lu au lancement ; le score d'équipe part au classement Steam.
-## - « local » : le FAUX service local, repli quand Steam est absent (module non chargé, client fermé, banc de tests,
-##   « --sans-steam ») et en mode démo. Il tire avec une petite chance (equilibrage.json, rares.chance_faux_local).
-##   Une seule ligne du journal le dit : « Steam absent, mode local : <raison> ».
-## Sur l'app de test 480 (steam_appid.txt, développement), notre schéma d'objets n'existe pas : les rares y restent
-## tirées par le faux local ; l'inventaire et le classement y sont seulement lus.
-##
+## Le service expose uniquement les lectures complètes du compte vérifié. Le tirage d'un boss
+## signale le résultat de l'action, sans attribuer une deuxième fois la créature. Voir steam/LISEZMOI.md.
 ## Croisement des barres (scripts/croisement/), sans serveur à soi : l'équipe-fantôme du joueur est un petit fichier
 ## (scripts/croisement/equipe_fantome.gd) écrit dans Steam Cloud, partagé, puis attaché à son entrée du classement
 ## « team_score » ; les entrées des amis sur ce classement donnent leur score (classement des amis) et leur fichier
@@ -22,11 +9,14 @@
 extends Node
 
 const EquipeFantome := preload("res://scripts/croisement/equipe_fantome.gd")
+const InventaireSteam := preload("res://scripts/en_ligne/inventaire_steam.gd")
 
-## Une créature rare est obtenue : espèce de donnees/especes.json, variante 1..3 (0 = normale, jamais émise ici).
+## Ancien tirage des naissances, uniquement en simulation locale.
 signal rare_obtenue(espece_id: String, variante: int)
-## Inventaire Steam lu (au lancement, mode Steam) : les rares du compte, [{objet, espece, variante}].
 signal inventaire_lu(rares: Array[Dictionary])
+signal inventaire_indisponible()
+## Une demande acceptée donne une seule réponse. Succès avec objet vide = aucun gain.
+signal tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)
 ## Réponse à demander_fantomes : les équipes-fantômes des amis, [{nom, score, equipe: [{espece, variante, niveau}]}].
 signal fantomes_recus(fantomes: Array[Dictionary])
 ## Réponse à demander_fantomes : le classement des amis, joueur compris, [{rang, nom, score, moi}] (nom vide pour moi).
@@ -34,7 +24,7 @@ signal classement_amis_recu(lignes: Array[Dictionary])
 
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
-## Schéma d'inventaire Steam (format ItemDef de Steamworks) : le générateur et la correspondance objet -> rare.
+## Schéma d'inventaire Steam livré avec le jeu.
 const CHEMIN_ITEMDEFS := "res://steam/itemdefs.json"
 ## AppID de développement ; absent d'une version exportée, où c'est Steam qui donne l'AppID au lancement.
 const CHEMIN_APPID := "res://steam_appid.txt"
@@ -63,8 +53,7 @@ const REGLAGE_SANS_STEAM := "taskbar_mon/sans_steam"
 ## Codes de GodotSteam 4.24 : Steam.STEAM_API_INIT_RESULT_OK et Steam.RESULT_OK.
 const INIT_OK := 0
 const RESULTAT_OK := 1
-## ESteamItemFlags (doc ISteamInventory) : objet retiré (échangé, vendu...) ou consommé dans ce résultat.
-const DRAPEAUX_PARTI := (1 << 8) | (1 << 9)
+const PERIODE_INVENTAIRE := 300.0
 
 ## Chance qu'un tirage du faux local donne une rare (0..1).
 var chance_faux_local: float = 0.05
@@ -74,21 +63,25 @@ var tirages_demandes: int = 0
 var mode: String = "local"
 ## Pourquoi le mode local (journal et tests) ; vide en mode Steam.
 var raison_local: String = ""
-## Rares de l'inventaire Steam, [{objet, espece, variante}] : lues au lancement, plus celles tirées depuis.
-var rares_possedees: Array[Dictionary] = []
+## local (test ou démo), test_480, indisponible, app_inattendue ou jeu.
+var etat_steam: String = "local"
+var rares_possedees: Array[Dictionary]:
+	get:
+		return _inventaire.rares() if tirage_par_steam() else ([] as Array[Dictionary])
 
 var _especes: PackedStringArray = PackedStringArray()
 var _hasard: RandomNumberGenerator = RandomNumberGenerator.new()
-## itemdefid -> {espece, variante} des rares de steam/itemdefs.json.
-var _correspondance: Dictionary = {}
-## itemdefid du générateur au temps de jeu (type « playtimegenerator ») ; 0 sans schéma.
-var _generateur: int = 0
-## Le singleton Steam de GodotSteam (ou le faux Steam des tests) ; null en mode local.
+var _inventaire: InventaireSteam
 var _steam: Object = null
 var _app_id: int = 0
-## Poignées des résultats d'inventaire attendus : tirages, et lecture de tout l'inventaire.
-var _tirages_en_cours: Dictionary = {}
-var _lecture_inventaire: Dictionary = {}
+var _compte: int = 0
+var _attentes: Dictionary[int, Dictionary] = {}
+var _liberes: Array[int] = []
+var _derniere_lecture: int = 0
+var _boss_en_cours: String = ""
+var _prochaine_verification: float = 0.0
+var _prochaine_lecture: float = 0.0
+var _confirmation_vide: bool = false
 var _classement: int = 0
 var _score_envoye: int = 0
 var _dernier_envoi_ms: int = -PERIODE_SCORE_MS
@@ -108,7 +101,7 @@ var _telechargement: Dictionary = {}
 var _fantomes_lus: Array[Dictionary] = []
 
 
-func _init() -> void:
+func _init(schema_test: Dictionary = {}) -> void:
 	_hasard.randomize()
 	var especes: Variant = _lire_json(CHEMIN_ESPECES)
 	if especes is Dictionary:
@@ -131,20 +124,10 @@ func _init() -> void:
 			if not equipe.is_empty():
 				_exemples.append({"nom": str((exemple as Dictionary).get("nom", "")).left(NOM_MAX), "equipe": equipe,
 					"score": int((exemple as Dictionary).get("score", score_equipe(equipe)))})
-	var schema: Variant = _lire_json(CHEMIN_ITEMDEFS)
-	if schema is Dictionary:
-		for item: Variant in (schema as Dictionary).get("items", []):
-			if not item is Dictionary:
-				continue
-			var definition: Dictionary = item
-			if str(definition.get("type", "")) == "playtimegenerator":
-				_generateur = int(definition.get("itemdefid", 0))
-			elif definition.has("espece") and int(definition.get("variante", 0)) > 0:
-				_correspondance[int(definition.get("itemdefid", 0))] = {
-					"espece": str(definition["espece"]), "variante": int(definition["variante"])}
+	var schema: Variant = _lire_json(CHEMIN_ITEMDEFS) if schema_test.is_empty() else schema_test
+	_inventaire = InventaireSteam.new(schema if schema is Dictionary else {})
 
 
-## Au lancement du jeu : Steam si on peut, sinon le faux local (une ligne au journal dit pourquoi).
 func _ready() -> void:
 	set_process(false)
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
@@ -159,30 +142,91 @@ func _ready() -> void:
 		brancher_steam(Engine.get_singleton("Steam") if Engine.has_singleton("Steam") else null, lire_app_id())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_steam.call("run_callbacks")
+	_prochaine_verification -= delta
+	_prochaine_lecture -= delta
+	if _prochaine_verification > 0.0:
+		return
+	_prochaine_verification = 1.0
+	if not _session_valide() or etat_steam != "jeu":
+		return
+	for poignee: int in _attentes.keys():
+		# Une requête sans rappel ne doit ni fuir ni empêcher tous les tirages suivants.
+		if _attentes[poignee].expiration <= Time.get_ticks_msec():
+			_sur_resultat_inventaire(0, poignee)
+	if _prochaine_lecture <= 0.0 and _derniere_lecture == 0:
+		actualiser_inventaire()
 
 
 func _exit_tree() -> void:
+	_fermer()
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and _steam != null:
+		_fermer()  # Service utilisé sans arbre (tests).
+
+
+func _fermer() -> void:
+	set_process(false)
 	if _steam != null:
+		_liberer_demandes()
+		for lien: Dictionary in get_incoming_connections():
+			var source: Signal = lien.signal
+			if source.get_object() == _steam:
+				source.disconnect(lien.callable)
 		_steam.call("steamShutdown")
 		_steam = null
+		# Une nouvelle connexion peut réutiliser ce nœud avec un autre compte.
+		_inventaire.oublier_compte()
+		_confirmation_vide = false
+		_liberes.clear()
+		_compte = 0
+		_app_id = 0
+		etat_steam = "indisponible"
+		mode = "local"
+		_classement = 0
+		_score_envoye = 0
+		_dernier_envoi_ms = -PERIODE_SCORE_MS
+		_envoi_en_cours = false
+		_publication_en_cours = false
+		_octets_publies.clear()
+		_octets_en_cours.clear()
+		_lecture_amis_en_cours = false
+		_a_telecharger.clear()
+		_telechargement.clear()
+		_fantomes_lus.clear()
 
 
-## Branche Steam : `steam` est le singleton de GodotSteam (null s'il n'est pas chargé) ou le faux Steam des tests.
-## Rend faux, et garde le faux local, si Steam ne démarre pas.
+## L'AppID de démarrage (0 pour une version lancée par Steam) n'est jamais une preuve.
+## La valeur attendue vient du schéma livré avec le jeu. Le banc injecte sa propre copie.
 func brancher_steam(steam: Object, app_id: int) -> bool:
+	if _steam != null:
+		return false
+	etat_steam = "indisponible"
 	if steam == null:
 		return _rester_local("module GodotSteam non chargé (addons/godotsteam)")
 	var init: Dictionary = steam.call("steamInitEx", app_id, false)
 	if int(init.get("status", -1)) != INIT_OK:
 		return _rester_local("Steam ne démarre pas (code %d : %s)" % [int(init.get("status", -1)),
 			str(init.get("verbal", "")).strip_edges()])
-	_steam = steam
 	_app_id = int(steam.call("getAppID"))
+	if _app_id <= 0 or _app_id != _inventaire.app_id or (app_id != 0 and app_id != _app_id):
+		etat_steam = "app_inattendue"
+		steam.call("steamShutdown")
+		return _rester_local("AppID Steam inattendu")
+	_compte = int(steam.call("getSteamID"))
+	if _compte <= 0 or not steam.call("loggedOn"):
+		steam.call("steamShutdown")
+		return _rester_local("aucun compte Steam connecté")
+	_steam = steam
+	etat_steam = "test_480" if _app_id == APP_TEST else "jeu"
 	mode = "steam"
 	raison_local = ""
+	steam.connect("inventory_full_update", _sur_mise_a_jour)
 	steam.connect("inventory_result_ready", _sur_resultat_inventaire)
+	steam.connect("overlay_toggled", _sur_overlay)
 	steam.connect("leaderboard_find_result", _sur_classement_trouve)
 	steam.connect("leaderboard_score_uploaded", _sur_score_envoye)
 	steam.connect("file_share_result", _sur_fichier_partage)
@@ -190,57 +234,91 @@ func brancher_steam(steam: Object, app_id: int) -> bool:
 	steam.connect("leaderboard_scores_downloaded", _sur_classement_amis)
 	steam.connect("download_ugc_result", _sur_fichier_telecharge)
 	set_process(true)
-	print("Steam connecté (app %d) : %s." % [_app_id, "rares tirées par Steam" if tirage_par_steam()
-		else "app de test, rares tirées par le faux local"])
-	_lecture_inventaire[int(steam.call("getAllItems"))] = true
+	print("Steam connecté (app %d), état %s." % [_app_id, etat_steam])
+	if etat_steam == "jeu":
+		actualiser_inventaire()
 	steam.call("findLeaderboard", CLASSEMENT_EQUIPE)
 	return true
 
 
-## Vrai quand c'est Steam qui tire les rares (mode Steam, notre AppID, schéma chargé).
+func _session_valide() -> bool:
+	if _steam == null:
+		return false
+	var etat: String = "test_480" if _app_id == APP_TEST else "jeu"
+	if int(_steam.call("getAppID")) != _app_id:
+		etat = "app_inattendue"
+	elif not _steam.call("loggedOn") or int(_steam.call("getSteamID")) != _compte:
+		etat = "indisponible"
+	if etat != etat_steam:
+		etat_steam = etat
+		if etat == "jeu" or etat == "test_480":
+			mode = "steam"
+			_prochaine_lecture = 0.0
+		else:
+			mode = "local"
+			var boss: String = _boss_en_cours
+			_liberer_demandes()
+			_echec_lecture()
+			if not boss.is_empty():
+				tirage_boss_termine.emit(boss, false, {})
+	return mode == "steam"
+
+
+func _session_jeu() -> bool:
+	return _session_valide() and etat_steam == "jeu"
+
+
 func tirage_par_steam() -> bool:
-	return mode == "steam" and _app_id != APP_TEST and _generateur > 0
+	return _session_jeu() and _inventaire.a_des_generateurs()
 
 
-## Demande un tirage de rare. Réponse éventuelle : le signal rare_obtenue. Jamais appelé hors ligne.
+## Compatibilité des naissances jusqu'au lot 6. Aucun objet Steam ne transite par ce signal.
 func demander_tirage_rare() -> void:
-	tirages_demandes += 1
-	if tirage_par_steam():
-		# Steam décide (intervalle, plafond) ; un objet donné revient par inventory_result_ready.
-		_tirages_en_cours[int(_steam.call("triggerItemDrop", _generateur))] = true
+	if etat_steam != "local":
 		return
+	tirages_demandes += 1
 	if _especes.is_empty() or _hasard.randf() >= chance_faux_local:
 		return
 	var espece: String = _especes[_hasard.randi_range(0, _especes.size() - 1)]
 	rare_obtenue.emit(espece, _hasard.randi_range(1, NOMBRE_VARIANTES))
 
 
-## Correspondance d'un objet Steam (itemdefid) : {espece, variante}, ou {} si ce n'est pas une rare.
 func objet_vers_rare(definition: int) -> Dictionary:
-	return (_correspondance.get(definition, {}) as Dictionary).duplicate()
+	return _inventaire.variante(definition)
 
 
-## Correspondance inverse : l'itemdefid de la variante rare d'une espèce, 0 s'il n'y en a pas.
 func rare_vers_objet(espece: String, variante: int) -> int:
-	for definition: int in _correspondance:
-		var rare: Dictionary = _correspondance[definition]
-		if rare["espece"] == espece and int(rare["variante"]) == variante:
-			return definition
-	return 0
+	return _inventaire.definition_de(espece, variante)
 
 
-## Objets Steam (getResultItems : {item_id, item_definition, flags, quantity}) -> rares [{objet, espece, variante}].
-## Les objets qui ne sont pas des rares (cosmétiques, inconnus) et ceux qui viennent de partir sont ignorés.
-func rares_des_objets(objets: Array) -> Array[Dictionary]:
-	var rares: Array[Dictionary] = []
-	for objet: Variant in objets:
-		if not objet is Dictionary or int((objet as Dictionary).get("flags", 0)) & DRAPEAUX_PARTI:
-			continue
-		var rare: Dictionary = objet_vers_rare(int((objet as Dictionary).get("item_definition", 0)))
-		if not rare.is_empty():
-			rare["objet"] = int((objet as Dictionary).get("item_id", 0))
-			rares.append(rare)
-	return rares
+## À lire après abonnement. Une erreur de lecture conserve la dernière copie du même compte, fiable=false.
+func etat_inventaire() -> Dictionary:
+	var jeu: bool = _session_jeu()
+	return {"etat": etat_steam, "compte": str(_compte) if jeu else "", "charge": jeu and _inventaire.charge,
+		"fiable": jeu and _inventaire.fiable, "rares": _inventaire.rares() if jeu else []}
+
+
+func actualiser_inventaire() -> bool:
+	if not _session_jeu():
+		return false
+	var poignee: int = int(_steam.call("getAllItems"))
+	if not _suivre(poignee, ""):
+		_echec_lecture()
+		return false
+	_derniere_lecture = poignee
+	_prochaine_lecture = PERIODE_INVENTAIRE
+	return true
+
+
+func demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool:
+	var generateur: int = _inventaire.generateur(espece)
+	if not jeu_ouvert or generateur <= 0 or not _boss_en_cours.is_empty() or not tirage_par_steam():
+		return false
+	if not _suivre(int(_steam.call("triggerItemDrop", generateur)), espece):
+		return false
+	_boss_en_cours = espece
+	tirages_demandes += 1
+	return true
 
 
 ## Score d'équipe du classement : la somme des niveaux. Rien de payant ne rend plus fort (AGENTS.md) : une rare
@@ -258,7 +336,7 @@ static func score_equipe(creatures: Array) -> int:
 func envoyer_score_equipe(creatures: Array) -> void:
 	var score: int = score_equipe(creatures)
 	var maintenant: int = Time.get_ticks_msec()
-	if mode != "steam" or _classement == 0 or _envoi_en_cours or score <= _score_envoye \
+	if not _session_jeu() or _classement == 0 or _envoi_en_cours or score <= _score_envoye \
 			or maintenant - _dernier_envoi_ms < PERIODE_SCORE_MS:
 		return
 	_envoi_en_cours = true
@@ -272,7 +350,7 @@ func envoyer_score_equipe(creatures: Array) -> void:
 ## (il faut donc un score déjà envoyé : envoyer_score_equipe ; sinon Steam refuse et l'essai suivant repart).
 ## Rien ne part si l'équipe résumée n'a pas changé depuis la dernière publication. Mode local : ne fait rien.
 func publier_equipe_fantome(creatures: Array) -> void:
-	if mode != "steam" or _classement == 0 or _publication_en_cours:
+	if not _session_jeu() or _classement == 0 or _publication_en_cours:
 		return
 	var octets: PackedByteArray = EquipeFantome.vers_octets(EquipeFantome.resumer(creatures))
 	if octets == _octets_publies:
@@ -332,21 +410,115 @@ func _rester_local(raison: String, constat: String = "Steam absent") -> bool:
 	return false
 
 
-func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
-	var tirage: bool = _tirages_en_cours.erase(poignee)
-	var lecture: bool = _lecture_inventaire.erase(poignee)
-	if not tirage and not lecture:
-		return
-	var objets: Array = _steam.call("getResultItems", poignee) if resultat == RESULTAT_OK else []
+## Valve limite les lectures fréquentes. Grouper les notifications d'achat et la fermeture de l'overlay.
+func _sur_overlay(actif: bool, _utilisateur: bool, app: int) -> void:
+	if not actif and app == _app_id and etat_steam == "jeu":
+		_prevoir_lecture()
+
+
+func _prevoir_lecture(date_changement: int = 0) -> void:
+	# La fermeture de la surcouche demande une vérification, sans invalider la vente à confirmer.
+	if date_changement > 0:
+		_confirmation_vide = false
+		_inventaire.date = date_changement
+	_derniere_lecture = 0  # Une lecture lancée avant le changement ne peut plus faire foi.
+	_prochaine_lecture = minf(_prochaine_lecture, 3.0)
+
+
+func _suivre(poignee: int, boss: String) -> bool:
+	# -1 = INVENTORY_RESULT_INVALID. 0 désigne le dernier résultat implicite de GodotSteam.
+	if poignee <= 0 or _attentes.has(poignee):
+		return false
+	_liberes.erase(poignee)
+	_attentes[poignee] = {"boss": boss, "expiration": Time.get_ticks_msec() + 60000}
+	if not boss.is_empty():
+		_attentes[poignee].possedes = _inventaire.instances()
+	return true
+
+
+func _liberer(poignee: int) -> void:
+	_attentes.erase(poignee)
 	_steam.call("destroyResult", poignee)
-	var rares: Array[Dictionary] = rares_des_objets(objets)
-	if lecture:
-		rares_possedees = rares
-		inventaire_lu.emit(rares)
+	# Valve envoie un seul rappel par résultat. Tolérer aussi un rappel tardif après abandon.
+	_liberes.append(poignee)
+	if _liberes.size() > 64:
+		_liberes.pop_front()
+
+
+func _liberer_demandes() -> void:
+	for poignee: int in _attentes.keys():
+		_liberer(poignee)
+	_derniere_lecture = 0
+	_boss_en_cours = ""
+
+
+func _echec_lecture() -> void:
+	_derniere_lecture = 0
+	_inventaire.fiable = false
+	# Une erreur n'annule pas la première lecture vide validée pour ce compte.
+	# Steam ne renvoie pas inventory_full_update tant que l'inventaire est inchangé.
+	_prochaine_lecture = 60.0
+	inventaire_indisponible.emit()
+
+
+## Ce signal facultatif précède le rappel final pour la même poignée. Ne rien attribuer ni libérer ici.
+func _sur_mise_a_jour(poignee: int) -> void:
+	if poignee == _derniere_lecture and _attentes.has(poignee):
+		_attentes[poignee].mise_a_jour = true
+
+
+## Seul un getAllItems lancé ici peut remplacer la collection.
+func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
+	if poignee <= 0 or _liberes.has(poignee):
 		return
-	for rare: Dictionary in rares:
-		rares_possedees.append(rare)
-		rare_obtenue.emit(rare["espece"], rare["variante"])
+	var session: bool = _session_jeu()
+	if _liberes.has(poignee):
+		return  # Perte de session pendant la vérification.
+	var demande: Dictionary = _attentes.get(poignee, {})
+	var boss: String = demande.get("boss", "")
+	var lecture: bool = poignee == _derniere_lecture
+	var valide: bool = session and resultat == RESULTAT_OK and int(_steam.call("getResultStatus", poignee)) == RESULTAT_OK \
+		and bool(_steam.call("checkResultSteamID", _compte, poignee))
+	var date: int = int(_steam.call("getResultTimestamp", poignee)) if valide else 0
+	valide = date > 0 and date >= _inventaire.date
+	var objets: Array = []
+	if valide and (lecture or not boss.is_empty()):
+		objets = _steam.call("getResultItems", poignee)
+	_liberer(poignee)
+	if demande.is_empty():
+		if valide:
+			# Achat, échange, etc. Jeu seul propriétaire des résultats. Aucune fusion partielle.
+			_prevoir_lecture(date)
+	elif not boss.is_empty():
+		_boss_en_cours = ""
+		var gain: Dictionary = _inventaire.gain(boss, objets, demande.possedes) if valide else {}
+		if not gain.get("objet", {}).is_empty():
+			_prevoir_lecture(date)
+		tirage_boss_termine.emit(boss, not gain.is_empty(), gain.get("objet", {}))
+	elif lecture:
+		_derniere_lecture = 0
+		_appliquer_lecture(objets, date, valide, demande.get("mise_a_jour", false))
+
+
+func _appliquer_lecture(objets: Array, date: int, valide: bool, mise_a_jour: bool) -> void:
+	var lecture: Dictionary = _inventaire.analyser(objets) if valide else {}
+	if lecture.is_empty():
+		_echec_lecture()
+		return
+	# L'extension renvoie aussi [] si la copie native des objets échoue. Pour effacer la dernière
+	# rare, exiger un changement signalé par Steam, puis une seconde lecture au moins aussi récente.
+	if objets.is_empty() and not _confirmation_vide and _inventaire.contient_des_rares():
+		if not mise_a_jour:
+			_echec_lecture()
+			return
+		_inventaire.date = date
+		_inventaire.fiable = false
+		_prevoir_lecture()
+		_confirmation_vide = true
+		return
+	_confirmation_vide = false
+	_inventaire.remplacer(lecture, date)
+	inventaire_lu.emit(_inventaire.rares())
 
 
 func _sur_classement_trouve(poignee: int, trouve: int) -> void:

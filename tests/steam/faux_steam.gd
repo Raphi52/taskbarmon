@@ -4,7 +4,11 @@
 ## tests/steam/test_service_steam.gd vérifie qu'il ne s'écarte pas de la vraie classe Steam.
 extends RefCounted
 
+const APP_DU_JEU := 4000000  # Fictif, jamais transmis à Steam.
+
 signal inventory_result_ready(result: int, inventory_handle: int)
+signal inventory_full_update(inventory_handle: int)
+signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
 signal leaderboard_find_result(leaderboard_handle: int, found: int)
 signal leaderboard_score_uploaded(success: bool, this_handle: int, this_score: Dictionary)
 signal file_share_result(result: int, handle: int, name: String)
@@ -14,6 +18,13 @@ signal download_ugc_result(result: int, download_data: Dictionary)
 
 ## Réponse de steamInitEx : 0 = démarré ; 2 = pas de client Steam (Steam.SteamAPIInitResult).
 var statut_init: int = 0
+var connecte: bool = true
+## -1 simule le client lancé avec l'AppID fourni à steamInitEx.
+var app_effective: int = -1
+var automatique: bool = true
+var prochaine_poignee_invalide: int = 1
+var derniere_poignee: int = 0
+var detruits: Array[int] = []
 ## Inventaire du compte : {item_id, item_definition, flags, quantity}, comme getResultItems.
 var inventaire: Array[Dictionary] = []
 ## itemdefid que donnera le prochain triggerItemDrop ; 0 = Steam ne donne rien (intervalle ou plafond atteint).
@@ -45,7 +56,13 @@ var _resultats: Dictionary = {}
 var _rappels: Array[Callable] = []
 
 
-func steamInitEx(app_id: int, embed_callbacks: bool) -> Dictionary:
+static func schema_du_jeu() -> Dictionary:
+	var schema: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://steam/itemdefs.json"))
+	schema.appid = APP_DU_JEU
+	return schema
+
+
+func steamInitEx(app_id: int = 0, embed_callbacks: bool = false) -> Dictionary:
 	appels.append(["steamInitEx", app_id, embed_callbacks])
 	if statut_init == 0:
 		_app_id = app_id
@@ -53,7 +70,11 @@ func steamInitEx(app_id: int, embed_callbacks: bool) -> Dictionary:
 
 
 func getAppID() -> int:
-	return _app_id
+	return _app_id if app_effective == -1 else app_effective
+
+
+func loggedOn() -> bool:
+	return connecte
 
 
 func run_callbacks() -> void:
@@ -66,7 +87,7 @@ func run_callbacks() -> void:
 func triggerItemDrop(definition: int) -> int:
 	appels.append(["triggerItemDrop", definition])
 	var donnes: Array[Dictionary] = []
-	if prochain_objet != 0:
+	if prochain_objet != 0 and prochaine_poignee_invalide > 0:
 		var objet: Dictionary = {"item_id": _prochain_objet_id, "item_definition": prochain_objet, "flags": 0,
 			"quantity": 1}
 		_prochain_objet_id += 1
@@ -78,14 +99,29 @@ func triggerItemDrop(definition: int) -> int:
 
 func getAllItems() -> int:
 	appels.append(["getAllItems"])
-	return _resultat(inventaire.duplicate(true))
+	return _resultat(inventaire, true)
 
 
-func getResultItems(this_inventory_handle: int) -> Array:
-	return _resultats.get(this_inventory_handle, [])
+func checkResultSteamID(steam_id_expected: int, this_inventory_handle: int = 0) -> bool:
+	appels.append(["checkResultSteamID", steam_id_expected, this_inventory_handle])
+	return _resultats.has(this_inventory_handle) and _resultats[this_inventory_handle].compte == steam_id_expected
 
 
-func destroyResult(this_inventory_handle: int) -> void:
+func getResultStatus(this_inventory_handle: int = 0) -> int:
+	return _resultats.get(this_inventory_handle, {}).get("statut", 8)
+
+
+func getResultTimestamp(this_inventory_handle: int = 0) -> int:
+	return _resultats.get(this_inventory_handle, {}).get("date", 0)
+
+
+func getResultItems(this_inventory_handle: int = 0) -> Array:
+	appels.append(["getResultItems", this_inventory_handle])
+	return _resultats.get(this_inventory_handle, {}).get("objets", []).duplicate(true)
+
+
+func destroyResult(this_inventory_handle: int = 0) -> void:
+	detruits.append(this_inventory_handle)
 	_resultats.erase(this_inventory_handle)
 
 
@@ -161,9 +197,27 @@ func nombre_appels(nom: String) -> int:
 	return appels.filter(func(appel: Array) -> bool: return appel[0] == nom).size()
 
 
-func _resultat(objets: Array[Dictionary]) -> int:
-	var poignee: int = _prochaine_poignee
+## Une notification d'achat est partielle. Seul getAllItems donne une lecture complète.
+func _resultat(objets: Array, mise_a_jour: bool = false) -> int:
+	if prochaine_poignee_invalide <= 0:
+		var invalide: int = prochaine_poignee_invalide
+		prochaine_poignee_invalide = 1
+		return invalide
+	derniere_poignee = _prochaine_poignee
 	_prochaine_poignee += 1
-	_resultats[poignee] = objets
-	_rappels.append(inventory_result_ready.emit.bind(1, poignee))
-	return poignee
+	_resultats[derniere_poignee] = {"objets": objets.duplicate(true), "compte": mon_id,
+		"date": 1700000000 + derniere_poignee, "statut": 1, "mise_a_jour": mise_a_jour}
+	if automatique:
+		_rappels.append(_livrer.bind(derniere_poignee))
+	return derniere_poignee
+
+
+## En mode manuel, le test impose l'ordre, les données et le code du rappel indépendamment du statut.
+func _livrer(poignee: int, modifications: Dictionary = {}, code: int = -1) -> void:
+	if not _resultats.has(poignee):
+		return
+	var reponse: Dictionary = _resultats[poignee]
+	reponse.merge(modifications, true)
+	if reponse.mise_a_jour and reponse.statut == 1:
+		inventory_full_update.emit(poignee)
+	inventory_result_ready.emit(reponse.statut if code == -1 else code, poignee)

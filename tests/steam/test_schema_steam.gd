@@ -1,7 +1,7 @@
 ## Schéma d'inventaire Steam (steam/itemdefs.json) : format ItemDef de Steamworks, recopié de
 ## https://partner.steamgames.com/doc/features/inventory/schema (lu le 2026-12-02, voir steam/LISEZMOI.md).
 ## Chaque variante rare de donnees/especes.json a sa définition ; aucune créature commune ; 3 cosmétiques ;
-## un générateur au temps de jeu (TriggerItemDrop) qui tire les rares, avec intervalle et plafond.
+## dix générateurs au temps de jeu se partageant l'intervalle et le plafond de l'application.
 extends "res://tests/cas_de_test.gd"
 
 const TYPES := ["item", "bundle", "generator", "playtimegenerator", "tag_generator"]
@@ -14,11 +14,11 @@ const PROPRIETES_STEAM := ["appid", "name", "description", "display_type", "item
 	"drop_max_per_window", "granted_manually", "use_bundle_price", "auto_stack", "purchase_limit"]
 ## Traductions (name_<langue>... ; langues de l'API Steam) : anglais de base, français, chinois simplifié.
 const LANGUES := ["english", "french", "schinese"]
-## « Extended Schema » de la même page (propriétés propres au jeu), et délai de revente en jours (champs de
-## https://partner.steamgames.com/doc/features/inventory/economy/GetAssetClassInfo, « Valve games use a value of 7 »).
-const PROPRIETES_DU_JEU := ["espece", "variante", "cosmetique", "market_tradable_restriction",
-	"market_marketable_restriction"]
-const DELAI_JOURS := 7
+## « Extended Schema » et liste figée des identifiants possédables, indépendante de l'ordre des niveaux.
+const PROPRIETES_DU_JEU := ["espece", "variante", "cosmetique", "boss"]
+const BOSS := ["bouloche", "escarwagon", "capioche", "patatou", "ornisoc", "ratelou", "tricopaga",
+	"bricolin", "baobo", "poelpe"]
+const COSMETIQUES := ["casque_chantier", "echarpe_arc_en_ciel", "couveuse_doree"]
 
 
 func _schema() -> Dictionary:
@@ -90,9 +90,9 @@ func test_chaque_variante_rare_a_sa_definition() -> void:
 		verifier(noms.has(item["espece"]), "objet %d : espèce %s de especes.json" % [definition, item["espece"]])
 		verifier_egal(item["type"], "item", "objet %d : un objet d'inventaire" % definition)
 		verifier(item["tradable"] == true and item["marketable"] == true, "objet %d : échangeable et vendable" % definition)
-		# fix-ok: Godot lit tout nombre JSON en décimal (banc du 2026-12-02 : « obtenu [7.0, 7.0], attendu [7, 7] »).
-		verifier_egal([int(item.get("market_tradable_restriction", 0)), int(item.get("market_marketable_restriction", 0))],
-			[DELAI_JOURS, DELAI_JOURS], "objet %d : délai de 7 jours avant échange et revente" % definition)
+		verifier_egal(definition, 1010 + 10 * BOSS.find(item["espece"]) + int(item["variante"]), "id stable de la rare")
+		verifier(not item.get("auto_stack", false), "une instance distincte par rare")
+		verifier(not item.has("price") and not item.has("price_category"), "pas de vente directe de rare")
 		if noms.has(item["espece"]):
 			var nom: Dictionary = noms[item["espece"]]
 			verifier(str(item["name"]).begins_with(nom["en"]) and str(item["name_french"]).begins_with(nom["fr"])
@@ -113,32 +113,31 @@ func test_trois_cosmetiques_echangeables() -> void:
 	for item: Dictionary in cosmetiques:
 		verifier(item["type"] == "item" and item["tradable"] == true and item["marketable"] == true,
 			"cosmétique %d : objet échangeable et vendable" % int(item["itemdefid"]))
-		verifier_egal(int(item.get("market_marketable_restriction", 0)), DELAI_JOURS, "cosmétique : délai de 7 jours")
+		verifier_egal(int(item["itemdefid"]), 5001 + COSMETIQUES.find(item["cosmetique"]), "id stable du cosmétique")
+	for nom: String in COSMETIQUES:
+		verifier_egal(cosmetiques.filter(func(c: Dictionary) -> bool: return c["cosmetique"] == nom).size(), 1, nom)
 
 
-func test_le_generateur_au_temps_de_jeu_tire_les_rares() -> void:
+func test_dix_boss_trois_variantes_chacun_un_plafond_commun() -> void:
 	var generateurs: Array = _items("playtimegenerator")
-	verifier_egal(generateurs.size(), 1, "un générateur au temps de jeu (TriggerItemDrop)")
-	if generateurs.is_empty():
-		return
-	var generateur: Dictionary = generateurs[0]
-	# Format officiel : recettes séparées par « ; », chacune « itemdefid » ou « itemdefid x poids ».
-	var tires: Array[int] = []
-	for recette: String in str(generateur["bundle"]).split(";"):
-		var morceaux: PackedStringArray = recette.split("x")
-		verifier(morceaux.size() <= 2 and morceaux[0].is_valid_int() and (morceaux.size() == 1 or morceaux[1].is_valid_int()),
-			"recette « %s » au format officiel" % recette)
-		tires.append(int(morceaux[0]))
-	var rares: Array = _items("rare").map(func(item: Dictionary) -> int: return int(item["itemdefid"]))
-	tires.sort()
-	rares.sort()
-	verifier_egal(tires, rares, "le générateur tire chaque rare, et rien d'autre")
-	verifier(generateur["tradable"] == false and generateur["marketable"] == false, "le générateur ne s'échange pas")
-	verifier(int(generateur.get("drop_interval", 0)) > 0, "intervalle : minutes de jeu avant un tirage")
-	verifier_egal(generateur.get("use_drop_window"), "true", "plafond actif (use_drop_window)")
-	verifier(int(generateur.get("drop_window", 0)) > 0, "fenêtre du plafond, en minutes")
-	var plafond: int = int(generateur.get("drop_max_per_window", 0))
-	verifier(plafond >= 1 and plafond <= 10, "plafond par fenêtre entre 1 et 10 (limite de Steam) : %d" % plafond)
+	verifier_egal(generateurs.size(), 10, "un générateur par boss")
+	verifier_egal(_items("rare").size(), 30, "les trente variantes")
+	verifier_egal((_schema()["items"] as Array).size(), 43, "aucune définition parallèle")
+	for item: Dictionary in _schema()["items"]:
+		verifier(not item.has("promo") and not item.has("exchange"), "aucun autre canal de distribution")
+	for i: int in BOSS.size():
+		var selection: Array = generateurs.filter(func(g: Dictionary) -> bool: return g.get("boss") == BOSS[i])
+		verifier_egal(selection.size(), 1, "un seul générateur pour %s" % BOSS[i])
+		if selection.size() != 1:
+			continue
+		var g: Dictionary = selection[0]
+		verifier_egal(int(g["itemdefid"]), 100 + i, "id du générateur de %s" % BOSS[i])
+		var base: int = 1010 + 10 * i
+		verifier_egal(g.get("bundle"), "%d;%d;%d" % [base + 1, base + 2, base + 3], "ses trois variantes à poids égal")
+		verifier(g["tradable"] == false and g["marketable"] == false, "générateur non échangeable et invendable")
+		for cle: String in ["drop_interval", "use_drop_window", "drop_window", "drop_max_per_window",
+				"use_drop_limit", "drop_limit", "price", "price_category"]:
+			verifier(not g.has(cle), "%s sans réglage individuel %s, même vide" % [BOSS[i], cle])
 
 
 func test_steam_appid_de_developpement() -> void:

@@ -4,16 +4,112 @@
 		{
 			"itemdefid": 100,
 			"type": "playtimegenerator",
-			"bundle": "1011;1012;1013;1021;1022;1023;1031;1032;1033;1041;1042;1043;1051;1052;1053;1061;1062;1063;1071;1072;1073;1081;1082;1083;1091;1092;1093;1101;1102;1103",
-			"name": "Rare creature drop",
-			"name_french": "Tirage de créature rare",
-			"name_schinese": "稀有生物掉落",
+			"boss": "bouloche",
+			"bundle": "1011;1012;1013",
+			"name": "Fuzzlet drop",
+			"name_french": "Tirage de Bouloche",
+			"name_schinese": "毛绒球掉落",
 			"tradable": false,
-			"marketable": false,
-			"drop_interval": 60,
-			"use_drop_window": "true",
-			"drop_window": "10080",
-			"drop_max_per_window": "3"
+			"marketable": false
+		},
+		{
+			"itemdefid": 101,
+			"type": "playtimegenerator",
+			"boss": "escarwagon",
+			"bundle": "1021;1022;1023",
+			"name": "Cartsnail drop",
+			"name_french": "Tirage d’Escarwagon",
+			"name_schinese": "矿车蜗掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 102,
+			"type": "playtimegenerator",
+			"boss": "capioche",
+			"bundle": "1031;1032;1033",
+			"name": "Capick drop",
+			"name_french": "Tirage de Capioche",
+			"name_schinese": "水豚镐掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 103,
+			"type": "playtimegenerator",
+			"boss": "patatou",
+			"bundle": "1041;1042;1043",
+			"name": "Spudlet drop",
+			"name_french": "Tirage de Patatou",
+			"name_schinese": "土豆豆掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 104,
+			"type": "playtimegenerator",
+			"boss": "ornisoc",
+			"bundle": "1051;1052;1053",
+			"name": "Plowpus drop",
+			"name_french": "Tirage d’Ornisoc",
+			"name_schinese": "鸭嘴犁掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 105,
+			"type": "playtimegenerator",
+			"boss": "ratelou",
+			"bundle": "1061;1062;1063",
+			"name": "Rakelet drop",
+			"name_french": "Tirage de Râtelou",
+			"name_schinese": "耙耙熊掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 106,
+			"type": "playtimegenerator",
+			"boss": "tricopaga",
+			"bundle": "1071;1072;1073",
+			"name": "Knitpaca drop",
+			"name_french": "Tirage de Tricopaga",
+			"name_schinese": "织织驼掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 107,
+			"type": "playtimegenerator",
+			"boss": "bricolin",
+			"bundle": "1081;1082;1083",
+			"name": "Gearham drop",
+			"name_french": "Tirage de Bricolin",
+			"name_schinese": "修修鼠掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 108,
+			"type": "playtimegenerator",
+			"boss": "baobo",
+			"bundle": "1091;1092;1093",
+			"name": "Baobo drop",
+			"name_french": "Tirage de Baobo",
+			"name_schinese": "包包掉落",
+			"tradable": false,
+			"marketable": false
+		},
+		{
+			"itemdefid": 109,
+			"type": "playtimegenerator",
+			"boss": "poelpe",
+			"bundle": "1101;1102;1103",
+			"name": "Pantopus drop",
+			"name_french": "Tirage de Poêlpe",
+			"name_schinese": "平底章掉落",
+			"tradable": false,
+			"marketable": false
 		},
 		{
 			"itemdefid": 1011,
@@ -31,8 +127,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bouloche",
 			"variante": 1
 		},
@@ -52,8 +146,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bouloche",
 			"variante": 2
 		},
@@ -73,8 +165,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bouloche",
 			"variante": 3
 		},
@@ -94,8 +184,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "escarwagon",
 			"variante": 1
 		},
@@ -115,8 +203,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "escarwagon",
 			"variante": 2
 		},
@@ -136,8 +222,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "escarwagon",
 			"variante": 3
 		},
@@ -157,8 +241,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "capioche",
 			"variante": 1
 		},
@@ -178,8 +260,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "capioche",
 			"variante": 2
 		},
@@ -199,8 +279,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "capioche",
 			"variante": 3
 		},
@@ -220,8 +298,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "patatou",
 			"variante": 1
 		},
@@ -241,8 +317,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "patatou",
 			"variante": 2
 		},
@@ -262,8 +336,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "patatou",
 			"variante": 3
 		},
@@ -283,8 +355,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ornisoc",
 			"variante": 1
 		},
@@ -304,8 +374,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ornisoc",
 			"variante": 2
 		},
@@ -325,8 +393,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ornisoc",
 			"variante": 3
 		},
@@ -346,8 +412,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ratelou",
 			"variante": 1
 		},
@@ -367,8 +431,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ratelou",
 			"variante": 2
 		},
@@ -388,8 +450,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "ratelou",
 			"variante": 3
 		},
@@ -409,8 +469,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "tricopaga",
 			"variante": 1
 		},
@@ -430,8 +488,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "tricopaga",
 			"variante": 2
 		},
@@ -451,8 +507,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "tricopaga",
 			"variante": 3
 		},
@@ -472,8 +526,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bricolin",
 			"variante": 1
 		},
@@ -493,8 +545,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bricolin",
 			"variante": 2
 		},
@@ -514,8 +564,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "bricolin",
 			"variante": 3
 		},
@@ -535,8 +583,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "baobo",
 			"variante": 1
 		},
@@ -556,8 +602,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "baobo",
 			"variante": 2
 		},
@@ -577,8 +621,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "baobo",
 			"variante": 3
 		},
@@ -598,8 +640,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "poelpe",
 			"variante": 1
 		},
@@ -619,8 +659,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "poelpe",
 			"variante": 2
 		},
@@ -640,8 +678,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"espece": "poelpe",
 			"variante": 3
 		},
@@ -662,8 +698,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"cosmetique": "casque_chantier"
 		},
 		{
@@ -683,8 +717,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"cosmetique": "echarpe_arc_en_ciel"
 		},
 		{
@@ -704,8 +736,6 @@
 			"background_color": "2B2238",
 			"tradable": true,
 			"marketable": true,
-			"market_tradable_restriction": 7,
-			"market_marketable_restriction": 7,
 			"cosmetique": "couveuse_doree"
 		}
 	]

@@ -1,67 +1,164 @@
-# Steam — schéma d'inventaire et réglages
+# Steam — inventaire des boss et réglages avant activation
 
-Ce que Steam doit connaître du jeu. Le code qui s'en sert : `scripts/en_ligne/service_en_ligne.gd` (seul à parler à
-Steam). Ce qui reste à prouver ou à faire sur le compte Steamworks : [`A-FAIRE-PAR-RAPHAEL.md`](A-FAIRE-PAR-RAPHAEL.md).
+**État du dépôt** — l’AppID de développement est `480` (Spacewar). Aucun marché actif n’est
+déduit du banc local. Le jeu passe par [ServiceEnLigne](../scripts/en_ligne/service_en_ligne.gd).
+[InventaireSteam](../scripts/en_ligne/inventaire_steam.gd) décode les objets, sans accès au client.
 
-## `itemdefs.json` — les objets d'inventaire (format ItemDef de Steamworks)
+## Catalogue et tirage commun
 
-**Source du format** : « Steam Inventory Schema », documentation Steamworks,
-<https://partner.steamgames.com/doc/features/inventory/schema> (lue le 2026-12-02). Le fichier suit son « ItemDef Schema
-Example » : un objet `{ "appid", "items": [...] }`, une définition par objet, propriétés du tableau « ItemDef
-Properties » (`itemdefid`, `type`, `bundle`, `name`, `name_<langue>`, `description`, `display_type`, `name_color`,
-`background_color`, `price_category`, `tradable`, `marketable`, `drop_interval`, `use_drop_window`, `drop_window`,
-`drop_max_per_window`). Les booléens et les réglages de tirage sont écrits comme dans les exemples de cette page
-(`"tradable": true`, `"drop_interval": 30`, `"use_drop_window": "true"`, `"drop_window": "1440"`).
-`tests/steam/test_schema_steam.gd` refuse toute propriété hors de cette liste.
+[Le schéma Valve](https://partner.steamgames.com/doc/features/inventory/schema) décrit le fichier
+`{ "appid": 480, "items": [...] }`, ses propriétés et la grammaire des générateurs.
+[Le catalogue](itemdefs.json) contient 33 objets possédables et dix `playtimegenerator`.
+Les champs propres au jeu sont `boss` sur les générateurs, `espece` et `variante` sur les rares,
+`cosmetique` sur les accessoires. Les noms utilisent l’anglais par défaut, puis les suffixes
+`_french` et `_schinese`. L’ordre des niveaux et celui des lignes du fichier ne changent aucun identifiant.
 
-| itemdefid | Quoi | Échangeable / vendable |
-|---|---|---|
-| `100` | **Générateur au temps de jeu** (`playtimegenerator`) : appelé par `TriggerItemDrop`, il donne une des rares | non |
-| `1000 + 10 × n + v` | **Variante rare** `v` (1 à 3) de l'espèce n° `n` (ordre de `donnees/especes.json` le 2026-12-02 : `1011` = Bouloche rare I ... `1103` = Poêlpe rare III) | oui, délai de 7 jours |
-| `5001`, `5002`, `5003` | **Cosmétiques** : mini casque de chantier, écharpe arc-en-ciel, couveuse dorée (ne rendent rien plus fort) | oui, délai de 7 jours |
+| Boss | Générateur | `bundle` des trois variantes I, II et III |
+|---|---:|---|
+| bouloche | 100 | `1011;1012;1013` |
+| escarwagon | 101 | `1021;1022;1023` |
+| capioche | 102 | `1031;1032;1033` |
+| patatou | 103 | `1041;1042;1043` |
+| ornisoc | 104 | `1051;1052;1053` |
+| ratelou | 105 | `1061;1062;1063` |
+| tricopaga | 106 | `1071;1072;1073` |
+| bricolin | 107 | `1081;1082;1083` |
+| baobo | 108 | `1091;1092;1093` |
+| poelpe | 109 | `1101;1102;1103` |
 
-- **Aucune créature commune** ni ressource : elles restent sur le compte du joueur (AGENTS.md, Marché).
-- **Générateur** : `bundle` = toutes les rares, à poids égal (grammaire officielle : recettes séparées par `;`).
-  **Intervalle** : `drop_interval` = 60 minutes de jeu avant un tirage. **Plafond** : 3 rares au plus par fenêtre de
-  7 jours (`use_drop_window` `"true"`, `drop_window` `"10080"` minutes, `drop_max_per_window` `"3"` ; Steam plafonne à
-  10). C'est Steam qui tient le compte du temps de jeu et du plafond, jamais le PC du joueur.
-- **Délai de 7 jours avant échange et revente** : `market_tradable_restriction` et `market_marketable_restriction` = 7.
-  Ces deux noms ne sont pas dans la page du schéma : ils viennent de
-  <https://partner.steamgames.com/doc/features/inventory/economy/GetAssetClassInfo> (« The number of days the item will
-  be untradable after purchase [...] Valve games use a value of 7 ») et entrent ici par l'« Extended Schema » de la page
-  du schéma (« You can also define any additional properties that you need that are specific to your game »). Que Steam
-  les applique bien à un objet obtenu par le générateur reste à vérifier sur le compte Steamworks (voir le fichier à faire).
-- **Propriétés propres au jeu** (« Extended Schema ») : `espece` + `variante` sur chaque rare (la correspondance objet ->
-  espèce/variante que lit le service), `cosmetique` sur chaque cosmétique.
-- **Langues** : `name`, `description`, `display_type` en anglais ; `_french` et `_schinese` (noms de langue de l'API
-  Steam) pour le français et le chinois simplifié, repris de `donnees/especes.json`.
-- **Pas encore d'images** (`icon_url`, `icon_url_large`) : il faut des adresses publiques, 200 × 200 et 2048 × 2048
-  recommandés.
-- **`appid` = 480** pour le développement ; à remplacer par l'AppID du jeu avant l'envoi sur Steamworks (on ne peut
-  pas charger de schéma sur l'app 480, qui est à Valve).
+Chaque variante a le même poids (1 par défaut). Le générateur **100** est réaffecté à Bouloche.
+L’ancien tirage couvrant toutes les espèces disparaît. Les dix générateurs ont `tradable` et
+`marketable` à `false`. Les 30 variantes et les cosmétiques 5001 (casque), 5002 (écharpe) et
+5003 (couveuse) conservent leurs identifiants et les deux indicateurs à `true`. Aucun prix
+direct sur les rares. Aucune créature commune, ressource ou progression personnelle dans le catalogue.
 
-**Ajouter une espèce** : ajouter ses 3 rares avec le numéro suivant (n = 11, 12...) et leurs itemdefid dans le `bundle`
-du générateur ; ne jamais renuméroter un objet existant (les joueurs les possèdent). Le banc de tests dit ce qui manque.
+Dans **Community → Inventory Service → Playtime Item Grants**, régler sur l’application du jeu
+un intervalle de **60 minutes de jeu** et une fenêtre activée de **10 080 minutes** avec **3 gains
+au maximum par compte**, tous boss confondus. Ces valeurs sont des cibles à vérifier sur Steamworks.
+La section [Playtime Item Drops](https://partner.steamgames.com/doc/features/inventory/schema#PlaytimeDrops)
+précise que la seule présence de `drop_interval`, `use_drop_window`, `drop_window` ou
+`drop_max_per_window` crée un compteur indépendant pour le générateur. **Omettre les quatre clés**,
+même vides ou à faux, y compris sur le 100.
 
-## `../steam_appid.txt` — AppID de développement
+[Steam Inventory Service](https://partner.steamgames.com/doc/features/inventory) explique le partage
+des responsabilités. Le client demande l’évaluation lors de la capture d’un boss, jeu ouvert.
+Steam compte le temps, applique ses règles de fréquence et peut ne rien donner. **Sans serveur de
+confiance, Steam ne certifie ni la victoire ni le choix du boss.** Un client modifié peut demander
+un générateur de son choix. Les vérifications locales de progression restent utiles pour le jeu,
+sans constituer une preuve pour Steam.
 
-`480` : l'app de test de Valve (Spacewar), le temps d'avoir l'AppID du jeu. Le service le lit pour démarrer Steam
-depuis les sources. **Ne pas le livrer** dans la version exportée : lancé par Steam, le jeu reçoit son AppID de Steam.
-Sur l'app 480, notre schéma n'existe pas : les rares y sont tirées par le faux local ; seuls l'inventaire et le
-classement y sont lus.
+## Contrat de ServiceEnLigne pour le lot 6
 
-## Comment le service choisit (journal du jeu, une ligne)
+Le service compare `getAppID()` à l’AppID du **catalogue livré avec le jeu**. L’identifiant passé
+à `steamInitEx` doit aussi correspondre s’il est non nul. Il vient de `steam_appid.txt` en
+développement, ou vaut 0 en son absence dans l’export. Un identifiant quelconque différent de 480
+ne suffit jamais. Le faux Steam injecte son propre catalogue en mémoire.
 
-| Situation | Mode | Ligne du journal |
-|---|---|---|
-| Client Steam lancé, AppID du jeu | Steam : `TriggerItemDrop(100)`, inventaire lu, score d'équipe envoyé | `Steam connecté (app N) : rares tirées par Steam.` |
-| Client Steam lancé, app de test 480 | Steam, rares par le faux local | `Steam connecté (app 480) : app de test, rares tirées par le faux local.` |
-| Client fermé ou absent, sans AppID | local | `Steam absent, mode local : Steam ne démarre pas (code ...).` |
-| Extension non chargée | local | `Steam absent, mode local : module GodotSteam non chargé (addons/godotsteam).` |
-| `-- --sans-steam` | local | `Steam absent, mode local : lancé avec --sans-steam.` |
-| `-- --demo` | local (rien ne part sur Steam) | `Steam laissé de côté, mode local : mode démo (rien ne part sur Steam).` |
-| Banc de tests, sonde | local | `Steam absent, mode local : Steam laissé au banc de tests ou à la sonde (taskbar_mon/sans_steam).` |
+| `etat_inventaire().etat` | Sens |
+|---|---|
+| `local` | Démo, `--sans-steam`, banc ou sonde. Ancien tirage local des naissances pour compatibilité, sans objet Steam. |
+| `test_480` | Spacewar. Aucun inventaire du jeu, tirage, envoi de score ou publication d’équipe. |
+| `indisponible` | Module ou connexion absent, initialisation refusée, compte invalide ou changé. |
+| `app_inattendue` | AppID nul ou incohérent. Aucune propriété reconnue. |
+| `jeu` | AppID réel attendu, compte connecté et identique à celui du démarrage. La lecture peut encore être en attente ou en échec. |
 
-Classement : `team_score`, la somme des niveaux de l'équipe (une rare compte comme une commune), envoyé à la
-sauvegarde automatique s'il a monté, au plus une fois par 10 minutes (Steam : 10 envois par 10 minutes). Le jeu ne
-crée jamais le classement : il le cherche, et n'envoie rien s'il n'existe pas.
+1. S’abonner à `inventaire_lu(rares: Array[Dictionary])` et `inventaire_indisponible()`, puis appeler
+   `etat_inventaire() -> Dictionary`. Cette copie contient `etat`, `compte` (texte), `charge` (booléen),
+   `fiable` (booléen) et `rares`. N’appliquer une collection que dans l’état `jeu` avec `charge` et
+   `fiable` vrais. Une erreur conserve la dernière lecture du même compte avec `fiable=false`.
+   Une session différente n’accède pas à cette copie. La fermeture de la session efface les
+   exemplaires et les annonces du compte précédent. L’indisponibilité ne signifie jamais une vente.
+2. Chaque entrée a la forme `{"objet":"9007199254740993","definition":1011,"espece":"bouloche","variante":1,"quantite":1}`.
+   Identifier l’exemplaire par `objet` et séparer les sauvegardes par compte. Garder les deux
+   identifiants en **chaînes décimales**, y compris en JSON. Deux objets de même définition restent
+   distincts. L’empilement automatique est désactivé par défaut. Une pile éventuelle reste une
+   instance avec sa quantité. Seule la collection complète établit la propriété. Le lot 6 doit
+   encore exiger la victoire personnelle pour jouer le boss acquis, sans transférer XP, équipement,
+   ascendance, ressources ou bébés.
+3. À la capture, appeler une fois `demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool`.
+   Faux signifie refus immédiat (hors ligne, espèce inconnue, session non vérifiée, autre tirage
+   en cours ou requête invalide). Aucun rappel dans ce cas. Une demande acceptée reçoit
+   `tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)`. Succès avec `{}` signifie
+   zéro gain. Succès avec objet indique l’instance exacte, au format ci-dessus. Échec avec `{}`
+   signifie résultat inexploitable. Ce signal sert à l’annonce. **Ne pas ajouter une créature sur
+   ce signal**, ni sur `rare_obtenue` pour Steam. Réconcilier la collection par identifiant sur
+   `inventaire_lu`. Aucun tirage de rattrapage hors ligne.
+
+Le service lance `getAllItems()` à la connexion, puis toutes les cinq minutes pour repérer les
+ventes externes. Il groupe sur trois secondes les changements signalés, les gains et la fermeture
+de la surcouche Steam. `actualiser_inventaire() -> bool` permet une relecture explicite en cas
+de changement attendu. Éviter les appels à chaque image, Steam peut répondre depuis son cache.
+Après erreur, nouvel essai de lecture au bout d’une minute. Aucun nouvel essai automatique de tirage.
+
+## Formats contrôlés
+
+Références consultées le 13 décembre 2026 — [ISteamInventory](https://partner.steamgames.com/doc/api/ISteamInventory),
+[ISteamUser](https://partner.steamgames.com/doc/api/ISteamUser), [ISteamUtils](https://partner.steamgames.com/doc/api/ISteamUtils),
+[API Inventory GodotSteam](https://godotsteam.com/classes/inventory/) et
+[source de la GDExtension 4.24](https://codeberg.org/godotsteam/godotsteam/src/tag/v4.24-gde/godotsteam.cpp).
+Les signatures suivantes ont été lues sur `Steam` avec `ClassDB` dans Godot 4.7.2.
+Le banc compare les noms, l’ordre, les types, les valeurs par défaut et les signaux du faux à l’extension.
+
+```gdscript
+steamInitEx(app_id: int = 0, embed_callbacks: bool = false) -> Dictionary
+getAppID() -> int
+loggedOn() -> bool
+getSteamID() -> int
+run_callbacks() -> void
+getAllItems() -> int
+triggerItemDrop(definition: int) -> int
+getResultStatus(this_inventory_handle: int = 0) -> int
+checkResultSteamID(steam_id_expected: int, this_inventory_handle: int = 0) -> bool
+getResultTimestamp(this_inventory_handle: int = 0) -> int
+getResultItems(this_inventory_handle: int = 0) -> Array
+destroyResult(this_inventory_handle: int = 0) -> void
+steamShutdown() -> void
+signal inventory_full_update(inventory_handle: int)
+signal inventory_result_ready(result: int, inventory_handle: int)
+signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
+```
+
+- `steamInitEx` rend `status` (0 au succès) et `verbal`. Les deux appels d’inventaire renvoient
+  directement un identifiant de résultat. Fournir cet identifiant explicitement, même à la
+  destruction. Écarter 0 (valeur implicite de l’extension) et −1 (invalide). Le contrôle du
+  propriétaire prend **le SteamID en premier** dans GodotSteam, ordre inverse de la fonction Valve.
+- `inventory_full_update` est facultatif et précède le rappel final. Seul
+  `inventory_result_ready` termine une demande. Exiger le code 1 à la fois sur le rappel et sur
+  `getResultStatus`, vérifier le compte et l’horodatage serveur (secondes Unix). Rejeter les
+  résultats périmés et les lectures dépassées par une demande plus récente ou un changement.
+  Une réponse d’achat ou de tirage reste partielle. Libérer les résultats, erreurs comprises,
+  ainsi que ceux encore attendus à la fermeture ou après une minute sans réponse.
+- `getResultItems` renvoie un tableau de dictionnaires d’entiers. `item_id` représente un uint64
+  converti par [String.num_uint64](https://docs.godotengine.org/en/stable/classes/class_string.html#class-string-method-num-uint64).
+  `item_definition` est un int32, `quantity` et `flags` des uint16. Exclure quantité nulle,
+  indicateurs de retrait (256) ou consommation (512), définitions inconnues et cosmétiques.
+  Une ligne mal formée ou un doublon contradictoire invalide la lecture entière.
+- **Limite de la version 4.24** — le booléen natif de `GetResultItems` n’est pas exposé.
+  Un tableau vide peut aussi indiquer un échec de copie malgré un statut réussi. Avant de retirer
+  la dernière rare sur un tableau vide, le service exige un changement signalé par
+  `inventory_full_update`, puis une seconde lecture complète au moins aussi récente.
+  Une panne ou une fermeture de la surcouche entre les deux lectures conserve la première observation
+  pour le même compte. Steam peut omettre le signal de changement lors de la confirmation.
+  Sans changement signalé sur la première lecture vide, le service conserve la copie et indique une panne.
+  Deux erreurs de copie
+  silencieuses malgré un signal de changement restent indiscernables d’un inventaire vide.
+
+## Contrôles avant activation sur le vrai AppID
+
+- [ ] Préparer le catalogue avec le véritable AppID et les icônes accessibles. Livrer le même AppID
+  dans le catalogue lu par le jeu. Exclure `steam_appid.txt` de l’export. Vérifier la connexion
+  via Steam et l’identité de l’application et du compte.
+- [ ] Vérifier les définitions effectivement enregistrées dans Steamworks, notamment le remplacement
+  du 100 et l’effacement de ses quatre anciennes valeurs. Contrôler le plafond d’application avec
+  plusieurs boss différents sur un même compte, y compris le refus du quatrième gain dans la fenêtre.
+- [ ] Vérifier les droits d’échange, l’accès au marché de la communauté, les prix des cosmétiques
+  et la commission. **Sept jours avant échange et revente restent une cible à confirmer** sur
+  des objets reçus et achetés. Les anciens champs personnalisés `market_tradable_restriction` et
+  `market_marketable_restriction` ont été retirés. Le schéma ItemDef ne garantit aucun délai par ces champs.
+- [ ] Prouver sur le vrai jeu le tirage vide, le gain du bon boss, l’achat, la vente d’un seul
+  exemplaire, la reprise après déconnexion et le verrou de victoire. Vérifier séparément
+  `team_score` et les équipes d’amis. Une rare n’ajoute aucun point au classement.
+
+**Preuve locale reproductible** — lancer `powershell -NoProfile -ExecutionPolicy Bypass -File .\lancer-tests.ps1`
+à la racine. Les scénarios de `tests/steam/test_*.gd` utilisent le faux Steam et l’introspection
+de l’extension, sans connexion réelle, achat, écriture distante ni publication.

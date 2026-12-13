@@ -4,8 +4,7 @@ extends "res://tests/cas_de_test.gd"
 
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const FauxSteam := preload("res://tests/steam/faux_steam.gd")
-## Une AppID qui n'est pas l'app de test 480 : celle du vrai jeu, où Steam tire les rares.
-const APP_DU_JEU := 4000000
+const APP_DU_JEU := FauxSteam.APP_DU_JEU
 
 
 func _schema() -> Dictionary:
@@ -13,7 +12,7 @@ func _schema() -> Dictionary:
 
 
 func _service_steam(faux: FauxSteam, app_id: int = APP_DU_JEU) -> Service:
-	var service: Service = Service.new()
+	var service: Service = Service.new() if app_id == 480 else Service.new(FauxSteam.schema_du_jeu())
 	verifier(service.brancher_steam(faux, app_id), "Steam branché (faux Steam)")
 	return service
 
@@ -43,11 +42,12 @@ func test_repli_sans_module_steam() -> void:
 	verifier(not service.brancher_steam(null, 480), "sans module : pas de Steam")
 	verifier_egal(service.mode, "local", "mode local")
 	verifier(service.raison_local.contains("GodotSteam"), "raison donnée : %s" % service.raison_local)
+	verifier_egal(service.etat_inventaire().etat, "indisponible", "absence distincte du mode de simulation")
 	service.chance_faux_local = 1.0
 	var recues: Array[Array] = []
 	service.rare_obtenue.connect(func(espece: String, variante: int) -> void: recues.append([espece, variante]))
 	service.demander_tirage_rare()
-	verifier_egal(recues.size(), 1, "le faux local tire toujours")
+	verifier_egal(recues.size(), 0, "une panne ne donne aucune rare locale")
 	service.free()
 
 
@@ -63,7 +63,7 @@ func test_repli_quand_le_client_steam_ne_demarre_pas() -> void:
 	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: recues[0] += 1)
 	service.demander_tirage_rare()
 	faux.run_callbacks()
-	verifier_egal(recues[0], 1, "rare du faux local")
+	verifier_egal(recues[0], 0, "pas de rare simulée en cas d’indisponibilité")
 	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun tirage demandé à Steam")
 	service.free()
 
@@ -78,45 +78,91 @@ func test_le_banc_de_tests_tourne_sans_le_vrai_steam() -> void:
 
 
 func test_tirage_par_le_generateur_de_steam() -> void:
-	var faux: FauxSteam = FauxSteam.new()
+	var faux := FauxSteam.new()
 	var service: Service = _service_steam(faux)
-	verifier(service.tirage_par_steam(), "Steam tire les rares hors de l'app de test")
-	faux.run_callbacks()  # lecture de l'inventaire du lancement
-	service.chance_faux_local = 1.0  # le faux local ne doit plus jamais servir
+	verifier(service.tirage_par_steam(), "AppID vérifié")
+	faux.run_callbacks()
 	var recues: Array[Array] = []
-	service.rare_obtenue.connect(func(espece: String, variante: int) -> void: recues.append([espece, variante]))
-	faux.prochain_objet = service.rare_vers_objet("patatou", 2)
+	service.tirage_boss_termine.connect(func(e: String, ok: bool, objet: Dictionary) -> void: recues.append([e, ok, objet]))
+	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: verifier(false, "aucune double attribution locale"))
+	service.chance_faux_local = 1.0
 	service.demander_tirage_rare()
-	verifier_egal(recues.size(), 0, "la réponse de Steam n'est pas encore arrivée")
+	verifier(not service.demander_tirage_boss("patatou", false), "aucun tirage hors ligne")
+	verifier(not service.demander_tirage_boss("inconnu", true), "boss inconnu")
+	faux.prochain_objet = service.rare_vers_objet("patatou", 2)
+	verifier(service.demander_tirage_boss("patatou", true), "un tirage jeu ouvert")
+	verifier(not service.demander_tirage_boss("patatou", true), "aucun deuxième tirage en cours")
+	verifier_egal(recues.size(), 0, "réponse différée")
+	var poignee: int = faux.derniere_poignee
 	faux.run_callbacks()
-	verifier_egal(recues, [["patatou", 2]], "l'objet donné par Steam devient la rare")
-	var generateurs: Array = (_schema()["items"] as Array).filter(
-		func(item: Dictionary) -> bool: return item["type"] == "playtimegenerator")
+	faux.inventory_result_ready.emit(1, poignee)
+	var objet := {"objet": "9000001", "definition": 1042, "espece": "patatou", "variante": 2, "quantite": 1}
+	verifier_egal(recues, [["patatou", true, objet]], "l'objet exact une seule fois")
+	verifier_egal(faux.detruits.count(poignee), 1, "une seule libération")
 	verifier_egal(faux.appels.filter(func(a: Array) -> bool: return a[0] == "triggerItemDrop"),
-		[["triggerItemDrop", int(generateurs[0]["itemdefid"])]], "TriggerItemDrop sur le générateur au temps de jeu")
-	service.demander_tirage_rare()  # Steam ne donne rien (intervalle ou plafond) : pas de rare
+		[["triggerItemDrop", 103]], "seul le générateur du boss")
+	verifier(service.rares_possedees.is_empty(), "un résultat partiel ne réécrit pas la collection")
+	service._process(4.0)
 	faux.run_callbacks()
-	verifier_egal(recues.size(), 1, "rien de plus quand Steam ne donne rien")
-	verifier_egal(service.rares_possedees.size(), 1, "la rare tirée compte dans l'inventaire")
+	verifier_egal(service.rares_possedees, [objet], "le gain confirmé une fois par la lecture complète")
+	verifier(service.demander_tirage_boss("patatou", true), "deuxième rencontre")
+	faux.run_callbacks()
+	verifier_egal(recues, [["patatou", true, objet], ["patatou", true, {}]], "zéro gain est un succès possible")
+	verifier_egal(service.rares_possedees, [objet], "aucune perte après un tirage vide")
 	service.free()
 
 
-func test_app_de_test_480_garde_le_faux_local_pour_les_rares() -> void:
+func test_chaque_boss_declenche_son_propre_generateur() -> void:
+	var faux := FauxSteam.new()
+	var service: Service = _service_steam(faux)
+	faux.run_callbacks()
+	for item: Dictionary in _schema().items:
+		if item.type != "playtimegenerator":
+			continue
+		verifier(service.demander_tirage_boss(item.boss, true), item.boss)
+		verifier_egal(faux.appels.back(), ["triggerItemDrop", int(item.itemdefid)], "générateur %s" % item.boss)
+		faux.run_callbacks()
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 10, "les dix boss")
+	service.free()
+
+
+func test_app_de_test_480_ne_confere_aucune_propriete() -> void:
 	var faux: FauxSteam = FauxSteam.new()
 	var service: Service = _service_steam(faux, 480)
 	verifier(not service.tirage_par_steam(), "notre schéma n'existe pas sur l'app 480")
+	verifier(not service.demander_tirage_boss("bouloche", true), "pas de tirage de boss sur 480")
+	faux._resultat([{"item_id": 11, "item_definition": 1011, "flags": 0, "quantity": 1}])
+	faux.run_callbacks()
+	verifier_egal(service.etat_inventaire().etat, "test_480", "480 identifié")
+	verifier(not service.etat_inventaire().charge and service.rares_possedees.is_empty(), "aucune propriété présumée")
+	verifier_egal(faux.detruits, [1], "rappel Spacewar libéré")
 	service.chance_faux_local = 1.0
 	var recues: Array[int] = [0]
 	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: recues[0] += 1)
 	service.demander_tirage_rare()
-	verifier_egal(recues[0], 1, "rare du faux local")
+	verifier_egal(recues[0], 0, "pas de rare simulée sur 480")
+	verifier_egal(faux.nombre_appels("getAllItems"), 0, "aucun inventaire Spacewar traité comme celui du jeu")
 	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun TriggerItemDrop sur l'app de Valve")
+	service.free()
+
+
+func test_app_etrangere_ne_connecte_pas_le_jeu() -> void:
+	var faux := FauxSteam.new()
+	faux.app_effective = 99999
+	var service := Service.new()
+	verifier(not service.brancher_steam(faux, 480), "refus de l’AppID inattendu")
+	verifier(not service.tirage_par_steam(), "impossible de gagner sur une autre app")
+	verifier_egal(service.etat_inventaire().etat, "app_inattendue", "erreur distincte de l'indisponibilité")
+	verifier_egal(faux.nombre_appels("steamShutdown"), 1, "session refusée fermée")
+	verifier(not service.brancher_steam(faux, 99999), "l’AppID demandé ne remplace pas celui du catalogue")
+	verifier(not service.brancher_steam(faux, 0), "une version exportée refuse aussi les apps étrangères")
+	verifier_egal(faux.nombre_appels("getAllItems"), 0, "aucune lecture sur une autre app")
 	service.free()
 
 
 func test_lecture_de_l_inventaire() -> void:
 	var faux: FauxSteam = FauxSteam.new()
-	var service: Service = Service.new()
+	var service := Service.new(FauxSteam.schema_du_jeu())
 	var bouloche_1: int = service.rare_vers_objet("bouloche", 1)
 	var poelpe_3: int = service.rare_vers_objet("poelpe", 3)
 	faux.inventaire = [
@@ -133,7 +179,8 @@ func test_lecture_de_l_inventaire() -> void:
 	faux.run_callbacks()
 	verifier_egal(lues.size(), 1, "inventaire lu une fois")
 	verifier_egal(service.rares_possedees, [
-		{"objet": 11, "espece": "bouloche", "variante": 1}, {"objet": 13, "espece": "poelpe", "variante": 3}],
+		{"objet": "11", "espece": "bouloche", "variante": 1, "definition": bouloche_1, "quantite": 1},
+		{"objet": "13", "espece": "poelpe", "variante": 3, "definition": poelpe_3, "quantite": 1}],
 		"deux rares, ni cosmétique, ni objet inconnu, ni objet parti")
 	service.free()
 
@@ -179,24 +226,40 @@ func test_le_faux_steam_suit_la_vraie_classe_de_godotsteam() -> void:
 		return
 	var faux: FauxSteam = FauxSteam.new()
 	var propres: Array = (faux.get_script() as GDScript).get_script_method_list()
+	var signatures: Dictionary = {}
+	for native: Dictionary in ClassDB.class_get_method_list("Steam"):
+		signatures[native.name] = native
 	for methode: Dictionary in propres:
 		var nom: String = methode["name"]
-		if nom.begins_with("_") or nom == "nombre_appels":
+		if nom.begins_with("_") or nom in ["nombre_appels", "schema_du_jeu"]:
 			continue
 		verifier(ClassDB.class_has_method("Steam", nom), "Steam.%s existe" % nom)
 		if ClassDB.class_has_method("Steam", nom):
 			verifier_egal(ClassDB.class_get_method_argument_count("Steam", nom), (methode["args"] as Array).size(),
 				"Steam.%s : nombre d'arguments" % nom)
+			if nom in ["getAllItems", "getResultItems", "getResultStatus", "checkResultSteamID",
+					"getResultTimestamp", "triggerItemDrop", "destroyResult", "getAppID", "getSteamID",
+					"loggedOn", "run_callbacks", "steamShutdown", "steamInitEx"]:
+				var signature: Dictionary = signatures[nom]
+				verifier_egal(_arguments(methode), _arguments(signature), "Steam.%s : ordre, noms et types" % nom)
+				verifier_egal(methode["return"].type, signature["return"].type, "Steam.%s : type du retour" % nom)
+				verifier_egal(methode.default_args, signature.default_args, "Steam.%s : valeurs par défaut" % nom)
 	for signal_faux: Dictionary in (faux.get_script() as GDScript).get_script_signal_list():
 		var nom: String = signal_faux["name"]
 		verifier(ClassDB.class_has_signal("Steam", nom), "signal Steam.%s existe" % nom)
 		if ClassDB.class_has_signal("Steam", nom):
 			var vrai: Dictionary = ClassDB.class_get_signal("Steam", nom)
-			verifier_egal((vrai["args"] as Array).map(func(a: Dictionary) -> String: return a["name"]),
-				(signal_faux["args"] as Array).map(func(a: Dictionary) -> String: return a["name"]),
-				"signal Steam.%s : arguments" % nom)
+			verifier_egal(_arguments(signal_faux), _arguments(vrai), "signal Steam.%s : noms et types" % nom)
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "STEAM_API_INIT_RESULT_OK"), Service.INIT_OK, "INIT_OK")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "RESULT_OK"), Service.RESULTAT_OK, "RESULTAT_OK")
+	verifier_egal(ClassDB.class_get_integer_constant("Steam", "INVENTORY_RESULT_INVALID"), -1, "résultat invalide")
+	verifier_egal(ClassDB.class_get_integer_constant("Steam", "ITEM_INSTANCE_ID_INVALID"), -1, "instance invalide")
+	verifier_egal(ClassDB.class_get_integer_constant("Steam", "STEAM_ITEM_REMOVED") |
+		ClassDB.class_get_integer_constant("Steam", "STEAM_ITEM_CONSUMED"), Service.InventaireSteam.PARTI, "drapeaux")
+
+
+func _arguments(signature: Dictionary) -> Array:
+	return signature.args.map(func(a: Dictionary) -> Array: return [str(a.name), a.type])
 
 
 # --- Croisement des barres : équipe-fantôme et classement des amis -------------------------------------------------

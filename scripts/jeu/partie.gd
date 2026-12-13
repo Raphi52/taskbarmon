@@ -38,6 +38,7 @@ const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 const PRECISION := float(Atelier.UNITES_PAR_SECONDE)
 
 var aventure: Aventure
+var _regles_aventure: Dictionary
 var village: Village
 var atelier: Atelier
 var aventuriers: Array[int] = []
@@ -65,7 +66,8 @@ var demonstration := false
 
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
-	aventure = Aventure.new(lire_json(CHEMIN_AVENTURE))
+	_regles_aventure = lire_json(CHEMIN_AVENTURE)
+	aventure = Aventure.new(_regles_aventure)
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
 	var fiches: Dictionary = p_especes if not p_especes.is_empty() else lire_json(CHEMIN_ESPECES)
 	for fiche: Variant in fiches.get("especes", []):
@@ -154,12 +156,8 @@ func _explorer() -> void:
 	var gain := aventure.avancer(_forces_equipe(equipe)[aventure.aptitude()])
 	if gain.is_empty() or gain.defaite:
 		return
-	var ressource: String = ressource_du_poste(gain.poste)
-	var avant: float = ressources[ressource]
-	gain.credite = crediter(ressource, gain.obtenu)
-	# Le compteur affiche des entiers. S'il ne manque que 0,25 pour le remplir,
-	# le stock monte de 0,25 et son affichage de 1.
-	gain.quantite = int(ressources[ressource]) - int(avant)
+	var ressource := ressource_du_poste(gain.poste)
+	ressources[ressource] = _appliquer_gain(gain, ressources[ressource])
 	for membre: Dictionary in equipe:
 		gagner_xp(membre, float(gain.xp))
 	if gain.type == "boss":
@@ -217,10 +215,22 @@ func programmer_sauvage() -> void:
 ## dépensable. Les animations annoncent uniquement ce qui entre dans le stock.
 func crediter(ressource: String, quantite: float) -> float:
 	var avant: float = ressources.get(ressource, 0.0)
-	var plafond: float = reglages.get("plafond_stock", INF)
-	var apres := minf(maxf(avant, plafond), _quantite(avant + quantite))
+	var apres := _apres_credit(avant, quantite)
 	ressources[ressource] = apres
 	return _quantite(apres - avant)
+
+
+func _apres_credit(avant: float, quantite: float) -> float:
+	var plafond: float = reglages.get("plafond_stock", INF)
+	return minf(maxf(avant, plafond), _quantite(avant + quantite))
+
+
+func _appliquer_gain(gain: Dictionary, avant: float) -> float:
+	var apres := _apres_credit(avant, gain.obtenu)
+	gain.credite = _quantite(apres - avant)
+	# Il peut manquer 0,25 pour remplir le stock et 1 au compteur entier.
+	gain.quantite = int(apres) - int(avant)
+	return apres
 
 
 func _travailler(secondes: float) -> void:
@@ -270,9 +280,33 @@ func duree_parcours(equipe: Array = aventuriers) -> int:
 	return prevoir_aventure(equipe).get("duree", -1)
 
 
-## Parcours entier à niveau et équipement constants. Les gains sont bruts, avant
-## plafond et dépenses, les revenus horaires concernent seulement les résidents.
+## Le même départ que dans le comparatif, limité à la carte en cours.
 func prevoir_aventure(equipe: Array = aventuriers, priorites: Dictionary = {}) -> Dictionary:
+	var projet := _preparer_equipe(equipe, priorites)
+	if projet.refus == "":
+		projet.merge(_parcours(aventure.niveau, projet, priorites))
+	return projet
+
+
+## Comparaison de tours entiers, pas du reliquat d'une rencontre interrompue.
+## Les revenus/h des résidents (constants) prennent de la place dans le stock,
+## mais seuls les crédits du trio comptent par minute. Aucune dépense anticipée.
+func prevoir_cartes(equipe: Array = aventuriers, priorites: Dictionary = {}) -> Dictionary:
+	var projet := _preparer_equipe(equipe, priorites)
+	if projet.refus != "":
+		return projet
+	var cartes := {}
+	for numero: int in range(1, aventure.niveaux.size() + 1):
+		cartes[numero] = _parcours(numero, projet, priorites)
+	projet.cartes = cartes
+	projet.besoins = _besoins(cartes)
+	projet.hypotheses = {"tour_complet": true, "xp": true, "repos": true,
+		"plafond_stock": reglages.get("plafond_stock", INF), "revenus_constants": true,
+		"gains_du_trio_seul": true, "depenses": false}
+	return projet
+
+
+func _preparer_equipe(equipe: Array, priorites: Dictionary) -> Dictionary:
 	var choix := _disponibles(equipe)
 	if choix.is_empty() or choix.size() != equipe.size():
 		return {"refus": "equipe"}
@@ -291,8 +325,84 @@ func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: 
 		membres.append(trouver(id))
 	var forces := _forces_equipe(membres, priorites)
 	return {"refus": "", "equipe": equipe, "poste": repartition.get(uid, ""),
-		"forces": forces, "revenus": revenus(repartition),
-		"duree": aventure.duree_parcours(forces), "gains": aventure.prevoir_gains(forces)}
+		"forces": forces, "revenus": revenus(repartition)}
+
+
+## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
+## En défaite : les prises acquises restent visibles, le temps va jusqu'au repli inclus.
+func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictionary:
+	var essai := Aventure.new(_regles_aventure, numero)
+	essai.secondes_par_coup = aventure.secondes_par_coup
+	var membres: Array[Dictionary] = []
+	for uid: int in projet.equipe:
+		membres.append(trouver(uid).duplicate())
+	var forces: Dictionary = projet.forces
+	var fiche: Dictionary = aventure.niveaux[numero - 1]
+	var richesse: Dictionary = fiche.get("richesse", {}).duplicate()
+	var dominante: String = fiche.postes[0]
+	for poste: String in fiche.postes:
+		if richesse.get(poste, 1.0) > richesse.get(dominante, 1.0):
+			dominante = poste
+	var brut := {}
+	var credite := {}
+	var par_minute := {}
+	for poste: Dictionary in postes():
+		brut[poste.ressource] = 0
+		credite[poste.ressource] = 0.0
+	var gains: Array[Dictionary] = []
+	var duree := 0
+	var vie_min := essai.vie_max
+	while essai.repos == 0:
+		var gain := essai.avancer(forces[essai.aptitude()])
+		duree += 1
+		if gain.is_empty():
+			continue
+		vie_min = mini(vie_min, gain.vie)
+		var nom := ressource_du_poste(gain.poste)
+		var production: float = projet.revenus[gain.poste] * duree / 3600.0
+		var avant := _apres_credit(ressources[nom], credite[nom] + production)
+		_appliquer_gain(gain, avant)
+		brut[nom] += gain.obtenu
+		credite[nom] = _quantite(credite[nom] + gain.credite)
+		gains.append({"type": gain.type, "poste": gain.poste, "ressource": nom, "obtenu": gain.obtenu,
+			"credite": gain.credite, "quantite": gain.quantite, "seconde": duree, "defaite": gain.defaite})
+		if essai.repos == 0:
+			var monte := false
+			for membre: Dictionary in membres:
+				if _ajouter_xp(membre, gain.xp, false):
+					monte = true
+			if monte:
+				forces = _forces_equipe(membres, priorites)
+	var cycle := duree + essai.repos
+	for nom: String in credite:
+		par_minute[nom] = credite[nom] * 60.0 / cycle
+	var defaite: bool = essai.dernier_gain.defaite
+	return {"numero": numero, "nom": fiche.nom, "boss": fiche.boss, "accessible": numero <= aventure.niveau_debloque,
+		"richesse": richesse, "dominante": ressource_du_poste(dominante), "gains": gains,
+		"brut": brut, "credite": credite, "par_minute": par_minute, "vie_min": vie_min,
+		"defaite": defaite, "etape_echec": essai.dernier_gain.etape if defaite else -1,
+		"duree": -1 if defaite else duree, "repos": essai.repos, "cycle": cycle}
+
+
+func _besoins(cartes: Dictionary) -> Dictionary:
+	var besoins := {}
+	for poste: Dictionary in postes():
+		var offre := village.amelioration(poste.id)
+		if offre.is_empty():
+			continue
+		var nom: String = poste.ressource
+		var stock: float = ressources[nom]
+		var manque := _quantite(maxf(0.0, offre.cout[nom] - stock))
+		offre.merge({"ressource": nom, "stock": stock, "manque": manque, "niveau": village.niveaux[poste.id],
+			"places_actuelles": village.places(poste.id), "bonus_actuel": village.bonus(poste.id),
+			"carte": 0, "par_minute": 0.0})
+		if manque > 0.0:
+			for carte: Dictionary in cartes.values():
+				if carte.accessible and not carte.defaite and carte.par_minute[nom] > offre.par_minute:
+					offre.carte = carte.numero
+					offre.par_minute = carte.par_minute[nom]
+		besoins[poste.id] = offre
+	return besoins
 
 
 ## Production d'une créature à son poste (unités par seconde).
@@ -330,6 +440,11 @@ func xp_pour_niveau(niveau: int) -> float:
 
 
 func gagner_xp(creature: Dictionary, xp: float) -> void:
+	if _ajouter_xp(creature, xp, true):
+		affecter()
+
+
+func _ajouter_xp(creature: Dictionary, xp: float, notifier: bool) -> bool:
 	var regles: Dictionary = reglages.get("niveaux", {})
 	var niveau_max: int = int(regles.get("niveau_max", 30))
 	creature["xp"] = _quantite(float(creature["xp"]) + xp)
@@ -338,18 +453,19 @@ func gagner_xp(creature: Dictionary, xp: float) -> void:
 		creature["xp"] = _quantite(float(creature["xp"]) - xp_pour_niveau(int(creature["niveau"])))
 		creature["niveau"] = int(creature["niveau"]) + 1
 		monte = true
-		niveau_gagne.emit(creature)
-		_verifier_evolution(creature)
+		if notifier:
+			niveau_gagne.emit(creature)
+		_verifier_evolution(creature, notifier)
 	if int(creature["niveau"]) >= niveau_max:
 		creature["xp"] = 0.0
-	if monte:
-		affecter()
+	return monte
 
 
-func _verifier_evolution(creature: Dictionary) -> void:
+func _verifier_evolution(creature: Dictionary, notifier: bool = true) -> void:
 	if int(creature["stade"]) == 1 and int(creature["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)):
 		creature["stade"] = 2
-		evolution.emit(creature)
+		if notifier:
+			evolution.emit(creature)
 
 
 # --- Couveuse ------------------------------------------------------------------------------------------------
@@ -664,7 +780,10 @@ func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
 				reserves += 1
 		if maxi(occupes, reserves) >= village.places(role):
 			return {"refus": "plein"}
-	return _projection(equipe, {}, uid, role)
+	var projet := _projection(equipe, {}, uid, role)
+	if projet.refus == "":
+		projet.merge(_parcours(aventure.niveau, projet, {}))
+	return projet
 
 
 func remplacer_aventurier(sortant: int, entrant: int) -> bool:

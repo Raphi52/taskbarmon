@@ -19,15 +19,25 @@
     { "type": "boss",      "force": 1.00, "butin": 5, "xp": 10 }
   ],
   "niveaux": [
-    { "boss": "tricopaga",  "ennemis": ["ratelou", "baobo"],         "postes": ["mine", "ferme"],      "pv": 72,  "riposte": 8,  "bonus_metier": 0.40 },
-    { "boss": "capioche",   "ennemis": ["patatou", "escarwagon"],    "postes": ["atelier", "mine"],    "pv": 87,  "riposte": 9,  "bonus_metier": 0.45 },
-    { "boss": "ornisoc",    "ennemis": ["bricolin", "bouloche"],     "postes": ["mine", "cuisine"],    "pv": 101, "riposte": 10, "bonus_metier": 0.50 },
-    { "boss": "poelpe",     "ennemis": ["capioche", "ratelou"],      "postes": ["ferme", "atelier"],   "pv": 116, "riposte": 11, "bonus_metier": 0.55 },
-    { "boss": "escarwagon", "ennemis": ["tricopaga", "poelpe"],      "postes": ["cuisine", "mine"],    "pv": 131, "riposte": 12, "bonus_metier": 0.60 },
-    { "boss": "ratelou",    "ennemis": ["baobo", "ornisoc"],         "postes": ["mine", "ferme"],      "pv": 148, "riposte": 12, "bonus_metier": 0.65 },
-    { "boss": "bricolin",   "ennemis": ["escarwagon", "capioche"],   "postes": ["ferme", "cuisine"],   "pv": 162, "riposte": 12, "bonus_metier": 0.70 },
-    { "boss": "baobo",      "ennemis": ["ornisoc", "patatou"],       "postes": ["atelier", "ferme"],   "pv": 171, "riposte": 12, "bonus_metier": 0.75 },
-    { "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 189, "riposte": 12, "bonus_metier": 0.80 },
-    { "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 14, "bonus_metier": 0.85 }
+    { "nom": "CARTE_MINE_MIEL", "richesse": { "mine": 1.00, "ferme": 0.88 },
+      "boss": "tricopaga",  "ennemis": ["ratelou", "baobo"],         "postes": ["mine", "ferme"],      "pv": 72,  "riposte": 8,  "bonus_metier": 0.40 },
+    { "nom": "CARTE_FORGE_LUCIOLES", "richesse": { "atelier": 1.65, "mine": 0.46 },
+      "boss": "capioche",   "ennemis": ["patatou", "escarwagon"],    "postes": ["atelier", "mine"],    "pv": 87,  "riposte": 9,  "bonus_metier": 0.45 },
+    { "nom": "CARTE_BAIE_BRIOCHES", "richesse": { "mine": 0.80, "cuisine": 1.50 },
+      "boss": "ornisoc",    "ennemis": ["bricolin", "bouloche"],     "postes": ["mine", "cuisine"],    "pv": 101, "riposte": 10, "bonus_metier": 0.50 },
+    { "nom": "CARTE_PRES_MOCHI", "richesse": { "ferme": 1.85, "atelier": 0.90 },
+      "boss": "poelpe",     "ennemis": ["capioche", "ratelou"],      "postes": ["ferme", "atelier"],   "pv": 116, "riposte": 11, "bonus_metier": 0.55 },
+    { "nom": "CARTE_CAVERNE_SUCRE", "richesse": { "cuisine": 1.20, "mine": 2.05 },
+      "boss": "escarwagon", "ennemis": ["tricopaga", "poelpe"],      "postes": ["cuisine", "mine"],    "pv": 131, "riposte": 12, "bonus_metier": 0.60 },
+    { "nom": "CARTE_VERGERS_SUSPENDUS", "richesse": { "mine": 0.75, "ferme": 2.40 },
+      "boss": "ratelou",    "ennemis": ["baobo", "ornisoc"],         "postes": ["mine", "ferme"],      "pv": 148, "riposte": 12, "bonus_metier": 0.65 },
+    { "nom": "CARTE_MARMITE_NUAGES", "richesse": { "ferme": 1.25, "cuisine": 2.45 },
+      "boss": "bricolin",   "ennemis": ["escarwagon", "capioche"],   "postes": ["ferme", "cuisine"],   "pv": 162, "riposte": 12, "bonus_metier": 0.70 },
+    { "nom": "CARTE_MOULIN_ROUAGES", "richesse": { "atelier": 2.95, "ferme": 1.40 },
+      "boss": "baobo",      "ennemis": ["ornisoc", "patatou"],       "postes": ["atelier", "ferme"],   "pv": 171, "riposte": 12, "bonus_metier": 0.75 },
+    { "nom": "CARTE_VOLCAN_FONDUE", "richesse": { "cuisine": 3.45, "atelier": 1.50 },
+      "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 189, "riposte": 12, "bonus_metier": 0.80 },
+    { "nom": "CARTE_PIC_ETOILES", "richesse": { "ferme": 1.65, "mine": 3.90 },
+      "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 14, "bonus_metier": 0.85 }
   ]
 }

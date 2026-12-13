@@ -283,6 +283,77 @@ func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
 	bande.free()
 
 
+func test_boucle_redemarrage_et_reprise_du_filon_sans_victoire_en_double() -> void:
+	var cas := Marche.new()
+	cas._ouvrir()
+	cas._vaincre()
+	cas.faux.run_callbacks()
+	var p := cas.jeu.partie
+	var a := p.aventure
+	# Suspendre le deuxième filon à un coup du paiement.
+	for i: int in 120:
+		if a.etape == 3 and a.restant < a.cible.total and a.secondes == 2:
+			break
+		cas.jeu._process(1.0)
+	var filon := [a.niveau, a.etape, a.restant, a.vie, a.secondes]
+	verifier(a.niveau == 2 and a.etape == 3 and a.restant < a.cible.total, "filon de minerai entamé")
+	var stock := p.ressources.duplicate()
+	var prevu: int = a.butin(a.etape, p.prevoir_aventure().forces.mine)
+	verifier(a.choisir_carte(1), "une seule consigne de récolte")
+	verifier_egal([a.etape, a.secondes, a.restant, p.ressources], [0, 0, a.cible.total, stock], "aucun transfert")
+	var ids: Array[int] = []
+	for tour: int in 3:
+		cas._vaincre()
+		cas.faux.run_callbacks()
+		ids.append(a.dernier_gain.id_rencontre)
+		verifier_egal([a.niveau, a.carte_ciblee, a.dernier_gain.capture, p.creatures.size()],
+			[1, 1, false, 4], "même destination et une seule capture")
+		verifier_egal(cas.faux.nombre_appels("triggerItemDrop"), tour + 2, "une demande par victoire")
+	verifier(ids[0] < ids[1] and ids[1] < ids[2], "combats distincts")
+	cas.jeu._process(a.repos + 4.25)
+	var en_cours := p.vers_dict()
+	cas._fermer()
+	# Relire le fichier produit par la fermeture, avant le rattrapage du village à l'ouverture.
+	var temoin := Partie.new()
+	temoin.charger(cas.chemin, Partie.lire_json(cas.chemin).horodatage)
+	verifier_egal(temoin.vers_dict(), en_cours, "trio, stocks, cible et deux rencontres enregistrés par la scène")
+	cas.service = Marche.ServiceObserve.new(Marche.Faux.schema_du_jeu())
+	verifier(cas.service.brancher_steam(cas.faux, Marche.Faux.APP_DU_JEU), "nouvelle session simulée")
+	cas.faux.run_callbacks()
+	cas._ouvrir(false)
+	p = cas.jeu.partie
+	a = p.aventure
+	verifier_egal([a.vers_dict(), p.aventuriers, p.fraction_seconde, p.hasard.state],
+		[en_cours.aventure, en_cours.aventuriers, en_cours.fraction_seconde, temoin.hasard.state],
+		"même aventure et même prochain tirage après le redémarrage")
+	verifier_egal(cas.faux.nombre_appels("triggerItemDrop"), 4, "aucun tirage à la reprise")
+	cas._vaincre()
+	cas.faux.run_callbacks()
+	verifier_egal([a.niveau, a.carte_ciblee, p.creatures.size()], [1, 1, 4], "quatrième tour sans intervention")
+	var repos := a.repos
+	stock = p.ressources.duplicate()
+	a.reprendre_progression()
+	verifier_egal([a.niveau, a.etape, a.restant, a.vie, a.secondes], filon, "retour exact au filon suspendu")
+	verifier_egal([a.repos, p.ressources, cas.faux.nombre_appels("triggerItemDrop")], [repos, stock, 5],
+		"ni repos escamoté ni paiement ni tirage au changement")
+	cas.jeu._process(repos)
+	verifier_egal([a.niveau, a.etape, a.restant, a.vie, a.secondes], filon, "pas de coup pendant le repos")
+	for uid: int in p.aventuriers:
+		p.choisir_priorite(uid, "recolte")
+	cas.jeu._process(1.0)
+	verifier_egal([a.etape, a.dernier_gain.credite, p.ressources.minerai - stock.minerai],
+		[4, float(prevu), float(prevu)], "une seule prise au tarif du filon commencé")
+	cas._vaincre()
+	verifier_egal([a.niveau, a.etape, a.carte_ciblee, a.boss_vaincus.size(), p.creatures.size()],
+		[3, 0, 0, 2, 5], "le boss interrompu a sa capture puis ouvre la troisième carte")
+	verifier_egal([cas.service.demandes, cas.faux.nombre_appels("triggerItemDrop")],
+		[["tricopaga", "capioche"], 6], "quatre rejeux et deux premières victoires")
+	print("CIBLAGE 1, trois tours ", ids, ", redémarrage, tour 4, reprise ", filon,
+		", niveau ", a.niveau, ", captures ", a.boss_vaincus.size(), ", appels simulés ", cas.faux.nombre_appels("triggerItemDrop"))
+	cas._fermer()
+	echecs.append_array(cas.echecs)
+
+
 func test_acheter_des_exemplaires_ne_donne_ni_points_ni_combattant_supplementaire() -> void:
 	var cas := Marche.new()
 	cas.faux.classements = {Jeu.Service.CLASSEMENT_EQUIPE: 77}

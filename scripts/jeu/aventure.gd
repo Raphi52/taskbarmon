@@ -15,6 +15,13 @@ var secondes_par_coup: int
 var secondes_demo_par_coup: float
 var niveau := 1
 var niveau_debloque := 1
+## 0 = progression libre. Un repli change le niveau traversé, jamais cet objectif.
+var carte_ciblee := 0
+## En progression, le niveau joué peut être un repli ou un rejeu, même si d'autres sont ouverts.
+var niveau_progression := 1
+## Une seule rencontre en suspens par carte. Les récompenses et le repos restent globaux.
+var _suspensions: Dictionary = {}
+var _plafond_gisement := -1
 var etape := 0
 var id_rencontre := 0
 var boss_vaincus: Dictionary = {}
@@ -27,7 +34,7 @@ var repos := 0
 var specialites: Dictionary = {}
 
 
-func _init(regles: Dictionary) -> void:
+func _init(regles: Dictionary, depart: int = 1) -> void:
 	niveaux = regles.niveaux
 	etapes = regles.etapes
 	priorites = regles.priorites
@@ -37,14 +44,18 @@ func _init(regles: Dictionary) -> void:
 	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
 	for fiche: Dictionary in niveaux:
 		specialites[fiche.boss] = float(fiche.bonus_metier)
-	_commencer(1, 0)
+	niveau_debloque = depart
+	_commencer(depart, 0)
 
 
 func _commencer(numero: int, index: int) -> void:
 	niveau = numero
+	if carte_ciblee == 0:
+		niveau_progression = numero
 	etape = index
 	id_rencontre += 1
 	secondes = 0
+	_plafond_gisement = -1
 	vie = vie_max
 	var fiche: Dictionary = niveaux[niveau - 1]
 	var regle: Dictionary = etapes[etape]
@@ -66,30 +77,62 @@ static func _poste(fiche: Dictionary, index: int) -> String:
 	return fiche.postes[mini(index >> 1, 1)]
 
 
-## Temps d'un parcours complet du niveau actuel à forces constantes, hors repos.
-## Chaque cible repart à pleine vie. Une victoire impossible est indiquée par -1.
-func duree_parcours(forces: Dictionary) -> int:
-	var fiche: Dictionary = niveaux[niveau - 1]
-	var total := 0
-	for i: int in etapes.size():
-		var regle: Dictionary = etapes[i]
-		var recolte: bool = regle.type == "ressource"
-		var force: float = forces[_poste(fiche, i) if recolte else "combat"]
-		var coups := ceili(float(_resistance(fiche, regle)) / maxi(1, roundi(force)))
-		if not recolte and (coups - 1) * int(fiche.riposte) >= vie_max:
-			return -1
-		total += coups
-	return total * secondes_par_coup
-
-
-## Le choix d'une étape débloquée recommence au premier ennemi, même au dernier niveau.
+## Le raccourci historique rejoue une fois puis enchaîne sur le niveau suivant.
 func rejouer(numero: int) -> bool:
 	if numero < 1 or numero > niveau_debloque:
 		return false
-	dernier_gain = {}
-	repos = 0
-	_commencer(numero, 0)
+	carte_ciblee = 0
+	_changer_carte(numero, true)
 	return true
+
+
+func choisir_carte(numero: int) -> bool:
+	if numero < 1 or numero > niveau_debloque:
+		return false
+	if carte_ciblee != numero:
+		carte_ciblee = numero
+		_changer_carte(numero)
+	return true
+
+
+func reprendre_progression() -> void:
+	if carte_ciblee != 0:
+		carte_ciblee = 0
+		_changer_carte(niveau_progression)
+
+
+func _changer_carte(numero: int, recommencer: bool = false) -> void:
+	if numero == niveau and not recommencer:
+		return
+	if numero != niveau and (etape != 0 or secondes > 0 or restant < cible.total):
+		_suspensions[str(niveau)] = _position()
+	if recommencer:
+		_suspensions.erase(str(numero))
+	# Le repos et son bilan sont dus même en changeant de carte.
+	if repos == 0:
+		dernier_gain = {}
+	_entrer(numero)
+
+
+func _position() -> Dictionary:
+	return {"etape": etape, "restant": restant, "vie": vie, "secondes": secondes,
+		"plafond_gisement": _plafond_gisement}
+
+
+func _entrer(numero: int) -> void:
+	var position: Dictionary = _suspensions.get(str(numero), {})
+	_suspensions.erase(str(numero))
+	_restaurer(numero, position)
+
+
+func _restaurer(numero: int, position: Dictionary) -> void:
+	# Ne jamais restaurer un ancien identifiant par-dessus une victoire plus récente.
+	_commencer(numero, clampi(int(position.get("etape", 0)), 0, etapes.size() - 1))
+	restant = clampi(int(position.get("restant", restant)), 1, restant)
+	vie = clampi(int(position.get("vie", vie_max)), 1, vie_max)
+	secondes = clampi(int(position.get("secondes", 0)), 0, secondes_par_coup - 1)
+	if cible.type == "ressource":
+		_plafond_gisement = maxi(-1, int(position.get("plafond_gisement", -1)))
 
 
 func aptitude() -> String:
@@ -108,20 +151,17 @@ func butin(index: int, force: float) -> int:
 	return roundi(float(regle.butin) * richesse * (1.0 + bonus))
 
 
-func prevoir_gains(forces: Dictionary) -> Array[Dictionary]:
-	var gains: Array[Dictionary] = []
-	for i: int in etapes.size():
-		var poste := _poste(niveaux[niveau - 1], i)
-		gains.append({"type": etapes[i].type, "poste": poste, "obtenu": butin(i, forces[poste])})
-	return gains
-
-
 ## Appel à chaque seconde. Le dernier coup décide avant la riposte. Après un revers, l'équipe
 ## s'entraîne sur le palier précédent, puis retente naturellement le niveau perdu.
 func avancer(force_equipe: float) -> Dictionary:
 	if repos > 0:
 		repos -= 1
 		return {}
+	# Un bonus (équipe, priorité, outil) doit être assuré sur tout le gisement.
+	# Le renfort accélère déjà le travail mais n'enrichit pas les coups passés.
+	if cible.type == "ressource":
+		var prise := butin(etape, force_equipe)
+		_plafond_gisement = prise if _plafond_gisement < 0 else mini(prise, _plafond_gisement)
 	secondes += 1
 	if secondes < secondes_par_coup:
 		return {}
@@ -132,43 +172,69 @@ func avancer(force_equipe: float) -> Dictionary:
 	if restant > 0 and vie > 0:
 		return {}
 	var regle: Dictionary = etapes[etape]
+	var obtenu := _plafond_gisement if cible.type == "ressource" else butin(etape, force_equipe)
 	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
-		"poste": cible.poste, "xp": int(regle.xp), "obtenu": butin(etape, force_equipe) if vie > 0 else 0,
+		"niveau": niveau, "etape": etape, "vie": vie, "restant": restant,
+		"poste": cible.poste, "xp": int(regle.xp), "obtenu": obtenu if vie > 0 else 0,
 		"quantite": 0, "credite": 0.0,
 		"defaite": vie == 0, "capture": false}
 	if vie == 0:
 		dernier_gain.xp = 0
-		_commencer(maxi(1, niveau - 1), 0)
-		repos = secondes_par_coup * 3
+		var repli := maxi(1, niveau - 1)
+		if niveau == niveau_progression:
+			niveau_progression = repli
+		_entrer(repli)
 	elif cible.type == "boss":
 		dernier_gain.capture = not boss_vaincus.has(cible.espece)
 		var suivant: int = mini(niveaux.size(), niveau + 1)
+		if niveau == niveau_progression or suivant > niveau_debloque:
+			niveau_progression = suivant
 		niveau_debloque = maxi(niveau_debloque, suivant)
-		_commencer(suivant, 0)
-		repos = secondes_par_coup * 3
+		_entrer(niveau if carte_ciblee == niveau else suivant)
 	else:
 		_commencer(niveau, etape + 1)
+	if dernier_gain.defaite or dernier_gain.type == "boss":
+		repos = secondes_par_coup * 3
 	return dernier_gain
 
 
 func vers_dict() -> Dictionary:
-	return {"niveau": niveau, "niveau_debloque": niveau_debloque, "etape": etape,
-		"id_rencontre": id_rencontre, "restant": restant, "vie": vie, "secondes": secondes,
-		"boss_vaincus": boss_vaincus.duplicate(), "repos": repos, "dernier_gain": dernier_gain.duplicate()}
+	var etat := _position()
+	etat.merge({"niveau": niveau, "niveau_debloque": niveau_debloque, "id_rencontre": id_rencontre,
+		"carte_ciblee": carte_ciblee, "niveau_progression": niveau_progression,
+		"suspensions": _suspensions.duplicate(true),
+		"boss_vaincus": boss_vaincus.duplicate(), "repos": repos, "dernier_gain": dernier_gain.duplicate()})
+	return etat
 
 
 func depuis_dict(d: Dictionary) -> void:
 	niveau_debloque = clampi(int(d.get("niveau_debloque", 1)), 1, niveaux.size())
 	id_rencontre = maxi(0, int(d.get("id_rencontre", 1)) - 1)
-	_commencer(clampi(int(d.get("niveau", 1)), 1, niveau_debloque), clampi(int(d.get("etape", 0)), 0, etapes.size() - 1))
-	restant = clampi(int(d.get("restant", restant)), 1, restant)
-	vie = clampi(int(d.get("vie", vie_max)), 1, vie_max)
-	secondes = clampi(int(d.get("secondes", 0)), 0, secondes_par_coup - 1)
+	_restaurer(clampi(int(d.get("niveau", 1)), 1, niveau_debloque), d)
+	carte_ciblee = int(d.get("carte_ciblee", 0))
+	if carte_ciblee < niveau or carte_ciblee > niveau_debloque:
+		carte_ciblee = 0
+	niveau_progression = niveau
+	if carte_ciblee != 0:
+		niveau_progression = clampi(int(d.get("niveau_progression", niveau_debloque)), 1, niveau_debloque)
+	_suspensions.clear()
+	var pauses: Variant = d.get("suspensions")
+	if pauses is Dictionary:
+		var champs := _position().keys()
+		for numero: int in range(1, niveau_debloque + 1):
+			var cle := str(numero)
+			if numero != niveau and pauses.get(cle) is Dictionary:
+				# JSON relit les entiers comme des flottants, même pour les cartes en attente.
+				var position := {}
+				for champ: String in champs:
+					if pauses[cle].has(champ):
+						position[champ] = int(pauses[cle][champ])
+				_suspensions[cle] = position
 	boss_vaincus.clear()
 	for espece: String in d.get("boss_vaincus", {}):
 		boss_vaincus[espece] = int(d.boss_vaincus[espece])
 	dernier_gain = d.get("dernier_gain", {}).duplicate()
-	for cle: String in ["id_rencontre", "xp", "quantite", "obtenu"]:
+	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "xp", "quantite", "obtenu"]:
 		if dernier_gain.has(cle):
 			dernier_gain[cle] = int(dernier_gain[cle])
 	if dernier_gain.has("quantite"):

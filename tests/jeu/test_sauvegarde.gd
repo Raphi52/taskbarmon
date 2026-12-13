@@ -149,6 +149,44 @@ func test_priorites_et_choix_explicites_des_anciennes_parties() -> void:
 	verifier_egal(suite.aventuriers, [3], "pas de remplissage automatique de l'ancien solo")
 
 
+func test_ancienne_aventure_puis_boucle_hors_ligne_sans_aucune_prise() -> void:
+	var p := Partie.new()
+	p.hasard.seed = 89
+	p.nouvelle()
+	for seconde: int in 120:
+		if p.aventure.niveau == 2 and p.aventure.vie < p.aventure.vie_max:
+			break
+		p.avancer(1.0, true)
+	var ancienne := p.vers_dict()
+	for cle: String in ["carte_ciblee", "niveau_progression", "suspensions", "plafond_gisement"]:
+		ancienne.aventure.erase(cle)
+	var suite := Partie.new()
+	suite.depuis_dict(ancienne)
+	verifier_egal(suite.vers_dict(), p.vers_dict(), "ancienne v2 reprise en progression, même combat")
+	verifier(suite.aventure.choisir_carte(1), "combat suspendu")
+	for seconde: int in 30:
+		if suite.aventure.etape == 1 and suite.aventure.restant < suite.aventure.cible.total:
+			break
+		suite.avancer(1.0, true)
+	suite.avancer(1.25, true)
+	var rencontre := suite.aventure.vers_dict()
+	verifier(rencontre.etape == 1 and rencontre.plafond_gisement > 0 and rencontre.suspensions.has("2"),
+		"filon ciblé et combat laissé en chemin")
+	verifier(suite.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde de la boucle")
+	var relue := Partie.new()
+	var victoires: Array[int] = []
+	relue.victoire_boss.connect(func(_s: String, id: int, _c: Dictionary) -> void: victoires.append(id))
+	var bilan := relue.charger(CHEMIN, MAINTENANT + 86400.0)
+	verifier_egal([bilan.secondes, relue.aventure.vers_dict(), relue.fraction_seconde, victoires],
+		[28800.0, rencontre, 0.25, []], "huit heures au village, zéro seconde d'aventure")
+	# Le témoin a la même équipe, en progression libre, sans carte ciblée.
+	p.charger(CHEMIN, MAINTENANT)
+	p.aventure.reprendre_progression()
+	p.simuler_hors_ligne(28800.0)
+	verifier_egal([relue.ressources, relue.creatures.size()], [p.ressources, p.creatures.size()],
+		"même travail et mêmes éclosions, aucune récolte de plus")
+
+
 func test_reprise_conserve_le_prochain_tirage_local() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89

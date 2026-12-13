@@ -13,6 +13,7 @@ const Reglages := preload("res://scripts/interface/reglages.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
+const CarnetVoyage := preload("res://scripts/interface/carnet_voyage.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const ENCRE := Style.CONTOUR
 const VERT := Color("20634f")
@@ -42,6 +43,8 @@ var _portraits := {}
 var _barre := ProgressBar.new()
 var _paysage := Control.new()
 var _boss := Portrait.new()
+var _preparation := Control.new()
+var carnet: CarnetVoyage
 
 
 func _init(p: Partie, r: Reglages) -> void:
@@ -83,6 +86,38 @@ func _suivre(id: String) -> void:
 func _choisir_carte(n: int) -> void:
 	_destination = -1 if n == partie.aventure.carte_ciblee else n
 	actualiser()
+
+
+## Depuis Adventure, afficher d'abord l'onglet Expedition puis ouvrir_carnet(n).
+## Sans numéro, montrer le prochain exploit. Feuilleter ne choisit aucune destination.
+func ouvrir_carnet(n: int = 0) -> void:
+	if carnet == null:
+		carnet = CarnetVoyage.new(partie)
+		carnet.retour.connect(_retour_carnet)
+		add_child(carnet)
+	_preparation.hide()
+	carnet.ouvrir(n)
+	actualiser()
+
+
+func _marque_page() -> Dictionary:
+	var c := partie.aventure.carnet
+	if _destination > 0 and _destination <= partie.aventure.niveau_debloque:
+		var fiche := c.carte(_destination)
+		if fiche.objectif != "":
+			return fiche
+	return c.prochain()
+
+
+func _retour_carnet(n: int) -> void:
+	carnet.hide()
+	_preparation.show()
+	if n > 0 and n <= partie.aventure.niveau_debloque:
+		_choisir_carte(n)
+		_boutons["place%d" % place].grab_focus()
+	else:
+		actualiser()
+		_boutons.carnet.grab_focus()
 
 
 func _choisir_place(i: int) -> void:
@@ -136,7 +171,7 @@ func _bouton(id: String, cadre: Rect2, action: Callable, taille := 14, fond := P
 	b.name = id
 	b.position = cadre.position
 	b.size = cadre.size
-	b.focus_mode = FOCUS_NONE
+	CarnetVoyage.rendre_accessible(b)
 	b.add_theme_font_size_override("font_size", taille)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var actif := etat.contains("pressed")
@@ -149,7 +184,7 @@ func _bouton(id: String, cadre: Rect2, action: Callable, taille := 14, fond := P
 		if etat != "normal":
 			b.add_theme_color_override("font_" + etat + "_color", ENCRE if etat != "disabled" else Color("715f72"))
 	b.pressed.connect(action)
-	add_child(b)
+	_preparation.add_child(b)
 	_boutons[id] = b
 	return b
 
@@ -167,7 +202,7 @@ func _texte(id: String, cadre: Rect2, taille := 14, gras := false, couleur := EN
 	l.add_theme_constant_override("line_spacing", 0)
 	if gras:
 		l.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	add_child(l)
+	_preparation.add_child(l)
 	_textes[id] = l
 
 
@@ -181,6 +216,11 @@ func _portrait(id: String, origine: Vector2, taille: float) -> void:
 
 
 func _construire() -> void:
+	_preparation.size = Vector2(840, 540)
+	add_child(_preparation)
+	var onglet := _bouton("carnet", Rect2(-164, 12, 150, 190),
+		func() -> void: ouvrir_carnet(_marque_page().get("numero", 0)), 13, Style.CREME)
+	CarnetVoyage.habiller_onglet(onglet, partie)
 	var x := 10
 	for site: Dictionary in partie.postes():
 		var largeur := 96 if site.id == "atelier" else 80
@@ -193,14 +233,14 @@ func _construire() -> void:
 	_barre.size = Vector2(268, 12)
 	_barre.add_theme_stylebox_override("background", Style.boite(Color("6f576a"), ENCRE, 0, 6, 0, 0))
 	_barre.add_theme_stylebox_override("fill", Style.boite(MENTHE, ENCRE, 0, 6, 0, 0))
-	add_child(_barre)
+	_preparation.add_child(_barre)
 	_bouton("village", Rect2(668, 14, 158, 51), func() -> void: voir_batiment.emit(poste), 15, Style.OR)
 
 	_paysage.position = Vector2(2, 94)
 	_paysage.size = Vector2(311, 120)
 	_paysage.mouse_filter = MOUSE_FILTER_IGNORE
 	_paysage.draw.connect(_dessiner_paysage)
-	add_child(_paysage)
+	_preparation.add_child(_paysage)
 	_boss.process_mode = PROCESS_MODE_DISABLED
 	_boss.position = Vector2(221, 110)
 	_boss.sauvage = true
@@ -273,6 +313,10 @@ func actualiser() -> void:
 	var a := partie.aventure
 	var cible := _destination if _destination >= 0 else a.carte_ciblee
 	numero = cible if cible > 0 else a.niveau_progression
+	if carnet != null and carnet.visible:
+		carnet.actualiser(_projet, priorites, _destination)
+		return
+	_boutons.carnet.text = CarnetVoyage.resume(partie, _marque_page())
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")

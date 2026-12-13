@@ -1,6 +1,40 @@
 keys,en,fr,zh_CN
 ONGLET_COLLECTION,Collection,Collection,图鉴
 ONGLET_EXPEDITION,Expedition,Expédition,远征
+CARNET_TITRE,Travel journal,Carnet de voyage,旅行手册
+CARNET_OUVRIR,Open journal →,Ouvrir →,打开手册 →
+CARNET_TOTAL,%d/30 stamps,%d/30 tampons,%d/30 枚印章
+CARNET_CARTE,Map %d,Carte %d,第 %d 关
+CARNET_PRISE,Catch %s,Capture %s,捕获%s
+CARNET_VITESSE,Time ≤ %s,Chrono ≤ %s,用时 ≤ %s
+CARNET_RECOLTE,Haul ≥ %d,Récolte ≥ %d,采集量 ≥ %d
+CARNET_PROCHAIN,Next stamp,Prochain tampon,下一枚印章
+CARNET_COMPLET,All 30 stamps!,Les 30 tampons !,集齐 30 枚印章！
+CARNET_TROPHEE,Master explorer,As du voyage,探险大师
+CARNET_DEFI,Stamp,Tampon,印章
+CARNET_CIBLE,Target,Cible,目标
+CARNET_RECORD,Best,Record,最佳
+CARNET_PREVISION,Run forecast,Tour prévu,整轮预测
+CARNET_APERCU,Preview only,Aperçu,仅供预览
+CARNET_BOSS,Boss,Boss,首领
+CARNET_CHRONO,Time,Chrono,用时
+CARNET_BUTIN,Haul,Récolte,采集量
+CARNET_GAGNER,Beat the boss,Vaincre,击败首领
+CARNET_GAGNE,Win,Victoire,获胜
+CARNET_CAPTURE,Caught,Capturé,已捕获
+CARNET_REGLES,Winning runs only · No rest time · Both deposits count even at full storage,En cas de victoire · Hors repos · Les deux gisements comptent même à stock plein,仅计获胜的整轮行程 · 不含休息时间 · 两处采集点的产量均计入，仓库满时也一样
+CARNET_CONSEIL,Set %s to %s,Passe %s en %s,让%s优先%s
+CARNET_RENFORCER,Boost %s,Renforce %s,提升%s
+CARNET_ETAPE,Slowest stage took %s,Étape la plus lente en %s,最慢的阶段用时%s
+CARNET_OK,Your team is on track for this stamp.,Ton équipe peut décrocher ce tampon.,预计这支队伍能拿到这枚印章。
+CARNET_TRIO,All three stamps earned,Les trois tampons sont acquis,已集齐本关三枚印章
+CARNET_RETOUR,← Back,← Retour,← 返回
+CARNET_PREPARER,Set up a repeat · Map %d,Préparer la boucle · Carte %d,准备重复挑战第 %d 关
+CARNET_CHANGER,%s → Map %d · Replace your choice?,%s → Carte %d · Remplacer ce choix ?,%s → 第 %d 关 · 确认更改？
+CARNET_CONFIRMER,Switch to map %d,Choisir la carte %d,改为第 %d 关
+CARNET_AVANCER,Auto-advance,Progression,自动闯关
+CARNET_VALIDER,Review your team before applying changes.,Vérifie ton équipe avant de lancer.,可先调整队伍，确认后再出发。
+CARNET_EN_COURS,Already repeating · Adjust your team,Boucle en cours · Ajuster l’équipe,正在重复挑战 · 调整队伍
 CARTE_MINE_MIEL,Honey Mine,Mine de miel,蜂蜜矿场
 CARTE_FORGE_LUCIOLES,Firefly Forge,Forge aux lucioles,萤火锻炉
 CARTE_BAIE_BRIOCHES,Brioche Bay,Baie des brioches,面包湾

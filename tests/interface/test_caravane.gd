@@ -42,6 +42,52 @@ func test_credit_fractionnaire_et_stock_plein() -> void:
 	TranslationServer.set_locale(langue)
 
 
+func test_capture_et_quantites_en_anglais() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.choisir("en")
+	var p := Panneau.Partie.new()
+	p.hasard.seed = 35
+	p.nouvelle()
+	var v := Panneau.Aventure.new(p)
+	v.actualiser(true)
+	verifier_egal(v.titre, "Enemy · Pandarine", "première cible")
+	verifier_egal(v._nom_equipe, "Team 3/3", "effectif et non avancement de la carte")
+	p.avancer(36, true)
+	v.actualiser(true)
+	verifier_egal(v.titre, "Caught Knitpaca!", "capture du premier boss")
+	p.avancer(18, true)
+	v.actualiser(true)
+	verifier_egal(v.gain, "Got +1 Tool · +4 XP", "gain du combat précédent pendant la récolte")
+	var unites := {"atelier": ["Tool", "Tools"], "cuisine": ["Dish", "Dishes"],
+		"ferme": ["Crop", "Crops"], "mine": ["Ore", "Ore"]}
+	for poste: String in unites:
+		var id := p.ressource_du_poste(poste)
+		for q: float in [1.0, 0.25, 2.0]:
+			var recu := {"poste": poste, "credite": q, "xp": 3, "defaite": false}
+			var attendu := "Got +%s %s" % [str(q).trim_suffix(".0"), unites[poste][0 if q == 1 else 1]]
+			verifier_egal(v._butin(recu), attendu + " · +3 XP", "Aventure " + id)
+			verifier_egal(Panneau.Langues.recu(id, recu), attendu, "bande et Expédition " + id)
+	v.free()
+	TranslationServer.set_locale(langue)
+
+
+func test_nom_du_parent_evolue_et_espece_du_bebe() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.choisir("en")
+	var cas := Souris.new()
+	cas._monter()
+	var parent := cas.p.ajouter_creature("tricopaga", cas.p.reglages.niveaux.niveau_evolution, 0, "oeuf")
+	cas.panneau.ouvrir_fiche(parent.uid, Panneau.Onglet.NURSERIE)
+	var nurserie := cas.panneau.fiche_mon.nurserie
+	cas._disposer(cas.panneau)
+	cas._cliquer(nurserie.choix_a)
+	var ligne := nurserie._table.get_child(nurserie._table.columns) as Label
+	verifier(ligne.text.contains("Alpacardigan"), "le nom du parent correspond à son stade")
+	verifier(nurserie.espece.text.contains("Knitpaca"), "le bébé garde le nom du premier stade")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_vue_en_direct_sans_rejouer_la_partie() -> void:
 	var cas := Souris.new()
 	cas._monter()

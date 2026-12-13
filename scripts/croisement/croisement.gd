@@ -635,7 +635,7 @@ func _peindre_duel(vue: Bandeau) -> void:
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 9.0, CONTOUR)
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 7.8, OR)
 	Lisse.cercle(_dessus, Vector2(p - 2.5, 6.5), 2.2, Color(1, 1, 1, 0.6))
-	_ecrire(Vector2(p - 6.5, 13.0), "VS", 9, CONTOUR)
+	_ecrire(Vector2(p - 6.5, 13.0), texte("CROISEMENT_VS"), 9, CONTOUR)
 
 
 ## Barre de vie : la part restante se vide vers le centre du bandeau.

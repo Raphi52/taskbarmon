@@ -186,7 +186,7 @@ func actualiser(reprise := false) -> void:
 			_nom_equipe = Langues.nom_espece(partie.especes[c.espece], c.stade)
 			nombre += 1
 	if nombre != 1:
-		_nom_equipe = "%s %d/%d" % [Langues.texte("BANDE_AVENTURE"), nombre, equipe.size()]
+		_nom_equipe = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), nombre, equipe.size()]
 	_socles.back().visible = nombre > 0
 	adversaire.visible = nombre > 0 and cible.type != "ressource"
 	gisement.visible = nombre > 0 and cible.type == "ressource"
@@ -216,10 +216,7 @@ func actualiser(reprise := false) -> void:
 func _butin(g: Dictionary) -> String:
 	if g.is_empty() or g.defaite:
 		return Langues.texte("AVENTURE_SANS_GAIN")
-	var unite := Langues.ressource(partie.ressource_du_poste(g.poste))
-	var recu := float(g.credite)
-	var texte := Langues.texte("GAIN_PLEIN", [unite]) if recu == 0 else \
-		Langues.texte("AVENTURE_BUTIN", [str(recu).trim_suffix(".0"), unite])
+	var texte := Langues.gain(partie.ressource_du_poste(g.poste), g.credite, "AVENTURE_BUTIN")
 	return texte + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 

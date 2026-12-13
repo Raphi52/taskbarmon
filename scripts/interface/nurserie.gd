@@ -139,11 +139,17 @@ func _init(p: Partie) -> void:
 
 
 ## Une filiation enregistrée contient l'espèce et l'UID, même après un départ.
-## Tant que le parent est présent, son portrait garde son stade et sa variante.
+## Le nom et le portrait suivent le même individu, même pendant l'incubation.
+func _individu(c: Dictionary) -> Dictionary:
+	if c.is_empty() or c.has("stade"):
+		return c
+	var actuel := partie.trouver(c.uid)
+	return c if actuel.is_empty() else actuel
+
+
 func _parent(dessin: Portrait, parent: Dictionary, place: int) -> void:
 	_places[place].visible = parent.is_empty()
-	var actuel := partie.trouver(parent.uid) if not parent.is_empty() else {}
-	Village.portrait(partie, dessin, parent if actuel.is_empty() else actuel, 184, place == 1)
+	Village.portrait(partie, dessin, _individu(parent), 184, place == 1)
 
 
 func etat_automatique() -> String:
@@ -202,7 +208,7 @@ func _ligne(index: int, nom: String, c: Dictionary, fort: String = "") -> void:
 func _nom(c: Dictionary) -> String:
 	if c.is_empty():
 		return "-"
-	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece]), c.uid]
+	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], _individu(c).get("stade", 1)), c.uid]
 
 
 func _possibilites(premier: Dictionary, second: Dictionary, gain: int) -> void:

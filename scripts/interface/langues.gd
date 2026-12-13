@@ -71,14 +71,14 @@ static func recu(id: String, butin: Dictionary) -> String:
 	return gain(id, butin.credite if butin.has("credite") else butin.quantite)
 
 
-static func gain(id: String, quantite: float) -> String:
+static func gain(id: String, quantite: float, cle := "GAIN_RECU") -> String:
 	var unite := ressource(id)
 	if quantite == 0:
 		return texte("GAIN_PLEIN", [unite])
 	if quantite == 1 and id in ["outils", "plats", "recolte"]:
 		unite = texte({"outils": "GAIN_OUTIL", "plats": "GAIN_PLAT", "recolte": "GAIN_RECOLTE"}[id])
-	# Le %d des traductions tronquerait le crédit. Même écriture que dans Aventure.
-	return texte("GAIN_RECU").replace("%d", "%s") % [str(quantite).trim_suffix(".0"), unite]
+	# Le %d des anciens libellés tronquerait le crédit fractionnaire.
+	return texte(cle).replace("%d", "%s") % [str(quantite).trim_suffix(".0"), unite]
 
 
 ## Texte traduit d'une clé, avec ses valeurs (« COLLECTION_VUES », [3, 10] → « Vues : 3/10 »).

@@ -153,6 +153,30 @@ func test_une_ressource_encore_inaccessible_montre_la_carte_a_debloquer() -> voi
 	_fin()
 
 
+func test_anglais_renfort_evolue_et_atelier() -> void:
+	_debut()
+	Langues.choisir("en")
+	var c := p.ajouter_creature("tricopaga", p.reglages.niveaux.niveau_max, 0, "capture")
+	c.potentiel.combat = 100
+	c.potentiel.atelier = 100
+	p.atelier.pieces[1] = "brassard"
+	verifier(p.equiper(c.uid, 1), "renfort équipé")
+	p.ajouter_creature("bricolin", 1, 0, "capture")
+	_clic("atelier")
+	_clic("conseil")
+	var premier: Button = e._boutons.candidat0
+	var second: Button = e._boutons.candidat1
+	verifier(premier.text.contains("Alpacardigan") and premier.text.contains("Workshop"), "nom et spécialité")
+	var police := premier.get_theme_font("font")
+	var taille := premier.get_theme_font_size("font_size")
+	var largeur := police.get_string_size(premier.text.get_slice("\n", 2), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	var marges := premier.get_theme_stylebox("normal").get_minimum_size().x
+	verifier(largeur + marges <= second.size.x, "ligne du renfort entier dans la largeur d’une carte : %s" % premier.text)
+	verifier_egal(e._textes.equipe.text, "Team focus · Fight: 2 · Gather: 1", "répartition du trio initial")
+	verifier_egal(e._boutons.combat1.text, "Fight", "action distincte de la statistique d’attaque")
+	_fin()
+
+
 func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	_debut()
 	for i: int in 97:

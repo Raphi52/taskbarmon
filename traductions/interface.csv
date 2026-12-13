@@ -19,48 +19,50 @@ GAIN_PLEIN,%s · Full,%s · Stock plein,%s · 已满
 BANDE_EQUIPE,Team,Équipe,队伍
 BANDE_ABSENTS,On expedition · %d,En expédition · %d,远征中 · %d
 EXP_OBJECTIF,Goal · %s,Objectif · %s,目标 · %s
-EXP_BENEFICE,Slots %d → %d  ·  Output +%d%% → +%d%%,Places %d → %d  ·  Production +%d %% → +%d %%,岗位 %d → %d  ·  产量 +%d%% → +%d%%
-EXP_MAX,%d slots · Output +%d%%,%d places · Production +%d %%,%d 个岗位 · 产量 +%d%%
-EXP_MANQUE,Need %s,Manque %s,还差 %s
+EXP_BENEFICE,Worker slots %d → %d · Output +%d%% → +%d%%,Places %d → %d  ·  Production +%d %% → +%d %%,岗位 %d → %d  ·  产量 +%d%% → +%d%%
+EXP_MAX,%d worker slots · Output +%d%%,%d places · Production +%d %%,%d 个岗位 · 产量 +%d%%
+EXP_MANQUE,%s to go,Manque %s,还差 %s
 EXP_PRET,Ready,Prêt,可升级
 EXP_AMELIORER,Upgrade · %s,Améliorer · %s,升级 · %s
-EXP_VOIR,Visit · %s,Voir · %s,前往 · %s
+EXP_VOIR,View %s,Voir · %s,前往 · %s
 EXP_PRIX,Pay %d %s,Payer %d %s,支付 %d %s
-EXP_CONSEIL,Best · %s,Conseil · %s,推荐 · %s
-EXP_DEBLOQUER,Unlock · %s,À débloquer · %s,待解锁 · %s
-EXP_AUCUNE,No winning route yet,Aucune carte gagnante,暂无可获胜的路线
+EXP_CONSEIL,Best map · %s,Conseil · %s,推荐 · %s
+EXP_DEBLOQUER,Locked · %s,À débloquer · %s,待解锁 · %s
+EXP_AUCUNE,No map your team can clear yet,Aucune carte gagnante,暂无可获胜的路线
 EXP_OUVERTE,Unlocked,Accessible,已解锁
-EXP_FERMEE,Beat map %d first,Battre la carte %d,先通关第 %d 关
+EXP_FERMEE,Clear map %d first,Battre la carte %d,先通关第 %d 关
 EXP_VERROU,Locked,Verrouillée,未解锁
-EXP_RESTER,Stay & gather,Récolter en boucle,留在此地采集
-EXP_REPRENDRE,Resume · %d,Reprendre · %d,恢复闯关 · %d
-EXP_EN_ROUTE,On the way,En route,远征中
-EXP_FILON,Gathering in progress,Récolte en cours,正在采集
-EXP_SANS_RESIDENT,No residents · Only the party gathers,Sans résident · Seule l'équipe récolte,村庄暂无工人 · 仅远征队采集
-EXP_AVANCER,Advance · %d,Avancer · %d,继续闯关 · %d
-EXP_LANCER,Set out,Lancer,出发
-EXP_EN_COURS,Now · %d · %s %d/%d,En cours · %d · %s %d/%d,进行中 · %d · %s %d/%d
-EXP_REPOS,Rest %d s · Next map %d,Repos %d s · Carte suivante %d,休息 %d 秒 · 下一关 %d
-EXP_PREMIER,First loot after the fight,Premier butin après le combat,战斗结束后获得首份战利品
-EXP_EQUIPE,Priorities · Combat %d + Gather %d,Priorités · Combat %d + Récolte %d,优先分工 · %d 战斗 + %d 采集
+EXP_RESTER,Repeat map,Récolter en boucle,留在此地采集
+EXP_REPRENDRE,Resume map %d,Reprendre · %d,恢复闯关 · %d
+EXP_EN_ROUTE,In progress,En route,远征中
+EXP_FILON,Gathering…,Récolte en cours,正在采集
+EXP_SANS_RESIDENT,Your team supplies the village. Fight for faster wins or gather for more loot.,Sans résident · Seule l'équipe récolte,村庄暂无工人 · 仅远征队采集
+EXP_AVANCER,Auto-advance · %d,Avancer · %d,继续闯关 · %d
+EXP_LANCER,Apply changes,Lancer,出发
+EXP_EN_COURS,Now · Map %d · %s %d/%d,En cours · %d · %s %d/%d,进行中 · %d · %s %d/%d
+EXP_REPOS,Resting %d s · Next up: map %d,Repos %d s · Carte suivante %d,休息 %d 秒 · 下一关 %d
+EXP_PREMIER,Win this fight to earn loot,Premier butin après le combat,战斗结束后获得首份战利品
+EXP_EQUIPE,Team focus · Fight: %d · Gather: %d,Priorités · Combat %d + Récolte %d,优先分工 · %d 战斗 + %d 采集
+EXP_COMBAT,Fight,Combat,战斗
+EXP_ATTAQUE_COURTE,ATK,Combat,战斗
 EXP_RECOLTE,Gather,Récolte,采集
-EXP_ANNULER,Undo,Annuler,撤销
-EXP_FICHE,Details · %s,Fiche · %s,详情 · %s
+EXP_ANNULER,Reset,Annuler,撤销
+EXP_FICHE,View %s,Fiche · %s,详情 · %s
 EXP_VIDE,Empty slot,Place libre,空位
 EXP_REMPLACER,Replace %s with…,Remplacer %s par…,替换 %s
-EXP_AJOUTER,Add to the party,Ajouter à l'équipe,加入队伍
-EXP_RENFORT,Next teammate,Prochain renfort,下一位伙伴
-EXP_TOUS,All away · Defeat a boss to recruit.,Tous en expédition · Bats un boss pour recruter.,全员远征中 · 击败首领即可招募
-EXP_GARDER,Last worker,Dernier résident,最后一名工人
+EXP_AJOUTER,Add a Mon to your team,Ajouter à l'équipe,加入队伍
+EXP_RENFORT,Recruiting,Prochain renfort,下一位伙伴
+EXP_TOUS,No workers at home. Beat a new boss to recruit it.,Tous en expédition · Bats un boss pour recruter.,全员远征中 · 击败首领即可招募
+EXP_GARDER,Only worker left,Dernier résident,最后一名工人
 EXP_MINUTE,/min,/min,/分钟
-EXP_ECHEC,Retreat · stage %d,Repli · étape %d,撤退 · 第 %d 步
-EXP_VICTOIRE,Win · %d HP min.,Victoire · %d PV min.,预计获胜 · 最低 %d 生命
-EXP_PREVISION,Party forecast · Full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
-EXP_ABSENT,Forecast · %s 0/min here · %s,Prévision · %s 0/min ici · %s,队伍预测 · 本关%s 0/分钟 · %s
-EXP_RISQUE,Gains before retreat · Try more combat power,Gains avant repli · Renforce le combat pour gagner,撤退前的收益 · 增强战力可提高胜算
-EXP_REVERS,Retreat · %d enemy HP left · Retrying,Repli · Ennemi à %d PV · Nouvel essai,撤退 · 敌人剩余%d生命 · 自动重试
-EXP_RESIDENTS,Village · %s +%.2f/min separately,Village · %s +%.2f/min en plus,村庄另产 · %s +%.2f/分钟
-EXP_ECART,Village change per minute,Écart au village par minute,村庄每分钟变化
+EXP_ECHEC,Retreat at stage %d,Repli · étape %d,撤退 · 第 %d 步
+EXP_VICTOIRE,Win · Lowest HP: %d,Victoire · %d PV min.,预计获胜 · 最低 %d 生命
+EXP_PREVISION,Team forecast · One full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
+EXP_ABSENT,%s 0/min on this map · %s,Prévision · %s 0/min ici · %s,队伍预测 · 本关%s 0/分钟 · %s
+EXP_RISQUE,Loot before retreat · Boost your team’s attack,Gains avant repli · Renforce le combat pour gagner,撤退前的收益 · 增强战力可提高胜算
+EXP_REVERS,Retreat · %d enemy HP left · Trying again,Repli · Ennemi à %d PV · Nouvel essai,撤退 · 敌人剩余%d生命 · 自动重试
+EXP_RESIDENTS,Extra village output · %s +%.2f/min,Village · %s +%.2f/min en plus,村庄另产 · %s +%.2f/分钟
+EXP_ECART,Change in village output per minute,Écart au village par minute,村庄每分钟变化
 ONGLET_RESSOURCES,Resources,Ressources,资源
 ONGLET_REGLAGES,Settings,Réglages,设置
 PANNEAU_FERMER,Close,Fermer,关闭
@@ -69,8 +71,8 @@ COLLECTION_OBTENUES,Caught: %d/%d,Obtenues : %d/%d,曾获得：%d/%d
 COLLECTION_RARES,Rare: %d/%d,Rares : %d/%d,稀有：%d/%d
 COLLECTION_INCONNUE,???,???,？？？
 COLLECTION_ETAT_VUE,Seen in the wild,Vue en liberté,在野外见过
-COLLECTION_ETAT_OBTENUE,Previously collected,Déjà obtenue,曾获得
-COLLECTION_ETAT_INCONNUE,Not seen yet,Pas encore vue,尚未发现
+COLLECTION_ETAT_OBTENUE,Collected,Déjà obtenue,曾获得
+COLLECTION_ETAT_INCONNUE,Unseen,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
 RESSOURCE_MINERAI,Ore,Minerai,矿石
 RESSOURCE_RECOLTE,Crops,Récolte,作物
@@ -78,7 +80,7 @@ RESSOURCE_OUTILS,Tools,Outils,工具
 RESSOURCE_PLATS,Dishes,Plats,菜肴
 RESSOURCES_PAR_HEURE,+%.2f/h,+%.2f/h,+%.2f/小时
 RESSOURCES_OEUF,Egg: %d%%,Œuf : %d %%,蛋：%d%%
-RESSOURCES_COUVEUSE_VIDE,Incubator empty,Couveuse vide,孵化器空着
+RESSOURCES_COUVEUSE_VIDE,No egg incubating,Couveuse vide,孵化器空着
 METIER_MINE,Miner,Mineur,矿工
 METIER_FERME,Farmer,Fermier,农夫
 METIER_ATELIER,Crafter,Artisan,工匠
@@ -88,86 +90,87 @@ INFOBULLE_SAUVAGE,Wild,Sauvage,野生
 INFOBULLE_RARE,Rare,Rare,稀有
 REGLAGE_SON,Sound,Son,声音
 REGLAGE_DEMARRAGE,Start with Windows,Démarrer avec Windows,开机时自动启动
-REGLAGE_MASQUER,Hide the strip,Masquer la bande,隐藏游戏栏
+REGLAGE_MASQUER,Hide the game strip,Masquer la bande,隐藏游戏栏
 REGLAGE_LANGUE,Language,Langue,语言
 BANDE_AVENTURE,Adventure,Aventure,冒险
 BANDE_DEUX,Two rows,Deux rangées,双行
 BANDE_GRAND,Full width,Grand format,全宽
 BANDE_DESSUS,Always above the taskbar,Toujours au-dessus de la barre des tâches,始终在任务栏上方
-BANDE_AIDE,Drag the left grip to move and the right to resize. Scroll to switch views.,Glisse à gauche pour déplacer et à droite pour régler la largeur. Molette pour changer de vue.,拖动左侧手柄移动，拖动右侧调整宽度。滚轮切换视图。
+BANDE_AIDE,Drag the left handle to move or the right one to resize. Scroll to switch views.,Glisse à gauche pour déplacer et à droite pour régler la largeur. Molette pour changer de vue.,拖动左侧手柄移动，拖动右侧调整宽度。滚轮切换视图。
 BANDE_RECOLTE,Gather · %s,Récolte · %s,采集 · %s
 BANDE_CHAMPS,Gather · Crops,Récolte · Ferme,采集 · 作物
 BANDE_COMBAT,Fight · %s,Combat · %s,战斗 · %s
-BANDE_PLACEMENT,On the taskbar when space is available,Sur la barre des tâches si la place le permet,有空间时放在任务栏内
+BANDE_PLACEMENT,Fits on the taskbar when there’s room.,Sur la barre des tâches si la place le permet,有空间时放在任务栏内
+CROISEMENT_VS,VS,VS,VS
 CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
 CROISEMENT_DEFAITE,Defeat,Défaite,落败
 CROISEMENT_TOI,You,Toi,你
-AVENTURE_NIVEAU,Lv. %d,Niv. %d,第%d关
+AVENTURE_NIVEAU,Map %d,Niv. %d,第%d关
 AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s
 AVENTURE_BOSS,Boss · %s,Boss · %s,首领 · %s
-AVENTURE_CAPTURE,Caught %s !,%s capturé !,已捕获%s！
-AVENTURE_REPLI,Retry · Lv. %d,Repli · Niv. %d,撤退 · 第%d关
+AVENTURE_CAPTURE,Caught %s!,%s capturé !,已捕获%s！
+AVENTURE_REPLI,Back to map %d,Repli · Niv. %d,撤退 · 第%d关
 AVENTURE_XP,+%d XP,+%d XP,+%d经验
-AVENTURE_VIDE,No teammates · Choose a team in Expedition,Aucun équipier · Compose ton équipe dans Expédition,暂无队员 · 在远征中组队
-AVENTURE_BUTIN,+%s %s,+%s %s,+%s%s
+AVENTURE_VIDE,Pick your team in Expedition,Aucun équipier · Compose ton équipe dans Expédition,暂无队员 · 在远征中组队
+AVENTURE_BUTIN,Got +%s %s,+%s %s,+%s%s
 AVENTURE_SANS_GAIN,No loot yet,Pas encore de gain,暂无收益
 AVENTURE_REJOUER,Replay %d,Rejouer %d,重玩%d
 ONGLET_VILLAGE,Village,Village,村庄
 ONGLET_ATELIER,Crafting,Fabrication,制作
 FICHE_OUVRIR,Open profile,Ouvrir la fiche,打开档案
-FICHE_GUIDE,Stars show discoveries · %d owned on Steam · Select a Mon,Étoiles des découvertes · %d sur Steam · Choisis un Mon,星星记录发现 · Steam 持有 %d 只 · 选择伙伴
-COLLECTION_HISTORIQUE,Stars show past discoveries · Select a Mon to see its status,Les étoiles gardent tes découvertes · Choisis un Mon pour voir son statut,星星记录曾经的发现 · 选择伙伴查看状态
+FICHE_GUIDE,Stars mark rare variants you’ve found · %d owned on Steam · Select a Mon,Étoiles des découvertes · %d sur Steam · Choisis un Mon,星星记录发现 · Steam 持有 %d 只 · 选择伙伴
+COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon for details.,Les étoiles gardent tes découvertes · Choisis un Mon pour voir son statut,星星记录曾经的发现 · 选择伙伴查看状态
 SHINY_DEMO,Demo,Démo,演示
 SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
-STEAM_FICHE,Ownership & trade,Propriété et échange,归属与交易
-STEAM_RETOUR,Back to roles,Retour aux rôles,返回分工
-STEAM_VERROU,Boss required,Boss à battre,需击败首领
+STEAM_FICHE,Ownership & trading,Propriété et échange,归属与交易
+STEAM_RETOUR,Back,Retour aux rôles,返回分工
+STEAM_VERROU,Beat the boss first,Boss à battre,需击败首领
 STEAM_DOUTE,Unverified,À vérifier,未验证
 STEAM_SUR_PC,Local,Local,本地
 SHINY_TYPE,Shiny %s,Shiny %s,闪光 %s
 STEAM_CONFIRME,Owned on Steam · #%s,Possédé sur Steam · n° %s,Steam 已持有 · 编号 %s
-STEAM_JOUABLE,Boss defeated · Ready to play,Boss vaincu · Jouable,已击败首领 · 可使用
-STEAM_BOSS,Defeat this boss with your team to play this Shiny.,Bats ce boss avec ton équipe pour jouer ce shiny.,用自己的队伍击败该首领后即可使用此闪光伙伴。
-STEAM_ATTENTE,Steam ownership unconfirmed. This Mon is on hold until the inventory is verified.,Propriété non confirmée. Ce Mon attend la vérification de l'inventaire Steam.,Steam 尚未确认归属。验证库存前无法使用该伙伴。
-STEAM_DEMO,Demo only · No Steam item or trade,Démo · Aucun objet Steam ni échange,仅供演示 · 无 Steam 物品且不可交易
-STEAM_SANS_GARANTIE,No Steam guarantee · Breeding can reach 100.,Sans garantie Steam · Élevage possible jusqu'à 100.,无 Steam 保底 · 培育也可达到 100。
-STEAM_LOCAL,Local Mon · Playable here. No Steam item or trade.,Mon local · Jouable ici. Aucun objet Steam ni échange.,本地伙伴 · 可在此使用。无 Steam 物品且不可交易。
+STEAM_JOUABLE,Boss defeated · Ready to join your team,Boss vaincu · Jouable,已击败首领 · 可使用
+STEAM_BOSS,Beat this boss with your team to unlock this Shiny.,Bats ce boss avec ton équipe pour jouer ce shiny.,用自己的队伍击败该首领后即可使用此闪光伙伴。
+STEAM_ATTENTE,This Mon is unavailable until Steam confirms you own it.,Propriété non confirmée. Ce Mon attend la vérification de l'inventaire Steam.,Steam 尚未确认归属。验证库存前无法使用该伙伴。
+STEAM_DEMO,Demo only · No Steam item · Cannot be traded,Démo · Aucun objet Steam ni échange,仅供演示 · 无 Steam 物品且不可交易
+STEAM_SANS_GARANTIE,No guaranteed stats. Breeding can still raise potential to 100.,Sans garantie Steam · Élevage possible jusqu'à 100.,无 Steam 保底 · 培育也可达到 100。
+STEAM_LOCAL,This Mon is playable here only. It isn’t a Steam item and can’t be traded.,Mon local · Jouable ici. Aucun objet Steam ni échange.,本地伙伴 · 可在此使用。无 Steam 物品且不可交易。
 STEAM_GARANTIES,Guaranteed potential · %s %d · %s %d,Potentiels garantis · %s %d · %s %d,保底潜力 · %s %d · %s %d
-STEAM_TRANSFERT,The buyer gets the species and variant with these two guarantees. No duel or ranking bonus.,L'acquéreur reçoit l'espèce et la variante avec ces deux garanties. Aucun bonus en duel ni au classement.,买家获得物种、变种与两项保底潜力。对决与排名无加成。
-STEAM_RESTE,"XP, equipment, ancestry, resources and babies stay here.","XP, équipement, ascendance, ressources et bébés restent ici.",经验、装备、血统、资源和幼崽留在本地。
-STEAM_CONDITIONS,Steam sets trade and sale availability. Check your inventory.,Steam fixe les conditions d'échange et de vente. Consulte ton inventaire.,交易和出售条件以 Steam 库存为准。
+STEAM_TRANSFERT,The buyer gets this species and variant with both guaranteed stats. No advantage in duels or rankings.,L'acquéreur reçoit l'espèce et la variante avec ces deux garanties. Aucun bonus en duel ni au classement.,买家获得物种、变种与两项保底潜力。对决与排名无加成。
+STEAM_RESTE,"XP, gear, ancestry, resources and offspring stay with you.","XP, équipement, ascendance, ressources et bébés restent ici.",经验、装备、血统、资源和幼崽留在本地。
+STEAM_CONDITIONS,Check your Steam inventory to see when you can trade or sell this Mon.,Steam fixe les conditions d'échange et de vente. Consulte ton inventaire.,交易和出售条件以 Steam 库存为准。
 STEAM_INVENTAIRE,Steam inventory,Inventaire Steam,Steam 库存
 STEAM_MARCHE,Steam Market,Marché Steam,Steam 市场
 STEAM_INDISPONIBLE,Steam page unavailable.,Page Steam indisponible.,Steam 页面不可用。
-FICHE_PARCOURS,Route %s,Parcours %s,路线 %s
-FICHE_COMBAT,Combat,Combat,战斗
+FICHE_PARCOURS,Map time: %s,Parcours %s,路线 %s
+FICHE_COMBAT,Attack,Combat,战斗
 FICHE_NIVEAU,Lv. %d,Niv. %d,%d级
 FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100
 FICHE_COMPARER,Compare,Comparer,对比
-FICHE_FIN,Compared to #%d ×,Écarts avec #%d ×,对比 #%d ×
-FICHE_AIDE,Pin this Mon then pick another.,Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
-ROLE_AVENTURE,Adventure,Aventure,冒险
+FICHE_FIN,Comparing with #%d ×,Écarts avec #%d ×,对比 #%d ×
+FICHE_AIDE,"Pin this Mon, then select another to compare stats.",Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
+ROLE_AVENTURE,Team,Aventure,冒险
 ROLE_RESERVE,Reserve,Réserve,待命
 ROLE_AUTO,Auto,Auto,自动
 BATIMENT_MINE,Mine,Mine,矿场
 BATIMENT_FERME,Farm,Ferme,农场
 BATIMENT_ATELIER,Workshop,Atelier,工坊
 BATIMENT_CUISINE,Kitchen,Cuisine,厨房
-VILLAGE_AUTO,Auto all,Tout auto,全自动
-VILLAGE_AUTO_AIDE,Reset the party and all assignments.,Réinitialiser l’équipe et tous les postes.,重置队伍与所有岗位。
-VILLAGE_DERNIER,Send another adventurer first.,Envoie un autre aventurier avant de rappeler le dernier.,请先派出另一只伙伴再召回最后一只。
-VILLAGE_PLEIN,Full. Free a slot or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
+VILLAGE_AUTO,Auto-assign all,Tout auto,全自动
+VILLAGE_AUTO_AIDE,Let the game choose your team and assign all jobs.,Réinitialiser l’équipe et tous les postes.,重置队伍与所有岗位。
+VILLAGE_DERNIER,Send another Mon out first.,Envoie un autre aventurier avant de rappeler le dernier.,请先派出另一只伙伴再召回最后一只。
+VILLAGE_PLEIN,No free slots. Move a worker or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
 VILLAGE_TRIO,Swap a Mon in Expedition.,Remplace un Mon dans Expédition.,在远征页替换一只伙伴。
-VILLAGE_TRAVAIL,Keep one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
-VILLAGE_GUIDE,Drag a Mon or select one and click a destination.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
-VILLAGE_PARCOURS,Map %d · Est. time excluding rest · %s,Carte %d · Durée estimée hors repos · %s,第%d关 · 预计用时（不含休息）%s
-VILLAGE_ESTIMATION,Full map with level gains and no rest.,Carte entière avec les niveaux gagnés et sans le repos.,整关预计用时含升级效果且不含休息。
+VILLAGE_TRAVAIL,Leave at least one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
+VILLAGE_GUIDE,Drag a Mon to a job or select a Mon and click a job.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
+VILLAGE_PARCOURS,Map %d · Est. time without rest: %s,Carte %d · Durée estimée hors repos · %s,第%d关 · 预计用时（不含休息）%s
+VILLAGE_ESTIMATION,Includes level-ups during the run. Excludes rest time.,Carte entière avec les niveaux gagnés et sans le repos.,整关预计用时含升级效果且不含休息。
 VILLAGE_REPLI,Retreat,Repli,撤退
 VILLAGE_TEMPS,%d s,%d s,%d秒
 VILLAGE_TAUX,%s/h,%s/h,%s/小时
-VILLAGE_BOSS,From defeated bosses: +%d%%,Dont boss vaincus : +%d %%,其中击败首领加成：+%d%%
-VILLAGE_AMELIORER,To %d slots +%d%%,Vers %d pl. +%d %%,升至%d位 +%d%%
+VILLAGE_BOSS,Boss bonus: +%d%%,Dont boss vaincus : +%d %%,其中击败首领加成：+%d%%
+VILLAGE_AMELIORER,Next: %d slots · +%d%% output,Vers %d pl. +%d %%,升至%d位 +%d%%
 VILLAGE_MAX,Max level,Niveau max,满级
 OBJET_BRASSARD,Bracer,Brassard,护腕
 OBJET_PANIER,Basket,Panier,背篓
@@ -176,43 +179,43 @@ OBJET_GANTS,Gloves,Gants,手套
 OBJET_TABLIER,Apron,Tablier,围裙
 OBJET_TOQUE,Chef's hat,Toque,厨师帽
 ATELIER_SANS,No gear,Sans équipement,未装备
-ATELIER_RECOLTE,Route gathering,Récolte en aventure,冒险采集
-ATELIER_EFFET,%s +%d%%   ·   Craft in %d s,%s +%d %%   ·   Fabrication en %d s,%s +%d%%   ·   制作需%d秒
-ATELIER_COUT,Owned/cost  ·  %s,Stock/coût  ·  %s,库存/消耗  ·  %s
+ATELIER_RECOLTE,Expedition gathering,Récolte en aventure,冒险采集
+ATELIER_EFFET,%s +%d%% · %d s to craft,%s +%d %%   ·   Fabrication en %d s,%s +%d%%   ·   制作需%d秒
+ATELIER_COUT,Have/need · %s,Stock/coût  ·  %s,库存/消耗  ·  %s
 ATELIER_CREER,Craft,Fabriquer,制作
 ATELIER_PLEIN,Queue full,File pleine,队列已满
 ATELIER_EQUIPER,Equip,Équiper,装备
 ATELIER_RETIRER,Unequip,Retirer,卸下
 ATELIER_STOCK,%s · Available: %d,%s · Disponibles : %d,%s · 可用：%d
-ATELIER_PORTEURS,On Mon #%s,Sur Mon nº %s,已装备伙伴：%s
+ATELIER_PORTEURS,Worn by #%s,Sur Mon nº %s,已装备伙伴：%s
 ATELIER_FILE,Queue %d/%d,File %d/%d,队列 %d/%d
-NUR_RESERVE,Parent in the nursery until hatching.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。
+NUR_RESERVE,This parent stays in the nursery until the egg hatches.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。
 ONGLET_NURSERIE,Nursery,Nurserie,育幼室
-NUR_AUTO,Auto incubator · %s,Couveuse auto · %s,自动孵化 · %s
-NUR_COMPATIBLE,All species can pair,Toutes les espèces sont compatibles,所有物种均可配对
-NUR_POSSIBLE,Baby (A/B),Bébé possible (A/B),宝宝潜力 (A/B)
+NUR_AUTO,Auto hatch · %s,Couveuse auto · %s,自动孵化 · %s
+NUR_COMPATIBLE,Any two species can pair,Toutes les espèces sont compatibles,所有物种均可配对
+NUR_POSSIBLE,Possible stats (A/B),Bébé possible (A/B),宝宝潜力 (A/B)
 NUR_PARENTS,Parents #%d + #%d,Parents nº %d + nº %d,亲本 #%d + #%d
 NUR_ORIGINE,Parent #%d · %d + %d (max 100),Parent nº %d · %d + %d (max 100),亲本 #%d · %d + %d（上限100）
-NUR_BASE,Base / 100,Base / 100,基础潜力 / 100
-NUR_PLACER,Set #%d as %s,Placer nº %d en %s,将 #%d 设为亲本 %s
-NUR_GUIDE,Pick a Mon on the left then assign A and B.,Choisis un Mon à gauche puis place-le en A ou B.,先从左侧选择伙伴，再设为亲本 A 或 B。
-NUR_ESPECE,%s · Species of A · Common only,%s · Espèce de A · Toujours commun,%s · 继承 A 的物种 · 仅普通
-NUR_REGLE,Each stat takes A or B (50/50) + %d · Max 100,Par potentiel · A ou B à 50/50 puis +%d · Max 100,每项潜力各有一半概率来自 A 或 B，再加 %d · 上限100
+NUR_BASE,Potential / 100,Base / 100,基础潜力 / 100
+NUR_PLACER,Set #%d as parent %s,Placer nº %d en %s,将 #%d 设为亲本 %s
+NUR_GUIDE,Choose a Mon on the left for each parent slot.,Choisis un Mon à gauche puis place-le en A ou B.,先从左侧选择伙伴，再设为亲本 A 或 B。
+NUR_ESPECE,Baby: %s · Same species as A · Common only,%s · Espèce de A · Toujours commun,%s · 继承 A 的物种 · 仅普通
+NUR_REGLE,"Each stat: 50/50 from A or B, then +%d (max 100)",Par potentiel · A ou B à 50/50 puis +%d · Max 100,每项潜力各有一半概率来自 A 或 B，再加 %d · 上限100
 NUR_CHANCE,%s ≥ %d and %s ≥ %d · %d%%,%s ≥ %d et %s ≥ %d · %d %%,%s ≥ %d 且 %s ≥ %d · %d%%
-NUR_COUT,%d dishes · %d s · Stock %s,%d plats · %d s · Stock %s,消耗 %d 份菜肴 · %d 秒 · 库存 %s
+NUR_COUT,Dishes: %d · %d s · In stock: %s,%d plats · %d s · Stock %s,消耗 %d 份菜肴 · %d 秒 · 库存 %s
 NUR_LANCER,Start incubation,Lancer l'incubation,开始孵化
-NUR_OCCUPE,Parents rest until hatching.,Parents au repos jusqu'à la naissance.,孵化期间亲本暂停工作和战斗。
-NUR_IDENTIQUE,Pick two different individuals.,Choisis deux individus différents.,请选择两个不同的个体。
-NUR_ABSENT,Parent gone. Pick another.,Parent parti. Choisis-en un autre.,亲本已离开，请重新选择。
-NUR_AVENTURE,Recall the adventurer in Village first.,Rappelle d'abord l'aventurier dans Village.,请先在村庄中召回冒险队员。
+NUR_OCCUPE,Both parents rest until the egg hatches.,Parents au repos jusqu'à la naissance.,孵化期间亲本暂停工作和战斗。
+NUR_IDENTIQUE,Choose two different Mons.,Choisis deux individus différents.,请选择两个不同的个体。
+NUR_ABSENT,One parent is missing. Choose another Mon.,Parent parti. Choisis-en un autre.,亲本已离开，请重新选择。
+NUR_AVENTURE,Move the parent from your team to a job in Village first.,Rappelle d'abord l'aventurier dans Village.,请先在村庄中召回冒险队员。
 NUR_DUEL,Wait until the duel ends.,Attends la fin du duel.,请等待对战结束。
-NUR_TRAVAIL,Keep one worker. Recruit or reassign a Mon.,Garde un travailleur. Recrute ou réaffecte un Mon.,至少保留一名工人。请招募或重新分配伙伴。
-NUR_PLATS,Make more dishes in the kitchen.,Produis plus de plats en cuisine.,请在厨房制作更多菜肴。
-NUR_INCUBATION,%d dishes paid · %d of %d s left,%d plats payés · Reste %d s sur %d,已付 %d 份菜肴 · 剩余 %d 秒（共 %d 秒）
-NUR_DEPART,Parent gone · Egg safe,Parent parti · Œuf conservé,亲本已离开 · 蛋仍在孵化
+NUR_TRAVAIL,Leave one worker in the village. Recruit or reassign a Mon.,Garde un travailleur. Recrute ou réaffecte un Mon.,至少保留一名工人。请招募或重新分配伙伴。
+NUR_PLATS,Cook more dishes in the Kitchen.,Produis plus de plats en cuisine.,请在厨房制作更多菜肴。
+NUR_INCUBATION,Dishes used: %d · %d of %d s left,%d plats payés · Reste %d s sur %d,已付 %d 份菜肴 · 剩余 %d 秒（共 %d 秒）
+NUR_DEPART,A parent left. The egg is safe.,Parent parti · Œuf conservé,亲本已离开 · 蛋仍在孵化
 NUR_BEBE,Baby #%d,Bébé nº %d,宝宝 #%d
-NUR_NAISSANCE,%s hatched · A/B shows the source,%s est né · A/B indique le parent,%s 已孵化 · A/B 表示遗传来源
-NUR_FICHE,Open #%d,Voir la fiche nº %d,查看 #%d 档案
+NUR_NAISSANCE,%s hatched! A/B marks each stat’s parent.,%s est né · A/B indique le parent,%s 已孵化 · A/B 表示遗传来源
+NUR_FICHE,View #%d,Voir la fiche nº %d,查看 #%d 档案
 NUR_NOUVEAU,New pair,Nouveau duo,重新配对
 NUR_SUCCES,Both targets reached,Deux objectifs atteints,两项目标均达成
-NUR_ECART,Targets reached · %d/2,Objectifs atteints · %d/2,达成目标 · %d/2
+NUR_ECART,Targets met: %d/2,Objectifs atteints · %d/2,达成目标 · %d/2

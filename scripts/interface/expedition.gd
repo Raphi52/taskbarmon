@@ -20,7 +20,7 @@ const ROUGE := Color("9b3341")
 const MENTHE := Color("a6edd0")
 const PAPIER := Color("fffefd")
 const BORD := Color("e6d3c3")
-const ROLES := ["combat", "recolte"]
+const ROLES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
 
 var partie: Partie
 var reglages: Reglages
@@ -227,8 +227,10 @@ func _construire() -> void:
 		_texte("nom%d" % i, Rect2(x + 54, 134, 111, 22), 14, true)
 		_texte("niveau%d" % i, Rect2(x + 76, 158, 84, 23))
 		_texte("forces%d" % i, Rect2(x, 187, 167, 48), 14)
-		for j: int in 2:
-			_bouton(ROLES[j] + str(i), Rect2(x + j * 85, 242, 82, 34), _priorite.bind(i, ROLES[j])).toggle_mode = true
+		var rang := 0
+		for role: String in ROLES:
+			_bouton(role + str(i), Rect2(x + rang * 85, 242, 82, 34), _priorite.bind(i, role)).toggle_mode = true
+			rang += 1
 	_texte("remplacement", Rect2(326, 282, 412, 32), 14, true)
 	_bouton("avant", Rect2(749, 282, 40, 31), func() -> void:
 		_page -= 1
@@ -421,7 +423,7 @@ func _actualiser_equipe() -> void:
 		for role: String in ROLES:
 			var choix: Button = _boutons[role + str(i)]
 			choix.visible = not libre
-			choix.text = Langues.texte("FICHE_COMBAT" if role == "combat" else "EXP_RECOLTE")
+			choix.text = Langues.texte(ROLES[role])
 		if libre:
 			continue
 		var c := partie.trouver(equipe[i])
@@ -475,9 +477,10 @@ func _actualiser_equipe() -> void:
 		var lieu := Village.nom(c.poste) if c.poste != "" else Langues.texte("ROLE_RESERVE")
 		if _origine.has(c.uid):
 			lieu = Langues.texte("ROLE_AVENTURE")
-		var stats := "%s %.1f · %s %.1f" % [Village.nom("combat"), forces.combat, Village.nom(specialite), forces[specialite]]
+		var stats := "%s %.1f · %s %.1f" % [Langues.texte("EXP_ATTAQUE_COURTE"), forces.combat,
+			Village.nom(specialite), forces[specialite]]
 		b.text = "%s #%d · %s\n%s\n%s" % [_nom(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]),
-			lieu + " → " + Langues.texte("FICHE_COMBAT" if c.priorite == "combat" else "EXP_RECOLTE"),
+			lieu + " → " + Langues.texte(ROLES[c.priorite]),
 			Langues.texte("EXP_GARDER") if b.disabled else stats]
 
 

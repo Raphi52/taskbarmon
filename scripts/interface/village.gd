@@ -20,6 +20,10 @@ var parcours := Label.new()
 var aide := Label.new()
 var _survol := ""
 var _auto := Button.new()
+var objectif := ""
+var _effet := Label.new()
+var _dernier_achat := ""
+var _achat: Array[int] = []
 
 
 static func nom(cle: String) -> String:
@@ -52,24 +56,29 @@ func _init(p: Partie) -> void:
 		var ligne := HBoxContainer.new()
 		add_child(ligne)
 		var bouton := _cible(id)
-		bouton.custom_minimum_size.x = 115
+		bouton.custom_minimum_size = Vector2(148, 58)
 		bouton.size_flags_horizontal = SIZE_FILL
 		ligne.add_child(bouton)
 		var taux := Label.new()
 		taux.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		taux.size_flags_horizontal = SIZE_EXPAND_FILL
-		taux.add_theme_font_size_override("font_size", 12)
+		taux.add_theme_font_size_override("font_size", 14)
 		taux.add_theme_constant_override("line_spacing", 0)
 		ligne.add_child(taux)
 		var hausse := Button.new()
-		hausse.add_theme_font_size_override("font_size", 12)
-		hausse.custom_minimum_size.x = 124
+		hausse.add_theme_font_size_override("font_size", 14)
+		hausse.custom_minimum_size.x = 176
 		hausse.pressed.connect(_ameliorer.bind(id))
 		ligne.add_child(hausse)
 		lignes[id] = {"taux": taux, "hausse": hausse}
 	aide.add_theme_font_size_override("font_size", 12)
 	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(aide)
+	_effet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_effet.hide()
+	_effet.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	_effet.add_theme_color_override("font_color", Style.VERT.darkened(0.52))
+	add_child(_effet)
 
 
 func _cible(role: String) -> Button:
@@ -112,7 +121,13 @@ func _deplacer(role: String) -> void:
 
 
 func _ameliorer(id: String) -> void:
+	var v := partie.village
+	var places := v.places(id)
+	var bonus := roundi(v.bonus(id) * 100)
 	if partie.ameliorer(id):
+		objectif = id
+		_dernier_achat = id
+		_achat = [places, v.places(id), bonus, roundi(v.bonus(id) * 100)]
 		modification.emit()
 
 
@@ -141,6 +156,13 @@ func actualiser(id_mon: int) -> void:
 	parcours.text = Langues.texte("VILLAGE_PARCOURS", [partie.aventure.niveau, estimation])
 	parcours.tooltip_text = Langues.texte("VILLAGE_ESTIMATION")
 	aide.text = Langues.texte(REFUS[refus] if refus != "" else "VILLAGE_GUIDE")
+	if refus == "" and partie.creatures.size() == partie.aventuriers.size():
+		aide.text = Langues.texte("EXP_TOUS")
+	_effet.visible = not objectif.is_empty()
+	if _effet.visible:
+		_effet.text = Langues.texte("EXP_OBJECTIF", [nom(objectif)])
+		if _dernier_achat == objectif:
+			_effet.text = "%s · %s" % [nom(objectif), benefice(_achat[0], _achat[1], _achat[2], _achat[3])]
 	aide.add_theme_color_override("font_color", Style.CONTOUR if refus == "" else Style.ROSE.darkened(0.35))
 	for poste: Dictionary in partie.postes():
 		var id: String = poste.id
@@ -163,9 +185,23 @@ func actualiser(id_mon: int) -> void:
 			(Style.VERT.darkened(0.45) if difference > 0 else Style.ROSE.darkened(0.35)))
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
+		var suivi := objectif == id
+		if suivi:
+			hausse.add_theme_stylebox_override("normal", Style.boite(Style.VERT.lightened(0.55), Style.CONTOUR, 2, 12, 8, 3))
+			hausse.add_theme_stylebox_override("disabled", Style.boite(Style.PECHE, Style.ORANGE, 2, 12, 8, 3))
+		else:
+			hausse.remove_theme_stylebox_override("normal")
+			hausse.remove_theme_stylebox_override("disabled")
+		hausse.add_theme_color_override("font_disabled_color", Style.CONTOUR.lightened(0.2))
 		hausse.disabled = offre.is_empty() or not partie.peut_payer(offre.cout)
 		if offre.is_empty():
 			hausse.text = Langues.texte("VILLAGE_MAX")
 		else:
-			hausse.text = "%s\n%d %s" % [Langues.texte("VILLAGE_AMELIORER", [offre.places, roundi(offre.bonus * 100)]),
-				offre.cout[poste.ressource], ressource]
+			var cout: int = offre.cout[poste.ressource]
+			hausse.text = "%s\n%s" % [Langues.texte("VILLAGE_AMELIORER", [offre.places, roundi(offre.bonus * 100)]),
+				Langues.texte("EXP_PRIX", [cout, ressource]) if not hausse.disabled else
+				"%s / %d %s" % [stock(partie.ressources[poste.ressource]), cout, ressource]]
+
+
+static func benefice(places: int, apres: int, bonus: int, futur: int) -> String:
+	return Langues.texte("EXP_BENEFICE", [places, apres, bonus, futur])

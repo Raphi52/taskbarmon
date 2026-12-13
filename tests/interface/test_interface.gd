@@ -69,7 +69,7 @@ func test_le_bouton_ouvre_et_ferme_le_panneau() -> void:
 		verifier(fenetre != _bande.get_window(), "le panneau a sa propre fenêtre, pas celle de la bande")
 		verifier_egal(fenetre.size, Panneau.TAILLE, "petit panneau")
 		verifier(fenetre.visible, "fenêtre montrée")
-		verifier_egal(interface.panneau().onglet, Panneau.Onglet.COLLECTION, "s'ouvre sur la collection")
+		verifier_egal(Panneau.Onglet.keys()[interface.panneau().onglet], "EXPEDITION", "la patte ouvre directement l’expédition")
 	_cliquer(bouton)
 	verifier(not interface.panneau_ouvert(), "un second clic le referme")
 	_cliquer(bouton)

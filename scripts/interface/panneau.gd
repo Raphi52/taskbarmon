@@ -1,4 +1,4 @@
-## Le panneau du joueur : Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
+## Le panneau du joueur : Expédition, Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -16,29 +16,31 @@ const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
+const Expedition := preload("res://scripts/interface/expedition.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
-const TAILLE := Vector2i(624, 472)
+const TAILLE := Vector2i(864, 602)
 const COLONNES := 5
-const TAILLE_CARTE := Vector2(112, 147)
+const TAILLE_CARTE := Vector2(154, 193)
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
-	"ONGLET_RESSOURCES", "ONGLET_REGLAGES"]
+	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
 var collection: Collection = null
 var reglages: Reglages = null
 var demarrage: DemarrageWindows = null
-var onglet: Onglet = Onglet.COLLECTION
+var onglet: Onglet = Onglet.EXPEDITION
+var expedition: Expedition
 var fiche_mon: FicheMon
 
 var _boutons_onglets: Array[Button] = []
@@ -95,6 +97,13 @@ func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
 	fiche_mon.choisir(uid)
 
 
+func _voir_batiment(poste: String) -> void:
+	fiche_mon.village.objectif = poste
+	if partie.trouver(fiche_mon.uid).is_empty() and not partie.creatures.is_empty():
+		fiche_mon.choisir(partie.creatures[0].uid)
+	montrer_onglet(Onglet.VILLAGE)
+
+
 ## Remet tous les textes et toutes les valeurs à jour (langue changée, panneau rouvert).
 func rafraichir() -> void:
 	if _grille == null:
@@ -104,6 +113,8 @@ func rafraichir() -> void:
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
 	_remplir_collection()
 	_remplir_ressources()
+	if expedition != null and expedition.visible:
+		expedition.actualiser()
 	if fiche_mon != null and fiche_mon.visible:
 		fiche_mon.rafraichir()
 	_case_son.text = Langues.texte("REGLAGE_SON")
@@ -131,13 +142,15 @@ func _notification(quoi: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if onglet not in [Onglet.RESSOURCES, Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE] or not is_visible_in_tree():
+	if onglet in [Onglet.COLLECTION, Onglet.REGLAGES] or not is_visible_in_tree():
 		return
 	_attente -= delta
 	if _attente <= 0.0:
 		_attente = PERIODE_RESSOURCES
 		if onglet == Onglet.RESSOURCES:
 			_remplir_ressources()
+		elif onglet == Onglet.EXPEDITION:
+			expedition.actualiser()
 		else:
 			fiche_mon.rafraichir()
 
@@ -159,13 +172,16 @@ func _construire() -> void:
 	var groupe := ButtonGroup.new()
 	for i: int in CLES_ONGLETS.size():
 		var bouton := Button.new()
-		bouton.add_theme_font_size_override("font_size", 13)
+		bouton.add_theme_font_size_override("font_size", 15)
+		bouton.add_theme_color_override("font_pressed_color", Style.CONTOUR)
+		bouton.add_theme_color_override("font_hover_pressed_color", Style.CONTOUR)
 		bouton.toggle_mode = true
 		bouton.button_group = groupe
 		bouton.focus_mode = Control.FOCUS_NONE
 		bouton.pressed.connect(montrer_onglet.bind(i))
 		entete.add_child(bouton)
 		_boutons_onglets.append(bouton)
+	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 0)
 	var vide := Control.new()
 	vide.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	entete.add_child(vide)
@@ -186,7 +202,11 @@ func _construire() -> void:
 	colonne.add_child(pages)
 	fiche_mon = FicheMon.new(partie)
 	fiche_mon.nurserie.ouvrir_fiche.connect(ouvrir_fiche)
-	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages()]:
+	expedition = Expedition.new(partie, reglages)
+	expedition.voir_batiment.connect(_voir_batiment)
+	expedition.objectif_change.connect(reglage_change.emit.bind("objectif"))
+	expedition.voir_fiche.connect(ouvrir_fiche)
+	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages(), expedition]:
 		if page.get_parent() == null:
 			page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
@@ -345,6 +365,7 @@ func _carte(id: String) -> Control:
 	var carte := PanelContainer.new()
 	carte.name = "Carte_%s" % id
 	carte.custom_minimum_size = TAILLE_CARTE
+	carte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var fonds: Array[Color] = [Color("efe6f2"), Color.WHITE, Color("f3fbea")]
 	var bords: Array[Color] = [Color("d9cde0"), Color("ead8c3"), Color("8fd16a")]
 	carte.add_theme_stylebox_override("panel", Style.boite(fonds[etat], bords[etat], 2, 12, 4, 4))
@@ -359,7 +380,7 @@ func _carte(id: String) -> Control:
 	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nom.clip_text = true
-	nom.add_theme_font_size_override("font_size", Style.TAILLE_PETIT)
+	nom.add_theme_font_size_override("font_size", Style.TAILLE_TEXTE)
 	boite.add_child(nom)
 	var obtenues: Array[bool] = []
 	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
@@ -458,7 +479,7 @@ class Vignette:
 	var _obtenue: bool = false
 
 	func _init(fiche: Dictionary, etat: int) -> void:
-		custom_minimum_size = Vector2(94, 94)
+		custom_minimum_size = Vector2(128, 128)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_obtenue = etat == Etat.OBTENUE
 		_creature = CreatureJeu.new()
@@ -473,10 +494,10 @@ class Vignette:
 		if quoi == NOTIFICATION_RESIZED:
 			var image := _creature.texture != null
 			var largeur := CreatureJeu.HAUTEUR_IMAGE if image else GAUCHE + DROITE
-			var echelle := minf(2.0, (size.x - 6.0) / largeur)
+			var echelle := minf(2.6, (size.x - 6.0) / largeur)
 			_creature.scale = Vector2.ONE * echelle
 			var decalage := 0.0 if image else (DROITE - GAUCHE) * echelle * 0.5
-			_creature.position = Vector2(size.x * 0.5 - decalage, size.y - 8.0)
+			_creature.position = Vector2(size.x * 0.5 - decalage, size.y - ceilf(4.0 * echelle))
 
 	func _draw() -> void:
 		if not _obtenue:

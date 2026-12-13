@@ -22,6 +22,8 @@ var largeur := LARGEUR_DEFAUT:
 ## En pixels depuis le bord utile, indépendant de l'origine du bureau virtuel.
 var decalage := 0
 var au_dessus := false
+## Vide tant que le joueur n'a pas choisi de bâtiment à suivre.
+var objectif := ""
 
 ## Son coupé par défaut : un jeu de fond ne fait pas de bruit sans qu'on le demande.
 var son: bool = false
@@ -47,6 +49,7 @@ func charger(chemin: String) -> void:
 	largeur_manuelle = largeur != LARGEUR_DEFAUT or fichier.get_value(SECTION, "largeur_manuelle", false) == true
 	decalage = maxi(0, str(fichier.get_value(SECTION, "decalage", decalage)).to_int())
 	au_dessus = fichier.get_value(SECTION, "au_dessus", false) == true
+	objectif = str(fichier.get_value(SECTION, "objectif", ""))
 
 
 ## Écrit les réglages ; chemin vide (mode démo) : rien n'est écrit.
@@ -63,6 +66,7 @@ func enregistrer(chemin: String) -> bool:
 	fichier.set_value(SECTION, "largeur_manuelle", largeur_manuelle)
 	fichier.set_value(SECTION, "decalage", decalage)
 	fichier.set_value(SECTION, "au_dessus", au_dessus)
+	fichier.set_value(SECTION, "objectif", objectif)
 	return fichier.save(chemin) == OK
 
 

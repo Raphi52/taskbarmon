@@ -178,9 +178,21 @@ func titre() -> String:
 
 ## Le gain reste prioritaire si le libellé complet ne tient pas dans la langue du joueur.
 func _texte_gain(gain: Dictionary, place: float) -> String:
-	var quantite := "+%d %s" % [gain.quantite, Langues.ressource(partie.ressource_du_poste(gain.poste))]
+	var quantite := Langues.gain(partie.ressource_du_poste(gain.poste), gain.quantite)
 	var complet := quantite + " · " + Langues.texte("AVENTURE_XP", [gain.xp])
-	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x <= place else quantite
+	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= place else quantite
+
+
+func _entete_gain(gain: Dictionary, place: float) -> String:
+	var xp := Langues.texte("AVENTURE_XP", [gain.xp])
+	var titre_terrain := objectif
+	if not _texte_gain(gain, largeur - _terrain - 6).ends_with(xp):
+		titre_terrain = objectif.get_slice(" · ", 0) + " · " + xp if not objectif.is_empty() else xp
+		if _police.get_string_size(titre_terrain, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > place:
+			return xp
+	if _police.get_string_size(titre_terrain, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > place:
+		return titre_terrain.get_slice(" · ", 0)
+	return titre_terrain
 
 
 func _texte(texte: String, x: float, y: float, place: float, taille: int, couleur: Color) -> void:
@@ -233,6 +245,8 @@ func _draw() -> void:
 	if not gain.is_empty() and not gain.defaite:
 		var place := panneau.size.x - 6
 		_texte(_texte_gain(gain, place), _terrain + 3, 53, place, 11, ENCRE)
+	elif not objectif.is_empty():
+		_texte(objectif, _terrain + 3, 53, panneau.size.x - 6, 12, ENCRE)
 	else:
 		for i: int in a.etapes.size():
 			var p := Vector2(_terrain + panneau.size.x * 0.5 + (i - 2) * 13, 48)
@@ -288,11 +302,14 @@ func _dessiner_compact() -> void:
 			place = bouton.position.x
 		if place < 55:
 			niveau = str(a.niveau) + " ·"
-		_texte(objectif if butin and not objectif.is_empty() else niveau + "  " + etape, 1, 12, place - 1, 11, OR)
+		var titre_terrain := niveau + "  " + etape
+		if butin and not objectif.is_empty():
+			titre_terrain = _entete_gain(gain, place - 1)
+		_texte(titre_terrain, 1, 12, place - 1, 11, OR)
 		var nom := titre()
 		if not bilan:
 			if ressource:
-				nom = Langues.texte("BANDE_RECOLTE", [nom])
+				nom = Langues.texte("BANDE_CHAMPS") if a.cible.poste == "ferme" else Langues.texte("BANDE_RECOLTE", [nom])
 			elif not boss:
 				nom = Langues.texte("BANDE_COMBAT", [Langues.nom_espece(partie.especes[a.cible.espece])])
 		_texte(nom, _terrain + 2, 14, panneau.size.x - 4, 12, ENCRE)

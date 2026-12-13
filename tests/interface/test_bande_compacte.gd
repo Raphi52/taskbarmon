@@ -28,7 +28,7 @@ func _monter() -> void:
 	ui = bande.get_node("Interface")
 	verifier_egal(ui.reglages.vue, "aventure", "vue initiale")
 	verifier_egal(ui.reglages.largeur, 365, "largeur initiale")
-	# Avant le changement de règles du trio, un résident doit rester présent.
+	# La première capture fournit un résident à échanger avec le trio.
 	for i: int in 600:
 		if not jeu.partie.aventure.boss_vaincus.is_empty():
 			break
@@ -123,16 +123,43 @@ func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 	var vue := jeu.affichage
 	var langue := TranslationServer.get_locale()
 	var gain := {"poste": "mine", "quantite": 7, "xp": 4}
-	var attendus := {"fr": "+7 Minerai · +4 XP", "en": "+7 Ore · +4 XP", "zh_CN": "+7 矿石 · +4经验"}
+	var attendus := {"fr": "Reçu +7 Minerai", "en": "Got +7 Ore · +4 XP", "zh_CN": "已得 +7 矿石"}
 	for code: String in attendus:
 		Reglages.Langues.choisir(code)
 		for largeur: int in [349, 357]:
 			_vue("aventure", largeur)
 			var place := vue.largeur - vue._terrain - 6
 			verifier_egal(vue._texte_gain(gain, place), attendus[code], "%s à %d px" % [code, largeur])
+			var xp := Reglages.Langues.texte("AVENTURE_XP", [4])
+			verifier(vue._texte_gain(gain, place).ends_with(xp) or vue._entete_gain(gain, 53).ends_with(xp),
+				"%s à %d px : expérience visible une fois le gain identifié" % [code, largeur])
 	Reglages.Langues.choisir("fr")
-	verifier_egal(vue._texte_gain(gain, 60), "+7 Minerai", "priorité à la quantité si la place manque")
+	verifier_egal(vue._texte_gain(gain, 60), "Reçu +7 Minerai", "priorité à la quantité reçue")
+	gain.poste = "atelier"
+	gain.quantite = 1
+	verifier_egal(vue._texte_gain(gain, 90), "Reçu +1 Outil", "un outil au singulier")
+	gain.quantite = 2
+	verifier_egal(vue._texte_gain(gain, 90), "Reçu +2 Outils", "deux outils au pluriel")
 	TranslationServer.set_locale(langue)
+	_demonter()
+
+
+func test_remplacement_du_milieu_sur_les_deux_formats_compacts() -> void:
+	_monter()
+	var p := jeu.partie
+	var captif: int = p.aventure.boss_vaincus.tricopaga
+	verifier(p.remplacer_aventurier(2, captif), "remplacer le deuxième Mon par le boss")
+	for mode: String in ["aventure", "deux"]:
+		_vue(mode, 349)
+		verifier_egal(jeu.affichage.heros.keys(), [1, captif, 3], "le remplaçant garde la place du milieu")
+		var centre: Jeu.CreatureJeu = jeu.affichage.heros[captif]
+		verifier(centre.position.x < jeu.affichage.heros[1].position.x and centre.position.x > jeu.affichage.heros[3].position.x,
+			"le nouveau portrait est entre les deux autres")
+		verifier(centre.visible and jeu.visuel(captif) == null and jeu.visuel(2) != null, "un seul corps par Mon")
+		verifier(_garde(ui._cadre_equipe().get_center()), "le texte Équipe reste cliquable")
+		_clic(ui._cadre_equipe().get_center())
+		verifier(ui.panneau_ouvert() and ui.panneau().expedition.equipe == p.aventuriers, "l’équipe de la patte est celle de la bande")
+		ui.fermer_panneau()
 	_demonter()
 
 

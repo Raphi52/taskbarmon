@@ -13,6 +13,8 @@ const Bande := preload("res://scripts/bande.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
+const Langues := preload("res://scripts/interface/langues.gd")
+const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Apparence := preload("res://scripts/jeu/apparence.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -464,7 +466,6 @@ func _synchroniser() -> void:
 			_visuels[uid] = visuel
 			visuel.borner(zone.x, zone.y, _sol())
 		if en_route:
-			affichage.heros[uid] = visuel
 			visuel.z_index = 3
 			# La marche libre le ferait repartir vers son ancien poste entre deux coups.
 			visuel.process_mode = Node.PROCESS_MODE_DISABLED
@@ -483,6 +484,10 @@ func _synchroniser() -> void:
 		# (film du mode démo du 2026-12-02, éclosion à 6 s) ; le croisement les renvoie lui-même à la fin du duel.
 		if not _retenue(uid) and (not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y)):
 			visuel.rejoindre(zone.x, zone.y)
+	# L'ordre d'acquisition ne doit pas déplacer les voisins lors d'un échange.
+	for uid: int in partie.aventuriers:
+		if presents.has(uid):
+			affichage.heros[uid] = _visuels[uid]
 	for uid: int in _visuels.keys():
 		if not presents.has(uid):
 			(_visuels[uid] as CreatureJeu).queue_free()
@@ -816,6 +821,16 @@ func _peindre_dessus() -> void:
 		_peindre_compteur(cadres[i], poste.ressource, _stock(poste))
 	if _alerte_visible():
 		_peindre_bulle_sauvage(cadre_alerte(cadres).get_center())
+	elif not cadres.is_empty() and not partie.aventuriers.is_empty() and partie.aventuriers.size() == partie.creatures.size():
+		var texte := Langues.texte("BANDE_ABSENTS", [partie.aventuriers.size()])
+		var taille := 11 if compacte else 14
+		var largeur := POLICE_BANDE.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
+		var centre := 16 + _village() * 0.5 if compacte else (centre_du_poste("atelier") + centre_du_poste("cuisine")) * 0.5
+		if largeur < _village():
+			var y := 18 if compacte else 23
+			Lisse.rect(_dessus, Rect2(centre - largeur / 2, y, largeur, taille + 6), CONTOUR, 8)
+			_dessus.draw_string(POLICE_BANDE, Vector2(centre - largeur / 2, y + taille + 1), texte,
+				HORIZONTAL_ALIGNMENT_CENTER, largeur, taille, Color.WHITE)
 
 
 ## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.

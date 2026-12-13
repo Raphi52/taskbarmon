@@ -14,7 +14,7 @@ const Village := preload("res://scripts/interface/village.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const LIGNES := 7
-const HAUTEUR_LIGNE := 48
+const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
 
 var partie: Partie
@@ -51,7 +51,7 @@ func _init(p: Partie) -> void:
 	partie = p
 	add_theme_constant_override("separation", 10)
 	var gauche := VBoxContainer.new()
-	gauche.custom_minimum_size.x = 174
+	gauche.custom_minimum_size.x = 222
 	add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# Conserver sept lignes complètes même quand Comparer ou Propriété disparaît.
@@ -244,7 +244,7 @@ func _ligne(c: Dictionary) -> Button:
 	bouton.clip_text = true
 	bouton.custom_minimum_size.y = HAUTEUR_LIGNE
 	bouton.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	bouton.add_theme_font_size_override("font_size", 12)
+	bouton.add_theme_font_size_override("font_size", 14)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var boite := Style.boite(Color.WHITE, Style.PECHE, 2, 12, 5, 3)
 		if etat != "normal":

@@ -1,5 +1,62 @@
 keys,en,fr,zh_CN
 ONGLET_COLLECTION,Collection,Collection,图鉴
+ONGLET_EXPEDITION,Expedition,Expédition,远征
+CARTE_MINE_MIEL,Honey Mine,Mine de miel,蜂蜜矿场
+CARTE_FORGE_LUCIOLES,Firefly Forge,Forge aux lucioles,萤火锻炉
+CARTE_BAIE_BRIOCHES,Brioche Bay,Baie des brioches,面包湾
+CARTE_PRES_MOCHI,Mochi Meadows,Prés de mochi,麻薯草原
+CARTE_CAVERNE_SUCRE,Sugar Cavern,Caverne de sucre,糖晶洞穴
+CARTE_VERGERS_SUSPENDUS,Hanging Orchards,Vergers suspendus,空中果园
+CARTE_MARMITE_NUAGES,Cloud Cauldron,Marmite des nuages,云朵汤锅
+CARTE_MOULIN_ROUAGES,Gearwheel Mill,Moulin à rouages,齿轮风车
+CARTE_VOLCAN_FONDUE,Fondue Volcano,Volcan de fondue,芝士火山
+CARTE_PIC_ETOILES,Star Peak,Pic des étoiles,星辰峰
+GAIN_OUTIL,Tool,Outil,工具
+GAIN_RECOLTE,Crop,Récolte,作物
+GAIN_PLAT,Dish,Plat,菜肴
+GAIN_RECU,Got +%d %s,Reçu +%d %s,已得 +%d %s
+BANDE_EQUIPE,Team,Équipe,队伍
+BANDE_ABSENTS,On expedition · %d,En expédition · %d,远征中 · %d
+EXP_OBJECTIF,Goal · %s,Objectif · %s,目标 · %s
+EXP_BENEFICE,Slots %d → %d  ·  Output +%d%% → +%d%%,Places %d → %d  ·  Production +%d %% → +%d %%,岗位 %d → %d  ·  产量 +%d%% → +%d%%
+EXP_MAX,%d slots · Output +%d%%,%d places · Production +%d %%,%d 个岗位 · 产量 +%d%%
+EXP_MANQUE,Need %s,Manque %s,还差 %s
+EXP_PRET,Ready,Prêt,可升级
+EXP_AMELIORER,Upgrade · %s,Améliorer · %s,升级 · %s
+EXP_VOIR,Visit · %s,Voir · %s,前往 · %s
+EXP_PRIX,Pay %d %s,Payer %d %s,支付 %d %s
+EXP_CONSEIL,Best · %s,Conseil · %s,推荐 · %s
+EXP_DEBLOQUER,Unlock · %s,À débloquer · %s,待解锁 · %s
+EXP_AUCUNE,No winning route yet,Aucune carte gagnante,暂无可获胜的路线
+EXP_OUVERTE,Unlocked,Accessible,已解锁
+EXP_FERMEE,Beat map %d first,Battre la carte %d,先通关第 %d 关
+EXP_VERROU,Locked,Verrouillée,未解锁
+EXP_RESTER,Stay & gather,Récolter en boucle,留在此地采集
+EXP_REPRENDRE,Resume · %d,Reprendre · %d,恢复闯关 · %d
+EXP_EN_ROUTE,On the way,En route,远征中
+EXP_FILON,Gathering in progress,Récolte en cours,正在采集
+EXP_SANS_RESIDENT,No residents · Only the party gathers,Sans résident · Seule l'équipe récolte,村庄暂无工人 · 仅远征队采集
+EXP_AVANCER,Advance · %d,Avancer · %d,继续闯关 · %d
+EXP_LANCER,Set out,Lancer,出发
+EXP_EN_COURS,Now · %d · %s %d/%d,En cours · %d · %s %d/%d,进行中 · %d · %s %d/%d
+EXP_REPOS,Rest %d s · Next map %d,Repos %d s · Carte suivante %d,休息 %d 秒 · 下一关 %d
+EXP_PREMIER,First loot after the fight,Premier butin après le combat,战斗结束后获得首份战利品
+EXP_EQUIPE,Priorities · Combat %d + Gather %d,Priorités · Combat %d + Récolte %d,优先分工 · %d 战斗 + %d 采集
+EXP_RECOLTE,Gather,Récolte,采集
+EXP_ANNULER,Undo,Annuler,撤销
+EXP_FICHE,Details · %s,Fiche · %s,详情 · %s
+EXP_VIDE,Empty slot,Place libre,空位
+EXP_REMPLACER,Replace %s with…,Remplacer %s par…,替换 %s
+EXP_AJOUTER,Add to the party,Ajouter à l’équipe,加入队伍
+EXP_RENFORT,Next teammate,Prochain renfort,下一位伙伴
+EXP_TOUS,All away · Defeat a boss to recruit.,Tous en expédition · Bats un boss pour recruter.,全员远征中 · 击败首领即可招募
+EXP_GARDER,Last worker,Dernier résident,最后一名工人
+EXP_MINUTE,/min,/min,/分钟
+EXP_ECHEC,Retreat · stage %d,Repli · étape %d,撤退 · 第 %d 步
+EXP_VICTOIRE,Boss beaten · %d HP min.,Boss vaincu · %d PV min.,击败首领 · 最低 %d 生命
+EXP_PREVISION,Party forecast · Full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
+EXP_RESIDENTS,Village · %s +%.2f/min separately,Village · %s +%.2f/min en plus,村庄另产 · %s +%.2f/分钟
+EXP_ECART,Village change per minute,Écart au village par minute,村庄每分钟变化
 ONGLET_RESSOURCES,Resources,Ressources,资源
 ONGLET_REGLAGES,Settings,Réglages,设置
 PANNEAU_FERMER,Close,Fermer,关闭
@@ -35,6 +92,7 @@ BANDE_GRAND,Full width,Grand format,全宽
 BANDE_DESSUS,Always above the taskbar,Toujours au-dessus de la barre des tâches,始终在任务栏上方
 BANDE_AIDE,Drag the left grip to move and the right to resize. Scroll to switch views.,Glisse à gauche pour déplacer et à droite pour régler la largeur. Molette pour changer de vue.,拖动左侧手柄移动，拖动右侧调整宽度。滚轮切换视图。
 BANDE_RECOLTE,Gather · %s,Récolte · %s,采集 · %s
+BANDE_CHAMPS,Gather · Crops,Récolte · Ferme,采集 · 作物
 BANDE_COMBAT,Fight · %s,Combat · %s,战斗 · %s
 BANDE_PLACEMENT,On the taskbar when space is available,Sur la barre des tâches si la place le permet,有空间时放在任务栏内
 CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
@@ -93,7 +151,7 @@ VILLAGE_AUTO,Auto all,Tout auto,全自动
 VILLAGE_AUTO_AIDE,Reset the party and all assignments.,Réinitialiser l’équipe et tous les postes.,重置队伍与所有岗位。
 VILLAGE_DERNIER,Send another adventurer first.,Envoie un autre aventurier avant de rappeler le dernier.,请先派出另一只伙伴再召回最后一只。
 VILLAGE_PLEIN,Full. Free a slot or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
-VILLAGE_TRIO,Three adventurers already. Recall one first.,Déjà trois aventuriers. Rappelle-en un d’abord.,冒险队已满。请先召回一只。
+VILLAGE_TRIO,Swap a Mon in Expedition.,Remplace un Mon dans Expédition.,在远征页替换一只伙伴。
 VILLAGE_TRAVAIL,Keep one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
 VILLAGE_GUIDE,Drag a Mon or select one and click a destination.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
 VILLAGE_PARCOURS,Level %d · Est. route time %s,Niveau %d · Parcours estimé · %s,第%d关 · 预计用时 %s

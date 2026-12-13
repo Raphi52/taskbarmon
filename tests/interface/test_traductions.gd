@@ -54,6 +54,9 @@ func _cles_du_code() -> Dictionary:
 			for trouve: RegExMatch in motif.search_all(source):
 				if not PAS_DES_CLES.has(trouve.get_string(1)):
 					cles[trouve.get_string(1)] = dossier.get_file().path_join(fichier)
+	# Les noms des destinations viennent des données, pas de chaînes dupliquées dans l'interface.
+	for niveau: Dictionary in Partie.new().aventure.niveaux:
+		cles[niveau.nom] = "donnees/aventure.json"
 	return cles
 
 
@@ -162,7 +165,7 @@ func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> vo
 		panneau.preparer(partie, collection, reglages, null)
 		racine.add_child(panneau)
 		var textes: Array[String] = []
-		for onglet: int in [Panneau.Onglet.COLLECTION, Panneau.Onglet.RESSOURCES, Panneau.Onglet.REGLAGES]:
+		for onglet: int in Panneau.CLES_ONGLETS.size():
 			panneau.montrer_onglet(onglet)
 			_textes(panneau, textes)
 		verifier(textes.size() >= 30, "%s : textes du panneau lus (%d)" % [code, textes.size()])
@@ -183,6 +186,8 @@ func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> vo
 
 
 func _textes(noeud: Node, textes: Array[String]) -> void:
+	if noeud is Control and not noeud.visible:
+		return
 	if noeud is Label:
 		verifier((noeud as Label).text != "", "étiquette vide : %s" % noeud.get_path())
 		textes.append((noeud as Label).text)

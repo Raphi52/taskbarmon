@@ -54,6 +54,7 @@ var _infobulle: Infobulle = null
 var _survolee: CreatureJeu = null
 ## Niveau de la dernière sauvage annoncée par la partie (une sauvage sur la bande n'a pas de fiche dans l'équipe).
 var _niveau_sauvage: int = 1
+var _attente_objectif := 0.0
 
 
 func _ready() -> void:
@@ -79,9 +80,30 @@ func _ready() -> void:
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	_appliquer_bande_masquee()
+	_actualiser_objectif()
 
 
-func _process(_delta: float) -> void:
+func _actualiser_objectif() -> void:
+	if _jeu == null or _jeu.partie == null:
+		return
+	var p := _jeu.partie
+	var id := Panneau.Expedition.objectif(p, reglages.objectif)
+	var offre := p.village.amelioration(id)
+	var nom := Panneau.Expedition.Village.nom(id)
+	if offre.is_empty():
+		_jeu.affichage.objectif = nom + " · " + Langues.texte("VILLAGE_MAX")
+	else:
+		var res := p.ressource_du_poste(id)
+		_jeu.affichage.objectif = "%s %d · %d/%d" % [nom, p.village.niveaux[id] + 1,
+			mini(int(p.ressources[res]), offre.cout[res]), offre.cout[res]]
+	_jeu.affichage.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_attente_objectif -= delta
+	if _attente_objectif <= 0:
+		_attente_objectif = 1.0
+		_actualiser_objectif()
 	# Bande sortie de l'écran (une application en plein écran) : panneau et infobulle s'en vont avec elle.
 	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
@@ -186,12 +208,24 @@ func intervalles_clic() -> Array[Bande.ZoneArrondie]:
 		var coupe := Bande.centre_coupe(_largeur, _y)
 		zones.append(Bande.ZoneArrondie.new(Rect2(coupe - Vector2(14, 14), Vector2(28, 28)), 14))
 	var rayon := RAYON_BOUTON + 2.0
-	zones.append(Bande.ZoneArrondie.new(Rect2(centre_du_bouton(), Vector2.ZERO).grow(rayon), rayon))
+	# Deux contours superposés se soustrairaient dans le polygone Windows.
+	# Une seule enveloppe avant que la bande mesure les pixels du premier dessin.
+	var patte := Rect2(centre_du_bouton(), Vector2.ZERO).grow(rayon)
+	if not reglages.bande_masquee:
+		patte = patte.merge(_cadre_equipe())
+		rayon = 6.0
+	zones.append(Bande.ZoneArrondie.new(patte, rayon))
 	return zones
 
 
+func _cadre_equipe() -> Rect2:
+	var c := centre_du_bouton()
+	return Rect2(c.x - 18, c.y + 5, 36, 14) if _compacte else Rect2(c.x - 25, c.y + 14, 50, 15)
+
+
 func sur_le_bouton(point: Vector2) -> bool:
-	return point.distance_to(centre_du_bouton()) <= RAYON_BOUTON + 2.0
+	return point.distance_to(centre_du_bouton()) <= RAYON_BOUTON + 2.0 \
+		or (not reglages.bande_masquee and _cadre_equipe().has_point(point))
 
 
 func _draw() -> void:
@@ -216,11 +250,17 @@ func _draw() -> void:
 	# Reflet brillant en haut du bouton.
 	Lisse.ellipse(self, c + Vector2(0.0, -RAYON_BOUTON * 0.5), Vector2(RAYON_BOUTON * 0.68, RAYON_BOUTON * 0.34),
 		Color(1.0, 1.0, 1.0, 0.45))
-	# Une patte : la collection des créatures.
-	var p: Vector2 = c + Vector2(0.0, 3.0)
+	# La patte ouvre l'équipe, même quand les trois Mons sont déjà partis.
+	var p: Vector2 = c + Vector2(0.0, -1.0 if _compacte else 3.0)
 	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Color.WHITE)
 	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
 		Lisse.cercle(self, p + doigt, 2.3, Color.WHITE)
+	if not reglages.bande_masquee:
+		var etiquette := Langues.texte("BANDE_EQUIPE")
+		var cadre := _cadre_equipe()
+		Lisse.rect(self, cadre, Style.CONTOUR, 5)
+		draw_string(Style.theme().default_font, cadre.position + Vector2(0, cadre.size.y - 3), etiquette,
+			HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, 10 if _compacte else 12, Style.CREME)
 
 
 func _sur_place_changee(taille: Vector2i) -> void:
@@ -272,6 +312,7 @@ func ouvrir_panneau() -> void:
 	_panneau.preparer(_jeu.partie, collection, reglages, demarrage)
 	_panneau.fiche_mon.service = _jeu.service_inventaire()
 	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
+	_panneau.expedition.modification.connect(_jeu.enregistrer)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)
 	_fenetre_panneau.close_requested.connect(fermer_panneau)
@@ -367,6 +408,9 @@ func _sur_reglage_change(cle: String) -> void:
 			get_parent().replacer(true)
 			if _panneau != null:
 				_panneau.rafraichir()
+	if cle in ["langue", "objectif"]:
+		_actualiser_objectif()
+		queue_redraw()
 	reglages.enregistrer(_chemin_reglages)
 
 

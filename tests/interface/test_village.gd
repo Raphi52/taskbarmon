@@ -27,6 +27,8 @@ func _monter() -> void:
 	vue.add_child(panneau)
 	vue.notify_mouse_entered()
 	_disposer(panneau)
+	_cliquer(panneau._boutons_onglets[Panneau.Onglet.COLLECTION])
+	verifier_egal(panneau.onglet, Panneau.Onglet.COLLECTION, "accès direct à la collection")
 
 
 func _demonter() -> void:

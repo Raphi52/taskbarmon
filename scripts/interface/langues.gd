@@ -82,6 +82,14 @@ static func ressource(ressource_id: String) -> String:
 	return str(TranslationServer.translate(CLES_RESSOURCES.get(ressource_id, ressource_id)))
 
 
+## Les compteurs nomment une catégorie, le reçu indique une quantité.
+static func gain(id: String, quantite: int) -> String:
+	var unite := ressource(id)
+	if quantite == 1 and id in ["outils", "plats", "recolte"]:
+		unite = texte({"outils": "GAIN_OUTIL", "plats": "GAIN_PLAT", "recolte": "GAIN_RECOLTE"}[id])
+	return texte("GAIN_RECU", [quantite, unite])
+
+
 ## Texte traduit d'une clé, avec ses valeurs (« COLLECTION_VUES », [3, 10] → « Vues : 3/10 »).
 static func texte(cle: String, valeurs: Array = []) -> String:
 	var modele: String = str(TranslationServer.translate(cle))

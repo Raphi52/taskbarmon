@@ -43,11 +43,8 @@ func test_repli_sans_module_steam() -> void:
 	verifier_egal(service.mode, "local", "mode local")
 	verifier(service.raison_local.contains("GodotSteam"), "raison donnée : %s" % service.raison_local)
 	verifier_egal(service.etat_inventaire().etat, "indisponible", "absence distincte du mode de simulation")
-	service.chance_faux_local = 1.0
-	var recues: Array[Array] = []
-	service.rare_obtenue.connect(func(espece: String, variante: int) -> void: recues.append([espece, variante]))
-	service.demander_tirage_rare()
-	verifier_egal(recues.size(), 0, "une panne ne donne aucune rare locale")
+	verifier(not service.demander_tirage_boss("bouloche", true), "aucune rare de secours")
+	verifier(service.lien_steam(true).is_empty(), "pas de marché en panne")
 	service.free()
 
 
@@ -58,12 +55,8 @@ func test_repli_quand_le_client_steam_ne_demarre_pas() -> void:
 	verifier(not service.brancher_steam(faux, 480), "client absent : pas de Steam")
 	verifier_egal(service.mode, "local", "mode local")
 	verifier(service.raison_local.contains("code 2"), "raison donnée : %s" % service.raison_local)
-	service.chance_faux_local = 1.0
-	var recues: Array[int] = [0]
-	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: recues[0] += 1)
-	service.demander_tirage_rare()
-	faux.run_callbacks()
-	verifier_egal(recues[0], 0, "pas de rare simulée en cas d’indisponibilité")
+	verifier(not service.demander_tirage_boss("bouloche", true), "aucun gain hors connexion")
+	verifier(not service.etat_inventaire().fiable, "aucune possession hors connexion")
 	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun tirage demandé à Steam")
 	service.free()
 
@@ -84,9 +77,7 @@ func test_tirage_par_le_generateur_de_steam() -> void:
 	faux.run_callbacks()
 	var recues: Array[Array] = []
 	service.tirage_boss_termine.connect(func(e: String, ok: bool, objet: Dictionary) -> void: recues.append([e, ok, objet]))
-	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: verifier(false, "aucune double attribution locale"))
-	service.chance_faux_local = 1.0
-	service.demander_tirage_rare()
+	verifier_egal(service.tirages_demandes, 0, "aucun tirage à la connexion")
 	verifier(not service.demander_tirage_boss("patatou", false), "aucun tirage hors ligne")
 	verifier(not service.demander_tirage_boss("inconnu", true), "boss inconnu")
 	faux.prochain_objet = service.rare_vers_objet("patatou", 2)
@@ -136,11 +127,7 @@ func test_app_de_test_480_ne_confere_aucune_propriete() -> void:
 	verifier_egal(service.etat_inventaire().etat, "test_480", "480 identifié")
 	verifier(not service.etat_inventaire().charge and service.rares_possedees.is_empty(), "aucune propriété présumée")
 	verifier_egal(faux.detruits, [1], "rappel Spacewar libéré")
-	service.chance_faux_local = 1.0
-	var recues: Array[int] = [0]
-	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: recues[0] += 1)
-	service.demander_tirage_rare()
-	verifier_egal(recues[0], 0, "pas de rare simulée sur 480")
+	verifier_egal([service.lien_steam(false), service.lien_steam(true)], ["", ""], "aucun lien Spacewar")
 	verifier_egal(faux.nombre_appels("getAllItems"), 0, "aucun inventaire Spacewar traité comme celui du jeu")
 	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun TriggerItemDrop sur l'app de Valve")
 	service.free()
@@ -384,4 +371,25 @@ func test_sans_steam_les_equipes_d_exemple() -> void:
 		verifier_egal(moi.size(), 1, "le joueur est classé")
 		if moi.size() == 1:
 			verifier_egal(int(moi[0]["score"]), 7, "avec son score d'équipe (somme des niveaux)")
+	service.free()
+
+
+func test_liens_officiels_lies_au_jeu_et_a_la_session() -> void:
+	var faux := FauxSteam.new()
+	var service := _service_steam(faux)
+	verifier(service.lien_steam(false).is_empty(), "avant confirmation du compte et de l'inventaire")
+	faux.run_callbacks()
+	verifier_egal(service.lien_steam(true), "https://steamcommunity.com/market/search?appid=%d" % APP_DU_JEU, "bon marché")
+	verifier_egal(service.lien_steam(false), "https://steamcommunity.com/my/inventory/#%d" % APP_DU_JEU, "bon inventaire")
+	faux.connecte = false
+	verifier(service.lien_steam(true).is_empty() and service.lien_steam(false).is_empty(), "aucun lien périmé")
+	service.free()
+	var schema := FauxSteam.schema_du_jeu()
+	for item: Dictionary in schema.items:
+		item.marketable = false
+	service = Service.new(schema)
+	faux = FauxSteam.new()
+	service.brancher_steam(faux, APP_DU_JEU)
+	faux.run_callbacks()
+	verifier(service.lien_steam(true).is_empty() and not service.lien_steam(false).is_empty(), "marché non configuré")
 	service.free()

@@ -107,12 +107,10 @@ func test_reprendre_un_boss_en_cours_sans_double_victoire_ni_rattrapage() -> voi
 	var relue := Partie.new()
 	var ids: Array[int] = []
 	relue.victoire_boss.connect(func(_s: String, id: int, _c: Dictionary) -> void: ids.append(id))
-	var tirages: Array[int] = []
-	relue.demandeur_rare = func() -> void: tirages.append(1)
 	var bilan := relue.charger(CHEMIN, MAINTENANT + 86400.0)
 	verifier_egal(bilan.secondes, 28800.0, "absence plafonnée à huit heures")
 	verifier_egal(relue.aventure.vers_dict(), p.aventure.vers_dict(), "rencontre figée pendant l'absence")
-	verifier(ids.is_empty() and tirages.is_empty(), "ni victoire de boss ni tirage de rare")
+	verifier(ids.is_empty() and relue.steam.fiches().is_empty(), "ni victoire ni possession Steam après reprise")
 	relue.charger(CHEMIN, MAINTENANT)
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "vie des deux camps, équipe, stocks et fraction de seconde")
 	var id: int = p.aventure.id_rencontre

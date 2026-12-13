@@ -1,5 +1,5 @@
 ## Couveuse (scripts/jeu/partie.gd) : elle consomme des ressources, l'œuf éclot en heures réelles, plus vite jeu
-## ouvert ; une naissance jeu ouvert demande un tirage de rare au service en ligne.
+## ouvert ; même accélérée une naissance reste commune.
 extends "res://tests/cas_de_test.gd"
 
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -43,13 +43,11 @@ func test_l_oeuf_consomme_les_ressources_puis_eclot_en_heures_reelles() -> void:
 	verifier_egal(int(partie.creatures[0]["variante"]), 0, "une naissance normale n'est pas rare")
 
 
-func test_jeu_ouvert_l_oeuf_eclot_plus_vite_et_demande_une_rare() -> void:
+func test_jeu_ouvert_l_oeuf_eclot_plus_vite_sans_tirage() -> void:
 	var partie: Partie = _partie_riche()
 	var duree: float = float(partie.reglages["couveuse"]["duree_heures"]) * 3600.0
 	var acceleration: float = float(partie.reglages["couveuse"]["acceleration_jeu_ouvert"])
 	verifier(acceleration > 1.0, "le jeu ouvert accélère la couveuse")
-	var tirages: Array[int] = [0]
-	partie.demandeur_rare = func() -> void: tirages[0] += 1
 	partie.prochain_sauvage = 1.0e9
 	# Les captures de boss agrandissent aussi l'équipe pendant cette heure.
 	var origines: Array[String] = []
@@ -59,19 +57,23 @@ func test_jeu_ouvert_l_oeuf_eclot_plus_vite_et_demande_une_rare() -> void:
 	partie.avancer(duree / acceleration - 2.0, true)
 	verifier_egal(origines.count("eclosion"), 0, "pas encore éclos")
 	verifier_egal(partie.creatures.size(), avant + origines.count("boss"), "seuls les boss sont arrivés")
+	var avant_eclosion := partie.aventure.id_rencontre
 	partie.avancer(2.0, true)
 	verifier_egal(origines.count("eclosion"), 1, "éclos en %d min de jeu ouvert" % int(duree / acceleration / 60.0))
 	verifier_egal(partie.creatures.size(), avant + origines.count("boss") + 1, "le nouveau-né rejoint l'équipe")
-	verifier_egal(tirages[0], 1, "une naissance jeu ouvert demande UN tirage de rare au service")
+	verifier_egal(partie.creatures.back().variante, 0, "bébé commun")
+	verifier(not partie.steam.liee(partie.creatures.back().uid), "aucune instance Steam à l'éclosion")
+	verifier(partie.aventure.dernier_gain.get("id_rencontre", 0) <= avant_eclosion, "pas de victoire créée")
 
 
-func test_une_rare_recue_rejoint_l_equipe_et_passe_avant_au_travail() -> void:
+func test_ancienne_rare_locale_conserve_son_travail_sans_objet_steam() -> void:
 	var partie: Partie = Partie.new()
 	partie.nouvelle()
 	# Équipe pleine à la mine : 3 créatures de niveau 5, la rare de niveau 1 passe quand même devant.
 	for i: int in 3:
 		partie.ajouter_creature("escarwagon", 5, 0, "capture")
 	var rare: Dictionary = partie.ajouter_rare("capioche", 2)
+	verifier(not partie.steam.confirmee(rare.uid), "une locale reste non échangeable")
 	verifier_egal(int(rare["variante"]), 2, "variante reçue gardée")
 	verifier_egal(str(rare["poste"]), "mine", "la rare travaille (elle est montrée sur la bande)")
 	verifier(partie.ajouter_rare("espece_qui_n_existe_pas", 1).is_empty(), "espèce inconnue ignorée")

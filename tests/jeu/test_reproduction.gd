@@ -91,8 +91,6 @@ func test_deux_graines_deux_resultats_et_aucun_tirage_steam() -> void:
 		var offre := p.prevoir_reproduction(1, 2)
 		verifier_egal(offre.objectifs, {"a": "combat", "b": "mine", "chance": 25}, "deux hauts sur les bases")
 		var bebes: Array[Dictionary] = []
-		var appels: Array[int] = []
-		p.demandeur_rare = func() -> void: appels.append(1)
 		p.creature_ajoutee.connect(func(c: Dictionary, origine: String) -> void:
 			if origine == "reproduction":
 				bebes.append(c.duplicate(true)))
@@ -107,7 +105,7 @@ func test_deux_graines_deux_resultats_et_aucun_tirage_steam() -> void:
 			[a.espece, 1, 1, 0.0, 0, 0, false], "bébé commun sans progression héritée")
 		verifier(not JSON.stringify(bebe).contains("objet_steam") and not JSON.stringify(bebe).contains("vendable"),
 			"aucun objet ni droit de vente, même dans la filiation")
-		verifier(appels.is_empty(), "aucun appel au tirage, même en jeu ouvert")
+		verifier(not p.steam.liee(bebe.uid) and p.steam.fiches().is_empty(), "aucune instance héritée ou créée")
 		verifier_egal(p.porteur(1), 1, "une seule pièce chez le parent")
 
 

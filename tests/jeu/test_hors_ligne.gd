@@ -15,7 +15,7 @@ func _partie(graine: int) -> Partie:
 func test_huit_heures_hors_ligne_l_equipe_produit_et_un_oeuf_eclot() -> void:
 	var partie: Partie = _partie(1)
 	var rares: Array[int] = [0]
-	partie.demandeur_rare = func() -> void: rares[0] += 1
+	partie.victoire_boss.connect(func(_e: String, _id: int, _c: Dictionary) -> void: rares[0] += 1)
 	var bilan: Dictionary = partie.simuler_hors_ligne(HUIT_HEURES)
 	verifier_egal(float(bilan["secondes"]), HUIT_HEURES, "8 h comptées")
 	for ressource: String in ["minerai", "recolte", "outils"]:
@@ -41,7 +41,7 @@ func test_ni_sauvage_ni_rare_hors_ligne() -> void:
 	var sauvages: Array[int] = [0]
 	partie.sauvage_apparue.connect(func(_s: Dictionary) -> void: sauvages[0] += 1)
 	var rares: Array[int] = [0]
-	partie.demandeur_rare = func() -> void: rares[0] += 1
+	partie.victoire_boss.connect(func(_e: String, _id: int, _c: Dictionary) -> void: rares[0] += 1)
 	partie.ressources = {"minerai": 1000.0, "recolte": 1000.0, "outils": 1000.0, "plats": 0.0}
 	partie.simuler_hors_ligne(HUIT_HEURES)
 	verifier_egal(sauvages[0], 0, "aucune sauvage ne passe jeu fermé")
@@ -63,7 +63,7 @@ func test_nurserie_plafonnee_et_reprise_des_postes_a_la_seconde_de_naissance() -
 	p.ressources.plats = 5.0
 	p.reglages.nurserie.duree_secondes = int(HUIT_HEURES) + 7
 	var appels: Array[int] = []
-	p.demandeur_rare = func() -> void: appels.append(1)
+	p.victoire_boss.connect(func(_e: String, id: int, _c: Dictionary) -> void: appels.append(id))
 	verifier(p.reproduire(1, 2), "incubation payée")
 	var bilan := p.simuler_hors_ligne(86400)
 	verifier_egal(bilan.secondes, HUIT_HEURES, "plafond partagé")

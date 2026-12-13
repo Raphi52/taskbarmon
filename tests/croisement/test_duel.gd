@@ -97,3 +97,22 @@ func test_petite_recompense_selon_l_issue() -> void:
 	verifier(total.call(victoire) > total.call(egalite) and total.call(egalite) > total.call(defaite),
 		"victoire > égalité > défaite")
 	verifier(total.call(victoire) <= 30.0, "petite : moins qu'un œuf (couveuse : 80 ressources)")
+
+
+func test_les_trente_types_de_shiny_font_egalite_sans_bonus_au_classement() -> void:
+	var p := preload("res://scripts/jeu/partie.gd").new()
+	var service := preload("res://scripts/en_ligne/service_en_ligne.gd")
+	var total := 0
+	for espece: String in p.especes:
+		var metier: String = p.especes[espece].metier
+		for variante: int in [1, 2, 3]:
+			var valeurs := p.Caracteristiques.shiny(espece, variante, metier, p.reglages.rares.garanties)
+			verifier(valeurs.combat >= 90 and valeurs[metier] >= 90, "deux garanties pour " + espece)
+			var shiny := {"espece": espece, "niveau": 10, "stade": 2, "variante": variante, "boss": true,
+				"potentiel": valeurs, "equipement": 3, "objet_steam": "123"}
+			var ordinaire := {"espece": espece, "niveau": 10, "stade": 2, "variante": 0}
+			var resultat := Duel.jouer([shiny], [ordinaire], _regles(), EVOLUTION)
+			verifier_egal(resultat.vainqueur, Duel.EGALITE, "égalité avec une commune de même niveau")
+			verifier_egal(service.score_equipe([shiny]), service.score_equipe([ordinaire]), "score identique")
+			total += 1
+	verifier_egal(total, 30, "les dix espèces et leurs trois variantes")

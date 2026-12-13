@@ -16,6 +16,9 @@ const MARGE_DROITE := 118.0
 var partie: Partie
 var heros: Dictionary = {}
 var adversaire := CreatureJeu.new()
+var revelation := CreatureJeu.new()
+var _duree_revelation := 0.0
+var _demo := false
 var largeur := 0.0
 var _terrain := 0.0
 var _temps := 0.0
@@ -29,6 +32,25 @@ func _ready() -> void:
 	adversaire.sauvage = true
 	adversaire.process_mode = Node.PROCESS_MODE_DISABLED
 	add_child(adversaire)
+	revelation.sauvage = true
+	revelation.process_mode = Node.PROCESS_MODE_DISABLED
+	revelation.hide()
+	add_child(revelation)
+
+
+func reveler(espece: String, variante: int, demo: bool) -> void:
+	var fiche: Dictionary = partie.especes[espece]
+	revelation.configurer(fiche, {"uid": 0, "stade": 1, "variante": variante}, partie.decalage_teinte(fiche, variante))
+	_demo = demo
+	_duree_revelation = 5.0
+	revelation.show()
+	animer(0.0)
+
+
+func effacer_revelation() -> void:
+	_duree_revelation = 0.0
+	revelation.hide()
+	queue_redraw()
 
 
 func placer(ecran: float) -> void:
@@ -58,6 +80,12 @@ func clic(point: Vector2) -> bool:
 ## La charge et le recul s'alignent sur le vrai coup, même après rechargement. Les héros restent
 ## dans Creatures pour garder les caresses et les infobulles de la bande.
 func animer(delta: float) -> void:
+	if _duree_revelation > 0.0:
+		_duree_revelation -= delta
+		revelation.position = Vector2(_terrain + 25, 51 - 3 * absf(sin(_temps * 5)))
+		revelation.scale = Vector2.ONE * (0.87 + 0.08 * sin(_temps * 5))
+		if _duree_revelation <= 0.0:
+			effacer_revelation()
 	if heros.is_empty() or largeur <= 0.0:
 		adversaire.hide()
 		queue_redraw()
@@ -161,6 +189,17 @@ func _draw() -> void:
 			var p := Vector2(_terrain + panneau.size.x * 0.5 + (i - 2) * 13, 48)
 			Lisse.cercle(self, p, 4, ENCRE)
 			Lisse.cercle(self, p, 2.7, couleur if i <= a.etape else CREME)
+	# La révélation occupe uniquement le cartel des gains. La rencontre et
+	# ses points de vie poursuivent leur progression à gauche.
+	if revelation.visible:
+		Lisse.rect(self, panneau, OR, 10.5)
+		Lisse.rect(self, panneau.grow(-3), CREME, 8)
+		var x := _terrain + 48
+		var place := panneau.size.x - 52
+		var fiche: Dictionary = partie.especes[revelation.espece_id]
+		_texte(Langues.texte("SHINY_DEMO" if _demo else "SHINY_GAIN"), x, 18, place, 12, ENCRE)
+		_texte(Langues.nom_espece(fiche), x, 34, place, 13, ENCRE)
+		_texte(Langues.texte("SHINY_TYPE", [["I", "II", "III"][revelation.variante - 1]]), x, 50, place, 12, ENCRE)
 	if not adversaire.visible:
 		_gisement(_point, str(a.cible.poste))
 	elif boss or (bilan and not gain.defaite):

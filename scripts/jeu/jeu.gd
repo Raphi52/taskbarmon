@@ -10,6 +10,7 @@
 extends Node2D
 
 const Bande := preload("res://scripts/bande.gd")
+const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -55,7 +56,9 @@ var _effets: Array[Dictionary] = []
 ## Dernier coup de pouce par créature, poste ou couveuse (millisecondes) : un délai entre deux gains.
 var _derniers_coups: Dictionary = {}
 var _temps: float = 0.0
-var _service: Node = null
+var _service: Service
+var _derniere_victoire := 0
+var _tirage := {}
 ## Calque au-dessus des créatures : compteurs, bulle de la sauvage, effets (jamais cachés par une créature).
 # fix-ok: peints par _draw de ce nœud, ils passaient SOUS les créatures (nœud Creatures dessiné après) : le casque
 # du stade 2 cachait le compteur de la mine sur le film du mode démo du 2026-12-02 (images de 16 à 28 s).
@@ -81,10 +84,8 @@ func _ready() -> void:
 	affichage.z_index = 4
 	add_child(affichage)
 	affichage.placer(_largeur)
-	_service = get_node_or_null(^"/root/ServiceEnLigne")
-	if _service != null:
-		partie.demandeur_rare = Callable(_service, "demander_tirage_rare")
-		_service.connect("rare_obtenue", _sur_rare_obtenue)
+	if _service == null:
+		_service = get_node_or_null(^"/root/ServiceEnLigne") as Service
 	chemin_sauvegarde = str(ProjectSettings.get_setting(REGLAGE_SAUVEGARDE, SAUVEGARDE))
 	if demo:
 		_preparer_demo()
@@ -98,6 +99,14 @@ func _ready() -> void:
 				enregistrer()
 			_montrer_bilan(bilan)
 	# Ne pas monter les visuels intermédiaires de la migration, de l'absence ou de la démo.
+	_derniere_victoire = partie.aventure.id_rencontre - 1
+	partie.victoire_boss.connect(_sur_victoire)
+	if not demo and _service != null:
+		_service.inventaire_lu.connect(_inventaire)
+		_service.inventaire_indisponible.connect(_inventaire)
+		_service.inventaire_en_verification.connect(_inventaire)
+		_service.tirage_boss_termine.connect(_sur_tirage)
+		_inventaire()
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
 	partie.postes_changes.connect(_synchroniser)
 	partie.evolution.connect(_sur_evolution)
@@ -423,9 +432,6 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 		"eclosion", "reproduction":
 			depart = centre_couveuse()
 			_effet("eclosion", depart, 1.4)
-		"rare":
-			depart = centre_couveuse()
-			_effet("rare", depart, 3.0)
 		"capture":
 			depart = _sauvage.position.x if _sauvage != null else -1.0
 		"boss":
@@ -455,9 +461,50 @@ func _sur_niveau_gagne(creature: Dictionary) -> void:
 		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
 
 
-## Réponse du service en ligne : la rare naît à la couveuse, avec sa variante (teinte et étincelles).
-func _sur_rare_obtenue(espece_id: String, variante: int) -> void:
-	partie.ajouter_rare(espece_id, variante)
+func _inventaire(_objets: Array[Dictionary] = []) -> void:
+	if partie.steam.synchroniser(partie, _service) and partie.steam.fiable:
+		enregistrer()
+	if not _tirage.is_empty() and _tirage.compte != partie.steam.compte:
+		_tirage = {}
+	if partie.steam.compte.is_empty():
+		affichage.effacer_revelation()
+
+
+func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
+	var gain := partie.aventure.dernier_gain
+	if id <= _derniere_victoire or gain.is_empty() or gain.defaite or gain.type != "boss" \
+			or gain.id_rencontre != id or gain.espece != espece:
+		return
+	_derniere_victoire = id
+	if demo:
+		if not capture.is_empty():
+			var variante := partie.hasard.randi_range(1, 3)
+			partie.ajouter_rare(espece, variante)
+			affichage.reveler(espece, variante, true)
+		return
+	if _service != null:
+		# Vérifier le compte avant de lui attribuer cette victoire, même si le
+		# changement survient entre deux contrôles périodiques du service.
+		_inventaire()
+		partie.steam.victoire(partie, espece, _service.compte_progression())
+	enregistrer()
+	if _service != null and not partie.steam.compte.is_empty() and _service.demander_tirage_boss(espece, true):
+		_tirage = {"espece": espece, "compte": partie.steam.compte}
+
+
+## L'annonce ne crée aucun Mon. Même si l'aventure a déjà changé de niveau,
+## on montre le boss de la demande, jamais l'adversaire courant.
+func _sur_tirage(espece: String, succes: bool, objet: Dictionary) -> void:
+	if _tirage.is_empty() or _tirage.espece != espece:
+		return
+	var demande := _tirage
+	_tirage = {}
+	if succes and objet.get("espece") == espece and demande.compte == _service.etat_inventaire().compte:
+		affichage.reveler(espece, objet.variante, false)
+
+
+func service_inventaire() -> Service:
+	return null if demo else _service
 
 
 # --- Sauvages --------------------------------------------------------------------------------------------
@@ -578,14 +625,10 @@ func _delai_passe(cle: String) -> bool:
 ## Démo : temps accéléré, une équipe variée, un œuf presque prêt, une créature presque évoluée, une sauvage
 ## qui arrive vite. Tout vient de equilibrage.json (demo) ; rien n'est enregistré.
 func _preparer_demo() -> void:
+	partie.demonstration = true
 	var regles: Dictionary = partie.reglages.get("demo", {})
 	facteur_temps = float(regles.get("facteur_temps", 60))
 	partie.hasard.seed = int(regles.get("graine", 1))
-	if _service != null:
-		_service.call("regler_graine", int(regles.get("graine", 1)))
-		# Le faux service local (sans Steam) peut rendre une rare à chaque naissance, pour la montrer en démo.
-		if "chance_faux_local" in _service and regles.has("chance_rare_faux_local"):
-			_service.set("chance_faux_local", float(regles["chance_rare_faux_local"]))
 	partie.nouvelle()
 	partie.creatures.clear()
 	partie.aventuriers.clear()
@@ -862,12 +905,6 @@ func _peindre_effet(effet: Dictionary) -> void:
 				var p: Vector2 = Vector2(x, Bande.SOL - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
 				Lisse.polygone(_dessus, PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
 			Lisse.cercle(_dessus, Vector2(x, Bande.SOL - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
-		"rare":
-			var centre := Vector2(x, Bande.SOL - 24.0)
-			for i: int in 10:
-				var a: float = TAU * float(i) / 10.0 + t * 2.0
-				Lisse.ligne(_dessus, centre + Vector2(cos(a), sin(a)) * 8.0, centre + Vector2(cos(a), sin(a)) * (18.0 + 14.0 * sin(t * PI)), Color(1.0, 0.85, 0.2, 1.0 - t), 2.5)
-			Lisse.cercle(_dessus, centre, 10.0 + 6.0 * sin(t * 20.0), Color(1.0, 0.95, 0.5, 0.5 * (1.0 - t)))
 		"evolution":
 			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 8.0 + t * 26.0, 0.0, TAU, Color(1, 1, 1, 1.0 - t), 3.0, 32)
 			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)

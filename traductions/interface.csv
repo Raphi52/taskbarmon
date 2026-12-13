@@ -4,11 +4,11 @@ ONGLET_RESSOURCES,Resources,Ressources,资源
 ONGLET_REGLAGES,Settings,Réglages,设置
 PANNEAU_FERMER,Close,Fermer,关闭
 COLLECTION_VUES,Seen: %d/%d,Vues : %d/%d,已发现：%d/%d
-COLLECTION_OBTENUES,Caught: %d/%d,Obtenues : %d/%d,已拥有：%d/%d
+COLLECTION_OBTENUES,Caught: %d/%d,Obtenues : %d/%d,曾获得：%d/%d
 COLLECTION_RARES,Rare: %d/%d,Rares : %d/%d,稀有：%d/%d
 COLLECTION_INCONNUE,???,???,？？？
 COLLECTION_ETAT_VUE,Seen in the wild,Vue en liberté,在野外见过
-COLLECTION_ETAT_OBTENUE,In your team,Dans ton équipe,已在队伍中
+COLLECTION_ETAT_OBTENUE,Previously collected,Déjà obtenue,曾获得
 COLLECTION_ETAT_INCONNUE,Not seen yet,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
 RESSOURCE_MINERAI,Ore,Minerai,矿石
@@ -43,7 +43,30 @@ AVENTURE_REJOUER,Replay %d,Rejouer %d,重玩%d
 ONGLET_VILLAGE,Village,Village,村庄
 ONGLET_ATELIER,Crafting,Fabrication,制作
 FICHE_OUVRIR,Open profile,Ouvrir la fiche,打开档案
-FICHE_GUIDE,Select a Mon you own to manage its role and gear.,Choisis un Mon obtenu pour gérer son rôle et son équipement.,选择已有伙伴来分配岗位和装备。
+FICHE_GUIDE,Stars show discoveries · %d owned on Steam · Select a Mon,Étoiles des découvertes · %d sur Steam · Choisis un Mon,星星记录发现 · Steam 持有 %d 只 · 选择伙伴
+COLLECTION_HISTORIQUE,Stars show past discoveries · Select a Mon to see its status,Les étoiles gardent tes découvertes · Choisis un Mon pour voir son statut,星星记录曾经的发现 · 选择伙伴查看状态
+SHINY_DEMO,Demo,Démo,演示
+SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
+STEAM_FICHE,Ownership & trade,Propriété et échange,归属与交易
+STEAM_RETOUR,Back to roles,Retour aux rôles,返回分工
+STEAM_VERROU,Boss required,Boss à battre,需击败首领
+STEAM_DOUTE,Unverified,À vérifier,未验证
+STEAM_SUR_PC,Local,Local,本地
+SHINY_TYPE,Shiny %s,Shiny %s,闪光 %s
+STEAM_CONFIRME,Owned on Steam · #%s,Possédé sur Steam · n° %s,Steam 已持有 · 编号 %s
+STEAM_JOUABLE,Boss defeated · Ready to play,Boss vaincu · Jouable,已击败首领 · 可使用
+STEAM_BOSS,Defeat this boss with your team to play this Shiny.,Bats ce boss avec ton équipe pour jouer ce shiny.,用自己的队伍击败该首领后即可使用此闪光伙伴。
+STEAM_ATTENTE,Steam ownership unconfirmed. This Mon is on hold until the inventory is verified.,Propriété non confirmée. Ce Mon attend la vérification de l'inventaire Steam.,Steam 尚未确认归属。验证库存前无法使用该伙伴。
+STEAM_DEMO,Demo only · No Steam item or trade,Démo · Aucun objet Steam ni échange,仅供演示 · 无 Steam 物品且不可交易
+STEAM_SANS_GARANTIE,No Steam guarantee · Breeding can reach 100.,Sans garantie Steam · Élevage possible jusqu'à 100.,无 Steam 保底 · 培育也可达到 100。
+STEAM_LOCAL,Local Mon · Playable here. No Steam item or trade.,Mon local · Jouable ici. Aucun objet Steam ni échange.,本地伙伴 · 可在此使用。无 Steam 物品且不可交易。
+STEAM_GARANTIES,Guaranteed potential · %s %d · %s %d,Potentiels garantis · %s %d · %s %d,保底潜力 · %s %d · %s %d
+STEAM_TRANSFERT,The buyer gets the species and variant with these two guarantees. No duel or ranking bonus.,L'acquéreur reçoit l'espèce et la variante avec ces deux garanties. Aucun bonus en duel ni au classement.,买家获得物种、变种与两项保底潜力。对决与排名无加成。
+STEAM_RESTE,"XP, equipment, ancestry, resources and babies stay here.","XP, équipement, ascendance, ressources et bébés restent ici.",经验、装备、血统、资源和幼崽留在本地。
+STEAM_CONDITIONS,Steam sets trade and sale availability. Check your inventory.,Steam fixe les conditions d'échange et de vente. Consulte ton inventaire.,交易和出售条件以 Steam 库存为准。
+STEAM_INVENTAIRE,Steam inventory,Inventaire Steam,Steam 库存
+STEAM_MARCHE,Steam Market,Marché Steam,Steam 市场
+STEAM_INDISPONIBLE,Steam page unavailable.,Page Steam indisponible.,Steam 页面不可用。
 FICHE_PARCOURS,Route %s,Parcours %s,路线 %s
 FICHE_COMBAT,Combat,Combat,战斗
 FICHE_NIVEAU,Lv. %d,Niv. %d,%d级

@@ -1,5 +1,5 @@
 ## La boucle de jeu montée sur la bande (scenes/bande.tscn, scripts/jeu/jeu.gd) : vraies créatures aux postes,
-## rare reçue du service en ligne et montrée, sauvage qui traverse et se fait attraper, caresse, zones visibles.
+## révélation de démo sur le boss, sauvage qui traverse et se fait attraper, caresse, zones visibles.
 extends "res://tests/cas_de_test.gd"
 
 const Bande := preload("res://scripts/bande.gd")
@@ -64,17 +64,21 @@ func test_postes_et_couveuse_sont_visibles_donc_dans_la_region_de_la_fenetre() -
 	_demonter()
 
 
-func test_une_rare_recue_du_service_apparait_sur_la_bande() -> void:
-	var jeu: Jeu = _monter()
-	var service: Node = (Engine.get_main_loop() as SceneTree).root.get_node(^"ServiceEnLigne")
-	service.emit_signal("rare_obtenue", "capioche", 2)
-	var rares: Array[CreatureJeu] = _visuels().filter(func(v: CreatureJeu) -> bool: return v.variante == 2)
-	verifier_egal(rares.size(), 1, "la rare est montrée")
-	if rares.size() == 1:
-		verifier_egal(rares[0].espece_id, "capioche", "l'espèce reçue")
-		verifier(absf(rares[0].position.x - jeu.centre_couveuse()) < 1.0, "elle naît à la couveuse")
-		var normale: Color = CreatureJeu.Apparence.de("capioche", "mine")["couleur"]
-		verifier(not rares[0].couleur.is_equal_approx(normale), "teinte de la variante, pas la normale")
+func test_la_demo_revele_le_boss_sans_objet_ni_sauvegarde() -> void:
+	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
+	var jeu := _bande.get_node("Jeu") as Jeu
+	jeu.demo = true
+	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	jeu._sur_place_changee(Vector2i(1280, Bande.HAUTEUR))
+	for i: int in 1200:
+		jeu._process(IMAGE)
+		if jeu.affichage.revelation.visible:
+			break
+	var visuel := jeu.affichage.revelation
+	verifier(visuel.visible and visuel.variante > 0, "variante montrée sur la rencontre")
+	verifier_egal(visuel.espece_id, "tricopaga", "le véritable premier boss en démo")
+	verifier(jeu.service_inventaire() == null and jeu.partie.steam.fiches().is_empty(), "aucune possession")
+	verifier_egal((_bande.get_node("Interface")).collection.chemin, "", "collection isolée")
 	_demonter()
 
 

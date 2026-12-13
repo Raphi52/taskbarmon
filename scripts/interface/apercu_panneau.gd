@@ -52,6 +52,7 @@ static func _option(arguments: PackedStringArray, nom: String, defaut: String) -
 ## L'équipe du mode démo (donnees/equilibrage.json, demo), deux rares et un œuf presque prêt.
 static func _partie_de_demo() -> Partie:
 	var partie: Partie = Partie.new()
+	partie.demonstration = true
 	var demo: Dictionary = partie.reglages.get("demo", {})
 	partie.hasard.seed = int(demo.get("graine", 1))
 	partie.nouvelle()

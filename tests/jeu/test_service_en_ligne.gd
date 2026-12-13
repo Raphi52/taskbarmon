@@ -1,4 +1,4 @@
-## Service en ligne (scripts/en_ligne/service_en_ligne.gd, autoload ServiceEnLigne) : faux local sans Steam.
+## Service en ligne (scripts/en_ligne/service_en_ligne.gd, autoload ServiceEnLigne) : jeu local sans Steam.
 extends "res://tests/cas_de_test.gd"
 
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
@@ -10,31 +10,32 @@ func test_le_service_est_un_autoload_du_projet() -> void:
 	verifier(arbre.root.get_node_or_null(^"ServiceEnLigne") != null, "présent dans l'arbre au lancement")
 
 
-func test_le_faux_local_tire_avec_une_petite_chance() -> void:
-	var service: Service = Service.new()
-	verifier(service.chance_faux_local > 0.0 and service.chance_faux_local <= 0.1, "petite chance (%.3f)" % service.chance_faux_local)
-	service.regler_graine(8)
-	var recues: Array[Array] = []
-	service.rare_obtenue.connect(func(espece: String, variante: int) -> void: recues.append([espece, variante]))
-	for i: int in 4000:
-		service.demander_tirage_rare()
-	verifier_egal(service.tirages_demandes, 4000, "tirages comptés")
-	var taux: float = recues.size() / 4000.0
-	verifier(absf(taux - service.chance_faux_local) < 0.02, "taux %.3f pour une chance de %.3f" % [taux, service.chance_faux_local])
-	var especes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/especes.json"))
-	var ids: Array = (especes["especes"] as Array).map(func(e: Dictionary) -> String: return e["id"])
-	for recue: Array in recues:
-		verifier(ids.has(recue[0]), "espèce connue : %s" % recue[0])
-		verifier(int(recue[1]) >= 1 and int(recue[1]) <= 3, "variante 1..3 : %d" % recue[1])
+func test_sans_steam_aucune_simulation_en_partie_normale() -> void:
+	var service := Service.new()
+	verifier(not service.has_method("demander_tirage_rare") and not service.has_signal("rare_obtenue"),
+		"aucun tirage d'œuf ni attribution de secours")
+	verifier(not service.demander_tirage_boss("tricopaga", true), "pas de tirage local")
+	verifier_egal(service.tirages_demandes, 0, "aucune demande acceptée")
+	verifier(not service.etat_inventaire().fiable, "aucune propriété présumée")
 	service.free()
 
 
-func test_chance_nulle_jamais_de_rare() -> void:
-	var service: Service = Service.new()
-	service.chance_faux_local = 0.0
-	var recues: Array[int] = [0]
-	service.rare_obtenue.connect(func(_e: String, _v: int) -> void: recues[0] += 1)
-	for i: int in 500:
-		service.demander_tirage_rare()
-	verifier_egal(recues[0], 0, "aucune rare")
+func test_liens_absents_sans_steam() -> void:
+	var service := Service.new()
+	for marche: bool in [true, false]:
+		verifier_egal(service.lien_steam(marche), "", "aucun lien sans configuration vérifiée")
+		verifier(not service.ouvrir_page(marche), "ouverture refusée")
 	service.free()
+
+
+func test_pas_de_creation_de_shiny_local_hors_demo_ou_banc() -> void:
+	var p := preload("res://scripts/jeu/partie.gd").new()
+	var simulation: bool = ProjectSettings.get_setting(Service.REGLAGE_SANS_STEAM)
+	ProjectSettings.set_setting(Service.REGLAGE_SANS_STEAM, false)
+	var refus := p.ajouter_rare("tricopaga", 1)
+	ProjectSettings.set_setting(Service.REGLAGE_SANS_STEAM, simulation)
+	verifier(refus.is_empty() and p.creatures.is_empty(), "aucune création dans une partie normale")
+	p.demonstration = true
+	var exemple := p.ajouter_rare("tricopaga", 1)
+	verifier(exemple.demo and not p.steam.liee(exemple.uid), "exemple de démo sans objet")
+	verifier(not p.sauvegarder("user://tests/demo-interdite.json", 10), "aucune sauvegarde de démo")

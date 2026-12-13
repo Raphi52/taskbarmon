@@ -1,4 +1,4 @@
-## La collection du joueur (panneau, onglet Collection) : espèces vues, espèces obtenues, variantes rares obtenues.
+## Historique des découvertes. Les étoiles restent après une vente, sans conférer aucun droit.
 ##
 ## Vue : une sauvage de cette espèce a traversé la bande, ou le joueur l'a eue. Obtenue : elle est (ou a été) dans
 ## l'équipe — départ, éclosion, capture ou rare. Rares : couples espèce / variante 1..3 obtenus.
@@ -31,9 +31,26 @@ func suivre(partie: Partie) -> void:
 	_especes = partie.especes
 	for creature: Dictionary in partie.creatures:
 		_noter_obtenue(str(creature["espece"]), int(creature["variante"]))
+	_relever_inventaire(partie.steam)
+	partie.propriete_changee.connect(_inventaire_change)
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	enregistrer()
+
+
+func _relever_inventaire(steam: Partie.ProprieteSteam) -> bool:
+	var nouveaux := false
+	for c: Dictionary in steam.fiches():
+		if steam.confirmee(c.uid) and _noter_obtenue(c.espece, c.variante):
+			nouveaux = true
+	return nouveaux
+
+
+func _inventaire_change(steam: Partie.ProprieteSteam) -> void:
+	if _relever_inventaire(steam):
+		enregistrer()
+	# Le nombre d'exemplaires et la fiche accessible peuvent changer sans découverte.
+	changee.emit()
 
 
 func noter_vue(espece_id: String) -> void:

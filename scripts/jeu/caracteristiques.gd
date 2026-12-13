@@ -1,4 +1,4 @@
-## Les aptitudes innées restent indépendantes de la progression. Ni variante ni score de duel ici.
+## Aptitudes innées du village et du parcours. Les duels utilisent uniquement niveau et stade.
 extends RefCounted
 
 const APTITUDES := ["combat", "mine", "ferme", "atelier", "cuisine"]
@@ -12,6 +12,16 @@ static func potentiel(uid: int, espece: String, valeurs: Dictionary = {}) -> Dic
 		var empreinte: int = ("%s/%d/%s" % [espece, uid, cle]).hash()
 		resultat[cle] = clampi(int(valeurs.get(cle, empreinte % (PLAFOND + 1))), 0, PLAFOND)
 	return resultat
+
+
+## Chaque type retrouve la même base chez son nouveau propriétaire, sans lire les
+## valeurs du vendeur ni relancer un dé à chaque reconnexion.
+static func shiny(espece: String, variante: int, metier: String, garanties: Array) -> Dictionary:
+	var valeurs := potentiel(variante, espece)
+	var paire: Array = garanties[variante - 1]
+	valeurs.combat = int(paire[0])
+	valeurs[metier] = int(paire[1])
+	return valeurs
 
 
 ## 10 points au niveau 1 sans potentiel. La spécialité du boss s'applique à son métier seul,

@@ -186,6 +186,7 @@ func ouvrir_panneau() -> void:
 	_fenetre_panneau.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_panneau = Panneau.new()
 	_panneau.preparer(_jeu.partie, collection, reglages, demarrage)
+	_panneau.fiche_mon.service = _jeu.service_inventaire()
 	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)

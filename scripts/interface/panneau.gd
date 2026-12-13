@@ -70,6 +70,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	size = TAILLE
 	_construire()
 	collection.changee.connect(_remplir_collection)
+	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
 	montrer_onglet(onglet)
 
 
@@ -97,7 +98,6 @@ func rafraichir() -> void:
 	for i: int in _boutons_onglets.size():
 		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
-	_guide_collection.text = Langues.texte("FICHE_GUIDE")
 	_remplir_collection()
 	_remplir_ressources()
 	if fiche_mon != null and fiche_mon.visible:
@@ -286,6 +286,11 @@ func _page_reglages() -> Control:
 func _remplir_collection() -> void:
 	if _grille == null:
 		return
+	var nombre := 0
+	for c: Dictionary in partie.steam.fiches():
+		if partie.steam.confirmee(c.uid):
+			nombre += 1
+	_guide_collection.text = Langues.texte("FICHE_GUIDE", [nombre]) if partie.steam.fiable else Langues.texte("COLLECTION_HISTORIQUE")
 	var rares: int = 0
 	for id: String in collection.ids():
 		for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
@@ -301,7 +306,7 @@ func _remplir_collection() -> void:
 
 
 ## Carte d'une espèce : inconnue = silhouette et « ??? » ; vue = son nom et ses couleurs ; obtenue = badge vert.
-## Dessous, une étoile par variante rare, dorée quand le joueur l'a.
+## Dessous, une étoile par variante rare, dorée après découverte.
 func _carte(id: String) -> Control:
 	var fiche: Dictionary = collection.fiche(id)
 	var etat: Etat = Etat.OBTENUE if collection.est_obtenue(id) else (Etat.VUE if collection.est_vue(id) else Etat.INCONNUE)
@@ -330,22 +335,31 @@ func _carte(id: String) -> Control:
 	boite.add_child(Etoiles.new(obtenues))
 	carte.tooltip_text = "%s\n%s\n%s" % [nom.text, Langues.texte(CLES_ETATS[etat]),
 		Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])]
+	if _exemplaire(id) != 0:
+		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		carte.gui_input.connect(_clic_carte.bind(id))
+		carte.tooltip_text += "\n" + Langues.texte("FICHE_OUVRIR")
+	return carte
+
+
+func _exemplaire(id: String) -> int:
+	for c: Dictionary in partie.steam.fiches():
+		if c.espece == id:
+			return c.uid
 	for c: Dictionary in partie.creatures:
 		if c.espece == id:
-			carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			carte.gui_input.connect(_clic_carte.bind(id))
-			carte.tooltip_text += "\n" + Langues.texte("FICHE_OUVRIR")
-			break
-	return carte
+			return c.uid
+	return 0
 
 
 func _clic_carte(evenement: InputEvent, id: String) -> void:
 	var clic := evenement as InputEventMouseButton
 	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT:
-		for c: Dictionary in partie.creatures:
-			if c.espece == id:
-				ouvrir_fiche(c.uid)
-				return
+		var uid := _exemplaire(id)
+		if uid != 0:
+			ouvrir_fiche(uid)
+			if partie.steam.liee(uid):
+				fiche_mon.montrer_propriete()
 
 
 func _remplir_ressources() -> void:
@@ -432,7 +446,7 @@ class Vignette:
 			centre + Vector2(3.6, -2.6)]), Color.WHITE, 2.0)
 
 
-## Les variantes rares d'une espèce : une étoile par variante, dorée si le joueur l'a, pâle sinon.
+## Les variantes rares d'une espèce : une étoile par variante, dorée après découverte, pâle sinon.
 class Etoiles:
 	extends Control
 

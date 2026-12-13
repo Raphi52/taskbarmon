@@ -65,8 +65,8 @@
     "attente_secondes": 4
   },
   "rares": {
-    "_lisez_moi": "Le jeu ne tire jamais les rares : il les demande à ServiceEnLigne (Steam au lot 4). 'chance_faux_local' ne sert qu'au faux service local, sans Steam. 'teintes' = décalage de teinte (0..1) des variantes 1, 2, 3 quand especes.json n'en donne pas.",
-    "chance_faux_local": 0.05,
+    "_lisez_moi": "Garanties du boss par variante I, II, III : combat puis métier, sur 100. Les autres aptitudes suivent le type. Teintes de repli pour les trois variantes.",
+    "garanties": [[100, 90], [95, 95], [90, 100]],
     "teintes": [0.33, 0.55, 0.8]
   },
   "depart": {
@@ -74,12 +74,11 @@
     "ressources": { "minerai": 0, "recolte": 0, "outils": 0, "plats": 0 }
   },
   "demo": {
-    "_lisez_moi": "Mode démo (lancer.ps1 -Demo, ou « -- --demo ») : le temps du jeu va 'facteur_temps' fois plus vite, la partie repart de cet état à chaque lancement et rien n'est enregistré (la vraie sauvegarde n'est jamais touchée). 'chance_rare_faux_local' : le faux service local (sans Steam) rend une rare à chaque naissance, pour la montrer.",
+    "_lisez_moi": "Mode démo (lancer.ps1 -Demo, ou « -- --demo ») : le temps du jeu va 'facteur_temps' fois plus vite, la partie repart de cet état à chaque lancement et rien n'est enregistré (la vraie sauvegarde n'est jamais touchée). Une variante de démonstration est révélée à la première capture de chaque boss.",
     "facteur_temps": 60,
     "graine": 4,
     "premier_sauvage_secondes_reelles": 6,
     "oeuf_avancement": 0.9,
-    "chance_rare_faux_local": 1.0,
     "especes": ["bouloche", "escarwagon", "patatou", "ratelou", "bricolin", "tricopaga", "baobo"],
     "niveau_presque_evolue": "bouloche",
     "ressources": { "minerai": 25, "recolte": 40, "outils": 18, "plats": 0 }

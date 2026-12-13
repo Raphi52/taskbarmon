@@ -5,6 +5,7 @@ extends HBoxContainer
 signal selection_changee(uid: int)
 signal modification
 
+const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -19,9 +20,19 @@ var temoin := 0
 var village: Village
 var atelier: Atelier
 var nurserie: Nurserie
-## Les actions de nurserie et d'inventaire peuvent suivre selection_changee et se
-## placer ici sans recopier la liste des Mons ni la logique de changement de fiche.
-var actions := HBoxContainer.new()
+var service: Service
+var propriete := Button.new()
+var inventaire := Button.new()
+var marche := Button.new()
+var statut := Label.new()
+var garanties := Label.new()
+var _echange := Label.new()
+var _local := Label.new()
+var _conditions := Label.new()
+var _commerce := VBoxContainer.new()
+var _details := false
+var _fabrication := false
+var _elevage := false
 
 var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
@@ -49,7 +60,9 @@ func _init(p: Partie) -> void:
 	_defilement.add_child(_liste)
 	_comparer.pressed.connect(_comparer_avec)
 	gauche.add_child(_comparer)
-	gauche.add_child(actions)
+	propriete.pressed.connect(montrer_propriete)
+	propriete.add_theme_font_size_override("font_size", 12)
+	gauche.add_child(propriete)
 	var droite := VBoxContainer.new()
 	droite.size_flags_horizontal = SIZE_EXPAND_FILL
 	droite.add_theme_constant_override("separation", 5)
@@ -81,17 +94,91 @@ func _init(p: Partie) -> void:
 	for page: Control in [village, atelier, nurserie]:
 		droite.add_child(page)
 		page.connect("modification", _apres_action)
+	droite.add_child(_commerce)
+	_commerce.add_theme_constant_override("separation", 6)
+	statut.add_theme_font_override("font", Style.gras(Style.theme().default_font))
+	garanties.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
+	for ligne: Label in [statut, garanties, _echange, _local, _conditions]:
+		ligne.add_theme_font_size_override("font_size", 13)
+		ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_commerce.add_child(ligne)
+	var liens := HBoxContainer.new()
+	_commerce.add_child(liens)
+	for bouton: Button in [inventaire, marche]:
+		bouton.pressed.connect(_ouvrir.bind(bouton == marche))
+		liens.add_child(bouton)
 	nurserie.actualiser(uid)
 	nurserie.hide()
 	rafraichir()
+	if uid != 0:
+		atelier.actualiser(uid)
+		_informations(partie.fiche(uid))
 
 
 func montrer(fabrication: bool, elevage: bool = false) -> void:
-	nurserie.visible = elevage
-	_entete.visible = not elevage
-	_comparer.visible = not elevage
-	atelier.visible = fabrication
-	village.visible = not fabrication and not elevage
+	_fabrication = fabrication
+	_elevage = elevage
+	_details = false
+	_pages()
+
+
+func _pages() -> void:
+	var bloque := partie.trouver(uid).is_empty()
+	_commerce.visible = _details or bloque
+	nurserie.visible = _elevage and not _commerce.visible
+	_entete.visible = not nurserie.visible
+	_comparer.visible = not nurserie.visible and not _commerce.visible
+	atelier.visible = _fabrication and not _commerce.visible
+	village.visible = not _fabrication and not _elevage and not _commerce.visible
+	propriete.visible = not bloque
+	propriete.text = Langues.texte("STEAM_RETOUR" if _details else "STEAM_FICHE")
+
+
+func montrer_propriete() -> void:
+	_details = not _details
+	rafraichir()
+
+
+func actualiser_propriete() -> void:
+	if partie.fiche(nurserie.a).is_empty():
+		nurserie.a = 0
+	if partie.fiche(nurserie.b).is_empty():
+		nurserie.b = 0
+	rafraichir()
+
+
+func _ouvrir(vers_marche: bool) -> void:
+	if service != null and not service.ouvrir_page(vers_marche):
+		_conditions.text = Langues.texte("STEAM_INDISPONIBLE")
+
+
+func _informations(c: Dictionary) -> void:
+	var confirme := partie.steam.confirmee(c.uid)
+	var lie := partie.steam.liee(c.uid)
+	var jouable := not partie.trouver(c.uid).is_empty()
+	garanties.visible = not lie or confirme
+	_echange.visible = confirme
+	_local.visible = confirme
+	_conditions.visible = confirme
+	if confirme:
+		var etat := Langues.texte("STEAM_JOUABLE" if jouable else "STEAM_BOSS")
+		statut.text = Langues.texte("STEAM_CONFIRME", [c.objet_steam]) + "\n" + etat
+	elif lie:
+		statut.text = Langues.texte("STEAM_ATTENTE")
+	else:
+		statut.text = Langues.texte("STEAM_DEMO" if c.get("demo", false) else "STEAM_LOCAL")
+	garanties.text = Langues.texte("STEAM_SANS_GARANTIE")
+	if confirme or c.get("demo", false):
+		var metier := partie.metier(c)
+		garanties.text = Langues.texte("STEAM_GARANTIES", [Village.nom("combat"), c.potentiel.combat,
+			Village.nom(metier), c.potentiel[metier]])
+	_echange.text = Langues.texte("STEAM_TRANSFERT")
+	_local.text = Langues.texte("STEAM_RESTE")
+	_conditions.text = Langues.texte("STEAM_CONDITIONS")
+	inventaire.text = Langues.texte("STEAM_INVENTAIRE")
+	marche.text = Langues.texte("STEAM_MARCHE")
+	inventaire.visible = service != null and not service.lien_steam(false).is_empty()
+	marche.visible = inventaire.visible and not service.lien_steam(true).is_empty()
 
 
 func _apres_action() -> void:
@@ -100,7 +187,7 @@ func _apres_action() -> void:
 
 
 func choisir(id: int) -> void:
-	if partie.trouver(id).is_empty():
+	if partie.fiche(id).is_empty():
 		return
 	uid = id
 	rafraichir()
@@ -137,6 +224,8 @@ func _nom(c: Dictionary) -> String:
 
 
 func _role(c: Dictionary) -> String:
+	if partie.steam.liee(c.uid) and partie.trouver(c.uid).is_empty():
+		return Langues.texte("STEAM_VERROU" if partie.steam.confirmee(c.uid) else "STEAM_DOUTE")
 	if partie.reproduction.reserve(c.uid):
 		return Langues.texte("ONGLET_NURSERIE")
 	if partie.aventuriers.has(c.uid):
@@ -174,7 +263,7 @@ func _ligne(c: Dictionary) -> Button:
 
 func _relire_liste() -> void:
 	var presents := {}
-	for c: Dictionary in partie.creatures:
+	for c: Dictionary in partie.fiches():
 		presents[c.uid] = true
 		if not _boutons.has(c.uid):
 			_boutons[c.uid] = _ligne(c)
@@ -196,13 +285,17 @@ func _relire_liste() -> void:
 func rafraichir() -> void:
 	if partie.creatures.is_empty():
 		return
-	if partie.trouver(uid).is_empty():
+	if partie.fiche(uid).is_empty():
 		uid = partie.creatures[0].uid
+		_details = false
+	_pages()
 	_relire_liste()
 	if nurserie.visible:
 		nurserie.actualiser(uid)
 		return
-	var c := partie.trouver(uid)
+	var c := partie.fiche(uid)
+	if _commerce.visible:
+		_informations(c)
 	var autre := partie.trouver(temoin)
 	if autre.is_empty():
 		temoin = 0
@@ -220,7 +313,9 @@ func rafraichir() -> void:
 	if atelier.visible:
 		_detail.text += "   ·   " + Langues.texte("FICHE_PARCOURS", [village.temps(partie.duree_parcours())])
 	elif c.variante > 0:
-		_detail.text += "   ·   %s %d" % [Langues.texte("INFOBULLE_RARE"), c.variante]
+		_detail.text += "   ·   " + Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
+		if not partie.steam.liee(c.uid):
+			_detail.text += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
 	elif c.has("ascendance"):
 		_detail.text += "   ·   " + Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
 	var valeurs := partie.stats(c)

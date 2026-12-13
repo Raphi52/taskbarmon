@@ -4,8 +4,7 @@
 ## produisent des ressources ; la couveuse les consomme et fait éclore des œufs ; une créature sauvage passe de
 ## temps en temps, jeu ouvert seulement, et l'équipe tente de l'attraper seule (chance selon sa force) ; les
 ## niveaux se gagnent en travaillant, et un niveau fixé fait évoluer au stade 2.
-## Rares : la partie ne les tire jamais ; à chaque éclosion automatique JEU OUVERT, elle appelle demandeur_rare
-## (ServiceEnLigne.demander_tirage_rare), et ajouter_rare() accueille la réponse. Hors ligne : ni rare, ni sauvage.
+## Les captures locales sont immédiates. Jeu relaie les seules victoires de boss à Steam.
 ## Le village et l'aventure partagent la même équipe, les stocks, les niveaux et la sauvegarde.
 extends RefCounted
 
@@ -22,10 +21,12 @@ signal sauvage_apparue(sauvage: Dictionary)
 signal sauvage_resolue(sauvage: Dictionary, capturee: bool)
 ## La répartition des créatures entre les postes a changé (arrivée, montée de niveau...).
 signal postes_changes
+signal propriete_changee(inventaire: ProprieteSteam)
 
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
 const VERSION_SAUVEGARDE := 2
+const ProprieteSteam := preload("res://scripts/jeu/propriete_steam.gd")
 const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Village := preload("res://scripts/jeu/village.gd")
 const Atelier := preload("res://scripts/jeu/atelier.gd")
@@ -58,8 +59,8 @@ var en_duel: Callable
 var prochain_sauvage: float = 0.0
 var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
-## Seulement pour l'œuf automatique jeu ouvert.
-var demandeur_rare: Callable = Callable()
+var steam := ProprieteSteam.new()
+var demonstration := false
 
 
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
@@ -89,6 +90,7 @@ static func lire_json(chemin: String) -> Dictionary:
 ## Partie neuve : l'équipe et les ressources de départ (equilibrage.json, depart).
 func nouvelle() -> void:
 	var depart: Dictionary = reglages.get("depart", {})
+	steam = ProprieteSteam.new()
 	aventure.depuis_dict({})
 	village.depuis_dict({})
 	atelier.depuis_dict({})
@@ -327,9 +329,6 @@ func _couver(secondes: float, ouvert: bool) -> void:
 	var espece: String = oeuf["espece"]
 	oeuf = {}
 	ajouter_creature(espece, 1, 0, "eclosion")
-	# Seul l'œuf automatique jeu ouvert demande ce tirage au service en ligne.
-	if ouvert and demandeur_rare.is_valid():
-		demandeur_rare.call()
 
 
 ## Toutes les espèces peuvent se croiser. Le village prête ses travailleurs pour
@@ -412,7 +411,7 @@ func porteur(piece: int) -> int:
 	for c: Dictionary in creatures:
 		if c.equipement == piece:
 			return c.uid
-	return 0
+	return steam.porteur_en_attente(piece)
 
 
 func equiper(uid: int, piece: int) -> bool:
@@ -489,6 +488,10 @@ func _niveau_sauvage() -> int:
 # --- Équipe ------------------------------------------------------------------------------------------------
 
 func ajouter_creature(espece: String, niveau: int, variante: int, origine: String, ascendance: Dictionary = {}) -> Dictionary:
+	if variante < 0 or variante > 3:
+		return {}
+	if variante != 0 and not demonstration and not ProjectSettings.get_setting(ProprieteSteam.Service.REGLAGE_SANS_STEAM, false):
+		return {}
 	if not especes.has(espece):
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
@@ -498,6 +501,10 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
 	if not ascendance.is_empty():
 		creature.ascendance = ascendance
+	if demonstration and variante != 0:
+		creature.demo = true
+		creature.boss = true
+		creature.potentiel = Caracteristiques.shiny(espece, variante, metier(creature), reglages.rares.garanties)
 	prochain_uid += 1
 	creatures.append(creature)
 	_verifier_evolution(creature)
@@ -511,7 +518,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 	return creature
 
 
-## Réponse du service en ligne (signal rare_obtenue) : la rare naît dans l'équipe, avec sa variante.
+## Trouvaille locale pour les aperçus et les anciens scénarios de test. Aucune identité Steam.
 func ajouter_rare(espece: String, variante: int) -> Dictionary:
 	return ajouter_creature(espece, 1, clampi(variante, 1, 3), "rare")
 
@@ -528,7 +535,7 @@ func _equipe_initiale() -> void:
 		affecter()
 
 
-func choisir_aventuriers(uids: Array) -> bool:
+func choisir_aventuriers(uids: Array, remplacement: bool = false) -> bool:
 	if uids.is_empty() or uids.size() > Aventure.MAX_AVENTURIERS:
 		return false
 	var choix: Array[int] = []
@@ -540,8 +547,10 @@ func choisir_aventuriers(uids: Array) -> bool:
 	var repartition := village.repartir(creatures, reproduction.absents(choix))
 	if not _a_un_travailleur(repartition):
 		return false
-	for uid: int in choix:
-		trouver(uid).consigne = Village.AUTO
+	# Le remplaçant est absent du village mais retrouve sa consigne à son retour.
+	if not remplacement:
+		for uid: int in choix:
+			trouver(uid).consigne = Village.AUTO
 	aventuriers = choix
 	affecter(true)
 	return true
@@ -627,6 +636,20 @@ func affecter(equipe_changee: bool = false) -> void:
 		postes_changes.emit()
 
 
+## Les écrans peuvent consulter les achats verrouillés. Toute action du jeu
+## passe par trouver(), qui ne renvoie que les créatures jouables.
+func fiches() -> Array[Dictionary]:
+	var liste := creatures.duplicate()
+	for c: Dictionary in steam.fiches():
+		if trouver(c.uid).is_empty():
+			liste.append(c)
+	return liste
+
+
+func fiche(uid: int) -> Dictionary:
+	return steam.fiche(uid) if steam.liee(uid) else trouver(uid)
+
+
 func trouver(uid: int) -> Dictionary:
 	for creature: Dictionary in creatures:
 		if int(creature["uid"]) == uid:
@@ -699,6 +722,8 @@ func recolter_poste(poste_id: String) -> float:
 func vers_dict() -> Dictionary:
 	var equipe: Array[Dictionary] = []
 	for creature: Dictionary in creatures:
+		if steam.liee(creature.uid):
+			continue
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
 			"consigne": creature.consigne, "equipement": creature.equipement,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
@@ -706,7 +731,7 @@ func vers_dict() -> Dictionary:
 		if creature.has("ascendance"):
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
-		"reproduction": reproduction.oeuf.duplicate(true),
+		"reproduction": reproduction.oeuf.duplicate(true), "steam": steam.vers_dict(aventuriers),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
@@ -775,13 +800,23 @@ func depuis_dict(donnees: Dictionary) -> void:
 		prochain_sauvage = _quantite(prochain_sauvage)
 	if prochain_sauvage <= 0.0:
 		programmer_sauvage()
-	if not choisir_aventuriers(donnees.get("aventuriers", [])):
-		automatique()
+	steam = ProprieteSteam.new()
+	if donnees.get("steam") is Dictionary:
+		steam.depuis_dict(self, donnees.steam)
+	var equipe: Array = donnees.aventuriers if donnees.get("aventuriers") is Array else []
+	var locaux: Array = equipe.filter(func(id: Variant) -> bool: return not steam.liee(int(id)))
+	if not choisir_aventuriers(locaux, steam.remplacement_en_cours(locaux)):
+		if locaux.is_empty() and not equipe.is_empty():
+			steam.remplacer_aventurier(self)
+		else:
+			automatique()
 
 
 ## Écrit la partie (JSON) avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage :
 ## un arrêt brutal pendant l'écriture ne casse pas la sauvegarde précédente.
 func sauvegarder(chemin: String, maintenant: float) -> bool:
+	if demonstration:
+		return false
 	var donnees: Dictionary = vers_dict()
 	donnees["horodatage"] = maintenant
 	# Texte décimal : le lecteur JSON convertit les nombres en flottants et perdrait des bits.

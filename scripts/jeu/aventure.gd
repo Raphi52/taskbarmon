@@ -1,0 +1,124 @@
+## Une rencontre à la fois. La partie fournit les forces et applique les gains retournés une seule fois.
+## L'horloge ne reçoit que des secondes de jeu ouvert, jamais l'heure Windows.
+extends RefCounted
+
+const MAX_AVENTURIERS := 3
+
+var niveaux: Array
+var etapes: Array
+var vie_max: int
+var secondes_par_coup: int
+var secondes_demo_par_coup: float
+var niveau := 1
+var niveau_debloque := 1
+var etape := 0
+var id_rencontre := 0
+var boss_vaincus: Dictionary = {}
+var cible: Dictionary
+var restant: int
+var vie: int
+var secondes := 0
+var dernier_gain: Dictionary = {}
+var repos := 0
+var specialites: Dictionary = {}
+
+
+func _init(regles: Dictionary) -> void:
+	niveaux = regles.niveaux
+	etapes = regles.etapes
+	vie_max = int(regles.vie_equipe)
+	secondes_par_coup = maxi(1, int(regles.secondes_par_coup))
+	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
+	for fiche: Dictionary in niveaux:
+		specialites[fiche.boss] = float(fiche.bonus_metier)
+	_commencer(1, 0)
+
+
+func _commencer(numero: int, index: int) -> void:
+	niveau = numero
+	etape = index
+	id_rencontre += 1
+	secondes = 0
+	vie = vie_max
+	var fiche: Dictionary = niveaux[niveau - 1]
+	var regle: Dictionary = etapes[etape]
+	var espece := ""
+	if regle.type == "boss":
+		espece = fiche.boss
+	elif regle.type == "ennemi":
+		espece = fiche.ennemis[etape >> 1]
+	restant = maxi(1, roundi(float(fiche.pv) * float(regle.force)))
+	cible = {"type": regle.type, "espece": espece, "total": restant,
+		"poste": fiche.postes[mini(etape >> 1, 1)], "riposte": int(fiche.riposte)}
+
+
+## Le choix d'une étape débloquée recommence au premier ennemi, même au dernier niveau.
+func rejouer(numero: int) -> bool:
+	if numero < 1 or numero > niveau_debloque:
+		return false
+	dernier_gain = {}
+	repos = 0
+	_commencer(numero, 0)
+	return true
+
+
+func aptitude() -> String:
+	return str(cible.poste) if cible.type == "ressource" else "combat"
+
+
+## Appel à chaque seconde. Le dernier coup décide avant la riposte. Après un revers, l'équipe
+## s'entraîne sur le palier précédent, puis retente naturellement le niveau perdu.
+func avancer(force_equipe: float) -> Dictionary:
+	if repos > 0:
+		repos -= 1
+		return {}
+	secondes += 1
+	if secondes < secondes_par_coup:
+		return {}
+	secondes = 0
+	restant = maxi(0, restant - maxi(1, roundi(force_equipe)))
+	if restant > 0 and cible.type != "ressource":
+		vie = maxi(0, vie - int(cible.riposte))
+	if restant > 0 and vie > 0:
+		return {}
+	var regle: Dictionary = etapes[etape]
+	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
+		"poste": cible.poste, "xp": int(regle.xp), "quantite": int(regle.butin),
+		"defaite": vie == 0, "capture": false}
+	if vie == 0:
+		dernier_gain.quantite = 0
+		dernier_gain.xp = 0
+		_commencer(maxi(1, niveau - 1), 0)
+		repos = secondes_par_coup * 3
+	elif cible.type == "boss":
+		dernier_gain.capture = not boss_vaincus.has(cible.espece)
+		var suivant: int = mini(niveaux.size(), niveau + 1)
+		niveau_debloque = maxi(niveau_debloque, suivant)
+		_commencer(suivant, 0)
+		repos = secondes_par_coup * 3
+	else:
+		_commencer(niveau, etape + 1)
+	return dernier_gain
+
+
+func vers_dict() -> Dictionary:
+	return {"niveau": niveau, "niveau_debloque": niveau_debloque, "etape": etape,
+		"id_rencontre": id_rencontre, "restant": restant, "vie": vie, "secondes": secondes,
+		"boss_vaincus": boss_vaincus.duplicate(), "repos": repos, "dernier_gain": dernier_gain.duplicate()}
+
+
+func depuis_dict(d: Dictionary) -> void:
+	niveau_debloque = clampi(int(d.get("niveau_debloque", 1)), 1, niveaux.size())
+	id_rencontre = maxi(0, int(d.get("id_rencontre", 1)) - 1)
+	_commencer(clampi(int(d.get("niveau", 1)), 1, niveau_debloque), clampi(int(d.get("etape", 0)), 0, etapes.size() - 1))
+	restant = clampi(int(d.get("restant", restant)), 1, restant)
+	vie = clampi(int(d.get("vie", vie_max)), 1, vie_max)
+	secondes = clampi(int(d.get("secondes", 0)), 0, secondes_par_coup - 1)
+	boss_vaincus.clear()
+	for espece: String in d.get("boss_vaincus", {}):
+		boss_vaincus[espece] = int(d.boss_vaincus[espece])
+	dernier_gain = d.get("dernier_gain", {}).duplicate()
+	for cle: String in ["id_rencontre", "xp", "quantite"]:
+		if dernier_gain.has(cle):
+			dernier_gain[cle] = int(dernier_gain[cle])
+	repos = clampi(int(d.get("repos", 0)), 0, secondes_par_coup * 3)

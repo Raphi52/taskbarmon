@@ -1,0 +1,24 @@
+{
+  "secondes_par_coup": 3,
+  "secondes_demo_par_coup": 0.8,
+  "vie_equipe": 100,
+  "etapes": [
+    { "type": "ennemi",    "force": 0.60, "butin": 1, "xp": 4 },
+    { "type": "ressource", "force": 0.42, "butin": 3, "xp": 3 },
+    { "type": "ennemi",    "force": 0.72, "butin": 1, "xp": 5 },
+    { "type": "ressource", "force": 0.52, "butin": 3, "xp": 4 },
+    { "type": "boss",      "force": 1.00, "butin": 5, "xp": 10 }
+  ],
+  "niveaux": [
+    { "boss": "tricopaga",  "ennemis": ["ratelou", "baobo"],         "postes": ["mine", "ferme"],      "pv": 72,  "riposte": 8,  "bonus_metier": 0.40 },
+    { "boss": "capioche",   "ennemis": ["patatou", "escarwagon"],    "postes": ["atelier", "mine"],    "pv": 87,  "riposte": 9,  "bonus_metier": 0.45 },
+    { "boss": "ornisoc",    "ennemis": ["bricolin", "bouloche"],     "postes": ["mine", "cuisine"],    "pv": 101, "riposte": 10, "bonus_metier": 0.50 },
+    { "boss": "poelpe",     "ennemis": ["capioche", "ratelou"],      "postes": ["ferme", "atelier"],   "pv": 116, "riposte": 11, "bonus_metier": 0.55 },
+    { "boss": "escarwagon", "ennemis": ["tricopaga", "poelpe"],      "postes": ["cuisine", "mine"],    "pv": 131, "riposte": 12, "bonus_metier": 0.60 },
+    { "boss": "ratelou",    "ennemis": ["baobo", "ornisoc"],         "postes": ["mine", "ferme"],      "pv": 148, "riposte": 12, "bonus_metier": 0.65 },
+    { "boss": "bricolin",   "ennemis": ["escarwagon", "capioche"],   "postes": ["ferme", "cuisine"],   "pv": 165, "riposte": 13, "bonus_metier": 0.70 },
+    { "boss": "baobo",      "ennemis": ["ornisoc", "patatou"],       "postes": ["atelier", "ferme"],   "pv": 180, "riposte": 13, "bonus_metier": 0.75 },
+    { "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 204, "riposte": 14, "bonus_metier": 0.80 },
+    { "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 14, "bonus_metier": 0.85 }
+  ]
+}

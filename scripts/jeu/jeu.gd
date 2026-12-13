@@ -11,6 +11,7 @@ extends Node2D
 
 const Bande := preload("res://scripts/bande.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
+const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Apparence := preload("res://scripts/jeu/apparence.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -30,6 +31,7 @@ enum PhaseSauvage { AUCUNE, APPROCHE, SUSPENSE, FUITE }
 @export var chemin_creatures: NodePath = ^"../Creatures"
 
 var partie: Partie = null
+@onready var affichage := AffichageAventure.new()
 var demo: bool = OS.get_cmdline_user_args().has("--demo")
 ## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
 var facteur_temps: float = 1.0
@@ -37,6 +39,7 @@ var chemin_sauvegarde: String = SAUVEGARDE
 
 var _creatures: Node2D = null
 var _visuels: Dictionary = {}
+var _occupants: Dictionary = {}
 var _largeur: float = 0.0
 var _attente_sauvegarde: float = 0.0
 var _sauvage: CreatureJeu = null
@@ -69,11 +72,11 @@ func _ready() -> void:
 		bande.connect("place_changee", _sur_place_changee)
 	_largeur = get_viewport_rect().size.x
 	partie = Partie.new()
-	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
-	partie.postes_changes.connect(_synchroniser)
-	partie.evolution.connect(_sur_evolution)
-	partie.niveau_gagne.connect(_sur_niveau_gagne)
-	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
+	affichage.name = "Aventure"
+	affichage.partie = partie
+	affichage.z_index = 4
+	add_child(affichage)
+	affichage.placer(_largeur)
 	_service = get_node_or_null(^"/root/ServiceEnLigne")
 	if _service != null:
 		partie.demandeur_rare = Callable(_service, "demander_tirage_rare")
@@ -87,16 +90,23 @@ func _ready() -> void:
 			partie.nouvelle()
 		else:
 			_montrer_bilan(bilan)
+	# Ne pas monter les visuels intermédiaires de la migration, de l'absence ou de la démo.
+	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
+	partie.postes_changes.connect(_synchroniser)
+	partie.evolution.connect(_sur_evolution)
+	partie.niveau_gagne.connect(_sur_niveau_gagne)
+	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
 	croisement = SceneCroisement.instantiate() as Node2D
 	add_child(croisement)
-	croisement.call("brancher", self, _service, _largeur)
+	croisement.call("brancher", self, _service, _largeur, affichage.position.x)
 
 
 func _process(delta: float) -> void:
 	_temps += delta
 	partie.avancer(delta * facteur_temps, true)
+	affichage.animer(delta)
 	_suivre_sauvage(delta)
 	for effet: Dictionary in _effets:
 		effet["age"] = float(effet["age"]) + delta
@@ -140,14 +150,16 @@ func _periode_sauvegarde() -> float:
 
 func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
+	affichage.placer(_largeur)
 	if croisement != null:
-		croisement.call("placer", _largeur)
+		croisement.call("placer", _largeur, affichage.position.x)
 	for uid: int in _visuels:
-		if _retenue(uid):
+		if _retenue(uid) or affichage.heros.has(uid):
 			continue
 		var creature: Dictionary = partie.trouver(uid)
-		var zone: Vector2 = zone_du_poste(str(creature.get("poste", "")))
+		var zone: Vector2 = zone_du_poste(creature.poste, uid)
 		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, Bande.SOL)
+		_redimensionner(_visuels[uid], creature.poste)
 
 
 ## Vrai pour une créature partie loin de son poste, à la rencontre d'une équipe-fantôme : le jeu ne la rappelle pas.
@@ -155,23 +167,45 @@ func _retenue(uid: int) -> bool:
 	return croisement != null and bool(croisement.call("retient", uid))
 
 
-## Centre d'un poste (pixels) sur la bande.
+func _village() -> float:
+	return maxf(0.0, affichage.position.x - 16.0)
+
+
+func _demi_poste() -> float:
+	return minf(float(partie.reglages.get("demi_largeur_poste", 72)), _village() * 0.089)
+
+
+func _redimensionner(v: CreatureJeu, poste: String) -> void:
+	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
+	var occupants: Array = _occupants.get(poste, [])
+	var place: float = 2.0 * _demi_poste() / maxi(1, occupants.size())
+	v.scale = Vector2.ONE * minf(maximum, place / CreatureJeu.HAUTEUR_IMAGE)
+
+
+## Centre d'un poste (pixels) dans la partie gauche de la bande.
 func centre_du_poste(poste_id: String) -> float:
 	for poste: Dictionary in partie.postes():
 		if poste["id"] == poste_id:
-			return float(poste.get("position", 0.5)) * _largeur
-	return _largeur * 0.5
+			return float(poste.get("position", 0.5)) * _village()
+	return _village() * 0.5
 
 
-## Zone où marchent les créatures d'un poste : [gauche, droite].
-func zone_du_poste(poste_id: String) -> Vector2:
+## Le poste se partage entre ses occupants. Même sur 640 px, chacun garde une petite
+## zone de marche, sinon une créature née à la couveuse y reste faute de destination.
+func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 	var centre: float = centre_du_poste(poste_id)
-	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72)) - CreatureJeu.DEMI_LARGEUR * 0.5
-	return Vector2(centre - demi, centre + demi)
+	var demi: float = _demi_poste()
+	var occupants: Array = _occupants.get(poste_id, [])
+	var rang: int = occupants.find(uid)
+	if rang >= 0:
+		demi /= occupants.size()
+		centre += (2 * rang + 1 - occupants.size()) * demi
+	var marche: float = demi - minf(CreatureJeu.DEMI_LARGEUR, demi * 0.88)
+	return Vector2(centre - marche, centre + marche)
 
 
 func centre_couveuse() -> float:
-	return float(_regle("couveuse", "position", 0.88)) * _largeur
+	return float(_regle("couveuse", "position", 0.88)) * _village()
 
 
 ## Zones qui gardent les clics, donc aussi les seules dessinées (scripts/bande.gd, région de la fenêtre) :
@@ -180,12 +214,12 @@ func intervalles_clic() -> Array[Vector2]:
 	var zones: Array[Vector2] = []
 	if partie == null:
 		return zones
-	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72))
+	var demi: float = _demi_poste()
 	for poste: Dictionary in partie.postes():
 		var centre: float = centre_du_poste(str(poste["id"]))
 		zones.append(Vector2(centre - demi, centre + demi))
 	var couveuse: float = centre_couveuse()
-	var demi_couveuse: float = float(_regle("couveuse", "demi_largeur", 40))
+	var demi_couveuse: float = minf(_demi_poste(), float(_regle("couveuse", "demi_largeur", 40)))
 	zones.append(Vector2(couveuse - demi_couveuse, couveuse + demi_couveuse))
 	if _sauvage != null:
 		zones.append(_sauvage.intervalle_clic())
@@ -194,16 +228,24 @@ func intervalles_clic() -> Array[Vector2]:
 
 # --- L'équipe sur la bande -------------------------------------------------------------------------------
 
-## Une créature au travail = une créature sur la bande, à son poste ; au repos = hors de la bande.
+## Un seul visuel par UID, qu'il soit au village ou parti en aventure.
 func _synchroniser() -> void:
 	var presents: Dictionary = {}
+	_occupants.clear()
+	for creature: Dictionary in partie.creatures:
+		if creature.poste != "":
+			if not _occupants.has(creature.poste):
+				_occupants[creature.poste] = []
+			_occupants[creature.poste].append(creature.uid)
+	affichage.heros.clear()
 	for creature: Dictionary in partie.creatures:
 		var poste: String = creature["poste"]
-		if poste == "":
-			continue
 		var uid: int = creature["uid"]
+		var en_route: bool = partie.aventuriers.has(uid)
+		if poste == "" and not en_route:
+			continue
 		presents[uid] = true
-		var zone: Vector2 = zone_du_poste(poste)
+		var zone: Vector2 = zone_du_poste(poste, uid)
 		var visuel: CreatureJeu = _visuels.get(uid) as CreatureJeu
 		if visuel == null:
 			visuel = _creer_visuel(creature)
@@ -211,14 +253,29 @@ func _synchroniser() -> void:
 			_creatures.add_child(visuel)
 			_visuels[uid] = visuel
 			visuel.borner(zone.x, zone.y, Bande.SOL)
+		if en_route:
+			affichage.heros[uid] = visuel
+			visuel.z_index = 3
+			# La marche libre le ferait repartir vers son ancien poste entre deux coups.
+			visuel.process_mode = Node.PROCESS_MODE_DISABLED
+			visuel._direction = 1.0
+			continue
+		if visuel.process_mode == Node.PROCESS_MODE_DISABLED:
+			# Les bornes du poste peuvent être identiques à celles d'avant le départ.
+			visuel.borner(zone.x, zone.y, Bande.SOL)
+			visuel.process_mode = Node.PROCESS_MODE_INHERIT
+		visuel.z_index = 0
+		visuel.rotation = 0.0
+		_redimensionner(visuel, poste)
 		# fix-ok: une naissance pendant un croisement réaffecte les postes et rappelait ici les créatures parties au duel
 		# (film du mode démo du 2026-12-02, éclosion à 6 s) ; le croisement les renvoie lui-même à la fin du duel.
-		elif not _retenue(uid) and (not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y)):
+		if not _retenue(uid) and (not is_equal_approx(visuel.x_min, zone.x) or not is_equal_approx(visuel.x_max, zone.y)):
 			visuel.rejoindre(zone.x, zone.y)
 	for uid: int in _visuels.keys():
 		if not presents.has(uid):
 			(_visuels[uid] as CreatureJeu).queue_free()
 			_visuels.erase(uid)
+	affichage.animer(0.0)
 
 
 func _creer_visuel(creature: Dictionary) -> CreatureJeu:
@@ -241,7 +298,8 @@ func decalage_teinte(fiche: Dictionary, variante: int) -> float:
 
 
 func visuel(uid: int) -> CreatureJeu:
-	return _visuels.get(uid) as CreatureJeu
+	# Le croisement peut déplacer les travailleurs. Les aventuriers restent face à leur cible.
+	return null if affichage.heros.has(uid) else _visuels.get(uid) as CreatureJeu
 
 
 func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
@@ -256,23 +314,29 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 			_effet("rare", depart, 3.0)
 		"capture":
 			depart = _sauvage.position.x if _sauvage != null else -1.0
+		"boss":
+			if v != null:
+				v.sauter()
+				_effet("coeurs", v.position.x, 2.0)
 	if v != null and depart >= 0.0:
 		v.position.x = depart
-		var zone: Vector2 = zone_du_poste(str(creature["poste"]))
+		var zone: Vector2 = zone_du_poste(creature.poste, creature.uid)
 		v.rejoindre(zone.x, zone.y)
 
 
 func _sur_evolution(creature: Dictionary) -> void:
-	var v: CreatureJeu = visuel(int(creature["uid"]))
+	var v: CreatureJeu = _visuels.get(int(creature["uid"]))
 	if v == null:
 		return
 	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
 	v.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
+	if not affichage.heros.has(v.uid):
+		_redimensionner(v, creature.poste)
 	_effet("evolution", v.position.x, 1.6)
 
 
 func _sur_niveau_gagne(creature: Dictionary) -> void:
-	var v: CreatureJeu = visuel(int(creature["uid"]))
+	var v: CreatureJeu = _visuels.get(int(creature["uid"]))
 	if v != null:
 		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
 
@@ -295,7 +359,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 	_sauvage.z_index = 1
 	_sauvage.position = Vector2(-CreatureJeu.DEMI_LARGEUR, Bande.SOL)
 	add_child(_sauvage)
-	_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _largeur, float(_regle("sauvages", "vitesse_pixels_seconde", 70)))
+	_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _village(), float(_regle("sauvages", "vitesse_pixels_seconde", 70)))
 	_phase_sauvage = PhaseSauvage.APPROCHE
 
 
@@ -339,7 +403,7 @@ func _sur_caresse(uid: int) -> void:
 	if not _delai_passe("c%d" % uid):
 		return
 	var gain: Dictionary = partie.coup_de_pouce(uid)
-	var v: CreatureJeu = visuel(uid)
+	var v: CreatureJeu = _visuels.get(uid)
 	if v != null and not gain.is_empty():
 		_effet("coeur", v.position.x, 1.0)
 		if float(gain["quantite"]) >= 1.0:
@@ -350,10 +414,13 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
 	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
+	if affichage.clic(clic.position):
+		get_viewport().set_input_as_handled()
+		return
 	for v: CreatureJeu in _visuels.values():
 		if v.contient(clic.position):
 			return  # la bande donne le coup de pouce à la créature
-	var demi: float = float(partie.reglages.get("demi_largeur_poste", 72))
+	var demi: float = _demi_poste()
 	for poste: Dictionary in partie.postes():
 		var id: String = poste["id"]
 		var centre: float = centre_du_poste(id)
@@ -364,7 +431,7 @@ func _unhandled_input(evenement: InputEvent) -> void:
 				if quantite >= 1.0:
 					_effet("gain", centre, 1.4, "+%d" % int(quantite), _couleur_ressource(str(poste["ressource"])))
 			return
-	if absf(clic.position.x - centre_couveuse()) <= float(_regle("couveuse", "demi_largeur", 40)):
+	if absf(clic.position.x - centre_couveuse()) <= minf(demi, float(_regle("couveuse", "demi_largeur", 40))):
 		get_viewport().set_input_as_handled()
 		if _delai_passe("couveuse") and partie.rechauffer_oeuf():
 			_effet("coeur", centre_couveuse(), 1.0)
@@ -394,6 +461,7 @@ func _preparer_demo() -> void:
 			_service.set("chance_faux_local", float(regles["chance_rare_faux_local"]))
 	partie.nouvelle()
 	partie.creatures.clear()
+	partie.aventuriers.clear()
 	for espece: Variant in regles.get("especes", []):
 		partie.ajouter_creature(str(espece), 1 + partie.hasard.randi_range(0, 4), 0, "depart")
 	for nom: String in (regles.get("ressources", {}) as Dictionary):
@@ -405,7 +473,8 @@ func _preparer_demo() -> void:
 			creature["niveau"] = evolution_a - 1
 			creature["xp"] = partie.xp_pour_niveau(evolution_a - 1) - 2.0
 			break
-	partie.affecter()
+	partie._equipe_initiale()
+	partie.aventure.secondes_par_coup = maxi(1, roundi(partie.aventure.secondes_demo_par_coup * facteur_temps))
 	var duree: float = float(_regle("couveuse", "duree_heures", 3)) * 3600.0
 	partie.oeuf = {"espece": "tricopaga", "avancement": duree * float(regles.get("oeuf_avancement", 0.9)), "duree": duree}
 	partie.prochain_sauvage = float(regles.get("premier_sauvage_secondes_reelles", 6)) * facteur_temps
@@ -436,9 +505,11 @@ func _couleur_ressource(ressource: String) -> Color:
 func _draw() -> void:
 	if partie == null or _largeur <= 0.0:
 		return
+	var echelle: float = minf(1.0, _demi_poste() / 74.0)
 	for poste: Dictionary in partie.postes():
 		var id: String = poste["id"]
 		var centre: float = centre_du_poste(id)
+		draw_set_transform(Vector2(centre, Bande.SOL) * (1.0 - echelle), 0.0, Vector2.ONE * echelle)
 		match id:
 			"mine":
 				_peindre_mine(centre)
@@ -448,6 +519,7 @@ func _draw() -> void:
 				_peindre_atelier(centre)
 			"cuisine":
 				_peindre_cuisine(centre)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_peindre_couveuse(centre_couveuse())
 
 
@@ -455,7 +527,7 @@ func _peindre_dessus() -> void:
 	if partie == null or _largeur <= 0.0:
 		return
 	for poste: Dictionary in partie.postes():
-		_peindre_compteur(centre_du_poste(str(poste["id"])) - float(partie.reglages.get("demi_largeur_poste", 72)) + 4.0,
+		_peindre_compteur(centre_du_poste(str(poste["id"])) - _demi_poste() + 4.0,
 			str(poste["ressource"]), float(partie.ressources.get(poste["ressource"], 0.0)))
 	_peindre_bulle_sauvage()
 	for effet: Dictionary in _effets:

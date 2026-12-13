@@ -66,6 +66,7 @@ var _jeu: Node = null
 var _partie: Partie = null
 var _service: Node = null
 var _largeur: float = 0.0
+var _fin_village: float = 0.0
 var _hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 var _suivant: int = 0
 var _minuteur: float = 0.0
@@ -92,12 +93,12 @@ func _ready() -> void:
 
 
 ## Branche le croisement sur le jeu (scripts/jeu/jeu.gd : partie, demo, visuel, zone_du_poste) et le service en ligne.
-func brancher(jeu: Node, service: Node, largeur: float) -> void:
+func brancher(jeu: Node, service: Node, largeur: float, fin_village: float = 0.0) -> void:
 	_jeu = jeu
 	_partie = jeu.get("partie") as Partie
 	demo = bool(jeu.get("demo"))
 	_service = service
-	_largeur = largeur
+	placer(largeur, fin_village)
 	reglages = Partie.lire_json(CHEMIN_REGLAGES)
 	_couleurs = (jeu.get_script() as Script).get_script_constant_map().get("COULEURS_RESSOURCES", {})
 	if demo:
@@ -113,8 +114,9 @@ func brancher(jeu: Node, service: Node, largeur: float) -> void:
 
 
 ## La bande a changé de taille.
-func placer(largeur: float) -> void:
+func placer(largeur: float, fin_village: float = 0.0) -> void:
 	_largeur = largeur
+	_fin_village = fin_village if fin_village > 0 else largeur
 
 
 func _process(delta: float) -> void:
@@ -141,6 +143,9 @@ func avancer(delta: float) -> void:
 			if prochain_passage <= 0.0 and not commencer_passage():
 				programmer(false)
 		Phase.ARRIVEE:
+			# Les fantômes entrent par la droite du village, sans traverser la cible ni sa jauge.
+			for visiteur: CreatureJeu in visuels:
+				visiteur.visible = visiteur.position.x + 20.0 <= _fin_village
 			_minuteur -= delta
 			if _minuteur <= 0.0 or _tous_arrives():
 				_commencer_duel()
@@ -183,6 +188,10 @@ func commencer_passage() -> bool:
 	var ecart: float = float(regles.get("ecart_pixels", 34))
 	var rencontre: float = point_rencontre()
 	var equipe: Array = ami.get("equipe", [])
+	var places: int = maxi(equipe.size(), mini(_partie.creatures.size(), EquipeFantome.TAILLE_EQUIPE))
+	if places > 1:
+		var rayon: float = minf(rencontre, _fin_village - rencontre)
+		ecart = minf(ecart, maxf(0.0, rayon - 44.0) / (places - 1))
 	for i: int in equipe.size():
 		var membre: Dictionary = equipe[i]
 		var fiche: Dictionary = _partie.especes.get(membre["espece"], {})
@@ -223,7 +232,9 @@ func retient(uid: int) -> bool:
 
 ## Milieu du duel sur la bande (pixels).
 func point_rencontre() -> float:
-	return float((reglages.get("passage", {}) as Dictionary).get("point_rencontre", 0.56)) * _largeur
+	var voulu: float = float((reglages.get("passage", {}) as Dictionary).get("point_rencontre", 0.56)) * _largeur
+	# Le classement et les équipes du duel doivent tenir à gauche de l'aventure.
+	return minf(voulu, maxf(_fin_village * 0.5, _fin_village - 185.0))
 
 
 ## Zones visibles (scripts/bande.gd, région de la fenêtre) : la coupe, les fantômes, le bandeau du duel et le classement.
@@ -233,7 +244,8 @@ func intervalles_clic() -> Array[Vector2]:
 		return zones
 	zones.append(_zone_coupe())
 	for visuel: CreatureJeu in visuels:
-		zones.append(visuel.intervalle_clic())
+		if visuel.visible:
+			zones.append(visuel.intervalle_clic())
 	var bandeau: Vector2 = _bandeau()
 	if bandeau.y > bandeau.x:
 		zones.append(bandeau)
@@ -326,7 +338,7 @@ func _repartir() -> void:
 		if champion == null:
 			continue
 		champion.vitesse = float(_vitesses.get(int(_champions[i]["uid"]), champion.vitesse))
-		var zone: Vector2 = _jeu.call("zone_du_poste", str(_champions[i]["poste"]))
+		var zone: Vector2 = _jeu.call("zone_du_poste", str(_champions[i]["poste"]), champion.uid)
 		champion.rejoindre(zone.x, zone.y)
 	phase = Phase.DEPART
 
@@ -407,7 +419,7 @@ func _peindre_dessus() -> void:
 	var regles: Dictionary = reglages.get("passage", {})
 	match phase:
 		Phase.ARRIVEE, Phase.DEPART:
-			if not visuels.is_empty():
+			if not visuels.is_empty() and visuels[0].visible:
 				_peindre_nom(visuels[0].position.x, str(ami.get("nom", "")))
 		Phase.DUEL:
 			_peindre_duel()
@@ -432,19 +444,20 @@ func _bandeau() -> Vector2:
 			var largeur: float = maxf(_largeur_resultat(), _largeur_classement() if not classement.is_empty() else 0.0)
 			return Vector2(point_rencontre() - largeur / 2.0, point_rencontre() + largeur / 2.0)
 		Phase.ARRIVEE, Phase.DEPART:
-			if not visuels.is_empty():
+			if not visuels.is_empty() and visuels[0].visible:
 				var demi: float = _largeur_texte(str(ami.get("nom", "")), 10) / 2.0 + 8.0
 				return Vector2(visuels[0].position.x - demi, visuels[0].position.x + demi)
 	return Vector2.ZERO
 
 
 func _zone_coupe() -> Vector2:
-	var x: float = _largeur - 24.0
+	# Les 52 derniers pixels appartiennent au bouton patte de l'interface.
+	var x: float = _largeur - 94.0
 	return Vector2(x - 14.0, x + 14.0)
 
 
 func _zone_classement_au_clic() -> Vector2:
-	var droite: float = _zone_coupe().x - 4.0
+	var droite: float = minf(_fin_village, _zone_coupe().x - 4.0)
 	return Vector2(droite - _largeur_classement(), droite)
 
 

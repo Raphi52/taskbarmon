@@ -33,3 +33,10 @@ CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
 CROISEMENT_DEFAITE,Defeat,Défaite,落败
 CROISEMENT_TOI,You,Toi,你
+AVENTURE_NIVEAU,Lv. %d,Niv. %d,第%d关
+AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s
+AVENTURE_BOSS,Boss · %s,Boss · %s,首领 · %s
+AVENTURE_CAPTURE,Caught %s !,%s capturé !,已捕获%s！
+AVENTURE_REPLI,Retry · Lv. %d,Repli · Niv. %d,撤退 · 第%d关
+AVENTURE_XP,+%d XP,+%d XP,+%d经验
+AVENTURE_REJOUER,Replay %d,Rejouer %d,重玩%d

@@ -61,3 +61,91 @@ func test_une_sauvegarde_illisible_ne_casse_rien() -> void:
 	verifier(partie.charger(CHEMIN, MAINTENANT).is_empty(), "illisible : rien chargé")
 	verifier_egal(partie.vers_dict(), avant, "la partie reste telle quelle")
 	verifier(Partie.new().charger("user://tests/aucune.json", MAINTENANT).is_empty(), "absente : rien chargé")
+
+
+func test_migration_v1_sans_perdre_uid_rare_oeuf_ni_stocks() -> void:
+	var ancienne := {"version": 1, "horodatage": MAINTENANT, "prochain_uid": 89, "prochain_sauvage": 321.0,
+		"ressources": {"minerai": 35.25, "recolte": 1.0, "outils": 6.0, "plats": 12.0},
+		"oeuf": {"espece": "capioche", "avancement": 23.0, "duree": 100.0},
+		"creatures": [
+			{"uid": 7, "espece": "bouloche", "niveau": 10, "xp": 2.5, "stade": 2, "variante": 3},
+			{"uid": 12, "espece": "patatou", "niveau": 3, "xp": 1.0, "stade": 1, "variante": 0},
+			{"uid": 50, "espece": "bricolin", "niveau": 4, "xp": 3.0, "stade": 1, "variante": 0}]}
+	var fichier := FileAccess.open(CHEMIN, FileAccess.WRITE)
+	fichier.store_string(JSON.stringify(ancienne))
+	fichier.close()
+	var p := Partie.new()
+	p.charger(CHEMIN, MAINTENANT)
+	verifier_egal(p.vers_dict().version, 2, "version migrée")
+	verifier_egal(p.creatures.size(), 3, "même trio")
+	for fiche: Dictionary in ancienne.creatures:
+		var c: Dictionary = p.trouver(fiche.uid)
+		for cle: String in fiche:
+			verifier_egal(c[cle], fiche[cle], "%s conservé" % cle)
+		verifier_egal(c.potentiel.size(), 5, "les cinq potentiels ajoutés")
+	verifier_egal([p.ressources, p.oeuf, p.prochain_uid, p.prochain_sauvage],
+		[ancienne.ressources, ancienne.oeuf, 89, 321.0], "stocks, œuf, prochain UID et temps conservés")
+	verifier_egal(p.aventuriers, [50], "un aventurier sans renuméroter")
+	verifier(p.aventure.boss_vaincus.is_empty(), "aucun déblocage inventé")
+	var bis := Partie.new()
+	bis.charger(CHEMIN, MAINTENANT)
+	verifier_egal(bis.vers_dict(), p.vers_dict(), "migration reproductible")
+
+
+func test_reprendre_un_boss_en_cours_sans_double_victoire_ni_rattrapage() -> void:
+	var p := Partie.new()
+	p.hasard.seed = 89
+	p.nouvelle()
+	for i: int in 120:
+		if p.aventure.etape == 4 and p.aventure.restant < int(p.aventure.cible.total):
+			break
+		p.avancer(1.0, true)
+	p.avancer(1.25, true)
+	verifier(p.aventure.etape == 4 and p.aventure.vie < p.aventure.vie_max, "boss entamé et riposte")
+	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "partie en plein boss enregistrée")
+	var relue := Partie.new()
+	var ids: Array[int] = []
+	relue.victoire_boss.connect(func(_s: String, id: int, _c: Dictionary) -> void: ids.append(id))
+	var tirages: Array[int] = []
+	relue.demandeur_rare = func() -> void: tirages.append(1)
+	var bilan := relue.charger(CHEMIN, MAINTENANT + 86400.0)
+	verifier_egal(bilan.secondes, 28800.0, "absence plafonnée à huit heures")
+	verifier_egal(relue.aventure.vers_dict(), p.aventure.vers_dict(), "rencontre figée pendant l'absence")
+	verifier(ids.is_empty() and tirages.is_empty(), "ni victoire de boss ni tirage de rare")
+	relue.charger(CHEMIN, MAINTENANT)
+	verifier_egal(relue.vers_dict(), p.vers_dict(), "vie des deux camps, équipe, stocks et fraction de seconde")
+	var id: int = p.aventure.id_rencontre
+	p.avancer(24.75, true)
+	relue.avancer(24.75, true)
+	verifier_egal(relue.vers_dict(), p.vers_dict(), "même issue après reprise")
+	verifier_egal(ids, [id], "une seule victoire, même rencontre")
+	verifier(relue.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde après capture")
+	relue.charger(CHEMIN, MAINTENANT)
+	verifier_egal(relue.aventure.vers_dict(), p.aventure.vers_dict(), "déblocage, capture et prochain adversaire")
+	relue.avancer(1.0, true)
+	verifier_egal(ids, [id], "pas de nouvel événement en relisant la victoire")
+
+
+func test_reprise_conserve_le_prochain_tirage_local() -> void:
+	var p := Partie.new()
+	p.hasard.seed = 89
+	p.nouvelle()
+	p.avancer(6.375, true)
+	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde en cours de combat")
+	var relue := Partie.new()
+	relue.charger(CHEMIN, MAINTENANT)
+	verifier_egal(relue.hasard.state, p.hasard.state, "la rencontre ne change pas le prochain œuf ou la prochaine sauvage")
+
+
+func test_les_fractions_de_travail_et_de_temps_survivent_au_json() -> void:
+	var p := Partie.new()
+	p.hasard.seed = 89
+	p.nouvelle()
+	var relue := Partie.new()
+	for i: int in 360:
+		p.avancer(7.25, true)
+		var etat := p.vers_dict()
+		relue.depuis_dict(JSON.parse_string(JSON.stringify(etat, "", true, true)))
+		if relue.vers_dict() != etat:
+			verifier_egal(relue.vers_dict(), etat, "écart après %d passages en JSON" % (i + 1))
+			return

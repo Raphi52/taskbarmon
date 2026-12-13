@@ -6,11 +6,13 @@
 ## niveaux se gagnent en travaillant, et un niveau fixé fait évoluer au stade 2.
 ## Rares : la partie ne les tire jamais ; à chaque naissance JEU OUVERT, elle appelle demandeur_rare
 ## (ServiceEnLigne.demander_tirage_rare), et ajouter_rare() accueille la réponse. Hors ligne : ni rare, ni sauvage.
-## Tous les nombres viennent de donnees/equilibrage.json ; les espèces, de donnees/especes.json.
+## Le village et l'aventure partagent la même équipe, les stocks, les niveaux et la sauvegarde.
 extends RefCounted
 
-## origine : "depart", "eclosion", "capture" ou "rare".
+## origine : "depart", "eclosion", "capture", "boss" ou "rare".
 signal creature_ajoutee(creature: Dictionary, origine: String)
+## Une fois par boss vaincu, même en rejeu. La capture est alors vide. Jamais pendant le rattrapage.
+signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
 signal niveau_gagne(creature: Dictionary)
 signal evolution(creature: Dictionary)
 signal oeuf_commence(oeuf: Dictionary)
@@ -23,14 +25,25 @@ signal postes_changes
 
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
-const VERSION_SAUVEGARDE := 1
+const VERSION_SAUVEGARDE := 2
+const Aventure := preload("res://scripts/jeu/aventure.gd")
+const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
+const CHEMIN_AVENTURE := "res://donnees/aventure.json"
+## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
+## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
+const PRECISION := 3600.0 * 100000.0
+
+var aventure: Aventure
+var aventuriers: Array[int] = []
+var fraction_seconde := 0.0
+var _hors_ligne := false
 
 ## donnees/equilibrage.json.
 var reglages: Dictionary = {}
 ## Fiches de donnees/especes.json, par id.
 var especes: Dictionary = {}
 var ressources: Dictionary = {}
-## Une créature : {uid, espece, niveau, xp, stade (1 ou 2), variante (0 = normale, 1..3 = rare), poste ("" = au repos)}.
+## Poste vide pour un aventurier ou une créature au repos. Le potentiel est indépendant du niveau.
 var creatures: Array[Dictionary] = []
 ## {} = couveuse vide ; sinon {espece, avancement, duree} en secondes « réelles » (jeu ouvert : plus vite).
 var oeuf: Dictionary = {}
@@ -44,6 +57,7 @@ var demandeur_rare: Callable = Callable()
 
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
+	aventure = Aventure.new(lire_json(CHEMIN_AVENTURE))
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
 	var fiches: Dictionary = p_especes if not p_especes.is_empty() else lire_json(CHEMIN_ESPECES)
 	for fiche: Variant in fiches.get("especes", []):
@@ -66,6 +80,9 @@ static func lire_json(chemin: String) -> Dictionary:
 ## Partie neuve : l'équipe et les ressources de départ (equilibrage.json, depart).
 func nouvelle() -> void:
 	var depart: Dictionary = reglages.get("depart", {})
+	aventure.depuis_dict({})
+	aventuriers.clear()
+	fraction_seconde = 0.0
 	creatures.clear()
 	oeuf = {}
 	prochain_uid = 1
@@ -76,23 +93,62 @@ func nouvelle() -> void:
 		ressources[nom] = float(depart["ressources"][nom])
 	for espece: Variant in depart.get("especes", []):
 		ajouter_creature(str(espece), 1, 0, "depart")
+	_equipe_initiale()
 	programmer_sauvage()
 
 
 # --- Le temps qui passe ------------------------------------------------------------------------------------------
 
+static func _quantite(valeur: float) -> float:
+	return roundf(valeur * PRECISION) / PRECISION
+
+
 ## Fait avancer la partie de `secondes`. `ouvert` : jeu ouvert (sauvages, rares, couveuse accélérée) ou hors ligne.
 func avancer(secondes: float, ouvert: bool) -> void:
 	if secondes <= 0.0:
 		return
-	_travailler(secondes)
-	_couver(secondes, ouvert)
-	if ouvert:
-		prochain_sauvage -= secondes
+	if not ouvert:
+		# La rencontre reste exactement en place. Pendant l'absence, tous rentrent au village.
+		_rattraper(secondes, secondes)
+		return
+	# Le village et les récompenses avancent dans le même ordre quel que soit le découpage des images.
+	var total: float = _quantite(fraction_seconde + secondes)
+	var pas: int = floori(total)
+	fraction_seconde = _quantite(total - pas)
+	for i: int in pas:
+		_travailler(1.0)
+		_couver(1.0, true)
+		_explorer()
+		prochain_sauvage = _quantite(prochain_sauvage - 1.0)
 		if prochain_sauvage <= 0.0:
 			programmer_sauvage()
 			if not especes.is_empty():
 				sauvage_apparue.emit({"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()})
+
+
+func _explorer() -> void:
+	var equipe: Array[Dictionary] = []
+	var force := 0.0
+	for uid: int in aventuriers:
+		var membre: Dictionary = trouver(uid)
+		if not membre.is_empty() and membre.poste == "":
+			equipe.append(membre)
+			force += float(stats(membre)[aventure.aptitude()])
+	if equipe.is_empty():
+		return
+	var gain: Dictionary = aventure.avancer(force)
+	if gain.is_empty() or gain.defaite:
+		return
+	var ressource: String = ressource_du_poste(gain.poste)
+	_crediter(ressource, float(gain.quantite))
+	for membre: Dictionary in equipe:
+		gagner_xp(membre, float(gain.xp))
+	if gain.type == "boss":
+		var capture := {}
+		if gain.capture:
+			aventure.boss_vaincus[gain.espece] = prochain_uid
+			capture = ajouter_creature(gain.espece, 1, 0, "boss")
+		victoire_boss.emit(gain.espece, gain.id_rencontre, capture)
 
 
 ## Rattrape le temps passé jeu fermé, plafonné (equilibrage.json, temps.hors_ligne_max_heures) : travail,
@@ -103,24 +159,37 @@ func simuler_hors_ligne(secondes: float) -> Dictionary:
 	var pas: float = maxf(1.0, float(temps.get("pas_hors_ligne_secondes", 60)))
 	var avant: Dictionary = ressources.duplicate()
 	var nombre_avant: int = creatures.size()
-	var reste: float = duree
-	while reste > 0.0:
-		var morceau: float = minf(pas, reste)
-		avancer(morceau, false)
-		reste -= morceau
+	if duree > 0.0:
+		_rattraper(duree, pas)
 	var gains: Dictionary = {}
 	for nom: String in ressources:
 		gains[nom] = float(ressources[nom]) - float(avant.get(nom, 0.0))
 	return {"secondes": duree, "gains": gains, "naissances": creatures.size() - nombre_avant}
 
 
+func _rattraper(duree: float, pas: float) -> void:
+	_hors_ligne = true
+	affecter()
+	while duree > 0.0:
+		var morceau: float = minf(pas, duree)
+		_travailler(morceau)
+		_couver(morceau, false)
+		duree -= morceau
+	_hors_ligne = false
+	affecter()
+
+
 func programmer_sauvage() -> void:
 	var regles: Dictionary = reglages.get("sauvages", {})
-	prochain_sauvage = hasard.randf_range(float(regles.get("intervalle_min_minutes", 20)),
-		float(regles.get("intervalle_max_minutes", 40))) * 60.0
+	prochain_sauvage = _quantite(hasard.randf_range(float(regles.get("intervalle_min_minutes", 20)),
+		float(regles.get("intervalle_max_minutes", 40))) * 60.0)
 
 
 # --- Travail, niveaux, évolution --------------------------------------------------------------------------------
+
+func _crediter(ressource: String, quantite: float) -> void:
+	ressources[ressource] = _quantite(float(ressources.get(ressource, 0.0)) + quantite)
+
 
 func _travailler(secondes: float) -> void:
 	var xp_seconde: float = float(_regle("travail", "xp_par_heure", 30.0)) / 3600.0
@@ -129,19 +198,22 @@ func _travailler(secondes: float) -> void:
 		if poste == "":
 			continue
 		var ressource: String = ressource_du_poste(poste)
-		ressources[ressource] = float(ressources.get(ressource, 0.0)) + production_par_seconde(creature) * secondes
+		_crediter(ressource, production_par_seconde(creature) * secondes)
 		gagner_xp(creature, xp_seconde * secondes)
 
 
-## Production d'une créature à son poste (unités par seconde) : niveau, stade, et métier préféré ou non.
+func stats(creature: Dictionary) -> Dictionary:
+	var bonus: float = float(aventure.specialites.get(creature.espece, 0.0)) if creature.boss else 0.0
+	return Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), bonus)
+
+
+## Production d'une créature à son poste (unités par seconde).
 func production_par_seconde(creature: Dictionary) -> float:
 	if creature["poste"] == "":
 		return 0.0
 	var travail: Dictionary = reglages.get("travail", {})
 	var taux: float = float(travail.get("production_par_heure", 60.0)) / 3600.0
-	taux *= 1.0 + float(travail.get("bonus_par_niveau", 0.1)) * (int(creature["niveau"]) - 1)
-	if int(creature["stade"]) == 2:
-		taux *= float(travail.get("multiplicateur_stade2", 1.5))
+	taux *= float(stats(creature)[creature.poste]) / 10.0
 	if creature["poste"] != metier(creature):
 		taux *= float(travail.get("efficacite_hors_metier", 0.5))
 	return taux
@@ -150,16 +222,16 @@ func production_par_seconde(creature: Dictionary) -> float:
 ## XP pour passer du niveau `niveau` au suivant.
 func xp_pour_niveau(niveau: int) -> float:
 	var regles: Dictionary = reglages.get("niveaux", {})
-	return float(regles.get("xp_base", 20.0)) * pow(float(regles.get("croissance", 1.25)), niveau - 1)
+	return _quantite(float(regles.get("xp_base", 20.0)) * pow(float(regles.get("croissance", 1.25)), niveau - 1))
 
 
 func gagner_xp(creature: Dictionary, xp: float) -> void:
 	var regles: Dictionary = reglages.get("niveaux", {})
 	var niveau_max: int = int(regles.get("niveau_max", 30))
-	creature["xp"] = float(creature["xp"]) + xp
+	creature["xp"] = _quantite(float(creature["xp"]) + xp)
 	var monte: bool = false
 	while int(creature["niveau"]) < niveau_max and float(creature["xp"]) >= xp_pour_niveau(int(creature["niveau"])):
-		creature["xp"] = float(creature["xp"]) - xp_pour_niveau(int(creature["niveau"]))
+		creature["xp"] = _quantite(float(creature["xp"]) - xp_pour_niveau(int(creature["niveau"])))
 		creature["niveau"] = int(creature["niveau"]) + 1
 		monte = true
 		niveau_gagne.emit(creature)
@@ -185,10 +257,10 @@ func _couver(secondes: float, ouvert: bool) -> void:
 		if especes.is_empty() or not peut_payer(cout):
 			return
 		for nom: String in cout:
-			ressources[nom] = float(ressources.get(nom, 0.0)) - float(cout[nom])
+			_crediter(nom, -float(cout[nom]))
 		oeuf = {"espece": _espece_au_hasard(), "avancement": 0.0, "duree": float(regles.get("duree_heures", 3)) * 3600.0}
 		oeuf_commence.emit(oeuf)
-	oeuf["avancement"] = float(oeuf["avancement"]) + secondes * (float(regles.get("acceleration_jeu_ouvert", 3)) if ouvert else 1.0)
+	oeuf["avancement"] = _quantite(float(oeuf["avancement"]) + secondes * (float(regles.get("acceleration_jeu_ouvert", 3)) if ouvert else 1.0))
 	if float(oeuf["avancement"]) < float(oeuf["duree"]):
 		return
 	var espece: String = oeuf["espece"]
@@ -210,7 +282,7 @@ func peut_payer(cout: Dictionary) -> bool:
 func rechauffer_oeuf() -> bool:
 	if oeuf.is_empty():
 		return false
-	oeuf["avancement"] = float(oeuf["avancement"]) + float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0
+	oeuf["avancement"] = _quantite(float(oeuf["avancement"]) + float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0)
 	return true
 
 
@@ -268,7 +340,8 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
 	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": maxi(1, niveau), "xp": 0.0,
-		"stade": 1, "variante": variante, "poste": ""}
+		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
+		"potentiel": Caracteristiques.potentiel(prochain_uid, espece)}
 	prochain_uid += 1
 	creatures.append(creature)
 	_verifier_evolution(creature)
@@ -282,9 +355,34 @@ func ajouter_rare(espece: String, variante: int) -> Dictionary:
 	return ajouter_creature(espece, 1, clampi(variante, 1, 3), "rare")
 
 
-## Répartit l'équipe : chaque poste prend d'abord les créatures de son métier (rares, puis plus hauts niveaux),
+func _equipe_initiale() -> void:
+	if creatures.size() >= 2:
+		var choix: Dictionary = creatures[-1]
+		for membre: Dictionary in creatures:
+			if metier(membre) == "atelier":
+				choix = membre
+				break
+		choisir_aventuriers([choix.uid])
+
+
+func choisir_aventuriers(uids: Array) -> bool:
+	if uids.is_empty() or uids.size() > Aventure.MAX_AVENTURIERS or uids.size() >= creatures.size():
+		return false
+	var choix: Array[int] = []
+	for valeur: Variant in uids:
+		var uid := int(valeur)
+		if choix.has(uid) or trouver(uid).is_empty():
+			return false
+		choix.append(uid)
+	aventuriers = choix
+	# Deux membres au repos peuvent s'échanger sans que le moindre poste du village change.
+	affecter(true)
+	return true
+
+
+## Chaque poste prend d'abord les créatures de son métier (boss, puis rares et plus hauts niveaux),
 ## puis ses places libres se remplissent avec le reste (moins efficace hors métier). Le reste se repose.
-func affecter() -> void:
+func affecter(equipe_changee: bool = false) -> void:
 	var avant: Array[String] = []
 	for creature: Dictionary in creatures:
 		avant.append(creature["poste"])
@@ -292,7 +390,10 @@ func affecter() -> void:
 	var libres: Dictionary = {}
 	for poste: Dictionary in postes():
 		libres[str(poste["id"])] = int(poste.get("places", 3))
-	var ordre: Array[Dictionary] = creatures.duplicate()
+	var ordre: Array[Dictionary] = []
+	for creature: Dictionary in creatures:
+		if _hors_ligne or not aventuriers.has(creature.uid):
+			ordre.append(creature)
 	ordre.sort_custom(_passe_avant)
 	for creature: Dictionary in ordre:
 		var prefere: String = metier(creature)
@@ -308,13 +409,17 @@ func affecter() -> void:
 				creature["poste"] = id
 				libres[id] = int(libres[id]) - 1
 				break
+	if _hors_ligne:
+		return
 	for i: int in creatures.size():
-		if creatures[i]["poste"] != avant[i]:
+		if equipe_changee or creatures[i]["poste"] != avant[i]:
 			postes_changes.emit()
 			return
 
 
 static func _passe_avant(a: Dictionary, b: Dictionary) -> bool:
+	if a.boss != b.boss:
+		return a.boss
 	var rare_a: bool = int(a["variante"]) > 0
 	if rare_a != (int(b["variante"]) > 0):
 		return rare_a
@@ -363,7 +468,7 @@ func coup_de_pouce(uid: int) -> Dictionary:
 		return {"ressource": "", "quantite": 0.0, "xp": xp}
 	var ressource: String = ressource_du_poste(creature["poste"])
 	var quantite: float = production_par_seconde(creature) * float(regles.get("recolte_minutes", 3)) * 60.0
-	ressources[ressource] = float(ressources.get(ressource, 0.0)) + quantite
+	_crediter(ressource, quantite)
 	return {"ressource": ressource, "quantite": quantite, "xp": xp}
 
 
@@ -375,7 +480,7 @@ func recolter_poste(poste_id: String) -> float:
 			quantite += production_par_seconde(creature) * float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0
 	var ressource: String = ressource_du_poste(poste_id)
 	if ressource != "":
-		ressources[ressource] = float(ressources.get(ressource, 0.0)) + quantite
+		_crediter(ressource, quantite)
 	return quantite
 
 
@@ -385,35 +490,61 @@ func vers_dict() -> Dictionary:
 	var equipe: Array[Dictionary] = []
 	for creature: Dictionary in creatures:
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
-			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"]})
+			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
+			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
+		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
 
 
 func depuis_dict(donnees: Dictionary) -> void:
+	aventuriers.clear()
+	if donnees.has("etat_hasard"):
+		hasard.state = int(donnees.etat_hasard)
+	aventure.depuis_dict(donnees.get("aventure", {}))
+	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
 	ressources = {}
 	for poste: Dictionary in postes():
 		ressources[str(poste["ressource"])] = 0.0
 	for nom: Variant in (donnees.get("ressources", {}) as Dictionary):
 		ressources[str(nom)] = maxf(0.0, float(donnees["ressources"][nom]))
 	creatures.clear()
+	prochain_uid = maxi(1, int(donnees.get("prochain_uid", 1)))
+	for fiche: Variant in donnees.get("creatures", []):
+		if fiche is Dictionary:
+			prochain_uid = maxi(prochain_uid, int(fiche.get("uid", 0)) + 1)
+	var vus := {}
 	for fiche: Variant in donnees.get("creatures", []):
 		if not fiche is Dictionary or not especes.has(str((fiche as Dictionary).get("espece", ""))):
 			continue
 		var f: Dictionary = fiche
-		creatures.append({"uid": int(f.get("uid", 0)), "espece": str(f["espece"]), "niveau": maxi(1, int(f.get("niveau", 1))),
+		var uid := int(f.get("uid", 0))
+		if uid <= 0 or vus.has(uid):
+			uid = prochain_uid
+			prochain_uid += 1
+		vus[uid] = true
+		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": maxi(1, int(f.get("niveau", 1))),
+			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
 	var o: Dictionary = donnees.get("oeuf", {})
 	oeuf = {} if o.is_empty() or not especes.has(str(o.get("espece", ""))) else {"espece": str(o["espece"]),
 		"avancement": float(o.get("avancement", 0.0)), "duree": float(o.get("duree", 3600.0))}
 	prochain_sauvage = float(donnees.get("prochain_sauvage", 0.0))
-	prochain_uid = int(donnees.get("prochain_uid", 1))
-	for creature: Dictionary in creatures:
-		prochain_uid = maxi(prochain_uid, int(creature["uid"]) + 1)
+	if int(donnees.get("version", 1)) >= 2:
+		for nom: String in ressources:
+			ressources[nom] = _quantite(ressources[nom])
+		for creature: Dictionary in creatures:
+			creature.xp = _quantite(creature.xp)
+		if not oeuf.is_empty():
+			oeuf.avancement = _quantite(oeuf.avancement)
+		prochain_sauvage = _quantite(prochain_sauvage)
 	if prochain_sauvage <= 0.0:
 		programmer_sauvage()
-	affecter()
+	if not choisir_aventuriers(donnees.get("aventuriers", [])):
+		_equipe_initiale()
+		if aventuriers.is_empty():
+			affecter()
 
 
 ## Écrit la partie (JSON) avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage :
@@ -421,6 +552,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 func sauvegarder(chemin: String, maintenant: float) -> bool:
 	var donnees: Dictionary = vers_dict()
 	donnees["horodatage"] = maintenant
+	# Texte décimal : le lecteur JSON convertit les nombres en flottants et perdrait des bits.
+	donnees["etat_hasard"] = str(hasard.state)
 	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
 	var provisoire: String = chemin + ".tmp"
 	var fichier: FileAccess = FileAccess.open(provisoire, FileAccess.WRITE)

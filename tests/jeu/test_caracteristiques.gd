@@ -1,0 +1,48 @@
+extends "res://tests/cas_de_test.gd"
+
+const Partie := preload("res://scripts/jeu/partie.gd")
+const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
+
+
+func test_potentiel_individuel_stable_borne_hors_niveau_et_variante() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	var c: Dictionary = p.trouver(3)
+	var inne: Dictionary = c.potentiel.duplicate()
+	verifier_egal(inne.size(), 5, "combat et quatre métiers")
+	verifier(inne != p.ajouter_creature(c.espece, 1, 0, "capture").potentiel, "deux individus différents")
+	var bornes := Caracteristiques.potentiel(c.uid, c.espece, {"combat": 152, "mine": -12})
+	verifier_egal([bornes.combat, bornes.mine], [100, 0], "limites")
+	var base: Dictionary = p.stats(c)
+	c.variante = 3
+	verifier_egal(p.stats(c), base, "ni la couleur ni la rareté ne changent les forces")
+	c.niveau += 1
+	var grand: Dictionary = p.stats(c)
+	c.stade = 2
+	var evolue: Dictionary = p.stats(c)
+	for cle: String in Caracteristiques.APTITUDES:
+		verifier(inne[cle] >= 0 and inne[cle] <= 100, "potentiel borné pour %s" % cle)
+		verifier(base[cle] < grand[cle] and grand[cle] < evolue[cle], "niveau et stade améliorent %s" % cle)
+	verifier_egal(c.potentiel, inne, "le potentiel ne monte pas avec le niveau")
+
+
+func _premier_coup(combat: int, mine: int, etape: int) -> int:
+	var p := Partie.new()
+	p.nouvelle()
+	var membre: Dictionary = p.trouver(3)
+	membre.potentiel.combat = combat
+	membre.potentiel.mine = mine
+	p.aventure.depuis_dict({"etape": etape})
+	var total: int = p.aventure.restant
+	p.avancer(p.aventure.secondes_par_coup, true)
+	return total - p.aventure.restant
+
+
+func test_le_combat_et_la_recolte_sont_independants_dans_la_partie() -> void:
+	var combat := _premier_coup(0, 0, 0)
+	var mine := _premier_coup(0, 0, 1)
+	verifier(combat > 0 and mine > 0, "deux jauges entamées")
+	verifier(_premier_coup(100, 0, 0) > combat, "le combat augmente les dégâts")
+	verifier_egal(_premier_coup(0, 100, 0), combat, "la mine n'augmente pas les dégâts")
+	verifier(_premier_coup(0, 100, 1) > mine, "la mine accélère la récolte de minerai")
+	verifier_egal(_premier_coup(100, 0, 1), mine, "le combat n'accélère pas la mine")

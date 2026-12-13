@@ -32,14 +32,19 @@ func _visuels() -> Array[CreatureJeu]:
 	return liste
 
 
-func test_les_vraies_creatures_travaillent_chacune_a_son_poste() -> void:
+func test_le_trio_occupe_deux_postes_et_part_en_aventure() -> void:
 	var jeu: Jeu = _monter()
 	verifier_egal(jeu.chemin_sauvegarde, "user://tests/sauvegarde.json", "le banc n'écrit jamais la partie du joueur")
 	var visuels: Array[CreatureJeu] = _visuels()
 	verifier_egal(visuels.size(), 3, "l'équipe de départ sur la bande")
+	verifier_egal(jeu.affichage.heros.size(), 1, "un aventurier visible")
 	for v: CreatureJeu in visuels:
 		var creature: Dictionary = jeu.partie.trouver(v.uid)
 		verifier(jeu.partie.especes.has(v.espece_id), "espèce de especes.json : %s" % v.espece_id)
+		if jeu.affichage.heros.has(v.uid):
+			verifier_egal(creature.poste, "", "pas de second poste")
+			verifier(v.position.x > jeu.centre_couveuse(), "aventurier à droite")
+			continue
 		verifier_egal(str(creature["poste"]), jeu.partie.metier(creature), "%s à son métier" % v.espece_id)
 		var zone: Vector2 = jeu.zone_du_poste(str(creature["poste"]))
 		verifier(v.position.x >= zone.x and v.position.x <= zone.y, "%s dans la zone de son poste" % v.espece_id)
@@ -108,3 +113,81 @@ func test_l_enregistrement_a_la_fermeture() -> void:
 	_monter()
 	_demonter()
 	verifier(FileAccess.file_exists("user://tests/sauvegarde.json"), "partie écrite en quittant")
+
+
+func test_demo_sur_la_vraie_bande_etroite_et_rejeu() -> void:
+	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
+	var jeu := _bande.get_node("Jeu") as Jeu
+	jeu.demo = true
+	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	_bande._rect_bande = Rect2i(0, 0, 640, Bande.HAUTEUR)
+	_bande.place_changee.emit(_bande._rect_bande.size)
+	var vue := jeu.affichage
+	var a := jeu.partie.aventure
+	var gauche: float = vue.position.x
+	var droite: float = gauche + vue.largeur
+	var coupe: Vector2 = jeu.croisement.intervalles_clic()[0]
+	verifier(jeu.centre_couveuse() + 27 < gauche and droite < coupe.x, "aucun chevauchement avec couveuse et coupe")
+	verifier(coupe.y < 640 - 52, "coupe distincte du bouton patte")
+	_bande._mettre_a_jour_clics()
+	var polygone: PackedVector2Array = _bande.get_window().mouse_passthrough_polygon
+	for x: float in [gauche + 3, vue.adversaire.global_position.x, droite - 3]:
+		verifier(Geometry2D.is_point_in_polygon(Vector2(x, 32), polygone), "cible et jauge dans la région visible")
+	var sequence: Array[String] = []
+	var capture := false
+	var position_avant: Vector2 = vue.adversaire.position
+	var anime := false
+	for i: int in 15 * 30:
+		jeu._process(IMAGE)
+		if a.niveau == 1 and a.etape == sequence.size() and a.restant < int(a.cible.total):
+			sequence.append(a.cible.type)
+			verifier_egal(vue.adversaire.visible, a.cible.type != "ressource", "cible adaptée à chaque étape")
+			verifier(not vue.titre().is_empty(), "nom de la cible")
+		if a.niveau == 1 and a.etape == 0 and vue.adversaire.position != position_avant:
+			anime = true
+		if a.repos > 0 and a.dernier_gain.capture:
+			capture = vue.titre().contains(jeu.affichage.Langues.nom_espece(jeu.partie.especes.tricopaga))
+			var uid: int = a.boss_vaincus.tricopaga
+			verifier(jeu.visuel(uid) != null and jeu.partie.trouver(uid).poste == "atelier", "boss au travail sur la bande")
+			break
+	verifier_egal(sequence, ["ennemi", "ressource", "ennemi", "ressource", "boss"], "jauges entamées sans clic")
+	verifier(anime and capture and a.niveau == 2, "cible animée, première capture et niveau suivant en moins de 30 s")
+	var clic := InputEventMouseButton.new()
+	clic.button_index = MOUSE_BUTTON_LEFT
+	clic.pressed = true
+	clic.position = vue.position + vue._bouton().get_center()
+	jeu._unhandled_input(clic)
+	verifier_egal([a.niveau, a.etape, a.niveau_debloque], [1, 0, 2], "rejeu depuis la bande sans perdre le niveau 2")
+	var membres := jeu.partie.creatures
+	verifier(jeu.partie.choisir_aventuriers([membres[0].uid, membres[1].uid, membres[2].uid]), "trio choisi")
+	verifier_egal(vue.heros.size(), 3, "trois aventuriers visibles sur écran étroit")
+	var places := {}
+	for v: CreatureJeu in vue.heros.values():
+		verifier(v.position.x > gauche and v.position.x < vue.adversaire.global_position.x, "un emplacement par aventurier")
+		places[v.position.x] = v.uid
+	verifier_egal(places.size(), 3, "trois positions différentes")
+	_demonter()
+
+
+func test_sur_640_chaque_travailleur_retrouve_sa_place_apres_une_aventure_ou_une_naissance() -> void:
+	var jeu := _monter()
+	jeu._sur_place_changee(Vector2i(640, Bande.HAUTEUR))
+	var p := jeu.partie
+	var mineur := jeu.visuel(1)
+	var ferme := jeu.visuel(2)
+	verifier(p.choisir_aventuriers([1]), "le mineur part")
+	verifier(p.choisir_aventuriers([3]), "le mineur revient")
+	verifier_egal(mineur.position.y, Bande.SOL, "retour au sol")
+	var bebe := p.ajouter_creature("bouloche", 1, 0, "eclosion")
+	var autre := jeu.visuel(bebe.uid)
+	verifier_egal(autre.position, Vector2(jeu.centre_couveuse(), Bande.SOL), "naissance à la couveuse")
+	for i: int in 15 * 10:
+		for v: CreatureJeu in [mineur, autre, ferme]:
+			v._process(IMAGE)
+	for v: CreatureJeu in [mineur, autre]:
+		verifier(absf(v.position.x - jeu.centre_du_poste("mine")) < jeu._demi_poste(), "retour à la mine")
+	verifier(mineur.x_max < autre.x_min, "chaque mineur garde un emplacement distinct")
+	verifier(absf(mineur.position.x - autre.position.x) >= CreatureJeu.TAILLE * (mineur.scale.x + autre.scale.x),
+		"les corps restent séparés au travail")
+	verifier(absf(ferme.position.x - jeu.centre_du_poste("ferme")) < jeu._demi_poste(), "la ferme reste active")
+	_demonter()

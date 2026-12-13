@@ -39,8 +39,8 @@ func _table() -> Dictionary:
 	return table
 
 
-## Dossiers dont le code affiche des textes traduits (interface, croisement des barres).
-const DOSSIERS_DU_CODE := ["res://scripts/interface", "res://scripts/croisement"]
+## L'aventure écrit directement sur la bande.
+const DOSSIERS_DU_CODE := ["res://scripts/interface", "res://scripts/croisement", "res://scripts/jeu"]
 
 
 func _cles_du_code() -> Dictionary:

@@ -51,12 +51,17 @@ func test_jeu_ouvert_l_oeuf_eclot_plus_vite_et_demande_une_rare() -> void:
 	var tirages: Array[int] = [0]
 	partie.demandeur_rare = func() -> void: tirages[0] += 1
 	partie.prochain_sauvage = 1.0e9
+	# Les captures de boss agrandissent aussi l'équipe pendant cette heure.
+	var origines: Array[String] = []
+	partie.creature_ajoutee.connect(func(_c: Dictionary, origine: String) -> void: origines.append(origine))
 	var avant: int = partie.creatures.size()
 	partie.avancer(1.0, true)
 	partie.avancer(duree / acceleration - 2.0, true)
-	verifier_egal(partie.creatures.size(), avant, "pas encore éclos")
+	verifier_egal(origines.count("eclosion"), 0, "pas encore éclos")
+	verifier_egal(partie.creatures.size(), avant + origines.count("boss"), "seuls les boss sont arrivés")
 	partie.avancer(2.0, true)
-	verifier_egal(partie.creatures.size(), avant + 1, "éclos en %d min de jeu ouvert" % int(duree / acceleration / 60.0))
+	verifier_egal(origines.count("eclosion"), 1, "éclos en %d min de jeu ouvert" % int(duree / acceleration / 60.0))
+	verifier_egal(partie.creatures.size(), avant + origines.count("boss") + 1, "le nouveau-né rejoint l'équipe")
 	verifier_egal(tirages[0], 1, "une naissance jeu ouvert demande UN tirage de rare au service")
 
 

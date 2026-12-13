@@ -161,6 +161,7 @@ func _explorer() -> void:
 	for membre: Dictionary in equipe:
 		gagner_xp(membre, float(gain.xp))
 	if gain.type == "boss":
+		aventure.carnet.enregistrer(gain)
 		var capture := {}
 		if gain.capture:
 			aventure.boss_vaincus[gain.espece] = prochain_uid
@@ -380,6 +381,7 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	return {"numero": numero, "nom": fiche.nom, "boss": fiche.boss, "accessible": numero <= aventure.niveau_debloque,
 		"richesse": richesse, "dominante": ressource_du_poste(dominante), "gains": gains,
 		"brut": brut, "credite": credite, "par_minute": par_minute, "vie_min": vie_min,
+		"recolte_parcours": essai.dernier_gain.get("recolte_parcours", 0),
 		"defaite": defaite, "etape_echec": essai.dernier_gain.etape if defaite else -1,
 		"duree": -1 if defaite else duree, "repos": essai.repos, "cycle": cycle}
 
@@ -926,7 +928,6 @@ func depuis_dict(donnees: Dictionary) -> void:
 	aventuriers.clear()
 	if donnees.has("etat_hasard"):
 		hasard.state = int(donnees.etat_hasard)
-	aventure.depuis_dict(donnees.get("aventure", {}))
 	village.depuis_dict(donnees.get("village", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
@@ -971,6 +972,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 			var parents := Reproduction.relire(f.ascendance, especes)
 			if not parents.is_empty():
 				creatures[-1].ascendance = parents
+	# Vérifier chaque ancienne victoire dans la collection locale, avant de relire Steam.
+	aventure.depuis_dict(donnees.get("aventure", {}), trouver)
 	var o: Dictionary = donnees.get("oeuf", {})
 	oeuf = {} if o.is_empty() or not especes.has(str(o.get("espece", ""))) else {"espece": str(o["espece"]),
 		"avancement": float(o.get("avancement", 0.0)), "duree": float(o.get("duree", 3600.0))}

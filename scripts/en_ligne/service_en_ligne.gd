@@ -373,13 +373,11 @@ func demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool:
 	return true
 
 
-## Score d'équipe du classement : la somme des niveaux. Rien de payant ne rend plus fort (AGENTS.md) : une rare
-## compte comme une commune.
+## Même effectif que pour les duels, avant la sélection des cinq meilleurs.
 static func score_equipe(creatures: Array) -> int:
 	var score: int = 0
-	for creature: Variant in creatures:
-		if creature is Dictionary:
-			score += int((creature as Dictionary).get("niveau", 0))
+	for creature: Dictionary in EquipeFantome.pour_competition(creatures):
+		score += int(creature.get("niveau", 0))
 	return score
 
 

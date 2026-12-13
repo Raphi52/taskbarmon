@@ -134,12 +134,13 @@ func avancer(secondes: float, ouvert: bool) -> void:
 		_travailler(1.0)
 		_couver(1.0, true)
 		_incuber(1.0)
-		_explorer()
 		prochain_sauvage = _quantite(prochain_sauvage - 1.0)
 		if prochain_sauvage <= 0.0:
 			programmer_sauvage()
 			if not especes.is_empty():
 				sauvage_apparue.emit({"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()})
+		# La victoire sauvegarde immédiatement, après toutes les horloges de cette seconde.
+		_explorer()
 
 
 func _explorer() -> void:
@@ -156,7 +157,7 @@ func _explorer() -> void:
 	if gain.is_empty() or gain.defaite:
 		return
 	var ressource: String = ressource_du_poste(gain.poste)
-	_crediter(ressource, float(gain.quantite))
+	gain.quantite = int(crediter(ressource, float(gain.quantite)))
 	for membre: Dictionary in equipe:
 		gagner_xp(membre, float(gain.xp))
 	if gain.type == "boss":
@@ -210,8 +211,14 @@ func programmer_sauvage() -> void:
 
 # --- Travail, niveaux, évolution --------------------------------------------------------------------------------
 
-func _crediter(ressource: String, quantite: float) -> void:
-	ressources[ressource] = _quantite(float(ressources.get(ressource, 0.0)) + quantite)
+## Caisse commune au village, à l'aventure et aux duels. Un ancien excédent reste
+## dépensable. Les animations annoncent uniquement ce qui entre dans le stock.
+func crediter(ressource: String, quantite: float) -> float:
+	var avant: float = ressources.get(ressource, 0.0)
+	var plafond: float = reglages.get("plafond_stock", INF)
+	var apres := minf(maxf(avant, plafond), _quantite(avant + quantite))
+	ressources[ressource] = apres
+	return _quantite(apres - avant)
 
 
 func _travailler(secondes: float) -> void:
@@ -221,7 +228,7 @@ func _travailler(secondes: float) -> void:
 		if poste == "":
 			continue
 		var ressource: String = ressource_du_poste(poste)
-		_crediter(ressource, production_par_seconde(creature) * secondes)
+		crediter(ressource, production_par_seconde(creature) * secondes)
 		gagner_xp(creature, xp_seconde * secondes)
 
 
@@ -390,7 +397,7 @@ func payer(cout: Dictionary) -> bool:
 	if not peut_payer(cout):
 		return false
 	for nom: String in cout:
-		_crediter(nom, -float(cout[nom]))
+		crediter(nom, -float(cout[nom]))
 	return true
 
 
@@ -701,8 +708,7 @@ func coup_de_pouce(uid: int) -> Dictionary:
 		return {"ressource": "", "quantite": 0.0, "xp": xp}
 	var ressource: String = ressource_du_poste(creature["poste"])
 	var quantite: float = production_par_seconde(creature) * float(regles.get("recolte_minutes", 3)) * 60.0
-	_crediter(ressource, quantite)
-	return {"ressource": ressource, "quantite": quantite, "xp": xp}
+	return {"ressource": ressource, "quantite": crediter(ressource, quantite), "xp": xp}
 
 
 ## Récolte d'un poste (clic sur le poste) : quelques minutes du travail de tous ceux qui y sont.
@@ -712,9 +718,7 @@ func recolter_poste(poste_id: String) -> float:
 		if creature["poste"] == poste_id:
 			quantite += production_par_seconde(creature) * float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0
 	var ressource: String = ressource_du_poste(poste_id)
-	if ressource != "":
-		_crediter(ressource, quantite)
-	return quantite
+	return crediter(ressource, quantite) if ressource != "" else 0.0
 
 
 # --- Sauvegarde (user://, puis Steam Cloud) ---------------------------------------------------------------

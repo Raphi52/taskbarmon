@@ -16,9 +16,9 @@
     { "boss": "poelpe",     "ennemis": ["capioche", "ratelou"],      "postes": ["ferme", "atelier"],   "pv": 116, "riposte": 11, "bonus_metier": 0.55 },
     { "boss": "escarwagon", "ennemis": ["tricopaga", "poelpe"],      "postes": ["cuisine", "mine"],    "pv": 131, "riposte": 12, "bonus_metier": 0.60 },
     { "boss": "ratelou",    "ennemis": ["baobo", "ornisoc"],         "postes": ["mine", "ferme"],      "pv": 148, "riposte": 12, "bonus_metier": 0.65 },
-    { "boss": "bricolin",   "ennemis": ["escarwagon", "capioche"],   "postes": ["ferme", "cuisine"],   "pv": 165, "riposte": 13, "bonus_metier": 0.70 },
-    { "boss": "baobo",      "ennemis": ["ornisoc", "patatou"],       "postes": ["atelier", "ferme"],   "pv": 180, "riposte": 13, "bonus_metier": 0.75 },
-    { "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 204, "riposte": 14, "bonus_metier": 0.80 },
+    { "boss": "bricolin",   "ennemis": ["escarwagon", "capioche"],   "postes": ["ferme", "cuisine"],   "pv": 162, "riposte": 12, "bonus_metier": 0.70 },
+    { "boss": "baobo",      "ennemis": ["ornisoc", "patatou"],       "postes": ["atelier", "ferme"],   "pv": 171, "riposte": 12, "bonus_metier": 0.75 },
+    { "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 189, "riposte": 12, "bonus_metier": 0.80 },
     { "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 14, "bonus_metier": 0.85 }
   ]
 }

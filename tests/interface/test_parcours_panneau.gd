@@ -1,0 +1,123 @@
+## Même souris que pour le glisser-déposer. Inclure les deux boutons sous la liste.
+extends "res://tests/cas_de_test.gd"
+
+const Village := preload("res://tests/interface/test_village.gd")
+const Panneau := preload("res://scripts/interface/panneau.gd")
+const Bande := preload("res://scripts/bande.gd")
+const Interface := preload("res://scripts/interface/interface.gd")
+
+
+func test_sept_lignes_au_depart_et_a_la_fin_par_la_molette() -> void:
+	var locale := TranslationServer.get_locale()
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var fiche := cas.panneau.fiche_mon
+	for nombre: int in [10, 12]:
+		while cas.p.creatures.size() < nombre:
+			cas.p.ajouter_creature(cas.p.especes.keys()[cas.p.creatures.size() % 10], 1, 0, "capture")
+		for langue: String in Panneau.Langues.CODES:
+			Panneau.Langues.choisir(langue)
+			for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.ATELIER]:
+				var contexte := "%s %s × %d" % [langue, Panneau.Onglet.keys()[onglet], nombre]
+				cas._cliquer(cas.panneau._boutons_onglets[onglet])
+				verifier_egal(cas.panneau.onglet, onglet, contexte)
+				for debut: int in [1, nombre - 6]:
+					_defiler(cas, debut == 1)
+					var cadre := fiche._defilement.get_global_rect()
+					for id: int in range(debut, debut + 7):
+						verifier(cadre.encloses(fiche._boutons[id].get_global_rect()),
+							"%s ligne %d coupée dans %d px" % [contexte, id, cadre.size.y])
+					var cible := 1 if debut == 1 else nombre
+					cas._cliquer(fiche._boutons[cible])
+					verifier_egal(fiche.uid, cible, contexte + " sélection")
+				cas._cliquer(fiche.propriete)
+				verifier(fiche._commerce.is_visible_in_tree() and fiche.statut.text != "", contexte + " propriété")
+				verifier(not fiche._defilement.get_global_rect().intersects(fiche._boutons[nombre - 7].get_global_rect()),
+					contexte + " pas de huitième ligne coupée dans la fiche")
+				cas._cliquer(fiche.propriete)
+				verifier(fiche._comparer.is_visible_in_tree(), contexte + " retour")
+	cas._demonter()
+	TranslationServer.set_locale(locale)
+
+
+func _defiler(cas: Village, haut: bool) -> void:
+	cas._bouger(cas.panneau.fiche_mon._defilement.get_global_rect().get_center())
+	for i: int in 6:
+		for presse: bool in [true, false]:
+			var cran := InputEventMouseButton.new()
+			cran.position = cas.souris
+			cran.global_position = cas.souris
+			cran.button_index = MOUSE_BUTTON_WHEEL_UP if haut else MOUSE_BUTTON_WHEEL_DOWN
+			cran.pressed = presse
+			cran.factor = 1.0
+			cas.vue.push_input(cran, true)
+	cas._disposer(cas.panneau)
+
+
+func test_douze_mons_la_naissance_et_les_clics_de_la_bande() -> void:
+	var locale := TranslationServer.get_locale()
+	var ancien: String = ProjectSettings.get_setting(Panneau.Jeu.REGLAGE_SAUVEGARDE)
+	ProjectSettings.set_setting(Panneau.Jeu.REGLAGE_SAUVEGARDE, "user://tests/bande-%d/partie.json" % Time.get_ticks_usec())
+	var bande := (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Bande
+	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	ProjectSettings.set_setting(Panneau.Jeu.REGLAGE_SAUVEGARDE, ancien)
+	var jeu := bande.get_node("Jeu") as Panneau.Jeu
+	var ui := bande.get_node("Interface") as Interface
+	var p := jeu.partie
+	for espece: String in ["capioche", "patatou", "baobo", "ornisoc", "tricopaga", "poelpe", "bricolin", "baobo"]:
+		p.ajouter_creature(espece, 1, 0, "capture")
+	for largeur: int in [1064, 1920]:
+		bande._rect_bande = Rect2i(0, 0, largeur, Bande.HAUTEUR)
+		bande.place_changee.emit(bande._rect_bande.size)
+		if largeur == 1064:
+			p.oeuf = {"espece": "capioche", "avancement": 1.0, "duree": 10800.0}
+			p.ressources.plats = 2.0
+			verifier(p.reproduire(1, 2), "nurserie pendant une incubation automatique")
+			p.reproduction.oeuf.restant = 1.0
+			jeu._process(1.0)
+			var petit := jeu.visuel(12)
+			verifier(petit.intervalle_clic().y <= jeu.cadre_couveuse().position.x, "l'œuf voisin reste accessible")
+			for image: int in 150:
+				for v: Panneau.Jeu.CreatureJeu in jeu._visuels.values():
+					if not jeu.affichage.heros.has(v.uid):
+						v._process(1.0 / 15)
+			verifier(absf(petit.position.x - jeu.centre_du_poste("mine")) < jeu._demi_poste(), "arrivée à la mine")
+		for paire: Array in [[1, 4], [4, 12]]:
+			var gauche := jeu.visuel(paire[0])
+			var droite := jeu.visuel(paire[1])
+			verifier(gauche.x_max + gauche.DEMI_LARGEUR * gauche.scale.x <= droite.x_min - droite.DEMI_LARGEUR * droite.scale.x + 0.001,
+				"%d : zones des mineurs distinctes même au bout de leur marche" % largeur)
+		for langue: String in Panneau.Langues.CODES:
+			Panneau.Langues.choisir(langue)
+			bande._mettre_a_jour_clics()
+			var polygone := bande.get_window().mouse_passthrough_polygon
+			var patte := ui.centre_du_bouton()
+			for point: Vector2 in [patte, jeu.cadre_couveuse().get_center(), jeu.cadres_stocks()[0].get_center(),
+					jeu.affichage.position + jeu.affichage._bouton().get_center()]:
+				verifier(Geometry2D.is_point_in_polygon(point, polygone), "%s %d clic %s" % [langue, largeur, point])
+			var libres := 0
+			for x: int in largeur:
+				if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, 32), polygone):
+					libres += 1
+			print("CLICS %s %d : %d colonnes traversantes" % [langue, largeur, libres])
+			verifier(libres > 0, "espaces libres entre les commandes")
+			verifier(not Geometry2D.is_point_in_polygon(Vector2(jeu.affichage.position.x - 12, 32), polygone),
+				"espace traversant entre la couveuse et l'aventure")
+			var clic := InputEventMouseButton.new()
+			clic.position = patte
+			clic.button_index = MOUSE_BUTTON_LEFT
+			clic.pressed = true
+			bande.get_viewport().push_input(clic, true)
+			verifier(ui.panneau_ouvert(), "patte cliquable")
+			ui.fermer_panneau()
+		ui.reglages.bande_masquee = true
+		ui._appliquer_bande_masquee()
+		bande._mettre_a_jour_clics()
+		verifier_egal(bande.get_window().mouse_passthrough_polygon,
+			Bande.polygone_clics(ui.intervalles_clic(), largeur, Bande.HAUTEUR, Bande.GRILLE_CLIC),
+			"mode discret, seule la patte conserve les clics")
+		ui.reglages.bande_masquee = false
+		ui._appliquer_bande_masquee()
+	bande.free()
+	TranslationServer.set_locale(locale)

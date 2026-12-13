@@ -368,7 +368,7 @@ func _montrer_manche() -> void:
 func _conclure() -> void:
 	recompense = Duel.recompense(str(resultat["vainqueur"]), reglages.get("recompenses", {}))
 	for ressource: String in recompense:
-		_partie.ressources[ressource] = float(_partie.ressources.get(ressource, 0.0)) + float(recompense[ressource])
+		recompense[ressource] = _partie.crediter(ressource, recompense[ressource])
 	var regles: Dictionary = reglages.get("passage", {})
 	phase = Phase.RESULTAT
 	_minuteur = float(regles.get("resultat_secondes", 4.0)) + float(regles.get("classement_secondes", 5.0))

@@ -13,6 +13,9 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
+const LIGNES := 7
+const HAUTEUR_LIGNE := 48
+const INTERLIGNE := 2
 
 var partie: Partie
 var uid := 0
@@ -51,12 +54,12 @@ func _init(p: Partie) -> void:
 	gauche.custom_minimum_size.x = 174
 	add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# Au retour au village, le bouton Comparer raccourcit la vue. La barre
-	# recalcule sa page après le redimensionnement du conteneur.
+	# Conserver sept lignes complètes même quand Comparer ou Propriété disparaît.
 	_defilement.get_v_scroll_bar().changed.connect(_montrer_selection, CONNECT_DEFERRED)
-	_defilement.size_flags_vertical = SIZE_EXPAND_FILL
+	_defilement.custom_minimum_size.y = LIGNES * HAUTEUR_LIGNE + (LIGNES - 1) * INTERLIGNE
 	gauche.add_child(_defilement)
 	_liste.size_flags_horizontal = SIZE_EXPAND_FILL
+	_liste.add_theme_constant_override("separation", INTERLIGNE)
 	_defilement.add_child(_liste)
 	_comparer.pressed.connect(_comparer_avec)
 	gauche.add_child(_comparer)
@@ -239,7 +242,7 @@ func _ligne(c: Dictionary) -> Button:
 	bouton.name = "Mon%d" % c.uid
 	bouton.toggle_mode = true
 	bouton.clip_text = true
-	bouton.custom_minimum_size.y = 49
+	bouton.custom_minimum_size.y = HAUTEUR_LIGNE
 	bouton.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bouton.add_theme_font_size_override("font_size", 12)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:

@@ -13,6 +13,7 @@
     { "id": "cuisine", "ressource": "plats", "places": 3, "position": 0.67 }
   ],
   "demi_largeur_poste": 72,
+  "plafond_stock": 9999,
   "village": {
     "bonus_par_boss_du_metier": 0.05,
     "ameliorations": [

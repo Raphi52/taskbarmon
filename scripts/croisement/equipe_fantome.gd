@@ -18,13 +18,34 @@ const OCTETS_MAX := 1024
 const VARIANTE_MAX := 3
 
 
+## Le boss capturé et toutes ses variantes occupent une seule place en compétition.
+## Le niveau gagné ici départage les exemplaires. À égalité la capture locale reste.
+## Un bébé ou une sauvage de la même espèce est un individu indépendant.
+static func pour_competition(creatures: Array) -> Array[Dictionary]:
+	var equipe: Array[Dictionary] = []
+	var places := {}
+	for c: Variant in creatures:
+		if not c is Dictionary:
+			continue
+		if c.get("boss", false) and c.has("espece"):
+			if places.has(c.espece):
+				var rang: int = places[c.espece]
+				var autre := equipe[rang]
+				if c.niveau > autre.niveau or (c.niveau == autre.niveau and autre.has("objet_steam") and not c.has("objet_steam")):
+					equipe[rang] = c
+				continue
+			places[c.espece] = equipe.size()
+		equipe.append(c)
+	return equipe
+
+
 ## Les créatures de la partie qui forment l'équipe-fantôme : les plus hauts niveaux d'abord, à égalité la plus
 ## ancienne (uid). Une rare ne passe pas avant (rien de ce qui se vend ne rend plus fort, AGENTS.md Modèle).
 static func choisir(creatures: Array) -> Array[Dictionary]:
 	var liste: Array[Dictionary] = []
-	for creature: Variant in creatures:
-		if creature is Dictionary and not creature.get("en_nurserie", false):
-			liste.append(creature as Dictionary)
+	for creature: Dictionary in pour_competition(creatures):
+		if not creature.get("en_nurserie", false):
+			liste.append(creature)
 	liste.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a.get("niveau", 1)) != int(b.get("niveau", 1)):
 			return int(a.get("niveau", 1)) > int(b.get("niveau", 1))

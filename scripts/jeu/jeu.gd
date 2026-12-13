@@ -197,13 +197,21 @@ func _demi_poste() -> float:
 	return minf(float(partie.reglages.get("demi_largeur_poste", 72)), _village() * 0.089)
 
 
+## Réserver le même espace à l'outil et à la zone cliquable, même aux deux
+## extrémités de la marche. Les 12 % restants permettent de continuer à bouger.
+static func _rayon_travail(demi_place: float) -> float:
+	return minf(CreatureJeu.DEMI_LARGEUR, demi_place * 0.88)
+
+
 func _redimensionner(v: CreatureJeu, poste: String) -> void:
 	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
 	if croisement != null and croisement.bandeau.deux_lignes:
 		maximum = minf(maximum, (Bande.SOL - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
 	var occupants: Array = _occupants.get(poste, [])
-	var place: float = 2.0 * _demi_poste() / maxi(1, occupants.size())
-	v.scale = Vector2.ONE * minf(maximum, place / CreatureJeu.HAUTEUR_IMAGE)
+	var demi_place := _demi_poste() / maxi(1, occupants.size())
+	if occupants.size() > 1:
+		maximum = minf(maximum, _rayon_travail(demi_place) / CreatureJeu.DEMI_LARGEUR)
+	v.scale = Vector2.ONE * minf(maximum, 2.0 * demi_place / CreatureJeu.HAUTEUR_IMAGE)
 
 
 func _adapter_hauteur_village() -> void:
@@ -232,7 +240,7 @@ func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 	if rang >= 0:
 		demi /= occupants.size()
 		centre += (2 * rang + 1 - occupants.size()) * demi
-	var marche: float = demi - minf(CreatureJeu.DEMI_LARGEUR, demi * 0.88)
+	var marche := demi - _rayon_travail(demi)
 	return Vector2(centre - marche, centre + marche)
 
 
@@ -431,6 +439,9 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 	match origine:
 		"eclosion", "reproduction":
 			depart = centre_couveuse()
+			# La nurserie peut livrer un bébé alors que la couveuse contient encore son œuf.
+			if origine == "reproduction" and not partie.oeuf.is_empty() and v != null:
+				depart = cadre_couveuse().position.x - CreatureJeu.DEMI_LARGEUR * v.scale.x - 1.0
 			_effet("eclosion", depart, 1.4)
 		"capture":
 			depart = _sauvage.position.x if _sauvage != null else -1.0

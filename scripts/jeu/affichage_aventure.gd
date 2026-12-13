@@ -16,6 +16,10 @@ const MARGE_DROITE := 118.0
 const TAILLE_MIN := 9
 ## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
 const MARGE_OBJECTIF := 7
+const DUREE_ACCUEIL := 2.4
+## À mi-impact, le chiffre et la cible sortante ont libéré la place.
+const FIN_SORTIE := 0.56
+const TETE_MAILLET := Rect2(-4, -8.5, 8, 5)
 
 var partie: Partie
 var heros: Dictionary = {}
@@ -36,6 +40,13 @@ var _hauteur := 0.0
 var _verger := Polygon2D.new()
 var _temps := 0.0
 var _impact := 0.0
+var _sortant: Texture2D
+var _accueil := 0.0
+var _elan := 0.0
+var _frappe := 0.0
+var _recolte := false
+var _cadre_coup := Rect2()
+var _cadre_objet := Rect2()
 var _degats := 0
 var _rencontre := -1
 var _precedent := 0
@@ -46,6 +57,7 @@ var _police := Bande.police()
 
 func _ready() -> void:
 	add_to_group(Bande.GROUPE_ZONES)
+	visibility_changed.connect(_visibilite_changee)
 	add_child(_verger)
 	adversaire.material = Bande.encrage()
 	revelation.material = Bande.encrage()
@@ -59,6 +71,7 @@ func _ready() -> void:
 
 
 func reveler(espece: String, variante: int, demo: bool) -> void:
+	_effacer_coup()
 	var fiche: Dictionary = partie.especes[espece]
 	revelation.configurer(fiche, {"uid": 0, "stade": 1, "variante": variante}, partie.decalage_teinte(fiche, variante))
 	_demo = demo
@@ -124,35 +137,75 @@ func clic(point: Vector2) -> bool:
 	return ok
 
 
+func _effacer_coup() -> void:
+	_impact = 0.0
+	_accueil = 0.0
+	_degats = 0
+	_sortant = null
+	_cadre_coup = Rect2()
+
+
+func _visibilite_changee() -> void:
+	_effacer_coup()
+	if is_visible_in_tree() and partie != null:
+		suivre_coup(0.0)
+		animer(0.0)
+
+
+func _a_l_ecran() -> bool:
+	return is_visible_in_tree() and get_window().position != Bande.POSITION_MASQUEE
+
+
 ## Mesurer le coup dans la rencontre qui l'a reçu, y compris les derniers PV
 ## d'un boss. Une partie chargée, un changement de carte ou un rejeu ne frappe pas.
 func suivre_coup(delta: float) -> void:
 	var a := partie.aventure
 	_impact = maxf(0, _impact - delta / 0.85)
+	_accueil = maxf(0, _accueil - delta)
 	var fin := a.dernier_gain
 	var perte := 0
-	if _rencontre == a.id_rencontre:
-		perte = _precedent - a.restant
-	else:
-		_impact = 0.0
-		if _rencontre > 0 and fin.get("id_rencontre") == _rencontre:
+	var changement := _rencontre != a.id_rencontre
+	var montre := _a_l_ecran() and not revelation.visible
+	if changement or not montre:
+		_effacer_coup()
+	if delta > 0 and montre:
+		if not changement:
+			perte = _precedent - a.restant
+		elif _rencontre > 0 and fin.get("id_rencontre") == _rencontre:
 			perte = _precedent - int(fin.restant)
 	if perte > 0:
 		_degats = perte
 		_impact = 1.0
+		if changement and fin.type != "boss" and not fin.defaite:
+			# Le reçu et les PV sont déjà ceux du nouvel écran. Seul l'ancien
+			# dessin encaisse le dernier coup, puis laisse entrer le suivant.
+			_sortant = Bande.ILLUSTRATIONS[fin.poste] if fin.type == "ressource" else adversaire.texture
+		elif changement and fin.capture and a.repos > 0:
+			_accueil = DUREE_ACCUEIL
 	elif _impact == 0:
 		_degats = 0
+		_sortant = null
 	_rencontre = a.id_rencontre
 	_precedent = a.restant
 
 
-## Un emplacement par membre et un intervalle réservé au chiffre entre le chef
-## et la cible. Les héros restent dans Creatures pour les caresses et infobulles.
+## Rotation autour du centre du dessin. Même à l'oblique le carré entier
+## tient dans sa place et conserve ses proportions.
+static func _poser(v: CreatureJeu, pied: Vector2, place: float, angle: float, miroir := false) -> void:
+	var cote := place / (cos(angle) + absf(sin(angle)))
+	v.position = pied + Vector2.UP * place * 0.5 + Vector2.DOWN.rotated(angle) * cote * 0.5
+	v.rotation = angle
+	v.scale = Vector2(-1 if miroir else 1, 1) * (cote / CreatureJeu.HAUTEUR_IMAGE)
+
+
+## Les héros restent dans Creatures pour les caresses et infobulles.
 func animer(delta: float) -> void:
 	if _duree_revelation > 0.0:
 		_duree_revelation -= delta
 		if _duree_revelation <= 0.0:
 			effacer_revelation()
+	if not _a_l_ecran():
+		return
 	_verger.visible = not heros.is_empty()
 	if heros.is_empty() or largeur <= 0.0:
 		adversaire.hide()
@@ -161,42 +214,83 @@ func animer(delta: float) -> void:
 	_temps += delta
 	var a := partie.aventure
 	var bilan := a.repos > 0
-	var phase := (a.secondes + partie.fraction_seconde) / a.secondes_par_coup
-	var recul := smoothstep(0.52, 1.0, _impact) if _cible_touchee() else 0.0
-	var charge := 0.0 if bilan else maxf(recul, smoothstep(0.76, 1.0, phase))
+	var phase := 0.0 if bilan or revelation.visible else (a.secondes + partie.fraction_seconde) / a.secondes_par_coup
+	var recul := smoothstep(0.42, 0.95, _impact)
+	_elan = smoothstep(0.73, 0.91, phase) * (1.0 - smoothstep(0.91, 1.0, phase))
+	_frappe = maxf(recul, smoothstep(0.91, 1.0, phase))
+	_recolte = (a.dernier_gain if _sortant != null else a.cible).type == "ressource"
 	var espace := clampf((_terrain - 100) * 0.45, 10, 52)
 	var pas := (_terrain - espace - 4.0) / (heros.size() + 1)
 	var sol := _hauteur - 5.5
 	var plafond := 18.5 if bandeau or not compacte else 15.5
 	var hauteur := minf(sol - plafond - 1.6, pas - 1.0)
+	_centre_coup = Vector2(_terrain - pas - 2 - espace * 0.5, (sol + plafond) * 0.5)
+	_point = Vector2(_terrain - 2 - pas * 0.5, sol)
+	var etroit := 1.0 - smoothstep(10, 25, espace)
+	var appui := maxf(smoothstep(0, 0.25, _impact), smoothstep(0.78, 0.98, phase))
+	var accueil := DUREE_ACCUEIL - _accueil
+	var approche := smoothstep(0.50, 1.02, accueil) * smoothstep(0, 0.45, _accueil)
 	var membres := heros.values()
 	for i: int in membres.size():
 		var v: CreatureJeu = membres[i]
 		var x := 3 + pas * (membres.size() - i - 0.5)
-		x += charge * minf(espace * 0.13, 6)
+		# Combat en avant, récolte à la verticale. Le chef mène, le
+		# deuxième bondit et le dernier prend appui au ras du sol.
+		var angle := (_frappe * (0.20 - 0.06 * i) - _elan * 0.17) * (-1 if _recolte else 1)
+		x -= _elan * (1.0 if _recolte else 2.4)
+		if not _recolte:
+			x += _frappe * (1.0 - etroit) * minf(espace * 0.16, 5)
 		var taille := hauteur if v.stade == 2 else hauteur * 0.96
-		v.scale = Vector2.ONE * (taille / CreatureJeu.HAUTEUR_IMAGE)
-		v._angle_outil = -0.15 + charge * 0.82
 		v._joie = maxf(0, v._joie - delta)
-		v.queue_redraw()
-		v.rotation = charge * 0.07
-		var saut := maxf(sin(charge * PI), sin(PI * v._joie / 0.6))
-		v.position = position + Vector2(x, sol - saut * 0.7 - absf(sin(_temps * 4.8 + i)) * 0.9)
-	_centre_coup = Vector2(_terrain - pas - 2 - espace * 0.5, (sol + plafond) * 0.5)
-	_point = Vector2(_terrain - 2 - pas * 0.5, sol + 1)
+		var bond := 4.8 if i == 1 else 2.8 - i
+		var saut := bond * (_elan if _recolte else _frappe)
+		saut += 4.5 * sin(PI * clampf((accueil - 0.8 - i * 0.14) / 0.5, 0, 1))
+		saut = maxf(saut, sin(PI * v._joie / 0.6) * 0.7) + absf(sin(_temps * 4.8 + i)) * 0.9
+		taille = minf(taille, sol - plafond - saut)
+		var retrait := 3.4 * appui if i == 0 else 0.0
+		taille = minf(taille, pas - 1 - etroit * maxf(retrait, 3.8 * _elan))
+		_poser(v, position + Vector2(x, sol - saut), taille, angle)
+		if v.texture == null:
+			v._angle_outil = -0.15 + _frappe * 0.82
+			v.queue_redraw()
+	_animer_cible(pas, hauteur, plafond, recul, smoothstep(0, 0.25, _impact) * etroit, approche)
+	queue_redraw()
+
+
+func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, marge: float, approche: float) -> void:
+	var a := partie.aventure
+	var bilan := a.repos > 0
 	var espece: String = a.dernier_gain.espece if bilan else a.cible.espece
 	adversaire.visible = espece != "" and not revelation.visible
 	if espece != "" and adversaire.espece_id != espece:
 		adversaire.configurer(partie.especes[espece], {"uid": 0, "stade": 1}, 0.0)
 	var portrait := revelation if revelation.visible else adversaire
 	var grand: bool = bilan or revelation.visible or a.cible.type == "boss"
-	var cote := minf(pas - 1, sol - plafond) if grand else hauteur
-	var echelle := cote / CreatureJeu.HAUTEUR_IMAGE
-	portrait.position = _point - Vector2(0, absf(sin(_temps * 4.0)) * 1.5)
-	portrait.scale = Vector2(-1, 1.0 - recul * 0.14) * echelle
-	portrait.rotation = -recul * 0.09
-	portrait.modulate = Color.WHITE.lerp(ORANGE, recul * 0.32)
-	queue_redraw()
+	var cote := minf(pas - 1, _point.y - plafond) if grand else hauteur
+	var pied := _point
+	var chef: CreatureJeu = heros.values()[0]
+	var x := chef.position.x - position.x
+	var entree := 1.0 if _sortant == null else 1.0 - smoothstep(0.24, FIN_SORTIE, _impact)
+	var choc := recul if _sortant == null else 0.0
+	pied.x += 3 * marge + (1 - marge) * recul * 2.5
+	pied.x = lerpf(pied.x, x + minf(pas, 28), approche)
+	pied.y -= absf(sin(_temps * 4.0)) * 1.2 + sin(approche * PI) * 5 + recul * (4 if _recolte else 2)
+	cote = minf(cote - 3.6 * marge, pied.y - plafond)
+	_poser(portrait, pied, cote * entree, choc * 0.22, approche < 0.6)
+	portrait.modulate = Color.WHITE.lerp(ORANGE, choc * 0.38)
+	var objet := 0.0
+	if _sortant != null and _impact > FIN_SORTIE:
+		objet = cote * smoothstep(FIN_SORTIE, 0.94, _impact)
+	elif not adversaire.visible and not revelation.visible:
+		objet = cote * entree * (0.8 + 0.2 * a.restant / float(a.cible.total))
+	_cadre_objet = Rect2(pied - Vector2(objet * 0.5, objet), Vector2.ONE * objet)
+	_cadre_coup = Rect2()
+	if _impact > (FIN_SORTIE if _sortant != null or _accueil > 0 else 0.25):
+		var h := CreatureJeu.HAUTEUR_IMAGE
+		var droite := (chef.transform * Rect2(-h / 2, -h, h, h)).end.x - position.x
+		var gauche := pied.x - cote / 2
+		var place := minf(22, gauche - droite - 1)
+		_cadre_coup = Rect2((droite + gauche - place) / 2, _centre_coup.y - 7 - 3 * (1 - _impact), place, 14)
 
 
 func titre() -> String:
@@ -280,11 +374,61 @@ func _losange(c: Vector2, r: float, couleur: Color) -> void:
 	Lisse.polyligne(self, points, ENCRE, 1, true)
 
 
-## Après un KO la cible suivante est déjà en place, sauf pendant le bilan.
-## Ne pas lui attribuer le coup de la rencontre précédente.
-func _cible_touchee() -> bool:
-	var a := partie.aventure
-	return _impact > 0 and not revelation.visible and (a.repos > 0 or a.restant < int(a.cible.total))
+func _maillet(v: CreatureJeu) -> Transform2D:
+	var main := v.position - position + Vector2(5 - 4 * _frappe, -6)
+	var t := Transform2D(0.26 + _frappe, main).scaled_local(Vector2.ONE * (_elan + _frappe))
+	if _cadre_coup.has_area():
+		t.origin.x -= maxf(0, (t * TETE_MAILLET).end.x + 1 - _cadre_coup.position.x)
+	return t
+
+
+func _dessiner_gestes() -> void:
+	var intensite := _elan + _frappe
+	if intensite <= 0:
+		return
+	for v: CreatureJeu in heros.values():
+		var p := v.position - position
+		if _recolte:
+			# Maillet tenu au flanc, du lever à la frappe.
+			draw_set_transform_matrix(_maillet(v))
+			Lisse.ligne(self, Vector2.ZERO, Vector2.UP * 6, ENCRE, 3.5)
+			Lisse.ligne(self, Vector2.ZERO, Vector2.UP * 6, OR, 1.5)
+			Lisse.rect(self, TETE_MAILLET, ENCRE, 1.6)
+			Lisse.rect(self, TETE_MAILLET.grow(-1), VERT, 1)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+		elif _frappe > 0:
+			# Deux traits courts au talon, sans projectile.
+			for j: int in 2:
+				var fin := p + Vector2(-4 - j, -3 - 3 * j)
+				var debut := fin + Vector2(-6 + j, 1) * _frappe
+				Lisse.ligne(self, debut, fin, ENCRE, 3 * _frappe)
+				Lisse.ligne(self, debut, fin, CREME, 1.5 * _frappe)
+
+
+func _dessiner_action() -> void:
+	if _cadre_objet.has_area():
+		var sortie := _sortant != null and _impact > FIN_SORTIE
+		var image: Texture2D = _sortant if sortie else Bande.ILLUSTRATIONS[partie.aventure.cible.poste]
+		var sens := -1.0 if sortie and not _recolte else 1.0
+		var angle := _frappe * 0.22 * sens if sortie or (_sortant == null and _impact > 0) else 0.0
+		var cote := _cadre_objet.size.x / (cos(angle) + absf(sin(angle)))
+		draw_set_transform(_cadre_objet.get_center(), angle, Vector2(sens, 1))
+		draw_texture_rect(image, Rect2(Vector2.ONE * (-cote / 2), Vector2.ONE * cote), false)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	_dessiner_gestes()
+	if _cadre_coup.has_area():
+		var couleur := VERT if _recolte else ORANGE
+		Lisse.rect(self, _cadre_coup, ENCRE, 5)
+		Lisse.rect(self, _cadre_coup.grow(-1), couleur, 4)
+		_texte(str(_degats), _cadre_coup.grow(-1), 12, CREME, 2)
+	elif _accueil > 0.42 and _accueil < DUREE_ACCUEIL - 0.93:
+		var c := Vector2(minf(adversaire.position.x + 19, _terrain - 7), _centre_coup.y - 4)
+		var coeur := PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-4, -2),
+			c + Vector2(-2, -3), c, c + Vector2(2, -3), c + Vector2(4, -2),
+			c + Vector2(4, 0), c + Vector2(0, 5)])
+		Lisse.polyligne(self, coeur, ENCRE, 3, true)
+		Lisse.polygone(self, coeur, Color("ff6172"))
+		Lisse.cercle(self, c + Vector2(-2, -1), 1, CREME)
 
 
 func _draw() -> void:
@@ -297,15 +441,7 @@ func _draw() -> void:
 	# et l'alerte. La jauge, les XP et le reçu conservent leur largeur.
 	var bouton := _bouton() if not bandeau and a.niveau > 1 else Rect2()
 	var fin := maxf(_terrain, bouton.end.x + (16 if alerte else 2))
-	if not adversaire.visible and not revelation.visible:
-		var cote := absf(adversaire.scale.x) * CreatureJeu.HAUTEUR_IMAGE
-		cote *= 0.8 + 0.2 * a.restant / float(a.cible.total)
-		draw_texture_rect(Bande.ILLUSTRATIONS[a.cible.poste], Rect2(_point - Vector2(cote * 0.5, cote), Vector2.ONE * cote), false)
-	if _cible_touchee():
-		var taille := clampi(roundi(_terrain / 14), 12, 25 if not compacte else 19)
-		var centre := _centre_coup - Vector2(0, (1 - _impact) * 3)
-		var espace := clampf((_terrain - 100) * 0.45, 16, 52)
-		_texte(str(_degats), Rect2(centre.x - espace / 2, centre.y - 10, espace, 20), taille, Color("ffdd43"), 4)
+	_dessiner_action()
 	_dessiner_cartels(butin, fin)
 	_dessiner_equipe(butin, bouton, fin)
 

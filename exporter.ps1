@@ -16,7 +16,7 @@ param(
   [ValidateSet('Apercu','Reel')][string]$Mode = 'Apercu',
   [string]$AppId,
   [string]$BaseHttps,
-  [string]$DossierCatalogue = (Join-Path $PSScriptRoot '.outils\preparation-steam\lot5-verifie')
+  [string]$DossierCatalogue = (Join-Path $PSScriptRoot '.outils\preparation-steam\caravane-en')
 )
 if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {
   [Console]::Error.WriteLine("Godot introuvable : $Godot (Godot 4.7.2 portable attendu dans .outils\godot\, voir AGENTS.md).")

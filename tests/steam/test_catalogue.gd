@@ -17,6 +17,8 @@ func test_les_trente_portraits_emploient_la_teinte_du_jeu() -> void:
 		var reference := Jeu.CreatureJeu.new()
 		reference.configurer(fiche, item, jeu.decalage_teinte(fiche, int(item.variante)))
 		var portrait := Rendu.portrait(jeu, item)
+		verifier(portrait.texture != null and portrait.texture == reference.texture, "illustration du jeu : " + item.name)
+		verifier_egal(portrait.self_modulate, reference.self_modulate, "teinte du portrait : " + item.name)
 		verifier_egal(portrait.couleur, reference.couleur, item.name)
 		verifier_egal(portrait.forme, reference.forme, item.name)
 		verifier_egal(portrait.outil, reference.outil, item.name)
@@ -31,17 +33,33 @@ func test_les_trente_portraits_emploient_la_teinte_du_jeu() -> void:
 func test_refus_des_images_non_exploitables_et_des_doublons() -> void:
 	var image := Image.create_empty(200, 200, false, Image.FORMAT_RGBA8)
 	var vus: Dictionary = {}
-	verifier(not Rendu.defaut(image, 200, Color.RED, vus).is_empty(), "transparent vide")
+	verifier(not Rendu.defaut(image, 200, vus).is_empty(), "transparent vide")
 	image.fill(Color.RED)
-	verifier(not Rendu.defaut(image, 200, Color.RED, vus).is_empty(), "fond opaque")
+	verifier(not Rendu.defaut(image, 200, vus).is_empty(), "fond opaque")
 	image.fill(Color.TRANSPARENT)
 	image.fill_rect(Rect2i(40, 40, 120, 120), Color.RED)
-	verifier(not Rendu.defaut(image, 2048, Color.RED, vus).is_empty(), "mauvaise taille")
-	verifier(not Rendu.defaut(image, 200, Color.BLUE, vus).is_empty(), "variante intervertie")
-	verifier_egal(Rendu.defaut(image, 200, Color.RED, vus), "", "image synthétique correcte")
-	verifier(not Rendu.defaut(image, 200, Color.RED, vus).is_empty(), "mêmes pixels")
+	verifier(not Rendu.defaut(image, 2048, vus).is_empty(), "mauvaise taille")
+	verifier_egal(Rendu.defaut(image, 200, vus), "", "image synthétique correcte")
+	verifier(not Rendu.defaut(image, 200, vus).is_empty(), "mêmes pixels")
 	image.set_pixel(0, 100, Color.RED)
-	verifier(not Rendu.defaut(image, 200, Color.RED, vus).is_empty(), "dessin coupé")
+	verifier(not Rendu.defaut(image, 200, vus).is_empty(), "dessin coupé")
+
+
+func test_une_variante_doit_correspondre_au_dessin_et_a_la_teinte() -> void:
+	var grande := Image.create_empty(2048, 2048, false, Image.FORMAT_RGBA8)
+	grande.fill_rect(Rect2i(256, 256, 1536, 1536), Color.RED)
+	var dessin := Image.create_empty(512, 512, false, Image.FORMAT_RGBA8)
+	dessin.fill(Color.TRANSPARENT)
+	verifier(not Rendu.teinte_fidele(grande, dessin, Color.RED), "illustration vide")
+	dessin.fill(Color.WHITE)
+	verifier(Rendu.teinte_fidele(grande, dessin, Color.RED), "dessin teinté")
+	verifier(not Rendu.teinte_fidele(grande, dessin, Color.BLUE), "variante intervertie")
+	dessin.set_pixel(256, 256, Color.BLACK)
+	verifier(not Rendu.teinte_fidele(grande, dessin, Color.RED), "illustration différente")
+	dessin.fill(Color8(255, 255, 255, 249))
+	verifier(not Rendu.teinte_fidele(grande, dessin, Color.RED), "opacité différente")
+	grande.fill_rect(Rect2i(256, 256, 1536, 1536), Color8(255, 0, 0, 249))
+	verifier(Rendu.teinte_fidele(grande, dessin, Color.RED), "illustration translucide fidèle")
 
 
 func test_la_miniature_correspond_exactement_au_grand_format() -> void:

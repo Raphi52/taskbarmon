@@ -109,10 +109,24 @@ func test_les_especes_ont_leurs_noms_dans_les_trois_langues() -> void:
 	# La langue du jeu choisit la bonne clé de especes.json.
 	var bouloche: Dictionary = especes.filter(func(f: Variant) -> bool: return (f as Dictionary)["id"] == "bouloche")[0]
 	var avant: String = TranslationServer.get_locale()
-	for paire: Array in [["en", "Fuzzlet", "Fuzzdozer"], ["fr", "Bouloche", "Boulodozer"], ["zh_CN", "毛绒球", "毛球挖机"]]:
+	for paire: Array in [["en", "Amewthyst", "Fuzzdozer"], ["fr", "Bouloche", "Boulodozer"], ["zh_CN", "毛绒球", "毛球挖机"]]:
 		Langues.choisir(paire[0])
 		verifier_egal(Langues.nom_espece(bouloche), paire[1], "nom en %s" % paire[0])
 		verifier_egal(Langues.nom_espece(bouloche, 2), paire[2], "nom du stade 2 en %s" % paire[0])
+	TranslationServer.set_locale(avant)
+
+
+func test_les_noms_anglais_distinguent_chaque_espece_et_evolution() -> void:
+	var avant := TranslationServer.get_locale()
+	Langues.choisir("en")
+	var noms := {}
+	for fiche: Dictionary in _especes():
+		for stade: int in [1, 2]:
+			var nom := Langues.nom_espece(fiche, stade)
+			var cle := nom.strip_edges().to_lower()
+			verifier(not cle.is_empty() and cle != fiche.id, "nom anglais distinct de l’identifiant %s" % fiche.id)
+			verifier(not noms.has(cle), "nom anglais déjà pris : " + nom)
+			noms[cle] = true
 	TranslationServer.set_locale(avant)
 
 

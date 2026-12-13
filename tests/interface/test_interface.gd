@@ -230,13 +230,19 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 
 
 func test_reglages_par_defaut_son_coupe_et_langue_enregistree() -> void:
+	Langues.choisir("fr")
 	var interface: Interface = _monter()
+	verifier_egal(interface.reglages.langue, "en", "anglais au premier lancement")
+	verifier_egal(TranslationServer.get_locale(), "en", "la scène démarre en anglais")
+	var cible: String = _jeu().partie.aventure.cible.espece
+	verifier_egal(Langues.nom_espece(_jeu().partie.especes[cible]), "Pandarine", "nom du premier adversaire")
 	verifier(not interface.reglages.son, "son coupé par défaut")
 	verifier(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "le moteur est muet")
 	verifier(not interface.reglages.bande_masquee, "bande visible par défaut")
 	interface.ouvrir_panneau()
 	var panneau: Panneau = interface.panneau()
 	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	verifier_egal(panneau._boutons_onglets[Panneau.Onglet.REGLAGES].text, "Settings", "réglages en anglais")
 	panneau._case_son.button_pressed = true
 	verifier(not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "son remis")
 	(panneau._boutons_langues["zh_CN"] as Button).emit_signal("pressed")

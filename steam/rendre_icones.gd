@@ -5,6 +5,10 @@ const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Creature := preload("res://scripts/jeu/creature_jeu.gd")
 const GRANDE := 2048
 const PETITE := 200
+## Un pixel du portrait de 512 px occupe 3 × 3 pixels. La marge laisse passer l’étoile et l’ombre.
+const SOURCE := 512
+const ZOOM := 3
+const MARGE := (GRANDE - SOURCE * ZOOM) >> 1
 const CASE := Vector2i(222, 250)
 const COLONNES := 6
 const PLANCHE := Vector2i(CASE.x * COLONNES, CASE.y * 5)
@@ -55,14 +59,11 @@ static func portrait(jeu: Jeu, item: Dictionary) -> Creature:
 	var fiche: Dictionary = jeu.partie.especes[item.espece]
 	var visuel := Creature.new()
 	visuel.configurer(fiche, item, jeu.decalage_teinte(fiche, int(item.variante)))
-	# Garder le dessin du jeu (y compris la poêle), même si une texture arrive plus tard.
-	visuel.texture = null
-	visuel.self_modulate = Color.WHITE
 	visuel.process_mode = Node.PROCESS_MODE_DISABLED
-	visuel._temps = PI / 6.0 # Première étoile à son éclat maximal.
-	var facteur := float(GRANDE) / 62.0
-	visuel.position = Vector2(26, 49) * facteur
-	visuel.scale = Vector2.ONE * facteur
+	visuel._etincelles.process_mode = Node.PROCESS_MODE_DISABLED
+	visuel._etincelles.temps = PI / 6.0 # Première étoile à son éclat maximal.
+	visuel.position = Vector2(GRANDE * 0.5, GRANDE - MARGE)
+	visuel.scale = Vector2.ONE * (SOURCE * ZOOM / Creature.HAUTEUR_IMAGE)
 	return visuel
 
 
@@ -77,7 +78,32 @@ static func meme_paire(grande: Image, petite: Image) -> bool:
 	return miniature(grande).get_data() == petite.get_data()
 
 
-static func defaut(image: Image, taille: int, couleur: Color, vus: Dictionary) -> String:
+## Contrôle la version 2048 à partir du dessin du jeu, même sans processeur graphique.
+## Le centre de chaque bloc de 3 × 3 correspond exactement au pixel original.
+## Le carré central exclut les étincelles, l’ombre et le bord transparent du dessin.
+static func teinte_fidele(grande: Image, dessin: Image, teinte: Color) -> bool:
+	if dessin.get_size() != Vector2i(SOURCE, SOURCE) or grande.get_size() != Vector2i(GRANDE, GRANDE):
+		return false
+	var compares := 0
+	var erreurs := Vector3.ZERO
+	for y: int in range(144, 369, 16):
+		for x: int in range(144, 369, 16):
+			var couleur := dessin.get_pixel(x, y) * teinte
+			# Le cœur du dessin est lui aussi légèrement translucide.
+			if couleur.a < 0.5:
+				continue
+			var pixel := grande.get_pixel(MARGE + x * ZOOM + 1, MARGE + y * ZOOM + 1)
+			if pixel.a8 != couleur.a8:
+				return false
+			var ecart := Vector3(pixel.r - couleur.r, pixel.g - couleur.g, pixel.b - couleur.b) * 255.0
+			erreurs += ecart * ecart
+			compares += 1
+	# Les deux conversions d’alpha arrondissent les canaux sur 8 bits. Sur chaque canal,
+	# exiger une erreur quadratique moyenne d’au plus un cran, sans compensation des signes.
+	return compares > 0 and erreurs[erreurs.max_axis_index()] <= compares
+
+
+static func defaut(image: Image, taille: int, vus: Dictionary) -> String:
 	if image == null or image.get_size() != Vector2i(taille, taille) or image.get_format() != Image.FORMAT_RGBA8:
 		return "dimensions ou canal alpha"
 	var zone := image.get_used_rect()
@@ -85,11 +111,6 @@ static func defaut(image: Image, taille: int, couleur: Color, vus: Dictionary) -
 		return "dessin absent ou trop petit"
 	if not Rect2i(1, 1, taille - 2, taille - 2).encloses(zone):
 		return "fond opaque ou dessin coupé"
-	# Intérieur gauche du corps, loin des yeux, des joues, de l'étoile et de l'outil.
-	var pixel := image.get_pixel(int(taille * 0.35), int(taille * 0.55))
-	if pixel.a8 != 255 or maxi(absi(pixel.r8 - couleur.r8), maxi(absi(pixel.g8 - couleur.g8),
-			absi(pixel.b8 - couleur.b8))) > 1:
-		return "teinte différente du jeu"
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
 	h.update(image.get_data())
@@ -125,7 +146,12 @@ func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 			return "identifiant en double, espèce ou variante inconnue"
 		ids[int(item.itemdefid)] = true
 		var visuel := portrait(jeu, item)
-		var couleur := visuel.couleur
+		var dessin := Image.new()
+		if visuel.texture == null or dessin.load_png_from_buffer(FileAccess.get_file_as_bytes(visuel.texture.resource_path)) != OK:
+			visuel.free()
+			return "illustration du jeu absente : " + item.name
+		var teinte := visuel.self_modulate
+		empreintes[str(int(item.itemdefid))] = item.name
 		var chemin := icones.path_join("%d-" % int(item.itemdefid))
 		if rendu:
 			var image := await _dessiner(visuel)
@@ -141,13 +167,15 @@ func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 			var png := Image.new()
 			if png.load_png_from_buffer(FileAccess.get_file_as_bytes(fichier)) != OK:
 				return "PNG illisible : " + fichier
-			var erreur := defaut(png, taille, couleur, vus)
+			var erreur := defaut(png, taille, vus)
 			if erreur != "":
 				return fichier + " : " + erreur
+			if taille == GRANDE and not teinte_fidele(png, dessin, teinte):
+				return fichier + " : illustration ou teinte différente du jeu"
 			empreintes[fichier.get_file()] = FileAccess.get_sha256(fichier)
 			paire.append(png)
 		if not meme_paire(paire[0], paire[1]):
-			return "miniature différente du grand format : " + chemin
+			return "miniature différente du grand format : " + chemin + "200.png"
 		if rendu:
 			_case(planche, index, item, paire[1])
 	if vus.size() != 60 or DirAccess.get_files_at(icones).size() != 60 or not DirAccess.get_directories_at(icones).is_empty():
@@ -221,7 +249,7 @@ func _case(planche: SubViewport, index: int, item: Dictionary, image: Image) -> 
 	icone.position = origine + Vector2i(11, 6)
 	planche.add_child(icone)
 	var texte := Label.new()
-	texte.text = "%d   %s" % [int(item.itemdefid), item.name_french]
+	texte.text = "%d   %s" % [int(item.itemdefid), item.name]
 	texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	texte.add_theme_font_size_override("font_size", 15)
 	texte.position = origine + Vector2i(0, 209)

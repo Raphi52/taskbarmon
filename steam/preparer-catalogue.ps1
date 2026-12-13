@@ -4,7 +4,7 @@ param(
     [string]$Mode,
     [string]$AppId,
     [string]$BaseHttps,
-    [string]$Dossier = (Join-Path $PSScriptRoot '..\.outils\preparation-steam\lot5-verifie'),
+    [string]$Dossier = (Join-Path $PSScriptRoot '..\.outils\preparation-steam\caravane-en'),
     [string]$Godot = (Join-Path $PSScriptRoot '..\.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
     [switch]$Verifier,
     [string]$SortieJeu,
@@ -63,12 +63,12 @@ function Assert-TextesCatalogue($Item, $Fiche) {
         return
     }
     $rang = @('', 'I', 'II', 'III')[$Item.variante]
-    # Les descriptions du lot 2 nomment le lieu de travail, pas le titre du personnage.
+    # La première phrase identifie l'espèce et son lieu de travail avant le trait d'humour.
     $lieux = @{mine=@('mine','矿场'); ferme=@('farm','农场'); atelier=@('workshop','工坊'); cuisine=@('kitchen','厨房')}
     $lieu = $lieux[$Fiche.metier]
     if ($Item.name -cne "$($n.en) — Rare $rang" -or $Item.name_french -cne "$($n.fr) — rare $rang" -or
         $Item.name_schinese -cne "$($n.zh) · 稀有 $rang" -or !$lieu -or
-        !$Item.description.Contains("$($n.en). Job: $($lieu[0]).") -or
+        !$Item.description.StartsWith("A rare $($n.en) from the $($lieu[0]). ") -or
         !$Item.description_french.StartsWith("$($n.fr) aux couleurs rares. Métier : $($Fiche.metier).") -or
         !$Item.description_schinese.Contains("$($n.zh)。职业：$($lieu[1])。")) { throw "Traduction de la variante $($Item.itemdefid)" }
 }

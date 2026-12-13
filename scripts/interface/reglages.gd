@@ -29,8 +29,8 @@ var objectif := ""
 var son: bool = false
 ## Bande masquée : créatures, postes et couveuse cachés (le jeu continue) ; seul le bouton du panneau reste.
 var bande_masquee: bool = false
-## Code de langue (Langues.CODES) ; au premier lancement, celle de Windows.
-var langue: String = Langues.langue_du_systeme()
+## Seul un choix enregistré remplace l'anglais, quelle que soit la langue de Windows.
+var langue: String = Langues.PAR_DEFAUT
 
 
 ## Relit les réglages ; un fichier absent ou illisible laisse les valeurs par défaut.

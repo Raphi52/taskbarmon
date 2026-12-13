@@ -107,12 +107,12 @@ Un contrôle de contenu et de date ne remplace pas un lancement du nouvel export
 Voir [CATALOGUE.md](CATALOGUE.md) pour refaire les images en bureau caché. Les deux variables
 d’environnement ci-dessous désignent l’AppID autorisé et le dossier HTTPS **parent** de `icones/`.
 Un seul couple sert aux trois commandes. Le premier appel crée le fichier
-`D:\TaskbarMon\.outils\preparation-steam\lot5-verifie\itemdefs.json` uniquement s’il est absent.
+`D:\TaskbarMon\.outils\preparation-steam\caravane-en\itemdefs.json` uniquement s’il est absent.
 S’il existe, utiliser `-Verifier` ou choisir un nouveau dossier de rendu. Réserver cette préparation
 aux données du jeu. Aucune commande ne téléverse le schéma ou les images.
 
 ```powershell
-$lot = 'D:\TaskbarMon\.outils\preparation-steam\lot5-verifie'
+$lot = 'D:\TaskbarMon\.outils\preparation-steam\caravane-en'
 $dist = Join-Path 'D:\TaskbarMon-Windows' ('reel-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $jeu = @('-AppId', $env:STEAM_APP_ID, '-BaseHttps', $env:STEAM_BASE_HTTPS)
 powershell -NoProfile -ExecutionPolicy Bypass -File steam\preparer-catalogue.ps1 -Mode Reel -Dossier $lot @jeu

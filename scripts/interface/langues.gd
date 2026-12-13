@@ -6,6 +6,8 @@
 ## glyphes des trois langues. tests/interface/test_traductions.gd refuse une clé ou un glyphe manquant.
 extends RefCounted
 
+## Le jeu démarre en anglais jusqu'au choix d'une autre langue dans les réglages.
+const PAR_DEFAUT := "en"
 ## Codes des langues proposées, dans l'ordre du sélecteur. Ce sont les colonnes de traductions/interface.csv.
 const CODES: Array[String] = ["en", "zh_CN", "fr"]
 ## Nom de chaque langue dans SA langue (jamais traduit : un joueur doit reconnaître la sienne).
@@ -34,34 +36,16 @@ static func charger_traductions() -> void:
 	_chargees = true
 
 
-## Langue proposée au premier lancement : celle de Windows si le jeu la parle, sinon l'anglais.
-static func langue_du_systeme() -> String:
-	return code_proche(OS.get_locale())
-
-
-## Code du jeu le plus proche d'une langue quelconque (« fr_BE » → fr, « zh_Hans_CN » → zh_CN, autre → en).
-static func code_proche(locale: String) -> String:
-	var langue: String = locale.get_slice("_", 0).get_slice("-", 0).to_lower()
-	match langue:
-		"fr":
-			return "fr"
-		"zh":
-			# Chinois traditionnel (Taïwan, Hong Kong) : pas encore traduit, l'anglais d'ici là.
-			var reste: String = locale.to_lower()
-			return "en" if reste.contains("hant") or reste.contains("tw") or reste.contains("hk") else "zh_CN"
-	return "en"
-
-
 ## Change la langue de tout le jeu ; les contrôles se retraduisent seuls (NOTIFICATION_TRANSLATION_CHANGED).
 static func choisir(code: String) -> void:
 	charger_traductions()
-	TranslationServer.set_locale(code if CODES.has(code) else "en")
+	TranslationServer.set_locale(code if CODES.has(code) else PAR_DEFAUT)
 
 
 ## Clé des noms dans donnees/especes.json pour la langue en cours : en, fr ou zh.
 static func cle_des_noms() -> String:
 	var langue: String = TranslationServer.get_locale().get_slice("_", 0)
-	return langue if langue in ["en", "fr", "zh"] else "en"
+	return langue if langue in ["en", "fr", "zh"] else PAR_DEFAUT
 
 
 ## Nom d'une espèce (fiche de especes.json) dans la langue en cours, au stade donné ; l'anglais s'il manque.
@@ -69,7 +53,7 @@ static func nom_espece(fiche: Dictionary, stade: int = 1) -> String:
 	var noms: Dictionary = fiche.get("noms_stade2" if stade == 2 else "noms", {})
 	if stade == 2 and noms.is_empty():
 		noms = fiche.get("noms", {})
-	var nom: String = str(noms.get(cle_des_noms(), noms.get("en", "")))
+	var nom: String = str(noms.get(cle_des_noms(), noms.get(PAR_DEFAUT, "")))
 	return nom if nom != "" else str(fiche.get("id", "?"))
 
 

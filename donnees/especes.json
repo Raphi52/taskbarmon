@@ -10,7 +10,7 @@
     {
       "id": "bouloche",
       "noms": {
-        "en": "Fuzzlet",
+        "en": "Amewthyst",
         "fr": "Bouloche",
         "zh": "毛绒球"
       },
@@ -24,12 +24,12 @@
     {
       "id": "escarwagon",
       "noms": {
-        "en": "Cartsnail",
+        "en": "Snailway",
         "fr": "Escarwagon",
         "zh": "矿车蜗"
       },
       "noms_stade2": {
-        "en": "Gemhauler",
+        "en": "Shelloader",
         "fr": "Escargemme",
         "zh": "宝石矿车蜗"
       },
@@ -38,12 +38,12 @@
     {
       "id": "capioche",
       "noms": {
-        "en": "Capick",
+        "en": "Capycarat",
         "fr": "Capioche",
         "zh": "水豚镐"
       },
       "noms_stade2": {
-        "en": "Capyhammer",
+        "en": "Capybarrow",
         "fr": "Capiqueur",
         "zh": "水豚钻"
       },
@@ -52,7 +52,7 @@
     {
       "id": "patatou",
       "noms": {
-        "en": "Spudlet",
+        "en": "Spudbud",
         "fr": "Patatou",
         "zh": "土豆豆"
       },
@@ -80,7 +80,7 @@
     {
       "id": "ratelou",
       "noms": {
-        "en": "Rakelet",
+        "en": "Pandarine",
         "fr": "Râtelou",
         "zh": "耙耙熊"
       },
@@ -99,7 +99,7 @@
         "zh": "织织驼"
       },
       "noms_stade2": {
-        "en": "Sewpaca",
+        "en": "Alpacardigan",
         "fr": "Couturpaga",
         "zh": "缝纫驼"
       },
@@ -108,12 +108,12 @@
     {
       "id": "bricolin",
       "noms": {
-        "en": "Gearham",
+        "en": "Gearbil",
         "fr": "Bricolin",
         "zh": "修修鼠"
       },
       "noms_stade2": {
-        "en": "Weldham",
+        "en": "Mechamouse",
         "fr": "Soudolin",
         "zh": "焊工鼠"
       },
@@ -122,12 +122,12 @@
     {
       "id": "baobo",
       "noms": {
-        "en": "Baobo",
+        "en": "Bunfu",
         "fr": "Baobo",
         "zh": "包包"
       },
       "noms_stade2": {
-        "en": "Wokbao",
+        "en": "Wokstar",
         "fr": "Wokbao",
         "zh": "炒锅包"
       },
@@ -136,12 +136,12 @@
     {
       "id": "poelpe",
       "noms": {
-        "en": "Pantopus",
+        "en": "Eggtopus",
         "fr": "Poêlpe",
         "zh": "平底章"
       },
       "noms_stade2": {
-        "en": "Octochef",
+        "en": "Tentachef",
         "fr": "Octopoêle",
         "zh": "章鱼大厨"
       },

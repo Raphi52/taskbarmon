@@ -3,7 +3,7 @@
 param(
     [ValidateSet('Local','Reel','Sonde','Sonde480','Publication')][string]$Mode = 'Local',
     [string]$Distribution,
-    [string]$DossierCatalogue = (Join-Path $PSScriptRoot '..\.outils\preparation-steam\lot5-verifie'),
+    [string]$DossierCatalogue = (Join-Path $PSScriptRoot '..\.outils\preparation-steam\caravane-en'),
     [string]$Godot = (Join-Path $PSScriptRoot '..\.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
     [string]$AppId,
     [string]$BaseHttps,

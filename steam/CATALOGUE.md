@@ -4,10 +4,10 @@ Les commandes partent de la racine du jeu dans Windows PowerShell. Aucune ne se 
 ne contacte le serveur d’images ou ne publie de fichier. Le [catalogue de développement](itemdefs.json)
 reste en 480. **Ne pas le transmettre à Steamworks**. Il contient encore les anciens tarifs des cosmétiques.
 
-## Relire le résultat du lot 5
+## Relire le catalogue anglais de Caravane
 
 ```powershell
-$lot = 'D:\TaskbarMon\.outils\preparation-steam\lot5-verifie'
+$lot = 'D:\TaskbarMon\.outils\preparation-steam\caravane-en'
 powershell -NoProfile -ExecutionPolicy Bypass -File steam/preparer-catalogue.ps1 -Mode Apercu -Verifier -Dossier $lot
 ```
 
@@ -16,7 +16,7 @@ Le dossier est ignoré par Git. Une copie de travail sans moteur peut ajouter
 
 | Fichier dans le dossier | Utilité |
 |---|---|
-| `planche.png` | 5 lignes de 6 miniatures, chacune avec son identifiant et son nom français. |
+| `planche.png` | 5 lignes de 6 miniatures, chacune avec son identifiant et son nom anglais. |
 | `icones/<itemdefid>-200.png` et `icones/<itemdefid>-2048.png` | 60 PNG transparents, seuls fichiers destinés à un éventuel hébergement. |
 | `rendu.json` | Empreintes SHA-256 des fichiers PNG et de la planche pour détecter les modifications. |
 | `apercu.hors-ligne.json` | AppID 480 et liens relatifs au dossier. Uniquement pour inspection locale. |
@@ -35,9 +35,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File steam/preparer-catalogue.ps1
 ```
 
 Godot 4.7.2 dessine chaque variante au stade 1 dans une surface transparente de 2048 pixels de côté.
-[CreatureJeu](../scripts/jeu/creature_jeu.gd) applique les formes de [CreatureProvisoire](../scripts/creature_provisoire.gd),
-les métiers et couleurs d’[Apparence](../scripts/jeu/apparence.gd) et le décalage de teinte calculé par
-[Jeu](../scripts/jeu/jeu.gd). La pose est fixe. Le rendu corrige les couleurs des bords translucides avant
+[CreatureJeu](../scripts/jeu/creature_jeu.gd) reprend l’illustration de la collection et la teinte de la
+variante calculée par [Jeu](../scripts/jeu/jeu.gd). Une illustration manquante bloque le rendu.
+La pose et l’étoile sont fixes. Le rendu corrige les couleurs des bords translucides avant
 l’écriture du PNG et réduit l’original à 200 pixels. La planche utilise les miniatures relues sur disque.
 Le jeu reste hors ligne (`--sans-steam`) et ne charge aucune sauvegarde.
 
@@ -75,8 +75,9 @@ les tailles recommandées, les traductions et les générateurs. L’outil lit d
   dans les trois langues.
 - Les cosmétiques 5001 à 5003 restent réservés avec `hidden`, `store_hidden`, `game_only` à vrai, `tradable`
   et `marketable` à faux. Aucune URL pour ces objets. Aucun prix ni catégorie de prix dans la sortie.
-- Chaque PNG est décodé. Le contrôle vérifie la taille, les marges transparentes, la couleur du corps,
-  l’unicité des pixels, la réduction exacte du grand format et les empreintes du rendu.
+- Chaque PNG est décodé. Le contrôle vérifie la taille, les marges transparentes, l’unicité des images,
+  la réduction exacte du grand format, les légendes anglaises et les empreintes du rendu. Sur le grand
+  format, il compare aussi l’opacité et la couleur à l’illustration teintée du jeu sur une grille de 15 × 15.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1

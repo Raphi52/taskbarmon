@@ -3,7 +3,11 @@
 ## uniquement si la page était ouverte lors du dernier coup.
 extends Control
 
+signal voir_carnet(numero: int)
+
 const Partie := preload("res://scripts/jeu/partie.gd")
+const Affichage := preload("res://scripts/jeu/affichage_aventure.gd")
+const CarnetVoyage := preload("res://scripts/interface/carnet_voyage.gd")
 const Creature := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
@@ -42,6 +46,10 @@ var niveau := 0
 var etape := 0
 var titre := ""
 var gain := ""
+var carnet := Button.new()
+var _embleme := Control.new()
+var _destination := 0
+var _tampons := PackedStringArray()
 var etat := Etat.VIDE
 var nom_carte := ""
 var specialite := ""
@@ -110,8 +118,26 @@ func _init(p: Partie) -> void:
 	_indications.mouse_filter = MOUSE_FILTER_IGNORE
 	_indications.draw.connect(_dessiner)
 	add_child(_indications)
+	_installer_carnet()
 	resized.connect(_placer)
 	visibility_changed.connect(_visibilite)
+
+
+func _installer_carnet() -> void:
+	carnet.name = "Carnet"
+	CarnetVoyage.rendre_accessible(carnet)
+	carnet.add_theme_font_size_override("font_size", 15)
+	carnet.add_theme_constant_override("line_spacing", 0)
+	var fonds := {"normal": Style.CREME, "hover": Style.PECHE_SURVOL, "pressed": Style.OR}
+	for style: String in fonds:
+		var boite := Style.boite(fonds[style], Style.CONTOUR, 3, 12, 9, 3)
+		boite.content_margin_left = 54
+		carnet.add_theme_stylebox_override(style, boite)
+	_embleme.mouse_filter = MOUSE_FILTER_IGNORE
+	_embleme.draw.connect(func() -> void: CarnetVoyage._embleme(_embleme, Vector2.ZERO, _destination == 0))
+	carnet.add_child(_embleme)
+	carnet.pressed.connect(func() -> void: voir_carnet.emit(_destination))
+	add_child(carnet)
 
 
 func _ready() -> void:
@@ -145,6 +171,9 @@ func _placer_socles() -> void:
 
 
 func _placer() -> void:
+	carnet.position = (size * Vector2(687, 392) / REPERE).round()
+	carnet.size = (size * Vector2(297, 53) / REPERE).round()
+	_embleme.position = Vector2(30, carnet.size.y / 2)
 	_placer_socles()
 	_animer()
 	_coeurs.scale = size / REPERE
@@ -270,7 +299,23 @@ func actualiser(reprise := false) -> void:
 	_socles.back().visible = adversaire.visible or gisement.visible or compagnon.visible
 	_itineraire(a.niveaux[niveau - 1])
 	gain = _butin(g)
+	_actualiser_carnet()
 	_placer()
+
+
+func _actualiser_carnet() -> void:
+	var a := partie.aventure
+	var prochaine := a.carnet.prochain()
+	_destination = prochaine.get("numero", 0)
+	# Les rubans de la coupe sont plus larges que le livre.
+	_embleme.scale = Vector2.ONE * (0.72 if _destination == 0 else 0.86)
+	_embleme.queue_redraw()
+	var cible := Langues.texte("CARNET_TROPHEE")
+	if _destination > 0:
+		cible = Langues.texte("CARNET_CARTE", [_destination]) + " · " + CarnetVoyage._objectif(partie, prochaine)
+	carnet.text = "%s · %s →\n%s" % [Langues.texte("CARNET_TITRE"),
+		Langues.texte("CARNET_TOTAL", [a.carnet.total()]), cible]
+	_tampons = Affichage.details_tampons(a)
 
 
 func _presenter_mon(cible: Dictionary, bilan: bool) -> void:
@@ -476,6 +521,9 @@ func _couronne(c: Vector2) -> void:
 
 
 func _resultat(cadre: Rect2) -> void:
+	if not _tampons.is_empty():
+		_recu_tampons()
+		return
 	var repli := etat == Etat.REVERS
 	_indications.draw_style_box(Style.cuir(), cadre)
 	_texte(titre, Rect2(696, 25, 271, 32), 25, Style.PECHE if repli else MENTHE, true)
@@ -487,8 +535,23 @@ func _resultat(cadre: Rect2) -> void:
 		_couronne(Vector2(936, 42))
 
 
+## Même reçu tant que le repos dure, y compris si le joueur rouvre la
+## fenêtre ou prépare déjà une boucle sur une autre carte.
+func _recu_tampons() -> void:
+	_indications.draw_style_box(Style.cuir(), Rect2(665, 12, 319, 82))
+	var ligne := Affichage.gain_tampons(_tampons.size())
+	if etat == Etat.VICTOIRE:
+		ligne = titre + "  ·  " + ligne
+	_texte(ligne, Rect2(676, 18, 297, 23), 20, MENTHE, true)
+	_texte(" · ".join(_tampons), Rect2(676, 41, 297, 23), 18, Style.OR, true)
+	_texte(_repos, Rect2(676, 64, 297, 22), 16, Style.CREME, true)
+
+
 func _souvenir() -> void:
-	_cartouche(_repos, 825, 16, 322)
+	if _tampons.is_empty():
+		_cartouche(_repos, 825, 16, 322)
+	else:
+		_recu_tampons()
 	if _accueil < 0.55:
 		return
 	# Le bâtiment remplace le boss quand celui-ci quitte son socle.

@@ -4,6 +4,8 @@ ONGLET_EXPEDITION,Expedition,Expédition,远征
 CARNET_TITRE,Travel journal,Carnet de voyage,旅行手册
 CARNET_OUVRIR,Open journal →,Ouvrir →,打开手册 →
 CARNET_TOTAL,%d/30 stamps,%d/30 tampons,%d/30 枚印章
+CARNET_GAIN,+1 stamp,+1 tampon,+1 枚印章
+CARNET_GAINS,+%d stamps,+%d tampons,+%d 枚印章
 CARNET_CARTE,Map %d,Carte %d,第 %d 关
 CARNET_PRISE,Catch %s,Capture %s,捕获%s
 CARNET_VITESSE,Time ≤ %s,Chrono ≤ %s,用时 ≤ %s

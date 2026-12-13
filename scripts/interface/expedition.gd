@@ -8,6 +8,7 @@ signal voir_batiment(poste: String)
 signal voir_fiche(uid: int)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
+const Affichage := preload("res://scripts/jeu/affichage_aventure.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -221,6 +222,8 @@ func _construire() -> void:
 	var onglet := _bouton("carnet", Rect2(-164, 12, 150, 190),
 		func() -> void: ouvrir_carnet(_marque_page().get("numero", 0)), 13, Style.CREME)
 	CarnetVoyage.habiller_onglet(onglet, partie)
+	_texte("tampons", Rect2(-164, 210, 150, 94), 15, true, Style.CREME)
+	_textes.tampons.add_theme_stylebox_override("normal", Style.cuir())
 	var x := 10
 	for site: Dictionary in partie.postes():
 		var largeur := 96 if site.id == "atelier" else 80
@@ -317,6 +320,12 @@ func actualiser() -> void:
 		carnet.actualiser(_projet, priorites, _destination)
 		return
 	_boutons.carnet.text = CarnetVoyage.resume(partie, _marque_page())
+	var nouveaux := Affichage.details_tampons(a)
+	_textes.tampons.visible = not nouveaux.is_empty()
+	if not nouveaux.is_empty():
+		_textes.tampons.text = "%s\n%s\n%s" % [Langues.texte("CARNET_CARTE", [a.dernier_gain.niveau]),
+			Affichage.gain_tampons(nouveaux.size()), "\n".join(nouveaux)]
+		_textes.tampons.size.y = _textes.tampons.get_minimum_size().y + 24
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")

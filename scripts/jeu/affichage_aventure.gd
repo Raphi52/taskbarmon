@@ -17,6 +17,7 @@ const TAILLE_MIN := 9
 ## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
 const MARGE_OBJECTIF := 7
 const DUREE_ACCUEIL := 2.4
+const DUREE_TAMPON := 2.15
 ## À mi-impact, le chiffre et la cible sortante ont libéré la place.
 const FIN_SORTIE := 0.56
 const TETE_MAILLET := Rect2(-4, -8.5, 8, 5)
@@ -42,6 +43,9 @@ var _temps := 0.0
 var _impact := 0.0
 var _sortant: Texture2D
 var _accueil := 0.0
+var _age_tampons := -1.0
+var _rang_tampon := 0
+var _total_tampons := 0
 var _elan := 0.0
 var _frappe := 0.0
 var _recolte := false
@@ -147,6 +151,7 @@ func _effacer_coup() -> void:
 
 func _visibilite_changee() -> void:
 	_effacer_coup()
+	_age_tampons = -1.0
 	if is_visible_in_tree() and partie != null:
 		suivre_coup(0.0)
 		animer(0.0)
@@ -160,9 +165,10 @@ func _a_l_ecran() -> bool:
 ## d'un boss. Une partie chargée, un changement de carte ou un rejeu ne frappe pas.
 func suivre_coup(delta: float) -> void:
 	var a := partie.aventure
+	var fin := a.dernier_gain
+	_suivre_tampons(delta, fin)
 	_impact = maxf(0, _impact - delta / 0.85)
 	_accueil = maxf(0, _accueil - delta)
-	var fin := a.dernier_gain
 	var perte := 0
 	var changement := _rencontre != a.id_rencontre
 	var montre := _a_l_ecran() and not revelation.visible
@@ -187,6 +193,80 @@ func suivre_coup(delta: float) -> void:
 		_sortant = null
 	_rencontre = a.id_rencontre
 	_precedent = a.restant
+
+
+## Les deux vues relisent le reçu du tour gagné, jamais les records cumulés.
+## En particulier, une meilleure marque sans nouveau tampon ne fait rien.
+static func _tampons_du_repos(a: Partie.Aventure) -> Array:
+	var g := a.dernier_gain
+	if a.repos <= 0 or g.get("type") != "boss" or g.get("defaite", false):
+		return []
+	return g.get("nouveaux_tampons", [])
+
+
+static func details_tampons(a: Partie.Aventure) -> PackedStringArray:
+	var lignes := PackedStringArray()
+	for id: String in _tampons_du_repos(a):
+		lignes.append(_detail_tampon(id, a.dernier_gain))
+	return lignes
+
+
+static func _detail_tampon(id: String, gain: Dictionary) -> String:
+	match id:
+		"boss":
+			return Langues.texte("CARNET_BOSS")
+		"vitesse":
+			return Langues.texte("CARNET_CHRONO") + " " + Langues.texte("VILLAGE_TEMPS", [gain.temps_parcours])
+		"recolte":
+			return Langues.texte("CARNET_BUTIN") + " " + str(gain.recolte_parcours)
+	return ""
+
+
+static func gain_tampons(nombre: int) -> String:
+	return Langues.texte("CARNET_GAIN") if nombre == 1 else Langues.texte("CARNET_GAINS", [nombre])
+
+
+## Seul le passage du dernier coup au repos lance l'animation. Charger une
+## partie, redimensionner ou changer de destination relit un reçu déjà passé.
+func _suivre_tampons(delta: float, gain: Dictionary) -> void:
+	var a := partie.aventure
+	if a.repos <= 0 or not _a_l_ecran():
+		_age_tampons = -1.0
+		return
+	if delta <= 0:
+		return
+	var nouveaux := _tampons_du_repos(a)
+	if _rencontre > 0 and gain.get("id_rencontre", -1) >= _rencontre and not nouveaux.is_empty():
+		_total_tampons = a.carnet.total() - nouveaux.size()
+		_rang_tampon = 0
+		_age_tampons = 0.0
+		return
+	if _age_tampons < 0 or _rang_tampon >= nouveaux.size():
+		_age_tampons = -1.0
+		return
+	# La prise, une révélation ou le passage d'un ami ont leur propre temps.
+	# Répartir le repos disponible entre les empreintes restant à montrer.
+	var occupe := revelation.visible or bandeau
+	if not occupe:
+		_age_tampons += maxf(0, delta - _accueil)
+	if _age_tampons == 0:
+		return
+	var restants := nouveaux.size() - _rang_tampon
+	var disponible := a.repos - partie.fraction_seconde + _age_tampons
+	var duree := minf(DUREE_TAMPON, disponible / restants)
+	if occupe or _age_tampons >= duree:
+		# Une empreinte déjà montrée ne revient pas après une interruption.
+		_rang_tampon += 1
+		_age_tampons = 0.0 if occupe else _age_tampons - duree
+		if restants == 1:
+			_age_tampons = -1.0
+
+
+func _tampon_visible() -> String:
+	if _age_tampons < 0 or _accueil > 0 or revelation.visible or bandeau:
+		return ""
+	var nouveaux := _tampons_du_repos(partie.aventure)
+	return nouveaux[_rang_tampon] if _rang_tampon < nouveaux.size() else ""
 
 
 ## Rotation autour du centre du dessin. Même à l'oblique le carré entier
@@ -569,10 +649,29 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 		var espace := _mesure(xp, 10) + 3
 		_texte(xp, Rect2(jauge.end.x - espace, jauge.position.y, espace, jauge.size.y), 10, OR)
 		jauge.size.x -= espace
+	haut = haut.grow_side(SIDE_LEFT, minf(0, haut.position.x - fin_entete))
+	var tampon := _tampon_visible()
+	if tampon != "":
+		_dessiner_tampon(tampon, haut, jauge)
+		return
 	if bilan or revelation.visible:
 		_texte(statut, jauge, 11, OR)
 	else:
 		_jauge(jauge, float(a.restant) / int(a.cible.total), VERT if ressource else ORANGE)
 		_texte(statut, jauge.grow(-1), 11 if _separe else 10, CREME, 3)
-	haut = haut.grow_side(SIDE_LEFT, minf(0, haut.position.x - fin_entete))
 	_texte(nom, haut, 14 if _separe and not bandeau else 11)
+
+
+## Un seul tampon à la fois, même dans les 48 px. L'empreinte descend
+## de deux pixels et sa coche se pose sans déplacer le butin ni les XP.
+func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
+	var a := partie.aventure
+	var total := _total_tampons + _rang_tampon + 1
+	var pose := smoothstep(0, 0.26, _age_tampons)
+	var centre := Vector2(haut.position.x + 6, haut.get_center().y - 2 * (1 - pose))
+	Lisse.cercle(self, centre, 4.5 + 1.2 * sin(PI * pose), VERT)
+	Lisse.polyligne(self, PackedVector2Array([centre + Vector2(-2.7, 0), centre + Vector2(-0.7, 2),
+		centre + Vector2(2.6, -2)]), ENCRE, 1.6)
+	var ligne := "%s · %d/30" % [gain_tampons(1), total]
+	_texte(ligne, haut.grow_side(SIDE_LEFT, -13), 12, VERT)
+	_texte(_detail_tampon(id, a.dernier_gain), bas, 12, CREME)

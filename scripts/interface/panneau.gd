@@ -109,6 +109,11 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	rafraichir(aventure.visible)
 
 
+func _ouvrir_carnet(numero: int) -> void:
+	montrer_onglet(Onglet.EXPEDITION)
+	expedition.ouvrir_carnet(numero)
+
+
 func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
 	montrer_onglet(cible)
 	fiche_mon.choisir(uid)
@@ -220,6 +225,7 @@ func _construire() -> void:
 	_feuille.size = Vector2(860, 549)
 	pages.add_child(_feuille)
 	aventure = Aventure.new(partie)
+	aventure.voir_carnet.connect(_ouvrir_carnet)
 	aventure.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pages.add_child(aventure)
 	fiche_mon = FicheMon.new(partie)

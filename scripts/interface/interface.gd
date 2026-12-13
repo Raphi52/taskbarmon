@@ -53,7 +53,8 @@ var _infobulle: Infobulle = null
 var _survolee: CreatureJeu = null
 ## Niveau de la dernière sauvage annoncée par la partie (une sauvage sur la bande n'a pas de fiche dans l'équipe).
 var _niveau_sauvage: int = 1
-var _attente_objectif := 0.0
+var _ressource_objectif := ""
+var _stock_affiche := 0
 
 
 func _ready() -> void:
@@ -91,11 +92,14 @@ func _actualiser_objectif() -> void:
 	var nom := Panneau.Expedition.Village.nom(id)
 	_jeu.affichage.unite_objectif = ""
 	if offre.is_empty():
+		_ressource_objectif = ""
 		_jeu.affichage.objectif = nom + " · " + Langues.texte("VILLAGE_MAX")
 	else:
 		var res := p.ressource_du_poste(id)
-		var etat := "%d/%d" % [p.ressources[res], offre.cout[res]]
-		if p.ressources[res] >= offre.cout[res]:
+		_ressource_objectif = res
+		_stock_affiche = int(p.ressources[res])
+		var etat := "%d/%d" % [_stock_affiche, offre.cout[res]]
+		if _stock_affiche >= offre.cout[res]:
 			etat = Langues.texte("EXP_PRET")
 		else:
 			_jeu.affichage.unite_objectif = Langues.ressource(res)
@@ -103,11 +107,13 @@ func _actualiser_objectif() -> void:
 	_jeu.affichage.queue_redraw()
 
 
-func _process(delta: float) -> void:
-	_attente_objectif -= delta
-	if _attente_objectif <= 0:
-		_attente_objectif = 1.0
+func _process(_delta: float) -> void:
+	# Le reçu et le stock changent sur la même image, même entre deux
+	# rafraîchissements du panneau. Les fractions invisibles ne coûtent rien.
+	if _ressource_objectif != "" and int(_jeu.partie.ressources[_ressource_objectif]) != _stock_affiche:
 		_actualiser_objectif()
+		if _panneau != null and _panneau.expedition.visible:
+			_panneau.expedition.actualiser()
 	# Bande sortie de l'écran (une application en plein écran) : panneau et infobulle s'en vont avec elle.
 	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
@@ -185,6 +191,9 @@ func _glisser(point: Vector2) -> void:
 
 
 func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_TRANSLATION_CHANGED:
+		_actualiser_objectif()
+		queue_redraw()
 	if quoi == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _geste != 0:
 		annuler_geste()
 	if quoi == NOTIFICATION_WM_MOUSE_EXIT:
@@ -412,7 +421,7 @@ func _sur_reglage_change(cle: String) -> void:
 			get_parent().replacer(true)
 			if _panneau != null:
 				_panneau.rafraichir()
-	if cle in ["langue", "objectif"]:
+	if cle == "objectif":
 		_actualiser_objectif()
 		queue_redraw()
 	reglages.enregistrer(_chemin_reglages)

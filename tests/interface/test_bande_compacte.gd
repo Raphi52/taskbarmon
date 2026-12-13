@@ -124,29 +124,103 @@ func test_la_bande_distingue_le_palier_vise_du_niveau_paye() -> void:
 	var p := jeu.partie
 	p.nouvelle()
 	var vue := jeu.affichage
+	ui._actualiser_objectif()
 	for code: String in Reglages.Langues.CODES:
 		Reglages.Langues.choisir(code)
-		ui._actualiser_objectif()
-		verifier(vue.objectif.contains("→ 2") and vue.objectif.contains("0/12"), code + " premier but explicite")
+		# Le banc synchrone ne rend pas la main au moteur entre deux langues.
+		ui.notification(Node.NOTIFICATION_TRANSLATION_CHANGED)
+		var nom := Reglages.Langues.texte("BATIMENT_MINE")
+		verifier_egal(vue.objectif, nom + " → 2 · 0/12", code + " objectif traduit sans attendre un gain")
+		verifier_egal(vue.unite_objectif, Reglages.Langues.ressource("minerai"), code + " unité traduite")
 	Reglages.Langues.choisir("fr")
-	p.avancer(12, true)
-	ui._actualiser_objectif()
-	verifier_egal(vue.objectif, "Mine → 2 · Prêt", "la patte mène à une amélioration disponible")
+	p.avancer(11.9, true)
+	ui._process(0.1)
+	verifier_egal(vue.objectif, "Mine → 2 · 1/12", "avant le dernier coup sur le filon")
 	_clic(ui.centre_du_bouton())
 	var panneau := ui.panneau()
+	verifier(panneau.aventure.is_visible_in_tree(), "la patte ouvre le combat en cours")
+	panneau._boutons_onglets[panneau.Onglet.EXPEDITION].pressed.emit()
+	verifier(panneau.expedition.is_visible_in_tree(), "les choix d'expédition sont visibles")
+	panneau._process(0.1)
+	# Le jeu crédite le filon entre deux rafraîchissements périodiques du panneau.
+	jeu._process(0.1)
+	ui._process(0.1)
+	panneau._process(0.1)
+	verifier_egal([p.aventure.dernier_gain.credite, p.ressources.minerai], [14.0, 15.0], "14 reçus avec 1 en stock")
+	verifier_egal(vue.objectif, "Mine → 2 · Prêt", "la bande suit le reçu dès la même image")
+	verifier_egal(panneau.expedition._textes.stock.text, "Minerai 15 / 12 · Prêt", "même disponibilité dans le panneau")
 	panneau.expedition._boutons.village.pressed.emit()
+	verifier(panneau.fiche_mon.village.lignes.mine.hausse.is_visible_in_tree(), "paiement proposé au village")
 	panneau.fiche_mon.village.lignes.mine.hausse.pressed.emit()
 	verifier_egal(p.village.niveaux.mine, 2, "premier paiement possible")
 	verifier_egal(vue.objectif, "Mine → 3 · 3/45", "niveau 2 payé, prochain palier 3")
 	ui.fermer_panneau()
 	p.avancer(42, true)
 	verifier_egal(p.aventure.niveau, 2, "le bouton de rejeu prend sa place")
+	ui._actualiser_objectif()
+	_verifier_objectif_sur_la_bande("Mine → 3 · 3/45", "après paiement")
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
+func _verifier_objectif_sur_la_bande(attendu: String, cas: String) -> void:
+	var vue := jeu.affichage
 	for largeur: int in [320, 349, 353, 355, 357, 365, 480]:
 		_vue("aventure", largeur)
-		var place := vue._bouton().position.x - 3
+		var bouton := vue._bouton()
+		var place := bouton.position.x - 7 # Origine 2, bordures 2 + 2, espacement 1.
 		var titre := vue._objectif_compact(place)
-		verifier(titre.replace(" ", "").begins_with("Mine→3"), "la cible reste à %d px" % largeur)
-		verifier(vue._police.get_string_size(titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= place, "hors du rejeu")
+		var contexte := "%s à %d px, alerte %s" % [cas, largeur, vue.alerte]
+		verifier(titre in [attendu, attendu.replace(" · ", " ").replace(" → ", "→")],
+			"%s : lu « %s », attendu « %s »" % [contexte, titre, attendu])
+		verifier(vue._mesure(titre, vue.TAILLE_MIN) <= place,
+			contexte + " : texte entier avant Rejouer")
+		var rejeu := Reglages.Langues.texte("AVENTURE_REJOUER", [jeu.partie.aventure.niveau - 1])
+		verifier(vue._mesure(rejeu, vue.TAILLE_MIN) <= bouton.size.x - 4, contexte + " : rejeu entier")
+
+
+func _verifier_quatre_objectifs(niveau: int, pret: bool) -> void:
+	var p := jeu.partie
+	for code: String in Reglages.Langues.CODES:
+		Reglages.Langues.choisir(code)
+		for poste: String in ["mine", "atelier", "ferme", "cuisine"]:
+			ui.reglages.objectif = poste
+			ui._actualiser_objectif()
+			var nom := Reglages.Langues.texte("BATIMENT_" + poste.to_upper())
+			var etat := Reglages.Langues.texte("EXP_PRET") if pret else "%d/45" % p.ressources[p.ressource_du_poste(poste)]
+			_verifier_objectif_sur_la_bande("%s → %d · %s" % [nom, niveau, etat], code + " " + poste)
+
+
+func test_etat_des_quatre_batiments_avec_butin_rejeu_et_alerte() -> void:
+	_monter()
+	var langue := TranslationServer.get_locale()
+	var p := jeu.partie
+	p.hasard.seed = 35
+	p.nouvelle()
+	p.avancer(123, true)
+	verifier_egal(p.aventure.niveau, 3, "la carte a changé sans achat")
+	verifier_egal([p.aventure.dernier_gain.credite, p.ressources.plats], [24.0, 25.0], "dernier reçu distinct du stock")
+	verifier_egal(jeu.affichage.heros.size(), 3, "les trois membres sur la bande")
+	_verifier_quatre_objectifs(2, true)
+	for poste: String in ["mine", "atelier", "ferme", "cuisine"]:
+		verifier(p.ameliorer(poste), "paiement du niveau 2 de " + poste)
+	_verifier_quatre_objectifs(3, false)
+	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 3})
+	_vue("aventure")
+	verifier(jeu.affichage.alerte, "alerte réelle pendant la progression")
+	_verifier_quatre_objectifs(3, false)
+	for res: String in p.ressources:
+		p.crediter(res, 45 - p.ressources[res])
+	_verifier_quatre_objectifs(3, true)
+	Reglages.Langues.choisir("en")
+	ui.reglages.objectif = "atelier"
+	ui._actualiser_objectif()
+	_vue("aventure", 320)
+	var vue := jeu.affichage
+	var point := vue.position + vue._bouton().get_center()
+	verifier(_garde(point), "le bouton décalé reste dans la zone cliquable")
+	_clic(point)
+	verifier_egal(p.aventure.niveau, 2, "Replay 2 reste cliquable à côté de Workshop et de l’alerte")
 	TranslationServer.set_locale(langue)
 	_demonter()
 
@@ -263,7 +337,7 @@ func test_une_alerte_ne_prend_pas_le_bouton_de_rejeu() -> void:
 	var vue := jeu.affichage
 	var a := jeu.partie.aventure
 	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 3})
-	for largeur: int in [320, 349, 357, 365, 480]:
+	for largeur: int in [320, 349, 353, 355, 357, 365, 480]:
 		_vue("aventure", largeur)
 		verifier(a.rejouer(2) and vue.alerte, "alerte et carte 2 à %d px" % largeur)
 		var point := vue.position + vue._bouton().get_center()

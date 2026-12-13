@@ -14,6 +14,8 @@ const ORANGE := Color("ff864f")
 const NUIT := Color("0a132a")
 const MARGE_DROITE := 118.0
 const TAILLE_MIN := 9
+## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
+const MARGE_OBJECTIF := 7
 
 var partie: Partie
 var heros: Dictionary = {}
@@ -101,7 +103,15 @@ func intervalles_clic() -> Array[Vector2]:
 
 func _bouton() -> Rect2:
 	var w := 51.0 if compacte else 62.0
-	return Rect2(_terrain - w - (16 if alerte else 2), 2, w, 13 if compacte else 16)
+	var fin := _terrain - (16 if alerte else 2)
+	var gain := partie.aventure.dernier_gain
+	var x := fin - w
+	if not objectif.is_empty() and not gain.is_empty() and not gain.defaite:
+		x = maxf(x, _mesure(_objectif_court(), TAILLE_MIN) + MARGE_OBJECTIF)
+		if x + w > fin:
+			var texte := Langues.texte("AVENTURE_REJOUER", [partie.aventure.niveau - 1])
+			w = maxf(fin - x, _mesure(texte, TAILLE_MIN) + 4)
+	return Rect2(x, 2, w, 13 if compacte else 16)
 
 
 func clic(point: Vector2) -> bool:
@@ -210,19 +220,18 @@ func _texte_gain(gain: Dictionary, place: float) -> String:
 	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= place else quantite
 
 
-## L'objectif ne disparaît pas quand le rejeu, la couronne ou l'alerte prend de la place.
+func _objectif_court() -> String:
+	return objectif.replace(" → ", "→").replace(" · ", " ")
+
+
+## Seuls les espaces et l'unité sont facultatifs. Garder le stock ou l'état prêt.
 func _objectif_compact(place: float, avec_unite := false) -> String:
-	var court := objectif.replace(" → ", "→").replace(" · ", " ")
-	var but := objectif.get_slice(" · ", 0).replace(" → ", "→")
-	var formats: Array[String] = []
+	var court := _objectif_court()
 	if avec_unite and not unite_objectif.is_empty():
-		formats.append(objectif + " " + unite_objectif)
-		formats.append(court + " " + unite_objectif)
-	formats.append_array([objectif, court, but])
-	for texte: String in formats:
-		if _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x <= place:
-			return texte
-	return but.left(3) + "…" + but.substr(but.find("→")) if but.contains("→") else but
+		for texte: String in [objectif + " " + unite_objectif, court + " " + unite_objectif]:
+			if _mesure(texte, TAILLE_MIN) <= place:
+				return texte
+	return objectif if _mesure(objectif, TAILLE_MIN) <= place else court
 
 
 func _xp_a_part(gain: Dictionary, recu: String) -> String:
@@ -284,7 +293,10 @@ func _draw() -> void:
 	var a := partie.aventure
 	var gain := a.dernier_gain
 	var butin: bool = not gain.is_empty() and not gain.defaite
-	_dessiner_equipe(butin)
+	# Seul le titre de la cible partage la rangée du haut avec le rejeu
+	# et l'alerte. La jauge, les XP et le reçu conservent leur largeur.
+	var bouton := _bouton() if not bandeau and a.niveau > 1 else Rect2()
+	var fin := maxf(_terrain, bouton.end.x + (16 if alerte else 2))
 	if not adversaire.visible and not revelation.visible:
 		var cote := absf(adversaire.scale.x) * CreatureJeu.HAUTEUR_IMAGE
 		cote *= 0.8 + 0.2 * a.restant / float(a.cible.total)
@@ -294,10 +306,11 @@ func _draw() -> void:
 		var centre := _centre_coup - Vector2(0, (1 - _impact) * 3)
 		var espace := clampf((_terrain - 100) * 0.45, 16, 52)
 		_texte(str(_degats), Rect2(centre.x - espace / 2, centre.y - 10, espace, 20), taille, Color("ffdd43"), 4)
-	_dessiner_cartels(butin)
+	_dessiner_cartels(butin, fin)
+	_dessiner_equipe(butin, bouton, fin)
 
 
-func _dessiner_equipe(butin: bool) -> void:
+func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var a := partie.aventure
 	var fin := _centre_coup.x - 8
 	var vie: int = a.dernier_gain.vie if a.repos > 0 else a.vie
@@ -309,30 +322,29 @@ func _dessiner_equipe(butin: bool) -> void:
 			combattants += 1
 		_losange(Vector2(v.position.x - position.x, _hauteur - 3), 2.4, ORANGE if combat else VERT)
 	if alerte:
-		var x := largeur - 19 if bandeau else _terrain - 8
+		var x := largeur - 19 if bandeau else fin_entete - 8
 		Lisse.cercle(self, Vector2(x, 8), 7, ENCRE)
 		_texte("!", Rect2(x - 6, 1, 12, 14), 12, OR)
 	if bandeau:
 		return
-	var place := _terrain - (16 if alerte else 3)
-	if a.niveau > 1:
-		var bouton := _bouton()
+	var place := _terrain - (16 if alerte else 3) - 5
+	if bouton.has_area():
 		Bande.cuir(self, bouton)
 		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), bouton.grow(-2), 10 if compacte else 11)
-		place = bouton.position.x - 2
+		place = bouton.position.x - MARGE_OBJECTIF
 	var niveau := Langues.texte("AVENTURE_NIVEAU", [a.niveau])
 	var etape := "%d/%d" % [a.etape + 1, a.etapes.size()]
 	var texte := niveau + "  " + etape
 	if butin and not objectif.is_empty():
-		texte = _objectif_compact(place - 2)
-		if _mesure(niveau + " · " + texte, 10) < place - 3:
+		texte = _objectif_compact(place)
+		if _mesure(niveau + " · " + texte, 10) <= place:
 			texte = niveau + " · " + texte
-	elif _mesure(texte, TAILLE_MIN) > place - 3:
+	elif _mesure(texte, TAILLE_MIN) > place:
 		texte = niveau
 	var roles := Langues.texte("EXP_EQUIPE", [combattants, heros.size() - combattants])
-	if _mesure(texte + " · " + roles, 10) <= place - 4:
+	if _mesure(texte + " · " + roles, 10) <= place:
 		texte += " · " + roles
-	var w := minf(place - 1, _mesure(texte, 11) + 10)
+	var w := minf(place + 4, _mesure(texte, 11) + 10)
 	# Les bords lissés des étiquettes restent à l'intérieur du verger même
 	# lorsqu'un message d'ami remplace toute la ligne du haut.
 	var cadre := Rect2(2, 2, w, 13 if compacte else 16)
@@ -351,7 +363,7 @@ func _nom_cible() -> String:
 
 ## État de la cible et reçu ne sont jamais confondus : le poste crédité peut
 ## être différent de celui qui est maintenant à l'écran.
-func _dessiner_cartels(butin: bool) -> void:
+func _dessiner_cartels(butin: bool, fin_entete: float) -> void:
 	var a := partie.aventure
 	var gain := a.dernier_gain
 	var y := 18 if bandeau else 2
@@ -387,10 +399,10 @@ func _dessiner_cartels(butin: bool) -> void:
 			ligne += " · " + xp
 			xp = ""
 	_texte(ligne, recu.grow(-3), 14 if _separe else 11, CREME)
-	_dessiner_cible(cible, xp)
+	_dessiner_cible(cible, xp, fin_entete)
 
 
-func _dessiner_cible(cadre: Rect2, xp: String) -> void:
+func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 	var a := partie.aventure
 	var bilan := a.repos > 0
 	var ressource: bool = a.cible.type == "ressource"
@@ -426,4 +438,5 @@ func _dessiner_cible(cadre: Rect2, xp: String) -> void:
 	else:
 		_jauge(jauge, float(a.restant) / int(a.cible.total), VERT if ressource else ORANGE)
 		_texte(statut, jauge.grow(-1), 11 if _separe else 10, CREME, 3)
+	haut = haut.grow_side(SIDE_LEFT, minf(0, haut.position.x - fin_entete))
 	_texte(nom, haut, 14 if _separe and not bandeau else 11)

@@ -20,6 +20,11 @@ var revelation := CreatureJeu.new()
 var _duree_revelation := 0.0
 var _demo := false
 var largeur := 0.0
+var compacte := false
+var bandeau := false
+var alerte := false
+## Libellé court fourni par le choix de destination (sans effet sur la simulation).
+var objectif := ""
 var _terrain := 0.0
 var _temps := 0.0
 var _impact := 0.0
@@ -53,7 +58,16 @@ func effacer_revelation() -> void:
 	queue_redraw()
 
 
-func placer(ecran: float) -> void:
+func placer(ecran: float, reduite := false, y := 0.0) -> void:
+	compacte = reduite
+	position.y = y
+	if compacte:
+		var cadre := Bande.cadre_jeu(ecran, y)
+		position = cadre.position
+		largeur = cadre.size.x
+		_terrain = clampf(largeur * 0.56, 125.0, 205.0)
+		animer(0.0)
+		return
 	largeur = clampf(ecran * 0.39, 240.0, 322.0)
 	position.x = maxf(0.0, ecran - MARGE_DROITE - largeur)
 	_terrain = largeur - clampf(largeur * 0.46, 120.0, 158.0)
@@ -68,11 +82,13 @@ func intervalles_clic() -> Array[Vector2]:
 
 
 func _bouton() -> Rect2:
+	if compacte:
+		return Rect2(_terrain - 84, 1, 50, 14)
 	return Rect2(42, 1, minf(66.0, _terrain - 83.0), 16)
 
 
 func clic(point: Vector2) -> bool:
-	if partie.aventure.niveau <= 1 or not _bouton().has_point(point - position):
+	if not is_visible_in_tree() or bandeau or alerte or heros.is_empty() or partie.aventure.niveau <= 1 or not _bouton().has_point(point - position):
 		return false
 	return partie.aventure.rejouer(partie.aventure.niveau - 1)
 
@@ -84,6 +100,9 @@ func animer(delta: float) -> void:
 		_duree_revelation -= delta
 		revelation.position = Vector2(_terrain + 25, 51 - 3 * absf(sin(_temps * 5)))
 		revelation.scale = Vector2.ONE * (0.87 + 0.08 * sin(_temps * 5))
+		if compacte:
+			revelation.position = Vector2(_terrain + 17, 38 - 2 * absf(sin(_temps * 5)))
+			revelation.scale = Vector2.ONE * 0.75
 		if _duree_revelation <= 0.0:
 			effacer_revelation()
 	if heros.is_empty() or largeur <= 0.0:
@@ -99,22 +118,42 @@ func animer(delta: float) -> void:
 		charge = 0.0
 	var espace: float = _terrain - 60.0
 	var pas: float = minf(43.0, espace / heros.size())
+	if compacte:
+		espace = _terrain - 47.0
+		pas = minf(47, (espace - 4) / heros.size())
 	var membres: Array = heros.values()
 	for i: int in membres.size():
 		var v: CreatureJeu = membres[i]
 		var x: float = position.x + espace - pas * (i + 0.5) + charge * 13.0
 		var taille: float = minf(0.97 if v.stade == 2 else 0.86, pas / 39.0)
+		if compacte:
+			x = position.x + espace - pas * (i + 0.5) + charge * 4.0
+			taille = minf(0.73 if v.stade == 2 else 0.69, pas / 45.0)
+			if bandeau:
+				taille = minf(taille, 0.56)
 		v.scale = Vector2.ONE * taille
+		v._angle_outil = -0.15 + charge * 0.82
+		v._joie = maxf(0, v._joie - delta)
+		v.queue_redraw()
 		v.rotation = charge * 0.16
 		v.position = Vector2(x, Bande.SOL - 3.0 - 4.0 * sin(charge * PI) - absf(sin(_temps * 4.8 + i)) * 2.0)
+		if compacte:
+			v.position.y = position.y + 40 - 2 * sin(charge * PI) - absf(sin(_temps * 4.8 + i)) * 1.8
+			v.position.y -= 2 * sin(PI * v._joie / 0.6)
 	var bilan: bool = a.repos > 0 and not a.dernier_gain.defaite
 	var espece: String = a.dernier_gain.espece if bilan else a.cible.espece
 	_point = Vector2(_terrain - 29.0 + _impact * 3.0, Bande.SOL - 1.0)
+	if compacte:
+		_point = Vector2(_terrain - 22 + _impact * 2, 44)
 	adversaire.visible = espece != ""
 	if adversaire.visible:
 		if adversaire.espece_id != espece:
 			adversaire.configurer(partie.especes[espece], {"uid": 0, "stade": 1}, 0.0)
 		var taille: float = 1.07 if bilan or a.cible.type == "boss" else 0.89
+		if compacte:
+			taille = 0.78 if bilan or a.cible.type == "boss" else 0.76
+			if bandeau:
+				taille = 0.63
 		adversaire.position = _point - Vector2(0, absf(sin(_temps * 4.0)) * (5.0 if bilan else 2.0))
 		adversaire.scale = Vector2(-taille * (1.0 + _impact * 0.1), taille * (1.0 - _impact * 0.18))
 		adversaire.rotation = _impact * 0.23
@@ -152,6 +191,9 @@ func _jauge(rect: Rect2, proportion: float, teinte: Color) -> void:
 
 func _draw() -> void:
 	if heros.is_empty() or largeur <= 0.0:
+		return
+	if compacte:
+		_dessiner_compact()
 		return
 	var a := partie.aventure
 	var bilan: bool = a.repos > 0
@@ -203,11 +245,7 @@ func _draw() -> void:
 	if not adversaire.visible:
 		_gisement(_point, str(a.cible.poste))
 	elif boss or (bilan and not gain.defaite):
-		var c := Vector2(_point.x, 10.0)
-		var couronne := PackedVector2Array([c + Vector2(-8, 2), c + Vector2(-10, -6), c + Vector2(-4, -2),
-			c + Vector2(0, -8), c + Vector2(4, -2), c + Vector2(10, -6), c + Vector2(8, 2)])
-		Lisse.polygone(self, couronne, OR)
-		Lisse.polyligne(self, couronne, ENCRE, 1.5, true)
+		_couronne(Vector2(_point.x, 10.0))
 	if _impact > 0.0:
 		for i: int in 5:
 			var axe := Vector2.from_angle(2.0 + i * 0.55)
@@ -215,10 +253,89 @@ func _draw() -> void:
 			Lisse.ligne(self, p + axe * 5, p + axe * (6 + _impact * 10), OR, 2.5)
 
 
+## L'en-tête peut céder sa place au bandeau d'un duel, sans déplacer l'équipe.
+func _dessiner_compact() -> void:
+	var a := partie.aventure
+	var bilan := a.repos > 0
+	var gain := a.dernier_gain
+	var boss: bool = a.cible.type == "boss" and not bilan
+	var ressource: bool = a.cible.type == "ressource"
+	var teinte: Color = VERT if ressource else (OR if boss else ROSE)
+	var panneau := Rect2(_terrain, 2, largeur - _terrain - 2, 44)
+	Lisse.rect(self, panneau, CREME, 7)
+	var butin: bool = not gain.is_empty() and not gain.defaite
+	if alerte:
+		var c := Vector2(largeur - 18 if bandeau else _terrain - 56, 8)
+		Lisse.cercle(self, c, 7, ROSE)
+		_texte("!", c.x - 6, 12, 12, 12, ENCRE)
+	if not bandeau:
+		var niveau := Langues.texte("AVENTURE_NIVEAU", [a.niveau])
+		var etape := "%d/%d" % [a.etape + 1, a.etapes.size()]
+		var place := _terrain - 4.0
+		if alerte:
+			place -= 62
+		elif a.niveau > 1:
+			var bouton := _bouton()
+			Lisse.rect(self, bouton, Color("685775"), 6)
+			_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), bouton.position.x, 12, bouton.size.x, 10, CREME)
+			place = bouton.position.x
+		if place < 55:
+			niveau = str(a.niveau) + " ·"
+		_texte(objectif if butin and not objectif.is_empty() else niveau + "  " + etape, 1, 12, place - 1, 11, OR)
+		var nom := titre()
+		if not bilan:
+			if ressource:
+				nom = Langues.texte("BANDE_RECOLTE", [nom])
+			elif not boss:
+				nom = Langues.texte("BANDE_COMBAT", [Langues.nom_espece(partie.especes[a.cible.espece])])
+		_texte(nom, _terrain + 2, 14, panneau.size.x - 4, 12, ENCRE)
+	_jauge(Rect2(7, 42, _terrain - 53, 5), float(a.vie) / a.vie_max, VERT)
+	var jauge := Rect2(_terrain + 4, 17, panneau.size.x - 8, 13)
+	var statut := "%d / %d" % [a.restant, a.cible.total]
+	if bilan:
+		teinte = ROSE if gain.defaite else VERT
+		statut = Langues.texte("AVENTURE_NIVEAU", [a.niveau])
+	_jauge(jauge, float(a.restant) / int(a.cible.total), teinte)
+	var pos := Vector2(_terrain, 27)
+	draw_string_outline(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, 3, ENCRE)
+	draw_string(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, CREME)
+	if butin:
+		var texte := "+%d %s" % [gain.quantite, Langues.ressource(partie.ressource_du_poste(gain.poste))]
+		if panneau.size.x >= 115:
+			texte += " · " + Langues.texte("AVENTURE_XP", [gain.xp])
+		_texte(texte, _terrain + 2, 42, panneau.size.x - 4, 12, ENCRE)
+	elif not objectif.is_empty():
+		_texte(objectif, _terrain + 2, 42, panneau.size.x - 4, 11, ENCRE)
+	else:
+		for i: int in a.etapes.size():
+			var p := Vector2(_terrain + panneau.size.x * 0.5 + (i - 2) * 13, 38)
+			Lisse.cercle(self, p, 4, ENCRE)
+			Lisse.cercle(self, p, 2.7, teinte if i <= a.etape else CREME)
+	if not adversaire.visible:
+		_gisement(_point, str(a.cible.poste))
+	elif not bandeau and (boss or (bilan and not gain.defaite)):
+		_couronne(Vector2(_point.x, 9))
+	if revelation.visible:
+		Lisse.rect(self, panneau, OR, 7)
+		var place := panneau.size.x - 35
+		_texte(Langues.texte("SHINY_DEMO" if _demo else "SHINY_GAIN"), _terrain + 33, 14, place, 11, ENCRE)
+		_texte(Langues.nom_espece(partie.especes[revelation.espece_id]), _terrain + 33, 28, place, 12, ENCRE)
+		_texte(Langues.texte("SHINY_TYPE", [["I", "II", "III"][revelation.variante - 1]]), _terrain + 33, 41, place, 10, ENCRE)
+
+
+func _couronne(c: Vector2) -> void:
+	var couronne := PackedVector2Array([c + Vector2(-8, 2), c + Vector2(-10, -6), c + Vector2(-4, -2),
+		c + Vector2(0, -8), c + Vector2(4, -2), c + Vector2(10, -6), c + Vector2(8, 2)])
+	Lisse.polygone(self, couronne, OR)
+	Lisse.polyligne(self, couronne, ENCRE, 1.5, true)
+
+
 ## Chaque métier a une silhouette propre. Le gisement se réduit à chaque prélèvement.
 func _gisement(p: Vector2, poste: String) -> void:
 	var a := partie.aventure
 	var echelle: float = 0.67 + 0.33 * float(a.restant) / int(a.cible.total)
+	if compacte:
+		echelle *= 0.62 if bandeau else 0.80
 	draw_set_transform(p, _impact * 0.12, Vector2.ONE * echelle)
 	Lisse.ellipse(self, Vector2.ZERO, Vector2(22, 3), Color(ENCRE, 0.45))
 	if poste == "mine":

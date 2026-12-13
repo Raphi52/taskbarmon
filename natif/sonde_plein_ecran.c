@@ -34,6 +34,112 @@
 #include <fcntl.h>
 #include <io.h>
 #include <stdio.h>
+#include <ole2.h>
+#include <uiautomation.h>
+#include <wrl/client.h>
+
+using Microsoft::WRL::ComPtr;
+
+/* La zone de travail seule ne dit rien des boutons. Lire uniquement les rectangles de la barre
+   principale, sans libellé, action ni modification d'Explorer. Pas de réponse fiable => repli.
+   https://learn.microsoft.com/windows/win32/winauto/uiauto-threading
+   https://learn.microsoft.com/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomationelement-findallbuildcache */
+struct Barre {
+	ULONGLONG date;
+	HWND fenetre;
+	RECT cadre;
+	UINT dpi;
+	int nombre;
+	RECT occupes[256];
+};
+static SRWLOCK verrou = SRWLOCK_INIT;
+static Barre derniere;
+
+static bool lire_barre(IUIAutomation *uia, IUIAutomationCacheRequest *cache, IUIAutomationCondition *condition, Barre &b) {
+	b.fenetre = FindWindowW(L"Shell_TrayWnd", NULL);
+	MONITORINFO ecran = {};
+	ecran.cbSize = sizeof ecran;
+	if (!b.fenetre || !IsWindowVisible(b.fenetre) || !GetWindowRect(b.fenetre, &b.cadre) ||
+		!GetMonitorInfoW(MonitorFromWindow(b.fenetre, MONITOR_DEFAULTTONULL), &ecran) ||
+		!(ecran.dwFlags & MONITORINFOF_PRIMARY) || b.cadre.top != ecran.rcWork.bottom ||
+		b.cadre.bottom != ecran.rcMonitor.bottom || b.cadre.left != ecran.rcMonitor.left ||
+		b.cadre.right != ecran.rcMonitor.right) return false;
+	b.dpi = GetDpiForWindow(b.fenetre);
+	b.date = GetTickCount64();
+	ComPtr<IUIAutomationElement> racine;
+	ComPtr<IUIAutomationElementArray> elements;
+	int n = 0;
+	if (FAILED(uia->ElementFromHandle(b.fenetre, &racine)) ||
+		FAILED(racine->FindAllBuildCache(TreeScope_Descendants, condition, cache, &elements)) ||
+		FAILED(elements->get_Length(&n))) return false;
+	bool demarrer = false;
+	for (int i = 0; i < n; ++i) {
+		ComPtr<IUIAutomationElement> element;
+		RECT rect, intersection;
+		CONTROLTYPEID type;
+		if (FAILED(elements->GetElement(i, &element)) || FAILED(element->get_CachedControlType(&type)) ||
+			FAILED(element->get_CachedBoundingRectangle(&rect))) return false;
+		if (!IntersectRect(&intersection, &rect, &b.cadre)) continue;
+		/* Les conteneurs étirés englobent aussi l'espace vide. Leurs enfants restent examinés. */
+		if ((type == UIA_PaneControlTypeId || type == UIA_ToolBarControlTypeId ||
+			type == UIA_ListControlTypeId || type == UIA_GroupControlTypeId || type == UIA_WindowControlTypeId) &&
+			rect.right - rect.left > (b.cadre.right - b.cadre.left) / 2) continue;
+		if (b.nombre >= (int)ARRAYSIZE(b.occupes)) return false;
+		b.occupes[b.nombre++] = intersection;
+		/* Repère indépendant de la langue, sans deviner une position de Démarrer.
+		   https://learn.microsoft.com/en-us/answers/questions/5974006/windows-11-ui-automation-reliable-way-to-locate-an */
+		if (type == UIA_ButtonControlTypeId) {
+			BSTR id = NULL;
+			if (SUCCEEDED(element->get_CachedAutomationId(&id)) && id && !wcscmp(id, L"StartButton")) demarrer = true;
+			SysFreeString(id);
+		}
+	}
+	return demarrer && b.nombre >= 3;
+}
+
+/* Une réponse lente de l'accessibilité ne doit ni figer le jeu ni retarder le plein écran. */
+static DWORD WINAPI observer_barre(void *) {
+	if (FAILED(CoInitializeEx(NULL, COINIT_MULTITHREADED))) return 1;
+	{
+		ComPtr<IUIAutomation> uia;
+		ComPtr<IUIAutomationCacheRequest> cache;
+		ComPtr<IUIAutomationCondition> condition;
+		if (SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation), NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&uia))) &&
+			SUCCEEDED(uia->CreateCacheRequest(&cache)) && SUCCEEDED(uia->get_ControlViewCondition(&condition)) &&
+			SUCCEEDED(cache->AddProperty(UIA_ControlTypePropertyId)) &&
+			SUCCEEDED(cache->AddProperty(UIA_BoundingRectanglePropertyId)) &&
+			SUCCEEDED(cache->AddProperty(UIA_AutomationIdPropertyId))) {
+			for (;;) {
+				Barre b = {};
+				if (!lire_barre(uia.Get(), cache.Get(), condition.Get(), b)) b.date = 0;
+				AcquireSRWLockExclusive(&verrou);
+				derniere = b;
+				ReleaseSRWLockExclusive(&verrou);
+				Sleep(900);
+			}
+		}
+	}
+	CoUninitialize();
+	return 0;
+}
+
+static void ecrire_barre(void) {
+	AcquireSRWLockShared(&verrou);
+	Barre b = derniere;
+	ReleaseSRWLockShared(&verrou);
+	RECT actuel;
+	if (!b.date || GetTickCount64() - b.date > 2000 || !GetWindowRect(b.fenetre, &actuel) ||
+		!EqualRect(&actuel, &b.cadre) || GetDpiForWindow(b.fenetre) != b.dpi) {
+		printf("{}");
+		return;
+	}
+	printf("{\"dpi\":%u,\"hauteur\":%ld,\"largeur\":%ld,\"occupes\":[", b.dpi,
+		b.cadre.bottom - b.cadre.top, b.cadre.right - b.cadre.left);
+	for (int i = 0; i < b.nombre; ++i) {
+		printf("%s[%ld,%ld]", i ? "," : "", b.occupes[i].left - b.cadre.left, b.occupes[i].right - b.cadre.left);
+	}
+	printf("]}");
+}
 
 static void nettoyer_classe(char *texte) {
 	for (char *c = texte; *c; c++) {
@@ -69,11 +175,13 @@ static void repondre(void) {
 		nettoyer_classe(classe);
 	}
 	printf("{\"quns\":%d,\"fenetre\":[%ld,%ld,%ld,%ld],\"ecran\":[%ld,%ld,%ld,%ld],"
-		"\"principal\":%s,\"barre_titre\":%s,\"classe\":\"%s\"}\n",
+		"\"principal\":%s,\"barre_titre\":%s,\"classe\":\"%s\",\"barre\":",
 		(int)quns,
 		fenetre.left, fenetre.top, fenetre.right - fenetre.left, fenetre.bottom - fenetre.top,
 		ecran.left, ecran.top, ecran.right - ecran.left, ecran.bottom - ecran.top,
 		principal ? "true" : "false", barre_titre ? "true" : "false", classe);
+	ecrire_barre();
+	printf("}\n");
 	fflush(stdout);
 }
 
@@ -141,6 +249,8 @@ int main(void) {
 	/* Mêmes pixels physiques que Godot (qui est « per-monitor DPI aware ») : sans cela, à 150 % d'échelle,
 	   Windows rendrait des coordonnées réduites et un plein écran ne couvrirait plus l'écran mesuré. */
 	SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+	HANDLE lecture = CreateThread(NULL, 0, observer_barre, NULL, 0, NULL);
+	if (lecture) CloseHandle(lecture);
 	/* « \n » seul : le jeu lit les lignes avec FileAccess.get_line. */
 	_setmode(_fileno(stdout), _O_BINARY);
 	char ligne[64];

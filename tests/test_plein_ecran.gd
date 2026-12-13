@@ -54,7 +54,7 @@ func test_la_sonde_native_repond_puis_s_arrete() -> void:
 	var sonde: PleinEcran = PleinEcran.new()
 	verifier(sonde.demarrer(PleinEcran.chemin_sonde()), "la sonde démarre : " + PleinEcran.chemin_sonde())
 	var etat: Dictionary = sonde.interroger()
-	for cle: String in ["quns", "fenetre", "ecran", "principal", "barre_titre", "classe"]:
+	for cle: String in ["quns", "fenetre", "ecran", "principal", "barre_titre", "classe", "barre"]:
 		verifier(etat.has(cle), "réponse de la sonde sans « %s » : %s" % [cle, etat])
 	verifier(etat.get("fenetre") is Array and (etat.get("fenetre") as Array).size() == 4, "fenetre = [x, y, l, h]")
 	var pid: int = sonde._pid
@@ -99,7 +99,7 @@ func test_la_bande_se_masque_puis_revient() -> void:
 	var creatures: Node = bande.get_node("Creatures")
 	bande._masquer(true)
 	verifier_egal(bande.get_window().position, bande.POSITION_MASQUEE, "plein écran : la bande sort de l'écran")
-	verifier_egal(creatures.process_mode, Node.PROCESS_MODE_DISABLED, "plein écran : les créatures s'arrêtent")
+	verifier_egal(creatures.process_mode, Node.PROCESS_MODE_INHERIT, "la simulation et les déplacements continuent")
 	bande._masquer(false)
 	verifier_egal(bande.get_window().position, place, "fin du plein écran : la bande revient à sa place")
 	verifier_egal(creatures.process_mode, Node.PROCESS_MODE_INHERIT, "fin du plein écran : les créatures repartent")

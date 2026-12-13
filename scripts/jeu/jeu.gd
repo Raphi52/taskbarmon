@@ -46,6 +46,8 @@ var _creatures: Node2D = null
 var _visuels: Dictionary = {}
 var _occupants: Dictionary = {}
 var _largeur: float = 0.0
+var compacte := false
+var village_visible := true
 var _attente_sauvegarde: float = 0.0
 var _sauvage: CreatureJeu = null
 var _sauvage_donnees: Dictionary = {}
@@ -82,6 +84,7 @@ func _ready() -> void:
 	affichage.name = "Aventure"
 	affichage.partie = partie
 	affichage.z_index = 4
+	affichage.draw.connect(_peindre_caresses)
 	add_child(affichage)
 	affichage.placer(_largeur)
 	if _service == null:
@@ -126,6 +129,8 @@ func _process(delta: float) -> void:
 	var incubation := not partie.reproduction.oeuf.is_empty()
 	partie.avancer(delta * facteur_temps, true)
 	affichage.animer(delta)
+	if compacte:
+		_actualiser_visibilite()
 	_suivre_sauvage(delta)
 	for effet: Dictionary in _effets:
 		effet["age"] = float(effet["age"]) + delta
@@ -172,16 +177,49 @@ func _periode_sauvegarde() -> float:
 
 func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
-	affichage.placer(_largeur)
+	compacte = taille.y != Bande.HAUTEUR
+	var vue: String = get_parent().get_node("Interface").reglages.vue if compacte else "grand"
+	village_visible = vue != "aventure"
+	affichage.visible = vue != "village"
+	var y := float(Bande.LIGNE) if vue == "deux" else 0.0
+	affichage.placer(_largeur, compacte, y)
 	if croisement != null:
-		croisement.placer(_largeur, affichage.position.x)
+		croisement.placer(_largeur, Bande.cadre_jeu(_largeur).end.x if compacte else affichage.position.x)
+	if _sauvage != null:
+		_sauvage.position.y = _sol()
+		_redimensionner(_sauvage, "")
+		if _phase_sauvage == PhaseSauvage.APPROCHE:
+			_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _village(), _sauvage.vitesse)
+	_actualiser_visibilite()
+	queue_redraw()
+	_dessus.queue_redraw()
 	for uid: int in _visuels:
 		if _retenue(uid) or affichage.heros.has(uid):
 			continue
 		var creature: Dictionary = partie.trouver(uid)
 		var zone: Vector2 = zone_du_poste(creature.poste, uid)
-		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, Bande.SOL)
+		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, _sol())
 		_redimensionner(_visuels[uid], creature.poste)
+
+
+func _sol() -> float:
+	return 44.0 if compacte else Bande.SOL
+
+
+func _actualiser_visibilite() -> void:
+	var duel := compacte and croisement != null and croisement.phase in [Croisement.Phase.ARRIVEE,
+		Croisement.Phase.DUEL, Croisement.Phase.RESULTAT]
+	for uid: int in _visuels:
+		var v: CreatureJeu = _visuels[uid]
+		if affichage.heros.has(uid):
+			v.visible = affichage.visible
+		else:
+			v.visible = village_visible and (not duel or _retenue(uid))
+	if _sauvage != null:
+		_sauvage.visible = village_visible and (not compacte or (not duel and _sauvage.position.x > 32 \
+			and _sauvage.position.x < fin_postes()))
+	affichage.alerte = compacte and not village_visible and _alerte_visible()
+	affichage.bandeau = compacte and not village_visible and croisement != null and croisement.bandeau.limites() != Vector2.ZERO
 
 
 ## Vrai pour une créature partie loin de son poste, à la rencontre d'une équipe-fantôme : le jeu ne la rappelle pas.
@@ -190,10 +228,14 @@ func _retenue(uid: int) -> bool:
 
 
 func _village() -> float:
+	if compacte:
+		return Bande.cadre_jeu(_largeur).size.x - 46.0
 	return maxf(0.0, affichage.position.x - 16.0)
 
 
 func _demi_poste() -> float:
+	if compacte:
+		return _village() / (2 * partie.postes().size()) - 2
 	return minf(float(partie.reglages.get("demi_largeur_poste", 72)), _village() * 0.089)
 
 
@@ -205,8 +247,10 @@ static func _rayon_travail(demi_place: float) -> float:
 
 func _redimensionner(v: CreatureJeu, poste: String) -> void:
 	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
-	if croisement != null and croisement.bandeau.deux_lignes:
-		maximum = minf(maximum, (Bande.SOL - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
+	if compacte:
+		maximum = minf(maximum, 0.58)
+	elif croisement != null and croisement.bandeau.deux_lignes:
+		maximum = minf(maximum, (_sol() - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
 	var occupants: Array = _occupants.get(poste, [])
 	var demi_place := _demi_poste() / maxi(1, occupants.size())
 	if occupants.size() > 1:
@@ -226,6 +270,9 @@ func _adapter_hauteur_village() -> void:
 func centre_du_poste(poste_id: String) -> float:
 	for poste: Dictionary in partie.postes():
 		if poste["id"] == poste_id:
+			if compacte:
+				var postes := partie.postes()
+				return Bande.cadre_jeu(_largeur).position.x + (postes.find(poste) + 0.5) * _village() / postes.size()
 			return float(poste.get("position", 0.5)) * _village()
 	return _village() * 0.5
 
@@ -245,6 +292,8 @@ func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 
 
 func centre_couveuse() -> float:
+	if compacte:
+		return Bande.cadre_jeu(_largeur).end.x - 23.0
 	return float(_regle("couveuse", "position", 0.88)) * _village()
 
 
@@ -253,6 +302,8 @@ func centre_couveuse() -> float:
 func _cadre_stock(poste: Dictionary, rang: int, nombre: int) -> Rect2:
 	var demi := _demi_poste()
 	var centre := centre_du_poste(poste.id)
+	if compacte:
+		return Rect2(roundf(centre - demi), 2, floorf(2 * demi), 15)
 	var limite := centre_couveuse() - RAYON_COUVEUSE - PLACE_ALERTE
 	var pas := minf(2.0 * demi, limite / nombre)
 	var texte := _stock(poste)
@@ -264,7 +315,16 @@ func _cadre_stock(poste: Dictionary, rang: int, nombre: int) -> Rect2:
 
 
 func _stock(poste: Dictionary) -> String:
-	return str(int(partie.ressources.get(poste.ressource, 0.0)))
+	var valeur := str(int(partie.ressources.get(poste.ressource, 0.0)))
+	if compacte:
+		# Au retour d'une absence, placer le gain dans son compteur, loin du visage du résident.
+		for effet: Dictionary in _effets:
+			if effet.genre == "gain_poste" and effet.poste == poste.id:
+				var bilan := "%s %s" % [valeur, effet.texte]
+				if ThemeDB.fallback_font.get_string_size(bilan, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= _demi_poste() * 2 - 16:
+					return bilan
+				return effet.texte
+	return valeur
 
 
 func fin_postes() -> float:
@@ -274,6 +334,9 @@ func fin_postes() -> float:
 ## Intervalle libre sur la ligne des compteurs. Le croisement mesure son propre texte
 ## avant de choisir entre cet intervalle et une ligne entière au-dessus des stocks.
 func espace_croisement() -> Vector2:
+	if compacte:
+		var cadre := Bande.cadre_jeu(_largeur)
+		return Vector2(cadre.position.x + 3, cadre.end.x - (36 if _alerte_visible() else 3))
 	var postes := partie.postes()
 	var droite := _cadre_stock(postes[-1], postes.size() - 1, postes.size()).end.x
 	if _alerte_visible():
@@ -281,11 +344,17 @@ func espace_croisement() -> Vector2:
 	return Vector2(droite + 4.0, fin_postes())
 
 
+func message_visible() -> bool:
+	return compacte and croisement != null and croisement.bandeau.limites() != Vector2.ZERO
+
+
 func cadres_stocks() -> Array[Rect2]:
 	var postes := partie.postes()
 	var cadres: Array[Rect2] = []
+	if not village_visible or message_visible():
+		return cadres
 	var bord := 0.0
-	var reserver := _alerte_visible()
+	var reserver := not compacte and _alerte_visible()
 	for i: int in postes.size():
 		var cadre := _cadre_stock(postes[i], i, postes.size())
 		# Sur une petite bande, ouvrir un interstice au plus près de la sauvage.
@@ -307,8 +376,10 @@ func _alerte_visible() -> bool:
 
 ## La bulle suit la sauvage dans l'espace libre le plus proche, jamais sur une valeur.
 func cadre_alerte(cadres: Array[Rect2]) -> Rect2:
-	if not _alerte_visible():
+	if not village_visible or not _alerte_visible():
 		return Rect2()
+	if compacte:
+		return Rect2(centre_couveuse() - 7, 2, 14, 14)
 	var voulu := _sauvage.position.x + 12.0
 	var x := INF
 	var gauche := 0.0
@@ -327,7 +398,9 @@ func cadre_couveuse() -> Rect2:
 	var centre := centre_couveuse()
 	var bandeau := croisement.bandeau.limites() if croisement != null else Vector2.ZERO
 	var echelle := 0.75 if bandeau.y > fin_postes() else 1.0
-	return Rect2(centre - RAYON_COUVEUSE * echelle, Bande.SOL - 50.0 * echelle,
+	if compacte:
+		echelle = 0.5 if _alerte_visible() or message_visible() else 0.74
+	return Rect2(centre - RAYON_COUVEUSE * echelle, _sol() - 50.0 * echelle,
 		2.0 * RAYON_COUVEUSE * echelle, 52.0 * echelle)
 
 
@@ -340,7 +413,7 @@ func _demi_couveuse() -> float:
 ## postes, couveuse et sauvage. Les créatures de l'équipe donnent les leurs elles-mêmes.
 func intervalles_clic() -> Array[Vector2]:
 	var zones: Array[Vector2] = []
-	if partie == null:
+	if partie == null or not village_visible:
 		return zones
 	var demi: float = _demi_poste()
 	var cadres := cadres_stocks()
@@ -386,20 +459,22 @@ func _synchroniser() -> void:
 		var visuel: CreatureJeu = _visuels.get(uid) as CreatureJeu
 		if visuel == null:
 			visuel = _creer_visuel(creature)
-			visuel.position = Vector2(randf_range(zone.x, zone.y), Bande.SOL)
+			visuel.position = Vector2(randf_range(zone.x, zone.y), _sol())
 			_creatures.add_child(visuel)
 			_visuels[uid] = visuel
-			visuel.borner(zone.x, zone.y, Bande.SOL)
+			visuel.borner(zone.x, zone.y, _sol())
 		if en_route:
 			affichage.heros[uid] = visuel
 			visuel.z_index = 3
 			# La marche libre le ferait repartir vers son ancien poste entre deux coups.
 			visuel.process_mode = Node.PROCESS_MODE_DISABLED
 			visuel._direction = 1.0
+			visuel._saut = 0.0
+			visuel._etirement = Vector2.ONE
 			continue
 		if visuel.process_mode == Node.PROCESS_MODE_DISABLED:
 			# Les bornes du poste peuvent être identiques à celles d'avant le départ.
-			visuel.borner(zone.x, zone.y, Bande.SOL)
+			visuel.borner(zone.x, zone.y, _sol())
 			visuel.process_mode = Node.PROCESS_MODE_INHERIT
 		visuel.z_index = 0
 		visuel.rotation = 0.0
@@ -413,6 +488,7 @@ func _synchroniser() -> void:
 			(_visuels[uid] as CreatureJeu).queue_free()
 			_visuels.erase(uid)
 	affichage.animer(0.0)
+	_actualiser_visibilite()
 
 
 func _creer_visuel(creature: Dictionary) -> CreatureJeu:
@@ -467,6 +543,8 @@ func _sur_evolution(creature: Dictionary) -> void:
 
 
 func _sur_niveau_gagne(creature: Dictionary) -> void:
+	if compacte and affichage.heros.has(creature.uid):
+		return # Les XP de l'aventure ont leur propre emplacement.
 	var v: CreatureJeu = _visuels.get(int(creature["uid"]))
 	if v != null:
 		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
@@ -530,7 +608,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 	_sauvage.configurer(fiche, {"uid": 0, "stade": 2 if int(donnees["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)) else 1}, 0.0)
 	_sauvage.z_index = 1
 	_redimensionner(_sauvage, "")
-	_sauvage.position = Vector2(-CreatureJeu.DEMI_LARGEUR, Bande.SOL)
+	_sauvage.position = Vector2(-CreatureJeu.DEMI_LARGEUR, _sol())
 	add_child(_sauvage)
 	_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _village(), float(_regle("sauvages", "vitesse_pixels_seconde", 70)))
 	_phase_sauvage = PhaseSauvage.APPROCHE
@@ -578,17 +656,22 @@ func _sur_caresse(uid: int) -> void:
 	var gain: Dictionary = partie.coup_de_pouce(uid)
 	var v: CreatureJeu = _visuels.get(uid)
 	if v != null and not gain.is_empty():
-		_effet("coeur", v.position.x, 1.0)
+		if affichage.heros.has(uid):
+			_effets.append({"genre": "caresse", "uid": uid, "age": 0.0, "duree": 1.0})
+		else:
+			_effet("coeur", v.position.x, 1.0)
 		if float(gain["quantite"]) >= 1.0:
 			_effet("gain", v.position.x, 1.4, "+%d" % int(gain["quantite"]), _couleur_ressource(str(gain["ressource"])))
 
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+	if not is_visible_in_tree() or get_parent()._masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if affichage.clic(clic.position):
 		get_viewport().set_input_as_handled()
+		return
+	if not village_visible or (compacte and not Bande.cadre_jeu(_largeur).has_point(clic.position)):
 		return
 	# Les compteurs peuvent quitter l'aplomb du poste pour laisser passer l'alerte.
 	var cadres := cadres_stocks()
@@ -600,15 +683,18 @@ func _unhandled_input(evenement: InputEvent) -> void:
 		if cadres[i].has_point(clic.position):
 			_recolter_poste(postes[i])
 			return
+	if compacte and (clic.position.y < 18 or (_sauvage != null and _sauvage.visible and _sauvage.contient(clic.position))):
+		get_viewport().set_input_as_handled()
+		return
 	for v: CreatureJeu in _visuels.values():
-		if v.contient(clic.position):
+		if v.is_visible_in_tree() and not affichage.heros.has(v.uid) and v.contient(clic.position):
 			return  # la bande donne le coup de pouce à la créature
 	var demi: float = _demi_poste()
 	for poste: Dictionary in postes:
 		if absf(clic.position.x - centre_du_poste(poste.id)) <= demi:
 			_recolter_poste(poste)
 			return
-	if absf(clic.position.x - centre_couveuse()) <= _demi_couveuse():
+	if (cadre_couveuse().has_point(clic.position) if compacte else absf(clic.position.x - centre_couveuse()) <= _demi_couveuse()):
 		get_viewport().set_input_as_handled()
 		if _delai_passe("couveuse") and partie.rechauffer_oeuf():
 			_effet("coeur", centre_couveuse(), 1.0)
@@ -684,13 +770,13 @@ func _couleur_ressource(ressource: String) -> Color:
 
 
 func _draw() -> void:
-	if partie == null or _largeur <= 0.0:
+	if partie == null or not village_visible or _largeur <= 0.0:
 		return
 	var echelle: float = minf(1.0, _demi_poste() / 74.0)
 	for poste: Dictionary in partie.postes():
 		var id: String = poste["id"]
 		var centre: float = centre_du_poste(id)
-		draw_set_transform(Vector2(centre, Bande.SOL) * (1.0 - echelle), 0.0, Vector2.ONE * echelle)
+		draw_set_transform(Vector2(centre, _sol()) * (1.0 - echelle), 0.0, Vector2.ONE * echelle)
 		match id:
 			"mine":
 				_peindre_mine(centre)
@@ -704,11 +790,25 @@ func _draw() -> void:
 	_peindre_couveuse(centre_couveuse())
 
 
+## Le cœur d'un aventurier suit sa rangée, sous le niveau et à côté du visage.
+## Le dessiner dans Aventure évite de le laisser dans le village au changement de vue.
+func _peindre_caresses() -> void:
+	for effet: Dictionary in _effets:
+		if effet.genre != "caresse" or not affichage.heros.has(effet.uid):
+			continue
+		var v: CreatureJeu = affichage.heros[effet.uid]
+		var t: float = effet.age / effet.duree
+		var x := v.position.x - affichage.position.x - (10.0 if compacte else 13.0)
+		var y := (24.0 if compacte else 29.0) - 3.0 * t
+		_coeur(Vector2(x, y), 5.0, 1.0 - t * t, affichage)
+
+
 func _peindre_dessus() -> void:
-	if partie == null or _largeur <= 0.0:
+	if partie == null or not village_visible or _largeur <= 0.0:
 		return
 	for effet: Dictionary in _effets:
-		_peindre_effet(effet)
+		if effet.genre != "caresse" and (not compacte or effet.genre != "gain_poste"):
+			_peindre_effet(effet)
 	var cadres := cadres_stocks()
 	var postes := partie.postes()
 	for i: int in cadres.size():
@@ -737,7 +837,7 @@ func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
 
 
 func _peindre_mine(c: float) -> void:
-	var sol: float = Bande.SOL
+	var sol: float = _sol()
 	var roche := PackedVector2Array([Vector2(c - 70, sol), Vector2(c - 62, sol - 22), Vector2(c - 44, sol - 36),
 		Vector2(c - 22, sol - 40), Vector2(c - 2, sol - 30), Vector2(c + 8, sol - 14), Vector2(c + 14, sol)])
 	Lisse.polygone(self, roche, Color("8d7b6c"))
@@ -768,7 +868,7 @@ func _peindre_mine(c: float) -> void:
 
 
 func _peindre_ferme(c: float) -> void:
-	var sol: float = Bande.SOL
+	var sol: float = _sol()
 	for i: int in 3:
 		var x0: float = c - 64 + i * 44
 		Lisse.rect(self, Rect2(x0, sol - 6, 38, 7), Color("8a5a3c"), 3.0)
@@ -789,7 +889,7 @@ func _peindre_ferme(c: float) -> void:
 
 
 func _peindre_atelier(c: float) -> void:
-	var sol: float = Bande.SOL
+	var sol: float = _sol()
 	# Établi.
 	var etabli := Rect2(c - 62, sol - 22, 62, 6)
 	Lisse.rect(self, etabli, Color("b07a4a"), 2.0)
@@ -812,7 +912,7 @@ func _peindre_atelier(c: float) -> void:
 
 
 func _peindre_cuisine(c: float) -> void:
-	var sol: float = Bande.SOL
+	var sol: float = _sol()
 	# Feu sous la marmite.
 	for i: int in 3:
 		var haut: float = 9.0 + sin(_temps * 7.0 + i * 1.7) * 3.0
@@ -837,7 +937,7 @@ func _peindre_cuisine(c: float) -> void:
 
 
 func _peindre_couveuse(c: float) -> void:
-	var sol: float = Bande.SOL
+	var sol: float = _sol()
 	var echelle := cadre_couveuse().size.x / (2.0 * RAYON_COUVEUSE)
 	var base := Transform2D(0.0, Vector2.ONE * echelle, 0.0, Vector2(c, sol) * (1.0 - echelle))
 	draw_set_transform_matrix(base)
@@ -897,38 +997,38 @@ func _peindre_effet(effet: Dictionary) -> void:
 		"gain", "gain_poste":
 			if effet["genre"] == "gain_poste":
 				x = centre_du_poste(str(effet["poste"]))
-			var p := Vector2(x - 8.0, 30.0 - t * 18.0)
+			var p := Vector2(x - 8.0, 38.0 - t * 8.0 if compacte else 30.0 - t * 18.0)
 			var couleur: Color = effet["couleur"]
 			_dessus.draw_string_outline(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(CONTOUR, 1.0 - t))
 			_dessus.draw_string(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(couleur, 1.0 - t))
 		"coeur":
-			_coeur(Vector2(x, 18.0 - t * 12.0), 5.0, 1.0 - t)
+			_coeur(Vector2(x, 27.0 - t * 4.0 if compacte else 18.0 - t * 12.0), 5.0, 1.0 - t, _dessus)
 		"coeurs":
 			for i: int in 5:
 				var dx: float = (i - 2) * 11.0 + sin(t * 6.0 + i) * 3.0
-				_coeur(Vector2(x + dx, 30.0 - t * 26.0 - absf(i - 2) * 3.0), 5.0 + (i % 2), 1.0 - t * t)
+				_coeur(Vector2(x + dx, 30.0 - t * 26.0 - absf(i - 2) * 3.0), 5.0 + (i % 2), 1.0 - t * t, _dessus)
 		"fuite":
 			for i: int in 4:
-				Lisse.cercle(_dessus, Vector2(x - 8.0 - i * 9.0 - t * 20.0, Bande.SOL - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
+				Lisse.cercle(_dessus, Vector2(x - 8.0 - i * 9.0 - t * 20.0, _sol() - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
 		"eclosion":
 			for i: int in 6:
 				var a: float = -PI * float(i) / 5.0
-				var p: Vector2 = Vector2(x, Bande.SOL - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
+				var p: Vector2 = Vector2(x, _sol() - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
 				Lisse.polygone(_dessus, PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
-			Lisse.cercle(_dessus, Vector2(x, Bande.SOL - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
+			Lisse.cercle(_dessus, Vector2(x, _sol() - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
 		"evolution":
-			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 8.0 + t * 26.0, 0.0, TAU, Color(1, 1, 1, 1.0 - t), 3.0, 32)
-			Lisse.arc(_dessus, Vector2(x, Bande.SOL - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
+			Lisse.arc(_dessus, Vector2(x, _sol() - 22.0), 8.0 + t * 26.0, 0.0, TAU, Color(1, 1, 1, 1.0 - t), 3.0, 32)
+			Lisse.arc(_dessus, Vector2(x, _sol() - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
 
 
 ## Un cœur d'un seul contour (courbe classique du cœur) : rien ne se recouvre, il s'efface sans foncer nulle part.
-func _coeur(p: Vector2, r: float, alpha: float) -> void:
+func _coeur(p: Vector2, r: float, alpha: float, calque: Node2D) -> void:
 	var points := PackedVector2Array()
 	for i: int in 28:
 		var a: float = TAU * float(i) / 28.0
 		var haut: float = 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)
 		points.append(p + Vector2(16.0 * pow(sin(a), 3.0), -haut) * (r / 16.0) + Vector2(0.0, 0.2 * r))
-	Lisse.polygone(_dessus, points, Color(1.0, 0.42, 0.6, alpha))
+	Lisse.polygone(calque, points, Color(1.0, 0.42, 0.6, alpha))
 
 
 func _regle(section: String, cle: String, defaut: Variant) -> Variant:

@@ -7,6 +7,15 @@ const Langues := preload("res://scripts/interface/langues.gd")
 
 const FICHIER := "reglages.cfg"
 const SECTION := "joueur"
+const VUES := ["aventure", "village", "deux", "grand"]
+const LARGEUR_MIN := 320
+const LARGEUR_DEFAUT := 365
+
+var vue := "aventure"
+var largeur := LARGEUR_DEFAUT
+## En pixels depuis le bord utile, indépendant de l'origine du bureau virtuel.
+var decalage := 0
+var au_dessus := false
 
 ## Son coupé par défaut : un jeu de fond ne fait pas de bruit sans qu'on le demande.
 var son: bool = false
@@ -25,6 +34,11 @@ func charger(chemin: String) -> void:
 	bande_masquee = bool(fichier.get_value(SECTION, "bande_masquee", bande_masquee))
 	var code: String = str(fichier.get_value(SECTION, "langue", langue))
 	langue = code if Langues.CODES.has(code) else langue
+	var choix := str(fichier.get_value(SECTION, "vue", vue))
+	vue = choix if choix in VUES else "aventure"
+	largeur = maxi(LARGEUR_MIN, str(fichier.get_value(SECTION, "largeur", largeur)).to_int())
+	decalage = maxi(0, str(fichier.get_value(SECTION, "decalage", decalage)).to_int())
+	au_dessus = fichier.get_value(SECTION, "au_dessus", false) == true
 
 
 ## Écrit les réglages ; chemin vide (mode démo) : rien n'est écrit.
@@ -36,6 +50,10 @@ func enregistrer(chemin: String) -> bool:
 	fichier.set_value(SECTION, "son", son)
 	fichier.set_value(SECTION, "bande_masquee", bande_masquee)
 	fichier.set_value(SECTION, "langue", langue)
+	fichier.set_value(SECTION, "vue", vue)
+	fichier.set_value(SECTION, "largeur", largeur)
+	fichier.set_value(SECTION, "decalage", decalage)
+	fichier.set_value(SECTION, "au_dessus", au_dessus)
 	return fichier.save(chemin) == OK
 
 

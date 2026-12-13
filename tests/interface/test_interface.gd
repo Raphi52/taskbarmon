@@ -112,8 +112,13 @@ func test_le_panneau_se_pose_au_dessus_de_la_bande() -> void:
 	verifier_egal(Interface.position_hors_bande(haut, ecran, 100, taille).y, haut.end.y + Interface.ECART, "barre en haut : en dessous")
 	var etroite := Rect2i(2000, 968, 300, 64)
 	var q: Vector2i = Interface.position_hors_bande(etroite, Rect2i(1920, 0, 1280, 1032), -50, taille)
-	verifier(q.x >= etroite.position.x, "ne sort pas à gauche de la bande")
+	verifier_egal(q.x, 1950, "le panneau plus large que la bande peut en dépasser à gauche, dans l’écran")
 	verifier(q.y + taille.y <= etroite.position.y, "jamais par-dessus la bande")
+	var droite := Rect2i(2835, 936, 365, 96)
+	var utile := Rect2i(1920, 0, 1280, 1032)
+	var coin := Interface.position_hors_bande(droite, utile, 340, taille)
+	var panneau := Rect2i(coin, taille)
+	verifier(utile.encloses(panneau) and not panneau.intersects(droite), "panneau dans l’écran à droite des deux rangées")
 
 
 func test_masquer_la_bande_cache_les_creatures_et_rend_leurs_clics() -> void:

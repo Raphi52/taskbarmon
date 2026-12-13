@@ -47,3 +47,19 @@ func test_sans_creature_presque_tout_laisse_passer() -> void:
 	var p: PackedVector2Array = Bande.polygone_clics(aucune, 1920, 64, 8)
 	verifier(not p.is_empty(), "jamais de polygone vide (Godot garderait alors tous les clics)")
 	verifier(not _dedans(p, Vector2(960.5, 32.5)), "milieu de la bande laisse passer")
+
+
+func test_grand_format_cache_les_vides_et_les_trous_des_dessins() -> void:
+	var image := Image.create_empty(46, 12, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var vide := Bande.contour_image(image)
+	verifier(not vide.is_empty() and not _dedans(vide, Vector2(0.5, 0.5)), "aucun pixel invisible")
+	image.fill_rect(Rect2i(0, 0, 12, 12), Color.WHITE)
+	image.fill_rect(Rect2i(3, 3, 4, 5), Color.TRANSPARENT)
+	image.fill_rect(Rect2i(42, 0, 4, 8), Color(1, 1, 1, 0.5))
+	image.set_pixel(45, 11, Color.WHITE)
+	var contour := Bande.contour_image(image)
+	for y: int in image.get_height():
+		for x: int in image.get_width():
+			verifier_egal(_dedans(contour, Vector2(x + 0.5, y + 0.5)), image.get_pixel(x, y).a > 0,
+				"transparence en (%d, %d)" % [x, y])

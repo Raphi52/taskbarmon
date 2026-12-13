@@ -87,6 +87,7 @@ var _jeu: Node = null
 var _partie: Partie = null
 var _service: Node = null
 var _largeur: float = 0.0
+var _compacte := false
 var _fin_village: float = 0.0
 var _pas: float = 0.0
 var _hasard: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -138,6 +139,10 @@ func brancher(jeu: Node, service: Node, largeur: float, fin_village: float = 0.0
 ## La bande a changé de taille.
 func placer(largeur: float, fin_village: float = 0.0) -> void:
 	_largeur = largeur
+	_compacte = _jeu != null and _jeu.compacte
+	_dessus.z_index = 6 if _compacte else 3
+	for visiteur: CreatureJeu in visuels:
+		visiteur.position.y = 44 if _compacte else Bande.SOL
 	_fin_village = fin_village if fin_village > 0 else largeur
 	if phase in [Phase.ARRIVEE, Phase.DUEL, Phase.RESULTAT]:
 		_disposer_equipes(false)
@@ -185,6 +190,9 @@ func avancer(delta: float) -> void:
 		Phase.DEPART:
 			if visuels.all(func(v: CreatureJeu) -> bool: return v.est_arrivee()):
 				_finir()
+	if _compacte:
+		for visiteur: CreatureJeu in visuels:
+			visiteur.visible = _jeu.village_visible and visiteur.position.x > 30 and visiteur.position.x + 18.0 * visiteur.scale.x <= _fin_duel()
 	if phase != Phase.ATTENTE or _classement_au_clic > 0.0 or bandeau.limites() != Vector2.ZERO:
 		_actualiser_bandeau()
 
@@ -251,6 +259,8 @@ func point_rencontre() -> float:
 	var voulu := float(regles.get("point_rencontre", 0.56)) * _largeur
 	var fin := _fin_duel()
 	var equipe := EquipeFantome.TAILLE_EQUIPE * float(regles.get("ecart_pixels", 34))
+	if _compacte:
+		return (fin + Bande.POIGNEE + 2) * 0.5
 	return minf(voulu, maxf(fin * 0.5, fin - equipe))
 
 
@@ -265,7 +275,7 @@ func _disposer_equipes(entree: bool) -> void:
 	for i: int in visuels.size():
 		var visiteur := visuels[i]
 		if entree:
-			visiteur.position = Vector2(_largeur + CreatureJeu.DEMI_LARGEUR + i * _pas, Bande.SOL)
+			visiteur.position = Vector2(_largeur + CreatureJeu.DEMI_LARGEUR + i * _pas, 44 if _compacte else Bande.SOL)
 		var cible := milieu + (i + 0.5) * _pas
 		if phase != Phase.ARRIVEE:
 			visiteur.position.x = cible
@@ -274,6 +284,7 @@ func _disposer_equipes(entree: bool) -> void:
 		var champion := _visuel_champion(i)
 		if champion == null:
 			continue
+		champion.position.y = 44 if _compacte else Bande.SOL
 		if entree:
 			_vitesses[champion.uid] = champion.vitesse
 		var cible := milieu - (i + 0.5) * _pas
@@ -285,7 +296,7 @@ func _disposer_equipes(entree: bool) -> void:
 
 func _redimensionner_fantomes() -> void:
 	for visiteur: CreatureJeu in visuels:
-		visiteur.scale = Vector2.ONE * minf(_pas / 36.0, 0.50 if bandeau.deux_lignes else 1.0)
+		visiteur.scale = Vector2.ONE * minf(_pas / 36.0, 0.56 if _compacte else (0.50 if bandeau.deux_lignes else 1.0))
 
 
 ## Zones visibles (scripts/bande.gd, région de la fenêtre) : la coupe, les fantômes, le bandeau du duel et le classement.
@@ -305,10 +316,13 @@ func intervalles_clic() -> Array[Vector2]:
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+	if not is_visible_in_tree() or _jeu.get_parent()._masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
 	var coupe: Vector2 = _zone_coupe()
-	if clic.position.x >= coupe.x and clic.position.x <= coupe.y:
+	var touche := clic.position.x >= coupe.x and clic.position.x <= coupe.y
+	if _compacte:
+		touche = clic.position.distance_to(_centre_coupe()) <= 14
+	if touche:
 		get_viewport().set_input_as_handled()
 		montrer_classement()
 	elif bandeau.passage.has_point(clic.position) or bandeau.scores.has_point(clic.position):
@@ -462,7 +476,14 @@ func _sur_classement_recu(lignes: Array[Dictionary]) -> void:
 # --- Dessin ------------------------------------------------------------------------------------------------------
 
 func _draw() -> void:
-	if _largeur > 0.0:
+	if _compacte:
+		var centre := _centre_coupe()
+		Lisse.cercle(self, centre, 14, CONTOUR)
+		Lisse.cercle(self, centre, 12, Color("695068"))
+		draw_set_transform(centre - Vector2(0, 0.78 * (Bande.SOL - 11)), 0, Vector2.ONE * 0.78)
+		_peindre_coupe(Vector2(-14, 14))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	elif _largeur > 0.0:
 		_peindre_coupe(_zone_coupe())
 
 
@@ -470,6 +491,8 @@ func _peindre_dessus() -> void:
 	if _largeur <= 0.0:
 		return
 	for choc: Dictionary in _chocs:
+		if _compacte and not _jeu.village_visible:
+			continue
 		var hauteur := 10.0 if bandeau.deux_lignes else 22.0
 		_peindre_choc(Vector2(float(choc["x"]), Bande.SOL - hauteur), float(choc["age"]) / 0.5)
 	var vue := bandeau
@@ -508,7 +531,8 @@ func _mesurer_bandeau() -> Bandeau:
 	var vue := Bandeau.new()
 	if _jeu == null or _fin_village <= 2.0 * MARGE:
 		return vue
-	var disponible := _fin_village - 2.0 * MARGE
+	var libre: Vector2 = _jeu.call("espace_croisement")
+	var disponible := libre.y - libre.x if _compacte else _fin_village - 2.0 * MARGE
 	var duree := float((reglages.get("passage", {}) as Dictionary).get("classement_secondes", 5.0))
 	var automatique := phase == Phase.RESULTAT and _minuteur <= duree and not classement.is_empty()
 	var au_clic := _classement_au_clic > 0.0 and not classement.is_empty()
@@ -530,6 +554,9 @@ func _mesurer_bandeau() -> Bandeau:
 		Phase.RESULTAT:
 			if not automatique:
 				largeur = _largeur_resultat()
+	if _compacte and au_clic:
+		# La page demandée a la priorité sur la ligne de texte, jamais sur le duel lui-même.
+		largeur = 0
 	var total := largeur
 	if automatique or au_clic:
 		var part := 1.0 - (_classement_au_clic / CLASSEMENT_AU_CLIC if au_clic else _minuteur / duree)
@@ -543,7 +570,6 @@ func _mesurer_bandeau() -> Bandeau:
 		total += taille
 	if total <= 0.0:
 		return vue
-	var libre: Vector2 = _jeu.call("espace_croisement")
 	if total > libre.y - libre.x:
 		# Même sur deux lignes, préserver la cloche entière tant que le texte tient à sa gauche.
 		libre = Vector2(MARGE, maxf(libre.y, MARGE + total))
@@ -556,7 +582,13 @@ func _mesurer_bandeau() -> Bandeau:
 	return vue
 
 
+func _centre_coupe() -> Vector2:
+	return Bande.centre_coupe(_largeur, _jeu.affichage.position.y)
+
+
 func _zone_coupe() -> Vector2:
+	if _compacte:
+		return Vector2(_centre_coupe().x - 14, _centre_coupe().x + 14)
 	# Les 52 derniers pixels appartiennent au bouton patte de l'interface.
 	var x: float = _largeur - 94.0
 	return Vector2(x - 14.0, x + 14.0)

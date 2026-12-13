@@ -26,8 +26,8 @@ gdscript/warnings/untyped_declaration=1
 [display]
 
 ; La bande se place elle-même au démarrage (scripts/bande.gd) ; d'ici là elle reste hors de l'écran.
-window/size/viewport_width=1280
-window/size/viewport_height=64
+window/size/viewport_width=365
+window/size/viewport_height=48
 window/size/initial_position_type=0
 window/size/initial_position=Vector2i(-32000, -32000)
 window/size/resizable=false

@@ -3,7 +3,7 @@
 ## Un bouton rond (une patte) au bout droit de la bande ouvre et ferme un petit panneau posé AU-DESSUS de la bande
 ## (scripts/interface/panneau.gd : collection, ressources, réglages) ; une infobulle suit la créature survolée
 ## (scripts/interface/infobulle.gd : nom, niveau, métier). Panneau et infobulle sont des fenêtres à part : la région
-## de la bande (scripts/bande.gd) ne grandit que de la bande verticale du bouton ; hors du panneau, les clics vont
+## de la bande (scripts/bande.gd) suit le contour de la patte ; hors du panneau, les clics vont
 ## aux fenêtres de dessous. La fenêtre du panneau n'existe que tant qu'il est ouvert.
 ## Réglages et collection s'écrivent à côté de la partie (rien en mode démo).
 extends Node2D
@@ -22,7 +22,7 @@ const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 const RAYON_BOUTON := 15.0
-## Demi-largeur de la bande verticale qui garde les clics autour du bouton (pixels).
+## Demi-largeur réservée au bouton et à sa marge pour aligner le panneau.
 const DEMI_ZONE_BOUTON := 22.0
 ## Centre du bouton : à RETRAIT_BOUTON du bord droit de la bande, HAUT_BOUTON sous son haut.
 const RETRAIT_BOUTON := 30.0
@@ -40,6 +40,11 @@ var demarrage: DemarrageWindows = DemarrageWindows.new()
 var _jeu: Jeu = null
 var _creatures: Node2D = null
 var _largeur: float = 0.0
+var _compacte := false
+var _y := 0.0
+var _geste := 0 # -1 déplacement, 1 largeur
+var _depart := Rect2i()
+var _souris := 0
 var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
@@ -78,11 +83,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# Bande sortie de l'écran (une application en plein écran) : panneau et infobulle s'en vont avec elle.
-	if get_window().position == Bande.POSITION_MASQUEE:
+	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
 		survoler(Vector2(-1.0, -1.0))
 	elif _survolee != null:
-		if not is_instance_valid(_survolee) or _survolee.is_queued_for_deletion():
+		if not is_instance_valid(_survolee) or not _survolee.is_visible_in_tree() or _survolee.is_queued_for_deletion():
 			survoler(Vector2(-1.0, -1.0))
 		else:
 			_placer_infobulle()
@@ -90,21 +95,72 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+	if get_parent()._masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if sur_le_bouton(clic.position):
 		get_viewport().set_input_as_handled()
 		basculer_panneau()
 
 
-## Survol : rien n'est consommé, la bande et le jeu reçoivent aussi le mouvement.
+func annuler_geste() -> void:
+	if _geste != 0:
+		_geste = 0
+		reglages.enregistrer(_chemin_reglages)
+	survoler(Vector2(-1, -1))
+
+
 func _input(evenement: InputEvent) -> void:
+	if get_parent()._masquee:
+		return
 	var mouvement := evenement as InputEventMouseMotion
 	if mouvement != null:
-		survoler(mouvement.position)
+		if _geste != 0:
+			_glisser(mouvement.position)
+			get_viewport().set_input_as_handled()
+		elif not panneau_ouvert():
+			survoler(mouvement.position)
+		return
+	var clic := evenement as InputEventMouseButton
+	if clic == null or reglages.bande_masquee or not _compacte:
+		return
+	if clic.button_index == MOUSE_BUTTON_LEFT:
+		if not clic.pressed and _geste != 0:
+			annuler_geste()
+			get_viewport().set_input_as_handled()
+		elif clic.pressed:
+			for droite: bool in [false, true]:
+				if Bande.cadre_poignee(_largeur, droite, _y).has_point(clic.position):
+					annuler_geste()
+					_geste = 1 if droite else -1
+					_depart = Rect2i(get_window().position, get_window().size)
+					_souris = _depart.position.x + _pixels(clic.position.x)
+					get_viewport().set_input_as_handled()
+					return
+	elif clic.pressed and clic.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		get_viewport().set_input_as_handled()
+		reglages.vue = "village" if reglages.vue == "aventure" else "aventure"
+		_sur_reglage_change("vue")
+
+
+func _pixels(x: float) -> int:
+	return roundi(x * get_window().size.x / maxf(1, _largeur))
+
+
+func _glisser(point: Vector2) -> void:
+	var utile := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+	var delta := get_window().position.x + _pixels(point.x) - _souris
+	var x := _depart.position.x - utile.position.x
+	if _geste == 1:
+		reglages.largeur = clampi(_depart.size.x + delta, Reglages.LARGEUR_MIN, maxi(Reglages.LARGEUR_MIN, utile.size.x - x))
+	else:
+		x += delta
+	reglages.decalage = clampi(x, 0, maxi(0, utile.size.x - reglages.largeur))
+	get_parent().replacer()
 
 
 func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_WM_WINDOW_FOCUS_OUT and _geste != 0:
+		annuler_geste()
 	if quoi == NOTIFICATION_WM_MOUSE_EXIT:
 		survoler(Vector2(-1.0, -1.0))
 
@@ -112,23 +168,47 @@ func _notification(quoi: int) -> void:
 # --- Le bouton ---------------------------------------------------------------------------------------------------
 
 func centre_du_bouton() -> Vector2:
+	if _compacte:
+		return Vector2(_largeur - 33.0, _y + 24.0)
 	return Vector2(_largeur - RETRAIT_BOUTON, HAUT_BOUTON)
 
 
-## Seule zone de la bande que l'interface ajoute à la région qui garde les clics (scripts/bande.gd).
-func intervalles_clic() -> Array[Vector2]:
-	var x: float = centre_du_bouton().x
-	var zones: Array[Vector2] = [Vector2(x - DEMI_ZONE_BOUTON, x + DEMI_ZONE_BOUTON)]
+## En compact, le décor des rangées et les contrôles ne dépendent pas du mouvement des Mons.
+## En grand format, le jeu et les créatures déclarent séparément leurs intervalles mobiles.
+func intervalles_clic() -> Array[Bande.ZoneArrondie]:
+	var zones: Array[Bande.ZoneArrondie] = []
+	if _compacte and not reglages.bande_masquee:
+		zones.append(Bande.ZoneArrondie.new(Bande.cadre_jeu(_largeur), 9))
+		if _y > 0:
+			zones.append(Bande.ZoneArrondie.new(Bande.cadre_jeu(_largeur, _y), 9))
+		for droite: bool in [true, false]:
+			zones.append(Bande.ZoneArrondie.new(Bande.cadre_poignee(_largeur, droite, _y), 5))
+		var coupe := Bande.centre_coupe(_largeur, _y)
+		zones.append(Bande.ZoneArrondie.new(Rect2(coupe - Vector2(14, 14), Vector2(28, 28)), 14))
+	var rayon := RAYON_BOUTON + 2.0
+	zones.append(Bande.ZoneArrondie.new(Rect2(centre_du_bouton(), Vector2.ZERO).grow(rayon), rayon))
 	return zones
 
 
 func sur_le_bouton(point: Vector2) -> bool:
-	return absf(point.x - centre_du_bouton().x) <= DEMI_ZONE_BOUTON and point.y >= 0.0 and point.y <= Bande.HAUTEUR
+	return point.distance_to(centre_du_bouton()) <= RAYON_BOUTON + 2.0
 
 
 func _draw() -> void:
 	if _largeur <= 0.0:
 		return
+	if _compacte and not reglages.bande_masquee:
+		for droite: bool in [false, true]:
+			var cadre := Bande.cadre_poignee(_largeur, droite, _y)
+			var centre := cadre.get_center()
+			Lisse.rect(self, cadre, Style.CONTOUR, 5)
+			Lisse.rect(self, cadre.grow(-1), Color("76677f"), 4)
+			for i: int in [-1, 1]:
+				if droite:
+					Lisse.ligne(self, centre + Vector2(2 * i, -7), centre + Vector2(2 * i, 7), Color.WHITE, 1.6)
+				else:
+					for j: int in [-1, 0, 1]:
+						Lisse.cercle(self, centre + Vector2(i * 2, j * 5), 1.35, Color.WHITE)
 	var c: Vector2 = centre_du_bouton()
 	Lisse.cercle(self, c + Vector2(0.0, 2.0), RAYON_BOUTON + 2.0, Color(0.0, 0.0, 0.0, 0.22))
 	Lisse.cercle(self, c, RAYON_BOUTON + 2.0, Style.CONTOUR)
@@ -139,12 +219,15 @@ func _draw() -> void:
 	# Une patte : la collection des créatures.
 	var p: Vector2 = c + Vector2(0.0, 3.0)
 	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Color.WHITE)
-	for doigt: Vector2 in [Vector2(-6.2, -3.6), Vector2(-2.3, -7.2), Vector2(2.3, -7.2), Vector2(6.2, -3.6)]:
+	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
 		Lisse.cercle(self, p + doigt, 2.3, Color.WHITE)
 
 
 func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
+	_compacte = taille.y != Bande.HAUTEUR
+	_y = float(taille.y - Bande.LIGNE) if _compacte else 0.0
+	survoler(Vector2(-1, -1))
 	queue_redraw()
 	if _fenetre_panneau != null:
 		_fenetre_panneau.size = _taille_panneau()
@@ -175,6 +258,7 @@ func basculer_panneau() -> void:
 func ouvrir_panneau() -> void:
 	if panneau_ouvert() or _jeu == null or _jeu.partie == null:
 		return
+	annuler_geste()
 	_fenetre_panneau = Window.new()
 	_fenetre_panneau.name = "FenetrePanneau"
 	_regler_fenetre(_fenetre_panneau)
@@ -195,7 +279,25 @@ func ouvrir_panneau() -> void:
 	add_child(_fenetre_panneau)
 	_fenetre_panneau.position = _position_panneau()
 	_fenetre_panneau.show()
+	if not get_tree().root.gui_embed_subwindows:
+		_fenetre_panneau.size_changed.connect(_preparer_contour_panneau)
+		_preparer_contour_panneau()
 	queue_redraw()
+
+
+## Le fond arrondi est commun à tous les onglets. Seul un changement de taille
+## impose de remesurer les coins transparents après le premier dessin.
+func _preparer_contour_panneau() -> void:
+	if not RenderingServer.frame_post_draw.is_connected(_contour_panneau):
+		RenderingServer.frame_post_draw.connect(_contour_panneau, CONNECT_ONE_SHOT)
+
+
+func _contour_panneau() -> void:
+	if _fenetre_panneau == null:
+		return
+	var image := _fenetre_panneau.get_texture().get_image()
+	if image != null and image.get_size() == _fenetre_panneau.size:
+		_fenetre_panneau.mouse_passthrough_polygon = Bande.contour_image(image)
 
 
 func fermer_panneau() -> void:
@@ -212,7 +314,7 @@ func _taille_panneau() -> Vector2i:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
 		return Panneau.TAILLE
 	var disponible := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen()).size
-	disponible.y -= Bande.HAUTEUR + ECART
+	disponible.y -= get_window().size.y + ECART
 	var facteur := minf(1.0, minf(float(disponible.x) / Panneau.TAILLE.x, float(disponible.y) / Panneau.TAILLE.y))
 	return Vector2i(Vector2(Panneau.TAILLE) * facteur) if facteur > 0 else Panneau.TAILLE
 
@@ -221,21 +323,21 @@ func _taille_panneau() -> Vector2i:
 ## (en dessous si la barre des tâches est en haut de l'écran).
 func _position_panneau() -> Vector2i:
 	var droite: float = centre_du_bouton().x + DEMI_ZONE_BOUTON
-	return _hors_de_la_bande(int(droite) - _fenetre_panneau.size.x, _fenetre_panneau.size)
+	return _hors_de_la_bande(_pixels(droite) - _fenetre_panneau.size.x, _fenetre_panneau.size)
 
 
 func _hors_de_la_bande(x_bande: int, taille: Vector2i) -> Vector2i:
 	var fenetre: Window = get_window()
 	var ecran: int = DisplayServer.get_primary_screen()
 	return position_hors_bande(Rect2i(fenetre.position, fenetre.size),
-		Rect2i(DisplayServer.screen_get_position(ecran), DisplayServer.screen_get_size(ecran)), x_bande, taille)
+		DisplayServer.screen_get_usable_rect(ecran), x_bande, taille)
 
 
 ## Coin haut-gauche (écran) d'une fenêtre de `taille` posée contre la bande `bande` (rectangle d'écran), à `x_bande`
-## pixels de son bord gauche, sans en dépasser les bords : au-dessus de la bande, ou en dessous si la bande est dans
+## pixels de son bord gauche, dans les limites de la zone utile : au-dessus de la bande, ou en dessous si la bande est dans
 ## la moitié haute de l'écran (barre des tâches en haut). Jamais par-dessus la bande.
 static func position_hors_bande(bande: Rect2i, ecran: Rect2i, x_bande: int, taille: Vector2i) -> Vector2i:
-	var x: int = clampi(bande.position.x + x_bande, bande.position.x, maxi(bande.position.x, bande.end.x - taille.x))
+	var x: int = clampi(bande.position.x + x_bande, ecran.position.x, maxi(ecran.position.x, ecran.end.x - taille.x))
 	if bande.position.y < ecran.position.y + floori(ecran.size.y / 2.0):
 		return Vector2i(x, bande.end.y + ECART)
 	return Vector2i(x, bande.position.y - taille.y - ECART)
@@ -259,6 +361,12 @@ func _sur_reglage_change(cle: String) -> void:
 			reglages.appliquer()
 		"bande_masquee":
 			_appliquer_bande_masquee()
+			get_parent()._mettre_a_jour_clics()
+		"vue", "au_dessus":
+			annuler_geste()
+			get_parent().replacer(true)
+			if _panneau != null:
+				_panneau.rafraichir()
 	reglages.enregistrer(_chemin_reglages)
 
 
@@ -271,7 +379,9 @@ func _appliquer_bande_masquee() -> void:
 	if _creatures != null:
 		_creatures.visible = visible_
 	if not visible_:
-		survoler(Vector2(-1.0, -1.0))
+		annuler_geste()
+	queue_redraw()
+	get_parent().queue_redraw()
 
 
 # --- L'infobulle -------------------------------------------------------------------------------------------------
@@ -290,9 +400,15 @@ func survoler(point: Vector2) -> void:
 
 ## La créature (de l'équipe, ou la sauvage) sous ce point, la plus proche s'il y en a plusieurs.
 func creature_sous(point: Vector2) -> CreatureJeu:
+	if _compacte and fposmod(point.y, Bande.LIGNE) < 17.0:
+		return null # Compteur, niveau ou message, jamais une caresse au travers.
 	var meilleure: CreatureJeu = null
 	var distance: float = INF
 	for c: CreatureJeu in _creatures_visibles():
+		var bas := c.global_position.y
+		var hauteur := (CreatureJeu.HAUTEUR_IMAGE + 5.0) * c.scale.y
+		if _compacte and (point.y < bas - hauteur or point.y > bas + 3.0):
+			continue
 		if c.contient(point) and absf(c.global_position.x - point.x) < distance:
 			meilleure = c
 			distance = absf(c.global_position.x - point.x)
@@ -313,7 +429,7 @@ func _creatures_visibles() -> Array[CreatureJeu]:
 		if parent == null or not (parent as CanvasItem).is_visible_in_tree():
 			continue
 		for enfant: Node in parent.get_children():
-			if enfant is CreatureJeu and not enfant.is_queued_for_deletion():
+			if enfant is CreatureJeu and enfant.is_visible_in_tree() and not enfant.is_queued_for_deletion():
 				liste.append(enfant as CreatureJeu)
 	return liste
 
@@ -353,7 +469,7 @@ func _placer_infobulle() -> void:
 	if _fenetre_infobulle == null or _survolee == null:
 		return
 	var taille: Vector2i = _fenetre_infobulle.size
-	_fenetre_infobulle.position = _hors_de_la_bande(int(_survolee.global_position.x) - floori(taille.x / 2.0), taille)
+	_fenetre_infobulle.position = _hors_de_la_bande(_pixels(_survolee.global_position.x) - floori(taille.x / 2.0), taille)
 
 
 func _sur_sauvage_apparue(sauvage: Dictionary) -> void:

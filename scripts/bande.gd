@@ -1,25 +1,27 @@
-## La bande du jeu : une fenêtre sans bordure, transparente, toujours au-dessus, posée juste au-dessus de la
-## barre des tâches de l'écran principal, sur toute la largeur de sa zone utile.
-##
-## Clics : la fenêtre ne garde que des bandes verticales autour des créatures (passthrough de la souris) ;
-## ailleurs, les clics vont aux fenêtres de dessous. Sous Windows, Godot réalise ce passthrough par une
-## région de fenêtre (SetWindowRgn) : hors de ces bandes, rien n'est dessiné non plus — le fond est transparent,
-## c'est voulu. Plein écran : la bande sort de l'écran (Godot refuse de cacher la fenêtre principale,
-## scene/main/window.cpp « Can't change visibility of main window ») et ses créatures s'arrêtent.
+## Fenêtre Windows du jeu. Sans inventaire fiable de la barre, rester dans la zone utile.
+## Godot applique la région de clic au dessin aussi sous Windows (SetWindowRgn).
 extends Node2D
 
 ## La bande vient d'être posée ou reposée (taille en pixels) : le jeu y range ses postes et ses créatures.
 signal place_changee(taille: Vector2i)
 
+const Reglages := preload("res://scripts/interface/reglages.gd")
+const Lisse := preload("res://scripts/dessin_lisse.gd")
+const LIGNE := 48
+const POIGNEE := 14
+const COMMANDES := 82
+var _compacte := false
+var _lignes := 1
+var _barre: Dictionary = {}
+var _contour_a_mesurer := true
+
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 
-## Hauteur de la bande (pixels). La barre des tâches de Windows 11 en fait 48.
+## Hauteur du grand format.
 const HAUTEUR := 64
 ## Les créatures marchent sur cette ligne (pixels depuis le haut de la bande).
 const SOL := 58.0
-## Les créatures ne vont pas plus près des bords de l'écran (pixels).
-const MARGE_BORDS := 40.0
 ## Les zones cliquables suivent une grille : la région de la fenêtre ne change que tous les quelques pas.
 const GRILLE_CLIC := 8
 ## Position d'une bande masquée : en dehors de tout écran.
@@ -51,14 +53,30 @@ static func calculer_rect_bande(zone_utile: Rect2i, ecran: Rect2i, hauteur: int)
 	return Rect2i(zone_utile.position.x, y, zone_utile.size.x, h)
 
 
+## Formes réservées à des contrôles disjoints. Un rectangle arrondi, y compris un disque,
+## ne doit pas intercepter un clic dans les coins transparents de son cadre.
+class ZoneArrondie:
+	var cadre: Rect2
+	var rayon: float
+
+	func _init(rect: Rect2, r: float) -> void:
+		cadre = rect
+		rayon = r
+
+
 ## Région de la fenêtre qui garde les clics : une bande verticale [gauche, droite] par créature, sur toute la
 ## hauteur, élargie à la grille. Godot ne prend qu'UN polygone, rempli en mode « pair-impair » (un recouvrement
 ## y ferait un trou) : les bandes sont donc fusionnées, puis reliées par des allers-retours d'épaisseur nulle
 ## le long du bas de la fenêtre. Liste vide : un seul pixel garde les clics (un polygone vide, pour Godot,
 ## voudrait dire « toute la fenêtre garde les clics »).
-static func polygone_clics(intervalles: Array[Vector2], largeur: int, hauteur: int, grille: int) -> PackedVector2Array:
+static func polygone_clics(intervalles: Array, largeur: int, hauteur: int, grille: int) -> PackedVector2Array:
 	var bandes: Array[Vector2i] = []
-	for intervalle: Vector2 in intervalles:
+	var contours: Array[ZoneArrondie] = []
+	for zone: Variant in intervalles:
+		if zone is ZoneArrondie:
+			contours.append(zone)
+			continue
+		var intervalle: Vector2 = zone
 		var gauche: int = clampi(floori(intervalle.x / grille) * grille, 0, largeur)
 		var droite: int = clampi(ceili(intervalle.y / grille) * grille, 0, largeur)
 		if droite > gauche:
@@ -70,7 +88,7 @@ static func polygone_clics(intervalles: Array[Vector2], largeur: int, hauteur: i
 			fusion[-1] = Vector2i(fusion[-1].x, maxi(fusion[-1].y, bande.y))
 		else:
 			fusion.append(bande)
-	if fusion.is_empty():
+	if fusion.is_empty() and contours.is_empty():
 		return PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	var points := PackedVector2Array()
 	for bande: Vector2i in fusion:
@@ -78,22 +96,169 @@ static func polygone_clics(intervalles: Array[Vector2], largeur: int, hauteur: i
 		points.append(Vector2(bande.x, 0))
 		points.append(Vector2(bande.y, 0))
 		points.append(Vector2(bande.y, hauteur))
+	if not points.is_empty() and not contours.is_empty():
+		points.append(points[0])
+	for zone: ZoneArrondie in contours:
+		ajouter_contour(points, zone.cadre, zone.rayon)
 	return points
 
 
+## La portion libre est calculée en pixels physiques, à partir de la barre réellement observée.
+## Les conteneurs et les boutons peuvent se recouvrir. Ne jamais supposer que le centre est libre.
+static func emplacements(barre: Dictionary, largeur: int, dpi: int) -> Array[Vector2i]:
+	var libres: Array[Vector2i] = []
+	var commandes: Array[Vector2i] = []
+	var marge := maxi(4, ceili(dpi / 24.0))
+	for plage: Variant in barre.get("occupes", []):
+		if not plage is Array or plage.size() != 2 or plage[1] <= plage[0]:
+			return libres
+		commandes.append(Vector2i(int(plage[0]) - marge, int(plage[1]) + marge))
+	if commandes.is_empty():
+		return libres
+	commandes.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
+	var gauche := marge
+	for zone: Vector2i in commandes:
+		if zone.x > gauche:
+			libres.append(Vector2i(gauche, mini(zone.x, largeur - marge)))
+		gauche = maxi(gauche, zone.y)
+	if gauche < largeur - marge:
+		libres.append(Vector2i(gauche, largeur - marge))
+	return libres
+
+
+static func position_compacte(utile: Rect2i, ecran: Rect2i, barre: Dictionary, r: Reglages, dpi: int) -> Rect2i:
+	var w := mini(r.largeur, utile.size.x)
+	var lignes := 2 if r.vue == "deux" else 1
+	var h := LIGNE * lignes
+	var x := clampi(r.decalage, 0, utile.size.x - w)
+	var hauteur := ecran.end.y - utile.end.y
+	if not r.au_dessus and hauteur >= 40 and hauteur == int(barre.get("hauteur", 0)) \
+			and utile.size.x == ecran.size.x and int(barre.get("largeur", ecran.size.x)) == ecran.size.x \
+			and dpi == int(barre.get("dpi", 0)) and h <= ecran.size.y:
+		var meilleur := -1
+		for libre: Vector2i in emplacements(barre, utile.size.x, dpi):
+			if libre.y - libre.x < w:
+				continue
+			var candidat := clampi(x, libre.x, libre.y - w)
+			if meilleur < 0 or absi(candidat - x) < absi(meilleur - x):
+				meilleur = candidat
+		if meilleur >= 0:
+			h = mini(LIGNE, hauteur) * lignes
+			return Rect2i(ecran.position.x + meilleur, ecran.end.y - h, w, h)
+	var rect := calculer_rect_bande(utile, ecran, h)
+	rect.position.x += x
+	rect.size.x = w
+	return rect
+
+
+## Les poignées, le décor et les deux boutons ont chacun leur contour. Le trajet entre
+## deux formes est parcouru dans les deux sens : il n'ajoute aucun pixel sous Windows.
+static func ajouter_contour(polygone: PackedVector2Array, cadre: Rect2, rayon: float) -> void:
+	var coins := cadre.grow(-rayon)
+	var centres := [coins.position, Vector2(coins.end.x, coins.position.y), coins.end,
+		Vector2(coins.position.x, coins.end.y)]
+	var debut := polygone.size()
+	for i: int in 4:
+		for j: int in 7:
+			var angle := PI + (i + j / 6.0) * PI * 0.5
+			polygone.append((centres[i] + Vector2.from_angle(angle) * rayon).round())
+	polygone.append(polygone[debut])
+	if debut > 0:
+		polygone.append(polygone[0])
+
+
+static func cadre_jeu(largeur: float, y: float = 0.0) -> Rect2:
+	return Rect2(POIGNEE + 2, y, largeur - POIGNEE - 2 - COMMANDES, LIGNE)
+
+
+static func cadre_poignee(largeur: float, droite: bool, y: float) -> Rect2:
+	return Rect2(largeur - POIGNEE if droite else 0.0, y + 6, POIGNEE, LIGNE - 12)
+
+
+static func centre_coupe(largeur: float, y: float) -> Vector2:
+	return Vector2(largeur - COMMANDES + 15, y + LIGNE / 2.0)
+
+
 func _ready() -> void:
-	_placer()
+	# La fenêtre racine est bornée à 64 × 64 à sa création par SceneTree.
+	# https://github.com/godotengine/godot/blob/master/scene/main/scene_tree.cpp
+	get_window().min_size = Vector2i(64, 32)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(_apres_dessin)
 	_sonde.demarrer(PleinEcran.chemin_sonde())
+	replacer()
 
 
 func _process(delta: float) -> void:
 	_attente -= delta
 	if _attente <= 0.0:
 		_attente = PERIODE_SURVEILLANCE
-		_placer()
-		_masquer(PleinEcran.est_plein_ecran(_sonde.interroger()))
-	if not _masquee:
+		var etat := _sonde.interroger()
+		_barre = etat.get("barre", {})
+		_masquer(PleinEcran.est_plein_ecran(etat))
+		replacer()
+	if _montrer_zones and not _masquee and not _compacte:
 		_mettre_a_jour_clics()
+
+
+## Les contours de la vue compacte sont fixes. En grand format, le fond est transparent
+## et les silhouettes bougent. Prendre l'image finale, effets et trous compris, sans
+## réintroduire les anciens rectangles de clic sur toute la hauteur des postes.
+func _apres_dessin() -> void:
+	if _masquee or _montrer_zones:
+		return
+	if not _contour_a_mesurer and (_compacte or $Interface.reglages.bande_masquee):
+		return
+	var image := get_viewport().get_texture().get_image()
+	if image != null and image.get_size() == _rect_bande.size:
+		_appliquer_contour(contour_image(image))
+		_contour_a_mesurer = false
+
+
+## Le masque de Godot se lit par plages de pixels opaques (0 ou 255 en L8).
+## Les segments de retour sur la même ligne n'ont pas d'épaisseur dans la région Windows.
+static func contour_image(image: Image) -> PackedVector2Array:
+	var masque := BitMap.new()
+	masque.create_from_image_alpha(image, 0.0)
+	var pixels := masque.convert_to_image().get_data()
+	var largeur := image.get_width()
+	var points := PackedVector2Array()
+	# Prolonger les rectangles identiques sur les lignes contiguës limite le
+	# nombre de sommets transmis à Windows à chaque image du grand format.
+	var bas := {}
+	var ligne := -1
+	var debut := pixels.find(255)
+	while debut >= 0:
+		var fin := pixels.find(0, debut)
+		if fin < 0:
+			fin = pixels.size()
+		while debut < fin:
+			var x := debut % largeur
+			var y := floori(float(debut) / largeur)
+			var nombre := mini(fin - debut, largeur - x)
+			var plage := Vector2i(x, x + nombre)
+			var index: int = bas.get(plage, -1)
+			if index >= 0 and points[index].y == y:
+				points[index] = Vector2(x, y + 1)
+				points[index + 1] = Vector2(x + nombre, y + 1)
+			else:
+				if ligne != y:
+					if ligne >= 0:
+						points.append(Vector2(0, ligne))
+					points.append(Vector2(0, y))
+					ligne = y
+				points.append(Vector2(x, y))
+				bas[plage] = points.size()
+				points.append(Vector2(x, y + 1))
+				points.append(Vector2(x + nombre, y + 1))
+				points.append(Vector2(x + nombre, y))
+			debut += nombre
+		debut = pixels.find(255, fin) if fin < pixels.size() else -1
+	# Un tableau vide signifie « toute la fenêtre » pour Godot.
+	if points.is_empty():
+		return PackedVector2Array([Vector2(-2, -2), Vector2(-1, -2), Vector2(-1, -1)])
+	points.append(Vector2(0, ligne))
+	return points
 
 
 func _notification(quoi: int) -> void:
@@ -103,38 +268,59 @@ func _notification(quoi: int) -> void:
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+	if _masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
-	for creature: CreatureProvisoire in _liste_creatures():
-		if creature.contient(clic.position):
-			creature.coup_de_pouce()
-			return
+	var creature = $Interface.creature_sous(clic.position)
+	if creature != null and not creature.sauvage:
+		creature.coup_de_pouce()
+		get_viewport().set_input_as_handled()
 
 
 func _draw() -> void:
+	if _compacte and not $Interface.reglages.bande_masquee:
+		for ligne: int in _lignes:
+			var cadre := cadre_jeu(get_window().content_scale_size.x, ligne * LIGNE)
+			var village: bool = $Interface.reglages.vue == "village" or (_lignes == 2 and ligne == 0)
+			Lisse.rect(self, cadre, Color("302436"), 9)
+			Lisse.rect(self, cadre.grow(-1), Color("315051") if village else Color("423651"), 8)
+			Lisse.rect(self, Rect2(cadre.position + Vector2(6, 40), Vector2(cadre.size.x - 12, 6)),
+				Color("77b986") if village else Color("796888"), 3)
 	if _montrer_zones:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(_rect_bande.size)), Color(1.0, 0.85, 0.2, 0.35))
 
 
-## Pose (ou repose) la fenêtre sur la zone utile de l'écran principal.
-func _placer() -> void:
-	var ecran: int = DisplayServer.get_primary_screen()
-	var rect: Rect2i = calculer_rect_bande(
-		DisplayServer.screen_get_usable_rect(ecran),
-		Rect2i(DisplayServer.screen_get_position(ecran), DisplayServer.screen_get_size(ecran)),
-		HAUTEUR)
-	if rect == _rect_bande:
+## L'écran, son échelle et les commandes de la barre sont relus même après le lancement.
+func replacer(force := false) -> void:
+	var numero := DisplayServer.get_primary_screen()
+	var utile := DisplayServer.screen_get_usable_rect(numero)
+	if not utile.has_area():
 		return
+	var ecran := Rect2i(DisplayServer.screen_get_position(numero), DisplayServer.screen_get_size(numero))
+	var r: Reglages = $Interface.reglages
+	var rect := calculer_rect_bande(utile, ecran, HAUTEUR) if r.vue == "grand" else \
+		position_compacte(utile, ecran, _barre, r, DisplayServer.screen_get_dpi(numero))
+	if force or rect != _rect_bande or get_window().size != rect.size or (not _masquee and get_window().position != rect.position):
+		poser(rect)
+
+
+func poser(rect: Rect2i) -> void:
 	_rect_bande = rect
-	var fenetre: Window = get_window()
-	fenetre.size = rect.size
+	_compacte = $Interface.reglages.vue != "grand"
+	_lignes = 2 if $Interface.reglages.vue == "deux" else 1
+	var fenetre := get_window()
+	var logique := rect.size
+	if _compacte:
+		logique.y = LIGNE * _lignes
+		logique.x = maxi(Reglages.LARGEUR_MIN, roundi(float(rect.size.x) * logique.y / rect.size.y))
+	fenetre.content_scale_size = logique
+	fenetre.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if logique != rect.size else Window.CONTENT_SCALE_MODE_DISABLED
+	if fenetre.size != rect.size:
+		fenetre.size = rect.size
 	if not _masquee:
 		fenetre.position = rect.position
-	for creature: CreatureProvisoire in _liste_creatures():
-		creature.borner(MARGE_BORDS, maxf(MARGE_BORDS, rect.size.x - MARGE_BORDS), SOL)
-	_polygone = PackedVector2Array()
 	queue_redraw()
-	place_changee.emit(rect.size)
+	place_changee.emit(logique)
+	_mettre_a_jour_clics()
 
 
 func _masquer(masquer: bool) -> void:
@@ -142,21 +328,38 @@ func _masquer(masquer: bool) -> void:
 		return
 	_masquee = masquer
 	get_window().position = POSITION_MASQUEE if masquer else _rect_bande.position
-	_creatures.process_mode = Node.PROCESS_MODE_DISABLED if masquer else Node.PROCESS_MODE_INHERIT
+	if masquer:
+		$Interface.annuler_geste()
 
 
 ## Seul ce qui est visible garde les clics : une zone cachée (bande masquée par le joueur, interface) les rend.
 func _mettre_a_jour_clics() -> void:
-	var intervalles: Array[Vector2] = []
+	_contour_a_mesurer = true
+	if _compacte:
+		var taille := get_window().content_scale_size
+		var contour := polygone_clics($Interface.intervalles_clic(), taille.x, taille.y, 1)
+		if taille != _rect_bande.size:
+			for i: int in contour.size():
+				contour[i] = (contour[i] * Vector2(_rect_bande.size) / Vector2(taille)).round()
+		_appliquer_contour(contour)
+		return
+	if not _montrer_zones and DisplayServer.get_name() != "headless":
+		# Avant le premier dessin du grand format, seule la patte accepte les clics.
+		_appliquer_contour(polygone_clics($Interface.intervalles_clic(), _rect_bande.size.x, HAUTEUR, 1))
+		return
+	var intervalles: Array = []
 	for creature: CreatureProvisoire in _liste_creatures():
 		if creature.is_visible_in_tree():
 			intervalles.append(creature.intervalle_clic())
 	for zone: Node in get_tree().get_nodes_in_group(GROUPE_ZONES):
 		if zone is CanvasItem and not (zone as CanvasItem).is_visible_in_tree():
 			continue
-		for intervalle: Vector2 in zone.call("intervalles_clic"):
-			intervalles.append(intervalle)
+		intervalles.append_array(zone.call("intervalles_clic"))
 	var polygone: PackedVector2Array = polygone_clics(intervalles, _rect_bande.size.x, _rect_bande.size.y, GRILLE_CLIC)
+	_appliquer_contour(polygone)
+
+
+func _appliquer_contour(polygone: PackedVector2Array) -> void:
 	if polygone != _polygone:
 		_polygone = polygone
 		get_window().mouse_passthrough_polygon = polygone

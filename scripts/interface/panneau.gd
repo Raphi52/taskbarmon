@@ -53,6 +53,10 @@ var _oeuf: Label = null
 var _case_son: CheckButton = null
 var _case_demarrage: CheckButton = null
 var _case_masquer: CheckButton = null
+var _case_dessus := CheckButton.new()
+var _vues: Array[Button] = []
+var _aide_bande := Label.new()
+const CLES_VUES := ["BANDE_AVENTURE", "ONGLET_VILLAGE", "BANDE_DEUX", "BANDE_GRAND"]
 var _titre_langue: Label = null
 var _boutons_langues: Dictionary = {}
 var _attente: float = 0.0
@@ -107,6 +111,15 @@ func rafraichir() -> void:
 	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
 	_case_masquer.text = Langues.texte("REGLAGE_MASQUER")
 	_case_masquer.set_pressed_no_signal(reglages.bande_masquee)
+	for i: int in _vues.size():
+		_vues[i].text = Langues.texte(CLES_VUES[i])
+		_vues[i].set_pressed_no_signal(Reglages.VUES[i] == reglages.vue)
+	_case_dessus.text = Langues.texte("BANDE_DESSUS")
+	_case_dessus.disabled = reglages.vue == "grand"
+	_case_dessus.set_pressed_no_signal(reglages.au_dessus)
+	_aide_bande.text = Langues.texte("BANDE_AIDE")
+	if not reglages.au_dessus and reglages.vue != "grand":
+		_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
 	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
 	for code: String in _boutons_langues:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
@@ -244,7 +257,26 @@ func _page_ressources() -> Control:
 
 func _page_reglages() -> Control:
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 12)
+	page.add_theme_constant_override("separation", 6)
+	var vues := HBoxContainer.new()
+	page.add_child(vues)
+	var selection := ButtonGroup.new()
+	for vue: String in Reglages.VUES:
+		var bouton := Button.new()
+		bouton.toggle_mode = true
+		bouton.button_group = selection
+		bouton.focus_mode = Control.FOCUS_NONE
+		bouton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bouton.add_theme_font_size_override("font_size", 14)
+		bouton.pressed.connect(_sur_vue.bind(vue))
+		_vues.append(bouton)
+		vues.add_child(bouton)
+	_aide_bande.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_aide_bande.add_theme_font_size_override("font_size", 13)
+	page.add_child(_aide_bande)
+	_case_dessus.focus_mode = Control.FOCUS_NONE
+	_case_dessus.toggled.connect(_sur_dessus)
+	page.add_child(_case_dessus)
 	_case_son = CheckButton.new()
 	_case_son.focus_mode = Control.FOCUS_NONE
 	_case_son.toggled.connect(_sur_son)
@@ -258,8 +290,8 @@ func _page_reglages() -> Control:
 	_case_masquer.focus_mode = Control.FOCUS_NONE
 	_case_masquer.toggled.connect(_sur_masquer)
 	page.add_child(_case_masquer)
-	for case_option: CheckButton in [_case_son, _case_demarrage, _case_masquer]:
-		case_option.custom_minimum_size.y = 55
+	for case_option: CheckButton in [_case_dessus, _case_son, _case_demarrage, _case_masquer]:
+		case_option.custom_minimum_size.y = 42
 	var rangee := HBoxContainer.new()
 	rangee.add_theme_constant_override("separation", 6)
 	page.add_child(rangee)
@@ -380,6 +412,16 @@ func _relire_demarrage() -> void:
 
 
 # --- Réglages ----------------------------------------------------------------------------------------------------
+
+func _sur_vue(vue: String) -> void:
+	reglages.vue = vue
+	reglage_change.emit("vue")
+
+
+func _sur_dessus(actif: bool) -> void:
+	reglages.au_dessus = actif
+	reglage_change.emit("au_dessus")
+
 
 func _sur_son(actif: bool) -> void:
 	reglages.son = actif

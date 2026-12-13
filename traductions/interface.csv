@@ -29,6 +29,14 @@ REGLAGE_SON,Sound,Son,声音
 REGLAGE_DEMARRAGE,Start with Windows,Démarrer avec Windows,开机时自动启动
 REGLAGE_MASQUER,Hide the strip,Masquer la bande,隐藏游戏栏
 REGLAGE_LANGUE,Language,Langue,语言
+BANDE_AVENTURE,Adventure,Aventure,冒险
+BANDE_DEUX,Two rows,Deux rangées,双行
+BANDE_GRAND,Full width,Grand format,全宽
+BANDE_DESSUS,Always above the taskbar,Toujours au-dessus de la barre des tâches,始终在任务栏上方
+BANDE_AIDE,Drag the left grip to move and the right to resize. Scroll to switch views.,Glisse à gauche pour déplacer et à droite pour régler la largeur. Molette pour changer de vue.,拖动左侧手柄移动，拖动右侧调整宽度。滚轮切换视图。
+BANDE_RECOLTE,Gather · %s,Récolte · %s,采集 · %s
+BANDE_COMBAT,Fight · %s,Combat · %s,战斗 · %s
+BANDE_PLACEMENT,On the taskbar when space is available,Sur la barre des tâches si la place le permet,有空间时放在任务栏内
 CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
 CROISEMENT_DEFAITE,Defeat,Défaite,落败

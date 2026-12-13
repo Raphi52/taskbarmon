@@ -85,6 +85,70 @@ func test_achat_suivi_de_vente_et_dernier_exemplaire() -> void:
 	service.free()
 
 
+func test_vente_fermeture_de_la_surcouche_avant_le_seul_avis_steam() -> void:
+	faux.inventaire = [_item(42)]
+	var service := _ouvrir()
+	faux._livrer(1)
+	faux.inventaire.clear()
+	service._process(301.0)
+	faux.overlay_toggled.emit(false, true, FauxSteam.APP_DU_JEU)
+	faux._livrer(2)
+	verifier_egal(_ids(service), ["42"], "rien ne disparaît avant confirmation")
+	verifier(not service.etat_inventaire().fiable, "vente à confirmer malgré la fermeture")
+	service._process(4.0)
+	faux._livrer(3, {"mise_a_jour": false})
+	service._process(4.0)
+	verifier(service.etat_inventaire().fiable and _ids(service).is_empty(), "vente confirmée dès la relecture")
+	verifier_egal(lectures.map(func(liste: Array) -> int: return liste.size()), [1, 0], "une seule vente publiée")
+	verifier_egal(erreurs, 0, "la fermeture n'est pas une panne")
+	verifier_egal(faux.nombre_appels("getAllItems"), 3, "la confirmation suffit aussi pour la surcouche")
+	verifier_egal(faux.detruits, [1, 2, 3], "chaque réponse libérée une seule fois")
+	service.free()
+
+
+func test_vente_lectures_simultanees_seule_la_premiere_signale_le_changement() -> void:
+	faux.inventaire = [_item(42)]
+	var service := _ouvrir()
+	faux._livrer(1)
+	faux.inventaire.clear()
+	service.actualiser_inventaire()
+	service.actualiser_inventaire()
+	faux._livrer(2, {"date": 1700000003})
+	verifier_egal(lectures.size(), 1, "la première lecture ne publie jamais à la place de la suivante")
+	verifier_egal(_ids(service), ["42"], "dernier objet conservé en attendant la seconde réponse")
+	faux._livrer(3, {"mise_a_jour": false})
+	verifier(service.etat_inventaire().fiable and _ids(service).is_empty(), "la seconde lecture confirme à date égale")
+	verifier_egal(lectures.size(), 2, "vente publiée une fois")
+	service._process(4.0)
+	verifier_egal(faux.nombre_appels("getAllItems"), 3, "pas de troisième lecture de confirmation")
+	verifier(faux._resultats.is_empty(), "les deux lectures sont libérées")
+	service.free()
+
+
+func test_avis_de_vente_perime_ou_invalide_ne_confirme_pas_un_vide() -> void:
+	faux.inventaire = [_item(42)]
+	var service := _ouvrir()
+	faux._livrer(1)
+	service.actualiser_inventaire()
+	service.actualiser_inventaire()
+	faux._livrer(3, {"objets": [_item(43)]})
+	service.actualiser_inventaire()
+	faux._livrer(2, {"objets": [], "date": 1700000003})
+	faux._livrer(4, {"objets": [], "mise_a_jour": false})
+	verifier_egal(_ids(service), ["43"], "un avis dépassé à date égale ne prépare aucune vente")
+	for anomalie: Dictionary in [{"compte": faux.mon_id + 1}, {"date": 1}, {"statut": 2}, {"objets": [{}]}]:
+		service.actualiser_inventaire()
+		var premiere: int = faux.derniere_poignee
+		service.actualiser_inventaire()
+		faux._livrer(premiere, {"objets": []}.merged(anomalie, true))
+		faux._livrer(faux.derniere_poignee, {"objets": [], "mise_a_jour": false})
+		verifier_egal(_ids(service), ["43"], "aucun avis invalide ne permet une vente")
+	verifier_egal(lectures.size(), 2, "seules les deux lectures fiables ont été publiées")
+	verifier(not service.etat_inventaire().fiable, "vide sans preuve refusé")
+	verifier(faux._resultats.is_empty(), "aucune fuite après les rejets")
+	service.free()
+
+
 func test_vente_du_dernier_objet_panne_puis_confirmation_sans_nouveau_changement() -> void:
 	faux.inventaire = [_item(42)]
 	var service := _ouvrir()

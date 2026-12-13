@@ -122,10 +122,13 @@ signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
   directement un identifiant de résultat. Fournir cet identifiant explicitement, même à la
   destruction. Écarter 0 (valeur implicite de l’extension) et −1 (invalide). Le contrôle du
   propriétaire prend **le SteamID en premier** dans GodotSteam, ordre inverse de la fonction Valve.
-- `inventory_full_update` est facultatif et précède le rappel final. Seul
+- [`inventory_full_update`](https://partner.steamgames.com/doc/api/ISteamInventory#SteamInventoryFullUpdate_t)
+  est facultatif. Steam ne le répète pas quand le contenu reste identique. Seul
   `inventory_result_ready` termine une demande. Exiger le code 1 à la fois sur le rappel et sur
-  `getResultStatus`, vérifier le compte et l’horodatage serveur (secondes Unix). Rejeter les
-  résultats périmés et les lectures dépassées par une demande plus récente ou un changement.
+  `getResultStatus`, vérifier le compte et l’horodatage serveur (secondes Unix).
+  Seule la dernière demande de lecture peut publier la collection. Le service numérote les demandes
+  pour écarter les réponses arrivées après une réponse plus récente, même à la même seconde.
+  Un achat ou un gain confirmé invalide les lectures lancées avant lui.
   Une réponse d’achat ou de tirage reste partielle. Libérer les résultats, erreurs comprises,
   ainsi que ceux encore attendus à la fermeture ou après une minute sans réponse.
 - `getResultItems` renvoie un tableau de dictionnaires d’entiers. `item_id` représente un uint64
@@ -137,11 +140,11 @@ signal overlay_toggled(active: bool, user_initiated: bool, app_id: int)
   Un tableau vide peut aussi indiquer un échec de copie malgré un statut réussi. Avant de retirer
   la dernière rare sur un tableau vide, le service exige un changement signalé par
   `inventory_full_update`, puis une seconde lecture complète au moins aussi récente.
-  Une panne ou une fermeture de la surcouche entre les deux lectures conserve la première observation
-  pour le même compte. Steam peut omettre le signal de changement lors de la confirmation.
-  Sans changement signalé sur la première lecture vide, le service conserve la copie et indique une panne.
-  Deux erreurs de copie
-  silencieuses malgré un signal de changement restent indiscernables d’un inventaire vide.
+  Fermer la surcouche programme une vérification sans annuler une lecture en cours. Si deux lectures
+  se chevauchent, la première peut porter le seul avis de changement et la seconde confirmer le vide.
+  Une panne pendant la confirmation conserve la première observation pour le même compte. Sans avis
+  valide, même plusieurs réponses vides laissent la collection intacte avec `fiable=false`.
+  Deux erreurs de copie silencieuses malgré un avis valide restent indiscernables d’un inventaire vide.
 
 ## Contrôles avant activation sur le vrai AppID
 

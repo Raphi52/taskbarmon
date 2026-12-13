@@ -77,7 +77,9 @@ var _app_id: int = 0
 var _compte: int = 0
 var _attentes: Dictionary[int, Dictionary] = {}
 var _liberes: Array[int] = []
-var _derniere_lecture: int = 0
+# Les poignées Steam ne donnent pas l'ordre des demandes et deux réponses peuvent dater de la même seconde.
+var _lecture_demandee: int = 0
+var _lecture_traitee: int = 0
 var _boss_en_cours: String = ""
 var _prochaine_verification: float = 0.0
 var _prochaine_lecture: float = 0.0
@@ -155,7 +157,7 @@ func _process(delta: float) -> void:
 		# Une requête sans rappel ne doit ni fuir ni empêcher tous les tirages suivants.
 		if _attentes[poignee].expiration <= Time.get_ticks_msec():
 			_sur_resultat_inventaire(0, poignee)
-	if _prochaine_lecture <= 0.0 and _derniere_lecture == 0:
+	if _prochaine_lecture <= 0.0 and _lecture_traitee == _lecture_demandee:
 		actualiser_inventaire()
 
 
@@ -305,7 +307,8 @@ func actualiser_inventaire() -> bool:
 	if not _suivre(poignee, ""):
 		_echec_lecture()
 		return false
-	_derniere_lecture = poignee
+	_lecture_demandee += 1
+	_attentes[poignee].lecture = _lecture_demandee
 	_prochaine_lecture = PERIODE_INVENTAIRE
 	return true
 
@@ -417,11 +420,12 @@ func _sur_overlay(actif: bool, _utilisateur: bool, app: int) -> void:
 
 
 func _prevoir_lecture(date_changement: int = 0) -> void:
-	# La fermeture de la surcouche demande une vérification, sans invalider la vente à confirmer.
+	# Seul un changement daté rend les lectures en vol obsolètes. Fermer la surcouche
+	# programme une vérification sans perdre l'unique avis de vente de la lecture en cours.
 	if date_changement > 0:
 		_confirmation_vide = false
 		_inventaire.date = date_changement
-	_derniere_lecture = 0  # Une lecture lancée avant le changement ne peut plus faire foi.
+		_lecture_traitee = _lecture_demandee
 	_prochaine_lecture = minf(_prochaine_lecture, 3.0)
 
 
@@ -448,12 +452,12 @@ func _liberer(poignee: int) -> void:
 func _liberer_demandes() -> void:
 	for poignee: int in _attentes.keys():
 		_liberer(poignee)
-	_derniere_lecture = 0
+	_lecture_traitee = _lecture_demandee
 	_boss_en_cours = ""
 
 
 func _echec_lecture() -> void:
-	_derniere_lecture = 0
+	_lecture_traitee = _lecture_demandee
 	_inventaire.fiable = false
 	# Une erreur n'annule pas la première lecture vide validée pour ce compte.
 	# Steam ne renvoie pas inventory_full_update tant que l'inventaire est inchangé.
@@ -463,7 +467,7 @@ func _echec_lecture() -> void:
 
 ## Ce signal facultatif précède le rappel final pour la même poignée. Ne rien attribuer ni libérer ici.
 func _sur_mise_a_jour(poignee: int) -> void:
-	if poignee == _derniere_lecture and _attentes.has(poignee):
+	if _attentes.has(poignee) and _attentes[poignee].has("lecture"):
 		_attentes[poignee].mise_a_jour = true
 
 
@@ -476,7 +480,8 @@ func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
 		return  # Perte de session pendant la vérification.
 	var demande: Dictionary = _attentes.get(poignee, {})
 	var boss: String = demande.get("boss", "")
-	var lecture: bool = poignee == _derniere_lecture
+	var numero: int = demande.get("lecture", 0)
+	var lecture: bool = numero > _lecture_traitee
 	var valide: bool = session and resultat == RESULTAT_OK and int(_steam.call("getResultStatus", poignee)) == RESULTAT_OK \
 		and bool(_steam.call("checkResultSteamID", _compte, poignee))
 	var date: int = int(_steam.call("getResultTimestamp", poignee)) if valide else 0
@@ -496,25 +501,29 @@ func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
 			_prevoir_lecture(date)
 		tirage_boss_termine.emit(boss, not gain.is_empty(), gain.get("objet", {}))
 	elif lecture:
-		_derniere_lecture = 0
+		_lecture_traitee = numero
 		_appliquer_lecture(objets, date, valide, demande.get("mise_a_jour", false))
 
 
 func _appliquer_lecture(objets: Array, date: int, valide: bool, mise_a_jour: bool) -> void:
+	var derniere: bool = _lecture_traitee == _lecture_demandee
 	var lecture: Dictionary = _inventaire.analyser(objets) if valide else {}
-	if lecture.is_empty():
-		_echec_lecture()
-		return
 	# L'extension renvoie aussi [] si la copie native des objets échoue. Pour effacer la dernière
 	# rare, exiger un changement signalé par Steam, puis une seconde lecture au moins aussi récente.
-	if objets.is_empty() and not _confirmation_vide and _inventaire.contient_des_rares():
-		if not mise_a_jour:
+	var vide: bool = objets.is_empty() and _inventaire.contient_des_rares()
+	if lecture.is_empty() or (vide and not mise_a_jour and not _confirmation_vide):
+		if derniere:
 			_echec_lecture()
-			return
+		return
+	# Deux lectures peuvent se chevaucher. La première peut constater le changement,
+	# mais seule la dernière peut publier. Une demande déjà en vol sert de confirmation.
+	if not derniere or (vide and not _confirmation_vide):
 		_inventaire.date = date
-		_inventaire.fiable = false
-		_prevoir_lecture()
-		_confirmation_vide = true
+		_confirmation_vide = vide
+		if vide:
+			_inventaire.fiable = false
+		if derniere:
+			_prevoir_lecture()
 		return
 	_confirmation_vide = false
 	_inventaire.remplacer(lecture, date)

@@ -21,19 +21,22 @@ var obtenues: Dictionary = {}
 var rares: Dictionary = {}
 var chemin: String = ""
 
-## Fiches de donnees/especes.json, par id, dans l'ordre du fichier (celles de la partie).
-var _especes: Dictionary = {}
+var _partie: Partie
+var _especes: Dictionary:
+	get:
+		return _partie.especes if _partie != null else {}
 
 
 ## Suit une partie : l'équipe déjà là compte comme obtenue (une partie d'avant la collection), puis chaque arrivée
 ## et chaque sauvage qui passe.
 func suivre(partie: Partie) -> void:
-	_especes = partie.especes
+	_partie = partie
 	for creature: Dictionary in partie.creatures:
 		_noter_obtenue(str(creature["espece"]), int(creature["variante"]))
 	_relever_inventaire(partie.steam)
 	partie.propriete_changee.connect(_inventaire_change)
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
+	partie.evolution.connect(changee.emit.unbind(1))
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	enregistrer()
 
@@ -86,8 +89,25 @@ func ids() -> Array[String]:
 	return liste
 
 
+## Le portrait reflète l'équipe actuelle, les étoiles restent l'historique. À rareté égale,
+## préférer le stade le plus avancé, puis conserver le premier exemplaire.
 func fiche(espece_id: String) -> Dictionary:
-	return _especes.get(espece_id, {})
+	var espece: Dictionary = _especes.get(espece_id, {})
+	if espece.is_empty() or not est_obtenue(espece_id):
+		return espece
+	var choix: Dictionary = {}
+	for c: Dictionary in _partie.creatures:
+		if c.espece != espece_id:
+			continue
+		if choix.is_empty() or (c.variante > 0 and choix.variante == 0) \
+				or ((c.variante > 0) == (choix.variante > 0) and c.stade > choix.stade):
+			choix = c
+	if choix.is_empty():
+		return espece
+	var resultat := espece.duplicate()
+	resultat.portrait = {"uid": choix.uid, "stade": choix.stade, "variante": choix.variante,
+		"decalage_teinte": _partie.decalage_teinte(espece, choix.variante)}
+	return resultat
 
 
 func nombre_especes() -> int:

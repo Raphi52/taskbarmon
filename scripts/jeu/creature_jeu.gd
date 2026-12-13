@@ -2,7 +2,8 @@
 ##
 ## Elle garde la marche, le travail et le coup de pouce de scripts/creature_provisoire.gd. Son image : celle de
 ## l'espèce (assets/creatures/<id>/stadeN[-vK].png, 512 px réduits avec lissage) quand elle existe, sinon un dessin
-## du code aux couleurs de l'espèce (scripts/jeu/apparence.gd). Stade 2 : plus grande, casque à lampe.
+## du code aux couleurs de l'espèce (scripts/jeu/apparence.gd). À défaut d'un second dessin, l'évolution
+## garde le premier, agrandi et orné de deux chevrons dorés.
 ## Variante rare : teinte décalée et étincelles qui scintillent.
 extends "res://scripts/creature_provisoire.gd"
 
@@ -28,10 +29,21 @@ var texture: Texture2D = null
 
 var _guidee: bool = false
 var _temps: float = 0.0
+var _chevrons := false
+var _etincelles: Etincelles
+
+
+func _init() -> void:
+	# Une fenêtre secondaire (Collection) n'hérite pas du filtre de la fenêtre principale.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## Habille la créature : `fiche` de especes.json, `creature` de la partie, `decalage_teinte` de sa variante.
 func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float) -> void:
+	# Une fiche de Collection précise l'exemplaire à représenter sur la vignette de l'espèce.
+	if fiche.has("portrait"):
+		creature = fiche.portrait
+		decalage_teinte = creature.decalage_teinte
 	uid = int(creature.get("uid", 0))
 	espece_id = str(fiche.get("id", ""))
 	stade = int(creature.get("stade", 1))
@@ -47,9 +59,20 @@ func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float)
 		couleur = _decaler_teinte(couleur, decalage_teinte)
 		accent = _decaler_teinte(accent, decalage_teinte)
 	texture = charger_image(fiche, stade, variante)
-	if texture != null and variante > 0 and not ResourceLoader.exists(chemin_image(fiche, stade, variante)):
-		# Image de la variante pas encore faite : l'image normale, teintée.
-		self_modulate = _decaler_teinte(Color(1.0, 0.8, 0.8), decalage_teinte)
+	self_modulate = Color.WHITE
+	_chevrons = false
+	if texture != null:
+		var chemin := texture.resource_path
+		_chevrons = stade == 2 and chemin != chemin_image(fiche, 2, 0) and chemin != chemin_image(fiche, 2, variante)
+		var stade_dessine := 1 if _chevrons else stade
+		if variante > 0 and chemin != chemin_image(fiche, stade_dessine, variante):
+			self_modulate = _decaler_teinte(Color(1.0, 0.8, 0.8), decalage_teinte)
+	if variante > 0 and _etincelles == null:
+		_etincelles = Etincelles.new()
+		add_child(_etincelles)
+	if _etincelles != null:
+		_etincelles.visible = variante > 0
+		_etincelles.set_process(variante > 0)
 	scale = Vector2.ONE * (ECHELLE_STADE2 if stade == 2 else 1.0)
 	queue_redraw()
 
@@ -72,12 +95,14 @@ static func chemin_image(fiche: Dictionary, stade_voulu: int, variante_voulue: i
 	return chemin if chemin.begins_with("res://") else "res://" + chemin
 
 
-## L'image du stade (de la variante si elle existe, sinon la normale), ou null : la créature est alors dessinée.
+## Le bon stade en priorité, puis le premier dessin avec la même préférence pour la variante dédiée.
 static func charger_image(fiche: Dictionary, stade_voulu: int, variante_voulue: int) -> Texture2D:
 	for v: int in ([variante_voulue, 0] if variante_voulue > 0 else [0]):
 		var chemin: String = chemin_image(fiche, stade_voulu, v)
 		if ResourceLoader.exists(chemin):
 			return load(chemin) as Texture2D
+	if stade_voulu == 2:
+		return charger_image(fiche, 1, variante_voulue)
 	return null
 
 
@@ -143,8 +168,8 @@ func _travailler(delta: float) -> void:
 
 func _draw() -> void:
 	super._draw()
-	if variante > 0:
-		_dessiner_etincelles()
+	if _etincelles != null:
+		_etincelles.position.y = -_saut
 
 
 func _dessiner_corps() -> void:
@@ -154,6 +179,12 @@ func _dessiner_corps() -> void:
 	var taille: Vector2 = texture.get_size()
 	var largeur: float = HAUTEUR_IMAGE * taille.x / maxf(1.0, taille.y)
 	draw_texture_rect(texture, Rect2(-largeur / 2.0, -HAUTEUR_IMAGE, largeur, HAUTEUR_IMAGE), false)
+	if _chevrons:
+		# La bande compacte plafonne l'échelle. Le grade reste visible même à taille égale.
+		for y: float in [-8.0, -4.0]:
+			var points := PackedVector2Array([Vector2(-18, y), Vector2(-14, y - 2.5), Vector2(-10, y)])
+			Lisse.polyligne(self, points, CONTOUR, 4.0)
+			Lisse.polyligne(self, points, Color("ffdc89"), 2.0)
 
 
 func _dessiner_visage() -> void:
@@ -193,21 +224,33 @@ func _dessiner_casque() -> void:
 	Lisse.cercle(self, haut + Vector2(4.0, -4.0), 2.6, Color("fff6b0"))
 
 
-func _dessiner_etincelles() -> void:
-	# Trois étoiles qui scintillent tour à tour autour de la rare.
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var places: Array[Vector2] = [Vector2(-17.0, -34.0), Vector2(18.0, -26.0), Vector2(-14.0, -8.0)]
-	for i: int in places.size():
-		var eclat: float = maxf(0.0, sin(_temps * 3.0 + i * 2.1))
-		if eclat <= 0.05:
-			continue
-		var r: float = 2.0 + 3.5 * eclat
-		var p: Vector2 = places[i] + Vector2(0.0, -_saut)
-		var etoile := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.3, -r * 0.3), p + Vector2(r, 0),
-			p + Vector2(r * 0.3, r * 0.3), p + Vector2(0, r), p + Vector2(-r * 0.3, r * 0.3), p + Vector2(-r, 0),
-			p + Vector2(-r * 0.3, -r * 0.3)])
-		Lisse.polygone(self, etoile, Color(1.0, 0.97, 0.6, eclat))
-
-
 static func _decaler_teinte(c: Color, decalage: float) -> Color:
 	return Color.from_hsv(fmod(c.h + decalage, 1.0), clampf(c.s + 0.15, 0.0, 1.0), c.v, c.a)
+
+
+## L'aventure et les portraits désactivent la marche du parent. Les étoiles gardent leur propre rythme.
+class Etincelles:
+	extends Node2D
+
+	const PLACES := [Vector2(-16, -29), Vector2(18, -24), Vector2(7, -6)]
+	var temps := 0.0
+
+	func _init() -> void:
+		process_mode = Node.PROCESS_MODE_PAUSABLE
+
+	func _process(delta: float) -> void:
+		if is_visible_in_tree():
+			temps += delta
+			queue_redraw()
+
+	func _draw() -> void:
+		for i: int in PLACES.size():
+			var eclat := sin(temps * 3.0 + i * 2.1)
+			if eclat <= 0.05:
+				continue
+			var r := 2.0 + 3.5 * eclat
+			var p: Vector2 = PLACES[i]
+			var etoile := PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.3, -r * 0.3), p + Vector2(r, 0),
+				p + Vector2(r * 0.3, r * 0.3), p + Vector2(0, r), p + Vector2(-r * 0.3, r * 0.3), p + Vector2(-r, 0),
+				p + Vector2(-r * 0.3, -r * 0.3)])
+			Lisse.polygone(self, etoile, Color(1.0, 0.97, 0.6, eclat))

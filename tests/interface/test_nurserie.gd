@@ -134,8 +134,20 @@ func test_nurserie_et_dix_vignettes_dans_les_limites_du_panneau() -> void:
 		var v := carte.get_child(0).get_child(0) as Panneau.Vignette
 		var mon := v._creature
 		var limites := Rect2(mon.position + Vector2(-17, -38) * mon.scale, Vector2(49, 42) * mon.scale)
+		if mon.texture != null:
+			# L'outil fait partie du PNG centré. Vérifier tout le carré, ombre comprise en dessous.
+			var cote := mon.HAUTEUR_IMAGE
+			limites = Rect2(mon.position - Vector2(cote * 0.5, cote) * mon.scale, Vector2(cote, cote + 4) * mon.scale)
 		verifier(Rect2(Vector2.ZERO, v.size).encloses(limites), "corps et outil dans la vignette " + carte.name)
-		if mon.poele:
+		if mon.texture != null:
+			var pixels := mon.texture.get_image()
+			var rapport := mon.HAUTEUR_IMAGE * mon.scale.x / pixels.get_width()
+			var badge := Rect2(v.size.x - 17, 1, 16, 16)
+			var zone := Rect2i(((badge.position - limites.position) / rapport).floor(), (badge.size / rapport).ceil() + Vector2.ONE)
+			var commun := zone.intersection(Rect2i(Vector2i.ZERO, pixels.get_size()))
+			verifier(not commun.has_area() or not pixels.get_region(commun).get_used_rect().has_area(),
+				"aucun pixel de la créature sous la coche " + carte.name)
+		elif mon.poele:
 			var centre := mon.position + Vector2(25.5, -12) * mon.scale
 			var coche := Vector2(v.size.x - 9, 9)
 			verifier(centre.distance_to(coche) > 6.5 * mon.scale.x + 8.0, "poêle loin de la coche")

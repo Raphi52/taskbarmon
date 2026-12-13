@@ -20,6 +20,7 @@ func test_au_niveau_d_evolution_la_creature_passe_au_stade_2() -> void:
 	partie.nouvelle()
 	var evolution_a: int = int(partie.reglages["niveaux"]["niveau_evolution"])
 	var evoluees: Array[String] = []
+	verifier(partie.deplacer(1, "mine"), "le métier se mesure au poste")
 	partie.evolution.connect(func(c: Dictionary) -> void: evoluees.append(str(c["espece"])))
 	var creature: Dictionary = partie.creatures[0]
 	creature["niveau"] = evolution_a - 1
@@ -59,6 +60,7 @@ func test_niveau_max() -> void:
 func test_un_coup_de_pouce_aide_sans_etre_obligatoire() -> void:
 	var partie: Partie = Partie.new()
 	partie.nouvelle()
+	verifier(partie.deplacer(1, "mine"), "un mineur présent pour la récolte au clic")
 	var creature: Dictionary = partie.creatures[0]
 	var ressource: String = partie.ressource_du_poste(str(creature["poste"]))
 	var avant: float = float(partie.ressources[ressource])

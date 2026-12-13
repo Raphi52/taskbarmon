@@ -2,6 +2,15 @@
   "secondes_par_coup": 3,
   "secondes_demo_par_coup": 0.8,
   "vie_equipe": 100,
+  "priorites": {
+    "attaque_recolteur": 0.40,
+    "recolte_combattant": 0.25
+  },
+  "recolte": {
+    "_lisez_moi": "Butin × richesse du poste × (1 + bonus_max × force / (force + force_demi_bonus)), arrondi une fois. La force est la somme des aptitudes au poste après équipement et priorité.",
+    "bonus_max": 14,
+    "force_demi_bonus": 50
+  },
   "etapes": [
     { "type": "ennemi",    "force": 0.60, "butin": 1, "xp": 4 },
     { "type": "ressource", "force": 0.42, "butin": 3, "xp": 3 },

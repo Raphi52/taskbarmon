@@ -83,6 +83,8 @@ func _chronometrer(p: Partie, etape: int) -> int:
 func test_effet_mesure_du_combat_de_la_recolte_et_du_metier() -> void:
 	for etape: int in [0, 1]:
 		var p := _neuve()
+		verifier(p.choisir_aventuriers([3]), "mesure individuelle")
+		verifier(p.choisir_priorite(3, "combat" if etape == 0 else "recolte"), "priorité de l'objet")
 		var recette := "brassard" if etape == 0 else "panier"
 		verifier(p.fabriquer(recette), "pièce payée")
 		p.simuler_hors_ligne(p.atelier.recettes[recette].secondes)
@@ -94,6 +96,7 @@ func test_effet_mesure_du_combat_de_la_recolte_et_du_metier() -> void:
 		verifier(apres < avant, "étape plus rapide")
 		print("Atelier : %s, %d s -> %d s" % [recette, avant, apres])
 	var mine := _neuve()
+	verifier(mine.deplacer(1, "mine"), "mineur au village")
 	verifier(mine.fabriquer("casque"), "casque commandé")
 	mine.simuler_hors_ligne(18.0)
 	var base: float = mine.revenus().mine
@@ -101,3 +104,22 @@ func test_effet_mesure_du_combat_de_la_recolte_et_du_metier() -> void:
 	verifier(is_equal_approx(mine.revenus().mine, base * 1.5), "bonus de métier")
 	verifier(mine.retirer(1), "casque repris")
 	verifier_egal(mine.revenus().mine, base, "effet réversible")
+
+
+func test_panier_et_outil_changent_le_credit_du_trio_au_bon_poste() -> void:
+	for recette: String in ["panier", "casque"]:
+		var p := _neuve()
+		verifier(p.fabriquer(recette), "commande payée")
+		p.simuler_hors_ligne(p.atelier.recettes[recette].secondes)
+		var temoin := Partie.new()
+		temoin.depuis_dict(p.vers_dict())
+		verifier(p.equiper(1, 1), "objet fabriqué et porté par le récolteur")
+		var projet := p.prevoir_aventure()
+		verifier_egal(projet.forces.combat, temoin.prevoir_aventure().forces.combat, "aucun bonus de combat")
+		verifier_egal(projet.gains[3].obtenu > temoin.prevoir_aventure().gains[3].obtenu,
+			recette == "panier", "le casque n'améliore pas la ferme")
+		var stock: float = p.ressources.minerai
+		_chronometrer(temoin, 1)
+		_chronometrer(p, 1)
+		verifier(p.ressources.minerai > temoin.ressources.minerai, "le stock augmente avec " + recette)
+		verifier(is_equal_approx(p.ressources.minerai - stock, projet.gains[1].obtenu), "seul le gain prévu entre")

@@ -96,6 +96,11 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	var stock: float = p.ressources.minerai
 	p.avancer(5.0, true)
 	verifier(is_equal_approx(p.ressources.minerai - stock, p.revenus().mine * 5.0 / 3600.0), "revenu gagné")
+	for uid: int in [1, 2]:
+		_cliquer(fiche._boutons[uid])
+		_cliquer(village.cibles.auto)
+	verifier_egal(p.aventuriers, [3], "deux retours au village depuis le trio")
+	_cliquer(fiche._boutons[boss])
 	_cliquer(fiche._comparer)
 	_cliquer(fiche._boutons[3])
 	verifier(fiche.temoin == boss and fiche.uid == 3, "comparaison de deux individus")

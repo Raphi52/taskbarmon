@@ -155,6 +155,9 @@ func test_achat_bloque_puis_vente_exacte_et_erreur_sans_perte() -> void:
 	verifier(not jeu.affichage.revelation.visible and ui.collection.a_la_rare(BOSS, 2), "achat visible sans révélation")
 	verifier(not p.deplacer(premier.uid, "mine") and not p.choisir_aventuriers([premier.uid])
 		and not p.reproduire(premier.uid, 1), "aucun rôle avant le boss")
+	verifier(not p.remplacer_aventurier(1, premier.uid) and not p.choisir_priorite(premier.uid, "recolte")
+		and p.prevoir_aventure([premier.uid]).refus != "", "aucun renfort verrouillé, même en prévision")
+	verifier_egal(p.aventuriers, [1, 2, 3], "l'inventaire ne démobilise aucun héros")
 	ui.ouvrir_panneau()
 	var panneau := ui.panneau()
 	panneau.ouvrir_fiche(premier.uid)
@@ -197,6 +200,7 @@ func test_parent_vendu_et_derniere_vente_confirmee() -> void:
 	faux.run_callbacks()
 	var p := jeu.partie
 	var c := _instance(-2)
+	verifier(p.deplacer(1, "auto"), "parent local disponible")
 	p.ressources.plats = 3
 	verifier(p.reproduire(c.uid, 1), "parent shiny")
 	var oeuf := p.reproduction.oeuf.duplicate(true)
@@ -290,6 +294,7 @@ func test_nurserie_jeu_ouvert_pas_de_gain_et_panne_sans_simulation() -> void:
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 4
 	p.aventure.secondes_par_coup = 180
+	verifier(p.choisir_aventuriers([3]), "parents libérés")
 	verifier(p.reproduire(1, 2), "œuf payé")
 	p.avancer(120.0, true)
 	verifier_egal([p.creatures.size(), p.creatures.back().variante, faux.nombre_appels("triggerItemDrop")],
@@ -333,14 +338,18 @@ func test_interruption_pendant_la_verification_ne_change_pas_le_trio() -> void:
 	var p := jeu.partie
 	var equipe := [_instance(73).uid, _instance(72).uid, _instance(71).uid]
 	verifier(p.choisir_aventuriers(equipe), "trois aventuriers Steam dans un ordre choisi")
+	verifier(p.choisir_priorite(equipe[1], "recolte"), "priorité propre à l'instance")
 	faux.overlay_toggled.emit(false, true, Faux.APP_DU_JEU)
 	verifier(not p.steam.confirmee(equipe[0]), "retour du marché, inventaire en vérification")
+	verifier(not p.choisir_priorite(equipe[1], "combat") and not p.remplacer_aventurier(p.aventuriers[0], equipe[1]),
+		"un droit suspendu ne permet ni changement ni remplacement")
 	verifier(not p.aventuriers.is_empty(), "la partie continue avec un remplaçant")
 	bande.free()
 	_ouvrir(false)
 	p = jeu.partie
 	_lecture()
 	verifier_egal(p.aventuriers, equipe, "l'ordre, la taille et la sélection survivent au redémarrage")
+	verifier_egal(p.trouver(equipe[1]).priorite, "recolte", "priorité restaurée après confirmation")
 	faux.inventaire.remove_at(1)
 	_lecture()
 	verifier_egal(p.aventuriers, [equipe[0], equipe[2]], "le milieu seul a été vendu")

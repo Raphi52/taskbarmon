@@ -3,9 +3,13 @@
 extends RefCounted
 
 const MAX_AVENTURIERS := 3
+const COMBAT := "combat"
+const RECOLTE := "recolte"
 
 var niveaux: Array
 var etapes: Array
+var priorites: Dictionary
+var recolte: Dictionary
 var vie_max: int
 var secondes_par_coup: int
 var secondes_demo_par_coup: float
@@ -26,6 +30,8 @@ var specialites: Dictionary = {}
 func _init(regles: Dictionary) -> void:
 	niveaux = regles.niveaux
 	etapes = regles.etapes
+	priorites = regles.priorites
+	recolte = regles.recolte
 	vie_max = int(regles.vie_equipe)
 	secondes_par_coup = maxi(1, int(regles.secondes_par_coup))
 	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
@@ -87,7 +93,27 @@ func rejouer(numero: int) -> bool:
 
 
 func aptitude() -> String:
-	return str(cible.poste) if cible.type == "ressource" else "combat"
+	return str(cible.poste) if cible.type == "ressource" else COMBAT
+
+
+## Les prises de combat restent distinctes des gisements. La richesse d'une carte
+## est un multiplicateur par poste, neutre si la carte n'en définit pas.
+func butin(index: int, force: float) -> int:
+	var regle: Dictionary = etapes[index]
+	if regle.type != "ressource":
+		return int(regle.butin)
+	var fiche: Dictionary = niveaux[niveau - 1]
+	var richesse: float = fiche.get("richesse", {}).get(_poste(fiche, index), 1.0)
+	var bonus := float(recolte.bonus_max) * force / (force + float(recolte.force_demi_bonus))
+	return roundi(float(regle.butin) * richesse * (1.0 + bonus))
+
+
+func prevoir_gains(forces: Dictionary) -> Array[Dictionary]:
+	var gains: Array[Dictionary] = []
+	for i: int in etapes.size():
+		var poste := _poste(niveaux[niveau - 1], i)
+		gains.append({"type": etapes[i].type, "poste": poste, "obtenu": butin(i, forces[poste])})
+	return gains
 
 
 ## Appel à chaque seconde. Le dernier coup décide avant la riposte. Après un revers, l'équipe
@@ -107,10 +133,10 @@ func avancer(force_equipe: float) -> Dictionary:
 		return {}
 	var regle: Dictionary = etapes[etape]
 	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
-		"poste": cible.poste, "xp": int(regle.xp), "quantite": int(regle.butin),
+		"poste": cible.poste, "xp": int(regle.xp), "obtenu": butin(etape, force_equipe) if vie > 0 else 0,
+		"quantite": 0, "credite": 0.0,
 		"defaite": vie == 0, "capture": false}
 	if vie == 0:
-		dernier_gain.quantite = 0
 		dernier_gain.xp = 0
 		_commencer(maxi(1, niveau - 1), 0)
 		repos = secondes_par_coup * 3
@@ -142,7 +168,10 @@ func depuis_dict(d: Dictionary) -> void:
 	for espece: String in d.get("boss_vaincus", {}):
 		boss_vaincus[espece] = int(d.boss_vaincus[espece])
 	dernier_gain = d.get("dernier_gain", {}).duplicate()
-	for cle: String in ["id_rencontre", "xp", "quantite"]:
+	for cle: String in ["id_rencontre", "xp", "quantite", "obtenu"]:
 		if dernier_gain.has(cle):
 			dernier_gain[cle] = int(dernier_gain[cle])
+	if dernier_gain.has("quantite"):
+		dernier_gain.obtenu = dernier_gain.get("obtenu", dernier_gain.quantite)
+		dernier_gain.credite = float(dernier_gain.get("credite", dernier_gain.quantite))
 	repos = clampi(int(d.get("repos", 0)), 0, secondes_par_coup * 3)

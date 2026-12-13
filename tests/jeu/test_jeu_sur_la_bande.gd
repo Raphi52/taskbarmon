@@ -33,22 +33,43 @@ func _visuels() -> Array[CreatureJeu]:
 	return liste
 
 
-func test_le_trio_occupe_deux_postes_et_part_en_aventure() -> void:
+func test_le_trio_visible_du_premier_ennemi_au_gain_du_gisement() -> void:
 	var jeu: Jeu = _monter()
 	verifier_egal(jeu.chemin_sauvegarde, "user://tests/sauvegarde.json", "le banc n'écrit jamais la partie du joueur")
 	var visuels: Array[CreatureJeu] = _visuels()
 	verifier_egal(visuels.size(), 3, "l'équipe de départ sur la bande")
-	verifier_egal(jeu.affichage.heros.size(), 1, "un aventurier visible")
+	verifier_egal(jeu.affichage.heros.keys(), [1, 2, 3], "les trois mêmes UID en aventure")
 	for v: CreatureJeu in visuels:
 		var creature: Dictionary = jeu.partie.trouver(v.uid)
 		verifier(jeu.partie.especes.has(v.espece_id), "espèce de especes.json : %s" % v.espece_id)
-		if jeu.affichage.heros.has(v.uid):
-			verifier_egal(creature.poste, "", "pas de second poste")
-			verifier(v.position.x > jeu.centre_couveuse(), "aventurier à droite")
-			continue
-		verifier_egal(str(creature["poste"]), jeu.partie.metier(creature), "%s à son métier" % v.espece_id)
-		var zone: Vector2 = jeu.zone_du_poste(str(creature["poste"]))
-		verifier(v.position.x >= zone.x and v.position.x <= zone.y, "%s dans la zone de son poste" % v.espece_id)
+		verifier_egal(creature.poste, "", "pas de second poste")
+		verifier(jeu.affichage.heros[v.uid] == v and jeu.visuel(v.uid) == null, "un seul corps, indisponible au village")
+	var stock := 0.0
+	for etape: int in 3:
+		for i: int in 15:
+			if jeu.partie.aventure.etape == etape:
+				break
+			jeu._process(1.0)
+		var a := jeu.partie.aventure
+		verifier_egal([a.etape, jeu.affichage.adversaire.visible], [etape, etape != 1], "ennemi, filon, ennemi")
+		var positions := {}
+		for v: CreatureJeu in visuels:
+			verifier(v.visible and v.position.x > jeu.centre_couveuse(), "aventurier à droite")
+			positions[v.position.x] = v.uid
+		verifier_egal(positions.size(), 3, "trois positions distinctes")
+		if etape == 1:
+			stock = jeu.partie.ressources.minerai
+		if etape == 2:
+			verifier_egal(a.dernier_gain.quantite, jeu.partie.ressources.minerai - stock, "le gain affiché rejoint le stock")
+	verifier(jeu.partie.choisir_aventuriers([3]), "les deux autres rentrent au village")
+	for uid: int in [1, 2]:
+		var c := jeu.partie.trouver(uid)
+		var v := jeu.visuel(uid)
+		verifier_egal(c.poste, jeu.partie.metier(c), "retour au métier")
+		for image: int in 150:
+			v._process(IMAGE)
+		var zone := jeu.zone_du_poste(c.poste)
+		verifier(v.position.x >= zone.x and v.position.x <= zone.y, "retour dans la zone du poste")
 	_demonter()
 
 
@@ -145,6 +166,7 @@ func _verifier_village(jeu: Jeu, cas: String) -> void:
 
 func test_sur_640_le_clic_suit_le_compteur_deplace_et_respecte_le_classement() -> void:
 	var jeu := _monter()
+	verifier(jeu.partie.choisir_aventuriers([3]), "mineur et fermier en poste")
 	_bande.place_changee.emit(Vector2i(640, Bande.HAUTEUR))
 	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 2})
 	jeu._sauvage.position.x = 0.0
@@ -256,8 +278,9 @@ func test_demo_sur_la_vraie_bande_etroite_et_rejeu() -> void:
 	var anime := false
 	for i: int in 15 * 30:
 		jeu._process(IMAGE)
-		if a.niveau == 1 and a.etape == sequence.size() and a.restant < int(a.cible.total):
+		if a.niveau == 1 and a.etape == sequence.size():
 			sequence.append(a.cible.type)
+			verifier_egal(a.restant, int(a.cible.total), "chaque cible apparaît avec sa jauge pleine avant le premier coup")
 			verifier_egal(vue.adversaire.visible, a.cible.type != "ressource", "cible adaptée à chaque étape")
 			verifier(not vue.titre().is_empty(), "nom de la cible")
 		if a.niveau == 1 and a.etape == 0 and vue.adversaire.position != position_avant:
@@ -267,7 +290,7 @@ func test_demo_sur_la_vraie_bande_etroite_et_rejeu() -> void:
 			var uid: int = a.boss_vaincus.tricopaga
 			verifier(jeu.visuel(uid) != null and jeu.partie.trouver(uid).poste == "atelier", "boss au travail sur la bande")
 			break
-	verifier_egal(sequence, ["ennemi", "ressource", "ennemi", "ressource", "boss"], "jauges entamées sans clic")
+	verifier_egal(sequence, ["ennemi", "ressource", "ennemi", "ressource", "boss"], "cinq cibles terminées sans clic")
 	verifier(anime and capture and a.niveau == 2, "cible animée, première capture et niveau suivant en moins de 30 s")
 	var clic := InputEventMouseButton.new()
 	clic.button_index = MOUSE_BUTTON_LEFT
@@ -290,6 +313,7 @@ func test_sur_640_chaque_travailleur_retrouve_sa_place_apres_une_aventure_ou_une
 	var jeu := _monter()
 	jeu._sur_place_changee(Vector2i(640, Bande.HAUTEUR))
 	var p := jeu.partie
+	verifier(p.choisir_aventuriers([3]), "mineur et fermier de retour")
 	var mineur := jeu.visuel(1)
 	var ferme := jeu.visuel(2)
 	verifier(p.choisir_aventuriers([1]), "le mineur part")

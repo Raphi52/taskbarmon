@@ -65,6 +65,7 @@ func test_douze_mons_la_naissance_et_les_clics_de_la_bande() -> void:
 	var jeu := bande.get_node("Jeu") as Panneau.Jeu
 	var ui := bande.get_node("Interface") as Interface
 	var p := jeu.partie
+	verifier(p.choisir_aventuriers([3]), "les deux futurs parents rejoignent les postes")
 	for espece: String in ["capioche", "patatou", "baobo", "ornisoc", "tricopaga", "poelpe", "bricolin", "baobo"]:
 		p.ajouter_creature(espece, 1, 0, "capture")
 	for largeur: int in [1064, 1920]:

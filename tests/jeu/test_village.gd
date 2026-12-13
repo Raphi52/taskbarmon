@@ -29,6 +29,7 @@ func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 	var p := Partie.new()
 	p.nouvelle()
+	verifier(p.choisir_aventuriers([3]), "un seul aventurier par choix")
 	verifier_egal(p.prevoir(3, "mine").refus, "dernier", "garder un combattant")
 	verifier(not p.deplacer(3, "reserve"), "pas de dernier aventurier au repos")
 	verifier(not p.deplacer(42, "ferme") and not p.deplacer(2, "inconnu"), "cible et Mon réels")
@@ -36,7 +37,8 @@ func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 	verifier(projet.duree < p.duree_parcours(), "le duo accélère le niveau")
 	verifier(p.deplacer(1, "aventure"), "renfort")
 	verifier_egal(p.duree_parcours(), projet.duree, "même estimation après déplacement")
-	verifier(not p.deplacer(2, "reserve"), "le village garde un travailleur")
+	verifier(p.deplacer(2, "reserve"), "le duo suffit sans résident")
+	verifier_egal(p.revenus().ferme, 0.0, "la réserve ne produit rien")
 	verifier(p.deplacer(3, "mine"), "le premier aventurier est remplacé")
 	verifier(p.deplacer(2, "reserve"), "réserve explicite")
 	for i: int in 5:
@@ -59,8 +61,29 @@ func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 		verifier_egal(suite.trouver(uid).poste, "", "ni aventurier ni réserve au travail")
 	verifier_egal(suite.trouver(3).poste, "mine", "hors métier maintenu")
 	suite.automatique()
-	verifier_egal(suite.trouver(2).poste, "ferme", "réserve libérée")
-	verifier_egal(suite.aventuriers, [3], "retour à l'équipe initiale")
+	verifier_egal(suite.trouver(2).consigne, "auto", "réserve libérée")
+	verifier_egal(suite.aventuriers, [1, 2, 3], "retour à l'équipe initiale")
+
+
+func test_remplacement_direct_et_prevision_sans_eviction_implicite() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	var c := p.ajouter_creature("capioche", 3, 0, "capture")
+	verifier(p.deplacer(c.uid, "cuisine"), "poste explicite")
+	var etat := p.vers_dict()
+	verifier_egal(p.prevoir(c.uid, "aventure").refus, "trio", "aucune éviction implicite")
+	verifier(not p.remplacer_aventurier(2, 1) and not p.remplacer_aventurier(0, c.uid)
+		and not p.remplacer_aventurier(42, c.uid) and not p.remplacer_aventurier(2, 42), "UID distincts et réels")
+	var projet := p.prevoir(c.uid, "aventure", 2)
+	verifier_egal(projet.equipe, [1, c.uid, 3], "même rang")
+	verifier_egal(p.vers_dict(), etat, "aucun effet avant le dépôt")
+	verifier(p.remplacer_aventurier(2, c.uid), "remplacement en un geste")
+	verifier_egal([p.aventuriers, p.revenus(), p.duree_parcours()], [projet.equipe, projet.revenus, projet.duree],
+		"revenus du seul Mon rentré et durée du nouveau trio")
+	verifier_egal([c.poste, p.trouver(2).poste], ["", "ferme"], "un seul rôle par Mon")
+	verifier(p.revenus().ferme > 0 and p.revenus().cuisine == 0, "aucun revenu du poste quitté")
+	verifier(p.deplacer(c.uid, "auto") and p.deplacer(2, "aventure"), "rappel et retour par les commandes du village")
+	verifier_egal(p.aventuriers, [1, 3, 2], "ordre choisi")
 
 
 func test_les_quatre_batiments_et_les_dix_boss() -> void:

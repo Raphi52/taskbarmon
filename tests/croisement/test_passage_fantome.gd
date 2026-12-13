@@ -68,6 +68,7 @@ func test_sans_steam_les_equipes_d_exemple_sont_la() -> void:
 
 func test_un_fantome_traverse_la_bande_et_le_duel_donne_sa_recompense() -> void:
 	var jeu: Jeu = _monter()
+	verifier(jeu.partie.choisir_aventuriers([3]), "le champion 1 est résident et peut rejoindre la rencontre")
 	var croisement: Croisement = jeu.croisement as Croisement
 	var duels: Array[Dictionary] = []
 	croisement.duel_joue.connect(func(r: Dictionary, gains: Dictionary) -> void: duels.append({"r": r, "gains": gains}))

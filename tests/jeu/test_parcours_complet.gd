@@ -31,7 +31,7 @@ func _ouvrir(v1: bool = false) -> void:
 	jeu.partie.hasard.seed = GRAINE
 	if not v1:
 		jeu.partie.programmer_sauvage()
-		verifier_egal(jeu.partie.aventuriers, [3], "choix par défaut")
+		verifier_egal(jeu.partie.aventuriers, [1, 2, 3], "choix par défaut")
 		verifier_egal(jeu.partie.creatures.size(), 3, "départ à vide")
 	# Seul l'instant aléatoire du passage est fixé, pas l'issue du duel.
 	jeu.croisement.prochain_passage = 360.0
@@ -58,11 +58,11 @@ func _seconde() -> void:
 
 
 func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
-	var seul := _parcours(false, false)
+	var defaut := _parcours(false, false)
 	var trio := _parcours(false, true)
 	var migration := _parcours(true, false)
-	verifier(trio < seul, "une équipe choisie gagne du temps")
-	print("TEMPS défaut %d s, équipe %d s, écart %d s, v1 %d s" % [seul, trio, seul - trio, migration])
+	verifier(trio < defaut, "une équipe équipée gagne du temps")
+	print("TEMPS défaut %d s, équipe %d s, écart %d s, v1 %d s" % [defaut, trio, defaut - trio, migration])
 
 
 func _parcours(v1: bool, optimiser: bool) -> int:
@@ -73,8 +73,6 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 		verifier_egal([p.trouver(7).variante, p.ressources.minerai, p.oeuf.avancement, p.prochain_uid],
 			[3, 35.25, 23.0, 89], "migration locale sans perte")
 		verifier(p.steam.fiches().is_empty() and a.boss_vaincus.is_empty(), "ni propriété ni victoire inventée")
-	if optimiser:
-		verifier(p.choisir_aventuriers([1, 3]), "duo de départ")
 	var depart_boss := 0
 	var recettes := {}
 	var nurserie := 0
@@ -100,7 +98,7 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 				if carnet:
 					_relever_gain(p, avant, temps, depart_boss)
 				if optimiser and a.boss_vaincus.size() == 1:
-					verifier(p.choisir_aventuriers([1, 3, a.boss_vaincus.tricopaga]), "trio après la capture")
+					verifier(p.remplacer_aventurier(2, a.boss_vaincus.tricopaga), "remplacement par le premier boss")
 		if recettes.size() < p.atelier.recettes.size():
 			for cle: String in p.atelier.recettes:
 				if not recettes.has(cle) and p.peut_payer(p.atelier.recettes[cle].cout):
@@ -109,7 +107,7 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 						verifier(p.fabriquer(cle), "brassard payé avec le butin")
 		if optimiser and p.atelier.pieces.has(1) and p.porteur(1) == 0:
 			verifier(p.equiper(3, 1), "brassard équipé")
-		if carnet and nurserie == 0 and p.prevoir_reproduction(1, 2).refus == "":
+		if carnet and nurserie == 0 and p.prevoir_reproduction(4, 5).refus == "":
 			nurserie = temps
 	verifier_egal(a.boss_vaincus.size(), 10, "victoire sur le dernier boss")
 	verifier_egal(p.creatures.filter(func(c: Dictionary) -> bool: return c.boss).size(), 10, "dix captures uniques")
@@ -137,7 +135,7 @@ func _depenser_les_gains(p: Partie) -> void:
 		verifier(p.fabriquer(recette), "payer " + recette)
 		jeu._process(p.atelier.recettes[recette].secondes)
 	verifier_egal(p.atelier.pieces.size(), p.atelier.recettes.size(), "les six objets livrés")
-	verifier(p.reproduire(1, 2), "encore assez de plats pour la nurserie")
+	verifier(p.reproduire(4, 5), "les deux premières captures peuvent rejoindre la nurserie")
 	for stock: float in p.ressources.values():
 		verifier(stock >= 0.0, "pas de dette")
 	print("PARCOURS après bâtiments, recettes et nurserie ", p.ressources)
@@ -173,10 +171,10 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	jeu._process(12.0)
 	verifier(p.equiper(3, 1), "première pièce attribuée")
 	for i: int in 250:
-		if p.prevoir_reproduction(1, 2).refus == "":
+		if p.prevoir_reproduction(4, 5).refus == "":
 			break
 		_seconde()
-	verifier(p.reproduire(1, 2) and p.fabriquer("panier"), "nurserie et atelier payés ensemble")
+	verifier(p.reproduire(4, 5) and p.fabriquer("panier"), "nurserie et atelier payés ensemble")
 	jeu._process(2.5)
 	# Horloge de test en avance sur l'heure murale : la réouverture immédiate
 	# ne crédite pas le temps que le banc passe à jouer la branche continue.
@@ -250,8 +248,12 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
 	_ouvrir()
 	var p := jeu.partie
-	jeu._process(90.0)
 	var a := p.aventure
+	for i: int in 90:
+		_seconde()
+		if not a.boss_vaincus.is_empty():
+			break
+	verifier_egal(a.boss_vaincus.size(), 1, "première capture avant les rejeux")
 	var captures := a.boss_vaincus.duplicate()
 	var bonus := p.village.bonus("atelier")
 	var plafond := float(p.reglages.plafond_stock)

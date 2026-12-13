@@ -9,6 +9,7 @@ const FICHIER := "user://tests/nurserie.json"
 func _partie(graine: int) -> Partie:
 	var p := Partie.new()
 	p.nouvelle()
+	verifier(p.choisir_aventuriers([3]), "les deux futurs parents rentrent au village")
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 10.0
 	p.trouver(1).potentiel = {"combat": 96, "mine": 10, "ferme": 22, "atelier": 33, "cuisine": 44}
@@ -26,6 +27,7 @@ func test_reservation_exclusive_et_paiement_unique() -> void:
 	verifier_egal(p.ressources.plats, 10.0 - prix, "un seul débit")
 	verifier(p.trouver(1).poste == "" and p.trouver(2).poste == "", "parents réservés")
 	verifier(not p.deplacer(1, "mine") and not p.choisir_aventuriers([2]), "réservés dans les deux sens")
+	verifier(not p.remplacer_aventurier(3, 1) and not p.choisir_priorite(2, "combat"), "pas de contournement de la nurserie")
 	verifier(not p.deplacer(4, "reserve"), "le dernier travailleur reste au village")
 	p.automatique()
 	verifier(p.coup_de_pouce(1).is_empty(), "pas de travail par clic")
@@ -185,7 +187,9 @@ func test_recharger_une_equipe_en_conflit_ne_bloque_pas_l_aventure() -> void:
 	relue.depuis_dict(sauvegarde)
 	verifier_egal(relue.aventuriers, [3], "le parent ne reprend pas l'aventure")
 	verifier_egal(relue.trouver(1).poste, "", "le parent reste hors du village")
-	verifier(relue.trouver(4).poste != "", "le village reprend grâce au remplaçant")
+	verifier_egal([relue.trouver(4).consigne, relue.trouver(4).poste], ["reserve", ""], "aucune consigne effacée")
+	relue.avancer(15.0, true)
+	verifier(relue.ressources.minerai > 0 and relue.trouver(3).xp > 0, "le solo progresse même sans résident")
 	# Plus aucun remplaçant lors de la reprise : une naissance doit suffire.
 	p.creatures.erase(p.trouver(4))
 	relue.depuis_dict(p.vers_dict())
@@ -197,6 +201,7 @@ func test_premier_duo_sans_dotation_ni_achat() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 13
 	p.nouvelle()
+	verifier(p.choisir_aventuriers([3]), "parents libérés par le joueur")
 	for i: int in 1200:
 		if p.prevoir_reproduction(1, 2).refus == "":
 			break
@@ -216,6 +221,7 @@ func test_double_plafond_par_elevage_depuis_une_partie_neuve() -> void:
 	# Les ressources et les potentiels viennent uniquement du jeu. Garder les
 	# deux meilleurs candidats sur la plus faible de leurs deux aptitudes.
 	p.avancer(1200, true)
+	verifier(p.choisir_aventuriers([3]), "deux parents rentrent de l'aventure")
 	var candidats: Array[Dictionary] = [p.trouver(1), p.trouver(2)]
 	var bebe: Dictionary = {}
 	for generation: int in 50:

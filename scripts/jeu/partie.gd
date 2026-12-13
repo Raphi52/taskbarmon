@@ -145,19 +145,21 @@ func avancer(secondes: float, ouvert: bool) -> void:
 
 func _explorer() -> void:
 	var equipe: Array[Dictionary] = []
-	var force := 0.0
 	for uid: int in aventuriers:
 		var membre: Dictionary = trouver(uid)
 		if not membre.is_empty() and membre.poste == "":
 			equipe.append(membre)
-			force += float(forces_aventure(membre)[aventure.aptitude()])
 	if equipe.is_empty():
 		return
-	var gain: Dictionary = aventure.avancer(force)
+	var gain := aventure.avancer(_forces_equipe(equipe)[aventure.aptitude()])
 	if gain.is_empty() or gain.defaite:
 		return
 	var ressource: String = ressource_du_poste(gain.poste)
-	gain.quantite = int(crediter(ressource, float(gain.quantite)))
+	var avant: float = ressources[ressource]
+	gain.credite = crediter(ressource, gain.obtenu)
+	# Le compteur affiche des entiers. S'il ne manque que 0,25 pour le remplir,
+	# le stock monte de 0,25 et son affichage de 1.
+	gain.quantite = int(ressources[ressource]) - int(avant)
 	for membre: Dictionary in equipe:
 		gagner_xp(membre, float(gain.xp))
 	if gain.type == "boss":
@@ -242,25 +244,55 @@ func stats(creature: Dictionary) -> Dictionary:
 
 ## Le panier ne s'applique qu'aux récoltes du parcours. Les outils de métier, eux,
 ## renforcent l'aptitude correspondante au village comme en aventure.
-func forces_aventure(creature: Dictionary) -> Dictionary:
+func forces_aventure(creature: Dictionary, priorite: String = creature.priorite) -> Dictionary:
 	var valeurs := stats(creature)
-	var bonus := atelier.bonus(creature, "recolte")
+	var facteur := 1.0 + atelier.bonus(creature, Aventure.RECOLTE)
+	if priorite == Aventure.COMBAT:
+		facteur *= float(aventure.priorites.recolte_combattant)
+	else:
+		valeurs.combat *= float(aventure.priorites.attaque_recolteur)
 	for cle: String in valeurs:
-		if cle != "combat":
-			valeurs[cle] *= 1.0 + bonus
+		if cle != Aventure.COMBAT:
+			valeurs[cle] *= facteur
 	return valeurs
 
 
-func duree_parcours(equipe: Array[int] = aventuriers) -> int:
+func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> Dictionary:
 	var forces := {}
-	for uid: int in equipe:
-		var membre := trouver(uid)
-		if membre.is_empty():
-			continue
-		var valeurs := forces_aventure(membre)
+	for membre: Dictionary in membres:
+		var valeurs := forces_aventure(membre, priorites.get(membre.uid, membre.priorite))
 		for cle: String in valeurs:
 			forces[cle] = float(forces.get(cle, 0.0)) + float(valeurs[cle])
-	return aventure.duree_parcours(forces) if not forces.is_empty() else -1
+	return forces
+
+
+func duree_parcours(equipe: Array = aventuriers) -> int:
+	return prevoir_aventure(equipe).get("duree", -1)
+
+
+## Parcours entier à niveau et équipement constants. Les gains sont bruts, avant
+## plafond et dépenses, les revenus horaires concernent seulement les résidents.
+func prevoir_aventure(equipe: Array = aventuriers, priorites: Dictionary = {}) -> Dictionary:
+	var choix := _disponibles(equipe)
+	if choix.is_empty() or choix.size() != equipe.size():
+		return {"refus": "equipe"}
+	for uid: Variant in priorites:
+		if not choix.has(uid) or priorites[uid] not in [Aventure.COMBAT, Aventure.RECOLTE]:
+			return {"refus": "priorite"}
+	return _projection(choix, priorites)
+
+
+func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: String = "") -> Dictionary:
+	var repartition := village.repartir(creatures, reproduction.absents(equipe), uid, role)
+	if not reproduction.oeuf.is_empty() and not _a_un_travailleur(repartition):
+		return {"refus": "travail"}
+	var membres: Array[Dictionary] = []
+	for id: int in equipe:
+		membres.append(trouver(id))
+	var forces := _forces_equipe(membres, priorites)
+	return {"refus": "", "equipe": equipe, "poste": repartition.get(uid, ""),
+		"forces": forces, "revenus": revenus(repartition),
+		"duree": aventure.duree_parcours(forces), "gains": aventure.prevoir_gains(forces)}
 
 
 ## Production d'une créature à son poste (unités par seconde).
@@ -454,11 +486,12 @@ func avancement_oeuf() -> float:
 
 # --- Sauvages ----------------------------------------------------------------------------------------------
 
-## Force de l'équipe au travail : somme des niveaux, le stade 2 compte plus.
+## Une sauvage peut passer avant la première capture. Les aventuriers comme les
+## résidents actifs comptent une fois, même sans travailleur au village.
 func force_equipe() -> float:
 	var force: float = 0.0
 	for creature: Dictionary in creatures:
-		if creature["poste"] != "":
+		if creature.poste != "" or aventuriers.has(creature.uid):
 			force += int(creature["niveau"]) * (float(_regle("capture", "multiplicateur_stade2", 1.5)) if int(creature["stade"]) == 2 else 1.0)
 	return force
 
@@ -484,7 +517,7 @@ func _niveau_sauvage() -> int:
 	var total: int = 0
 	var nombre: int = 0
 	for creature: Dictionary in creatures:
-		if creature["poste"] != "":
+		if creature.poste != "" or aventuriers.has(creature.uid):
 			total += int(creature["niveau"])
 			nombre += 1
 	var moyenne: int = roundi(float(total) / nombre) if nombre > 0 else 1
@@ -503,7 +536,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
 	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": maxi(1, niveau), "xp": 0.0,
-		"consigne": Village.AUTO, "equipement": 0,
+		"consigne": Village.AUTO, "equipement": 0, "priorite": _priorite(espece),
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
 	if not ascendance.is_empty():
@@ -530,35 +563,60 @@ func ajouter_rare(espece: String, variante: int) -> Dictionary:
 	return ajouter_creature(espece, 1, clampi(variante, 1, 3), "rare")
 
 
+func _priorite(espece: String, valeur: Variant = null) -> String:
+	if valeur in [Aventure.COMBAT, Aventure.RECOLTE]:
+		return valeur
+	return reglages.get("depart", {}).get("priorites", {}).get(espece, Aventure.COMBAT)
+
+
+func choisir_priorite(uid: int, priorite: String) -> bool:
+	var c := trouver(uid)
+	if c.is_empty() or reproduction.reserve(uid) or priorite not in [Aventure.COMBAT, Aventure.RECOLTE]:
+		return false
+	c.priorite = priorite
+	return true
+
+
 func _equipe_initiale() -> void:
-	var choix := 0
+	var choix: Array[int] = []
 	for membre: Dictionary in creatures:
-		if reproduction.reserve(membre.uid):
+		if reproduction.reserve(membre.uid) or membre.consigne != Village.AUTO:
 			continue
-		choix = membre.uid
-		if metier(membre) == "atelier":
+		choix.append(membre.uid)
+		if choix.size() == Aventure.MAX_AVENTURIERS:
 			break
-	if choix == 0 or not choisir_aventuriers([choix]):
-		affecter()
+	while not choix.is_empty():
+		if choisir_aventuriers(choix):
+			return
+		choix.pop_back()
+	affecter()
+
+
+## À la migration, conserver les membres valides dans l'ordre. Pour un choix
+## manuel, prevoir_aventure refuse toute liste qui perdrait un seul membre.
+func _disponibles(uids: Array) -> Array[int]:
+	var choix: Array[int] = []
+	for valeur: Variant in uids:
+		if not (valeur is int or valeur is float) or valeur != int(valeur):
+			continue
+		var uid := int(valeur)
+		if choix.has(uid) or trouver(uid).is_empty() or reproduction.reserve(uid):
+			continue
+		choix.append(uid)
+		if choix.size() == Aventure.MAX_AVENTURIERS:
+			break
+	return choix
 
 
 func choisir_aventuriers(uids: Array, remplacement: bool = false) -> bool:
-	if uids.is_empty() or uids.size() > Aventure.MAX_AVENTURIERS:
-		return false
-	var choix: Array[int] = []
-	for valeur: Variant in uids:
-		var uid := int(valeur)
-		if choix.has(uid) or trouver(uid).is_empty() or reproduction.reserve(uid):
-			return false
-		choix.append(uid)
-	var repartition := village.repartir(creatures, reproduction.absents(choix))
-	if not _a_un_travailleur(repartition):
+	var projet := prevoir_aventure(uids)
+	if projet.refus != "":
 		return false
 	# Le remplaçant est absent du village mais retrouve sa consigne à son retour.
 	if not remplacement:
-		for uid: int in choix:
+		for uid: int in projet.equipe:
 			trouver(uid).consigne = Village.AUTO
-	aventuriers = choix
+	aventuriers = projet.equipe
 	affecter(true)
 	return true
 
@@ -572,14 +630,18 @@ static func _a_un_travailleur(repartition: Dictionary) -> bool:
 
 ## Un aperçu est recalculé au dépôt : une naissance ou un changement d'équipe
 ## entre les deux ne peut ni dépasser la capacité ni évincer un choix explicite.
-func prevoir(uid: int, role: String) -> Dictionary:
+func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
 	var c := trouver(uid)
 	var equipe := aventuriers.duplicate()
 	if reproduction.reserve(uid):
 		return {"refus": "nurserie"}
 	if c.is_empty() or (not village.niveaux.has(role) and role not in [Village.RESERVE, Village.AUTO, Village.AVENTURE]):
 		return {"refus": "inconnu"}
-	if role == Village.AVENTURE:
+	if sortant != 0:
+		if role != Village.AVENTURE or not equipe.has(sortant) or equipe.has(uid):
+			return {"refus": "trio"}
+		equipe[equipe.find(sortant)] = uid
+	elif role == Village.AVENTURE:
 		if not equipe.has(uid):
 			if equipe.size() >= Aventure.MAX_AVENTURIERS:
 				return {"refus": "trio"}
@@ -602,15 +664,15 @@ func prevoir(uid: int, role: String) -> Dictionary:
 				reserves += 1
 		if maxi(occupes, reserves) >= village.places(role):
 			return {"refus": "plein"}
-	var repartition := village.repartir(creatures, reproduction.absents(equipe), uid, role)
-	if not _a_un_travailleur(repartition):
-		return {"refus": "travail"}
-	return {"refus": "", "equipe": equipe, "revenus": revenus(repartition),
-		"duree": duree_parcours(equipe), "poste": repartition[uid]}
+	return _projection(equipe, {}, uid, role)
 
 
-func deplacer(uid: int, role: String) -> bool:
-	var projet := prevoir(uid, role)
+func remplacer_aventurier(sortant: int, entrant: int) -> bool:
+	return sortant != 0 and deplacer(entrant, Village.AVENTURE, sortant)
+
+
+func deplacer(uid: int, role: String, sortant: int = 0) -> bool:
+	var projet := prevoir(uid, role, sortant)
 	if projet.refus != "":
 		return false
 	var c := trouver(uid)
@@ -729,7 +791,7 @@ func vers_dict() -> Dictionary:
 		if steam.liee(creature.uid):
 			continue
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
-			"consigne": creature.consigne, "equipement": creature.equipement,
+			"consigne": creature.consigne, "equipement": creature.equipement, "priorite": creature.priorite,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
 		if creature.has("ascendance"):
@@ -782,7 +844,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 		elif consigne != Village.RESERVE:
 			consigne = Village.AUTO
 		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": maxi(1, int(f.get("niveau", 1))),
-			"consigne": consigne, "equipement": piece,
+			"consigne": consigne, "equipement": piece, "priorite": _priorite(f.espece, f.get("priorite")),
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
@@ -808,12 +870,24 @@ func depuis_dict(donnees: Dictionary) -> void:
 	if donnees.get("steam") is Dictionary:
 		steam.depuis_dict(self, donnees.steam)
 	var equipe: Array = donnees.aventuriers if donnees.get("aventuriers") is Array else []
-	var locaux: Array = equipe.filter(func(id: Variant) -> bool: return not steam.liee(int(id)))
-	if not choisir_aventuriers(locaux, steam.remplacement_en_cours(locaux)):
-		if locaux.is_empty() and not equipe.is_empty():
-			steam.remplacer_aventurier(self)
-		else:
-			automatique()
+	# Une place libre est un choix. Garder l'ordre des membres disponibles
+	# et laisser les places Steam en attente jusqu'à la véritable lecture.
+	aventuriers = _disponibles(equipe)
+	if not aventuriers.is_empty():
+		affecter(true)
+	elif not equipe.is_empty():
+		steam.remplacer_aventurier(self)
+	else:
+		# La v1 n'avait pas de liste. Conserver son départ avec le Mon de
+		# l'atelier si disponible, sans vider les affectations du village.
+		for c: Dictionary in creatures:
+			if reproduction.reserve(c.uid) or c.consigne != Village.AUTO:
+				continue
+			if aventuriers.is_empty() or metier(c) == "atelier":
+				aventuriers.assign([c.uid])
+				if metier(c) == "atelier":
+					break
+		affecter(true)
 
 
 ## Écrit la partie (JSON) avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage :

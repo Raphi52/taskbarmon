@@ -14,21 +14,31 @@ func _neuve() -> Partie:
 func test_le_trio_part_sans_clic_et_ne_produit_qu_une_fois() -> void:
 	var p := _neuve()
 	var travailleurs: Array = p.creatures.filter(func(c: Dictionary) -> bool: return c.poste != "")
-	verifier_egal(travailleurs.size(), 2, "deux travailleurs et une place pour le premier boss")
+	verifier_egal(travailleurs.size(), 0, "personne n'est resté au village")
+	verifier_egal(p.aventuriers, [1, 2, 3], "les trois vrais UID de départ")
+	verifier_egal(p.creatures.map(func(c: Dictionary) -> String: return c.espece),
+		["bouloche", "patatou", "bricolin"], "pas de doublure")
+	verifier_egal(p.creatures.map(func(c: Dictionary) -> String: return c.priorite),
+		["recolte", "combat", "combat"], "les deux meilleures attaques et le mineur")
 	verifier(p.has_signal("victoire_boss"), "victoire observable par le jeu")
-	p.avancer(10.0, true)
-	verifier_egal(p.ressources.outils, 0.0, "pas de production à l'atelier pendant le combat")
-	verifier(p.ressources.minerai > 0 and p.ressources.recolte > 0, "les deux autres produisent")
-	verifier_egal(p.aventuriers, [3], "Bricolin libère l'atelier")
-	verifier_egal(p.production_par_seconde(p.trouver(3)), 0.0, "aucun rendement de poste")
+	p.avancer(6.0, true)
+	verifier_egal(p.ressources, {"minerai": 1.0, "recolte": 0.0, "outils": 0.0, "plats": 0.0}, "premier combat seul")
+	for c: Dictionary in p.creatures:
+		verifier_egal([c.xp, p.production_par_seconde(c)], [4.0, 0.0], "une victoire, aucun poste")
+		verifier(p.forces_aventure(c).combat > 0 and p.forces_aventure(c).mine > 0, "les deux activités")
 	verifier_egal(p.coup_de_pouce(3).quantite, 0.0, "pas de récolte par caresse non plus")
+	verifier_egal(p.force_equipe(), 3.0, "une sauvage rencontre les trois aventuriers")
+	p.reglages.capture.chance_min = 1.0
+	verifier(p.tenter_capture({"espece": "capioche", "niveau": 1}), "première sauvage")
+	verifier_egal([p.trouver(4).poste, p.aventuriers], ["mine", [1, 2, 3]], "capture au village")
 
 
-func test_une_seule_equipe_bornee_et_un_travailleur_au_minimum() -> void:
+func test_une_seule_equipe_bornee_meme_sans_resident() -> void:
 	var p := _neuve()
-	for mauvais: Array in [[], [3, 3], [42], [1, 2, 3]]:
+	verifier(p.choisir_aventuriers([1, 2, 3]), "le trio est accepté dès le départ")
+	for mauvais: Array in [[], [3, 3], [42], [1.5], ["1"]]:
 		verifier(not p.choisir_aventuriers(mauvais), "équipe refusée %s" % [mauvais])
-		verifier_egal(p.aventuriers, [3], "aucun changement partiel")
+		verifier_egal(p.aventuriers, [1, 2, 3], "aucun changement partiel")
 	for i: int in 2:
 		p.ajouter_creature("baobo", 2, 0, "capture")
 	verifier(not p.choisir_aventuriers([1, 2, 3, 4]), "quatre refusés")
@@ -125,7 +135,10 @@ func test_defaite_repli_puis_retour_automatique() -> void:
 	verifier(a.dernier_gain.defaite and a.dernier_gain.quantite == 0, "aucun butin en défaite")
 	verifier_egal([a.niveau, a.etape, a.vie, a.niveau_debloque], [1, 0, a.vie_max, 2], "repli soigné")
 	verifier(victoires.is_empty(), "aucun événement pour une défaite")
-	p.avancer(120.0, true)
+	for s: int in 120:
+		p.avancer(1.0, true)
+		if not victoires.is_empty():
+			break
 	verifier(a.niveau >= 2 and not victoires.is_empty(), "retour automatique")
 	verifier_egal(p.creatures.size(), captures, "aucune duplication pour le boss déjà possédé")
 
@@ -137,3 +150,98 @@ func test_horloge_identique_a_15_images_par_seconde_et_par_blocs() -> void:
 	for image: int in 145 * 15:
 		par_image.avancer(1.0 / 15.0, true)
 	verifier_egal(par_image.vers_dict(), continu.vers_dict(), "mêmes gains et mêmes attaques quel que soit le découpage")
+
+
+func _mesurer(p: Partie) -> Array:
+	var avant := p.vers_dict()
+	var hasard := p.hasard.state
+	var projet := p.prevoir_aventure()
+	verifier_egal([p.vers_dict(), p.hasard.state], [avant, hasard], "prévision sans tirage, paiement ni déplacement")
+	var secondes := 0
+	var combat := 0
+	var stock := 0.0
+	var mine := 0
+	var quantite := 0
+	while secondes < 150 and p.aventure.niveau == 1:
+		var etape := p.aventure.etape
+		p.avancer(1.0, true)
+		secondes += 1
+		if p.aventure.etape == etape:
+			continue
+		var gain := p.aventure.dernier_gain
+		verifier_egal(gain.obtenu, projet.gains[etape].obtenu, "gain prévu pour l'étape %d" % etape)
+		if etape == 0:
+			combat = secondes
+			stock = p.ressources.minerai
+		if etape == 1:
+			mine = secondes - combat
+			quantite = gain.quantite
+			verifier_egal([gain.poste, gain.credite, p.ressources.minerai - stock],
+				["mine", float(quantite), float(quantite)], "le compteur et la caisse reçoivent exactement le gisement")
+			for c: Dictionary in p.creatures:
+				verifier_egal(c.xp, 7.0, "chaque Mon a participé au combat et au gisement")
+	verifier_egal(secondes, projet.duree, "durée réelle et prévue du niveau 1 hors repos")
+	verifier_egal(p.aventure.niveau, 2, "premier boss vaincu")
+	return [quantite, combat, mine, secondes]
+
+
+func test_meme_gisement_potentiel_et_arbitrage_du_trio() -> void:
+	for potentiel: int in [0, 100]:
+		var p := _neuve()
+		p.trouver(1).potentiel.mine = potentiel
+		var mesure := _mesurer(p)
+		verifier_egal(mesure[0], 13 if potentiel == 0 else 15, "la mine modifie le crédit")
+		print("Mesure Mine %d : %s [minerai, combat s, mine s, niveau s]" % [potentiel, mesure])
+	var precedent: Array = []
+	for nombre: int in [1, 2, 3]:
+		var p := _neuve()
+		var options := {}
+		for uid: int in range(1, nombre + 1):
+			options[uid] = "recolte"
+		var avant := p.vers_dict()
+		var projet := p.prevoir_aventure(p.aventuriers, options)
+		verifier_egal(p.vers_dict(), avant, "priorités seulement simulées")
+		for uid: int in options:
+			verifier(p.choisir_priorite(uid, options[uid]), "choix par individu")
+		verifier_egal(p.prevoir_aventure(), projet, "forces, temps, butin et revenus identiques après choix")
+		var mesure := _mesurer(p)
+		print("Mesure %d+%d : %s [minerai, combat s, mine s, niveau s]" % [3 - nombre, nombre, mesure])
+		if not precedent.is_empty():
+			verifier(mesure[0] >= precedent[0] + 2 and mesure[1] > precedent[1] and mesure[3] > precedent[3],
+				"au moins deux minerais de plus, premier combat et traversée plus longs")
+			var repos := p.aventure.repos
+			verifier(mesure[0] * (precedent[3] + repos) > precedent[0] * (mesure[3] + repos),
+				"au niveau de départ, chaque récolteur augmente aussi le minerai par minute, repos compris")
+		precedent = mesure
+
+
+func test_trois_recolteurs_franchissent_aussi_les_dix_boss() -> void:
+	var p := _neuve()
+	for uid: int in p.aventuriers:
+		verifier(p.choisir_priorite(uid, "recolte"), "trois attaques de base")
+	var secondes := 0
+	while secondes < 3600 and p.aventure.boss_vaincus.size() < 10:
+		p.avancer(1.0, true)
+		secondes += 1
+	verifier_egal(p.aventure.boss_vaincus.size(), 10, "aucun blocage sans combattant spécialisé")
+	verifier_egal(p.aventuriers, [1, 2, 3], "les captures et les replis conservent les trois récolteurs")
+	print("Mesure 0+3 : dix boss en %d s" % secondes)
+
+
+func test_une_prise_bornee_meme_avec_richesse_et_stock_fractionnaire() -> void:
+	var p := _neuve()
+	var a := p.aventure
+	var normal: int = p.prevoir_aventure().gains[1].obtenu
+	a.niveaux[0].richesse = {"mine": 1.5}
+	var gains: Array = p.prevoir_aventure().gains
+	verifier(gains[1].obtenu > normal and gains[0].obtenu == 1, "richesse réservée au gisement")
+	verifier(a.butin(1, 1.0e8) <= roundi(a.etapes[1].butin * 1.5 * (1.0 + a.recolte.bonus_max)), "bonus borné")
+	p.ressources.minerai = p.reglages.plafond_stock - 1.25
+	p.avancer(12.0, true)
+	var gain := a.dernier_gain
+	verifier_egal([gain.obtenu, gain.credite, gain.quantite], [gains[1].obtenu, 0.25, 1], "brut, crédit exact, compteur")
+	verifier_egal(p.ressources.minerai, p.reglages.plafond_stock, "plafond atteint sans le dépasser")
+	verifier(a.rejouer(1), "autre passage")
+	p.avancer(12.0, true)
+	verifier_egal([a.dernier_gain.obtenu, a.dernier_gain.credite, a.dernier_gain.quantite],
+		[gains[1].obtenu, 0.0, 0], "stock plein, rien annoncé ni crédité")

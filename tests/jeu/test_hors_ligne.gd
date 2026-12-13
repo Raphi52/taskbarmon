@@ -14,6 +14,7 @@ func _partie(graine: int) -> Partie:
 
 func test_huit_heures_hors_ligne_l_equipe_produit_et_un_oeuf_eclot() -> void:
 	var partie: Partie = _partie(1)
+	var rencontre := partie.aventure.vers_dict()
 	var rares: Array[int] = [0]
 	partie.victoire_boss.connect(func(_e: String, _id: int, _c: Dictionary) -> void: rares[0] += 1)
 	var bilan: Dictionary = partie.simuler_hors_ligne(HUIT_HEURES)
@@ -24,6 +25,9 @@ func test_huit_heures_hors_ligne_l_equipe_produit_et_un_oeuf_eclot() -> void:
 	verifier_egal(partie.creatures.size(), 3 + int(bilan["naissances"]), "les nouveau-nés rejoignent l'équipe")
 	verifier(int(partie.creatures[0]["niveau"]) > 1 or float(partie.creatures[0]["xp"]) > 0.0, "le travail fait gagner de l'XP")
 	verifier_egal(rares[0], 0, "aucun tirage de rare hors ligne")
+	verifier_egal([partie.aventuriers, partie.aventure.vers_dict()], [[1, 2, 3], rencontre], "retour au même combat")
+	for uid: int in partie.aventuriers:
+		verifier_egal(partie.trouver(uid).poste, "", "repos du poste à la reprise")
 
 
 func test_au_dela_de_huit_heures_rien_de_plus() -> void:
@@ -59,6 +63,7 @@ func test_une_horloge_qui_recule_ne_fait_rien_gagner() -> void:
 
 func test_nurserie_plafonnee_et_reprise_des_postes_a_la_seconde_de_naissance() -> void:
 	var p := _partie(2)
+	verifier(p.choisir_aventuriers([3]), "les parents sont au village")
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 5.0
 	p.reglages.nurserie.duree_secondes = int(HUIT_HEURES) + 7

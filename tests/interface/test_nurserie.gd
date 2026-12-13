@@ -14,6 +14,7 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	var jeu := Souris.new()
 	jeu._monter()
 	var p := jeu.p
+	verifier(p.choisir_aventuriers([3]), "les parents 1 et 2 sont au village")
 	var panneau := jeu.panneau
 	var mon := panneau.fiche_mon
 	var n := mon.nurserie
@@ -70,6 +71,7 @@ func test_paiement_immediat_dans_la_fenetre_et_reprise_sur_la_vraie_bande() -> v
 	var ui := jeu._monter()
 	var bande := jeu._jeu()
 	var p := bande.partie
+	verifier(p.choisir_aventuriers([3]), "parents libérés avant l'ouverture de la nurserie")
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 5.0
 	ui.ouvrir_panneau()
@@ -102,6 +104,7 @@ func test_la_naissance_hors_ligne_est_ecrite_des_la_reouverture() -> void:
 	var chemin: String = ProjectSettings.get_setting(Bande.Jeu.REGLAGE_SAUVEGARDE)
 	var p := Partie.new()
 	p.nouvelle()
+	verifier(p.choisir_aventuriers([3]), "parents disponibles à la fermeture")
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 5.0
 	verifier(p.reproduire(1, 2), "œuf avant fermeture")

@@ -51,6 +51,7 @@ func fiches() -> Array[Dictionary]:
 func _inscrire(p: Partie, compte_id: String, item: Dictionary, uid: int) -> Dictionary:
 	var c := {"uid": uid, "compte": compte_id, "objet_steam": item.objet, "espece": item.espece,
 		"variante": int(item.variante), "niveau": 1, "xp": 0.0, "stade": 1, "boss": true,
+		"priorite": p._priorite(item.espece),
 		"consigne": Partie.Village.AUTO, "poste": "", "equipement": 0, "en_nurserie": false}
 	c.potentiel = Caracteristiques.shiny(c.espece, c.variante, p.metier(c), p.reglages.rares.garanties)
 	_instances[compte_id + "/" + item.objet] = c
@@ -65,6 +66,7 @@ func vers_dict(equipe: Array[int]) -> Dictionary:
 	for c: Dictionary in _instances.values():
 		suivi.append({"compte": c.compte, "objet": c.objet_steam, "uid": c.uid, "espece": c.espece,
 			"variante": c.variante, "niveau": c.niveau, "xp": c.xp, "stade": c.stade, "consigne": c.consigne,
+			"priorite": c.priorite,
 			"piece": c.get("piece", c.equipement), "rang": c.get("rang", equipe.find(c.uid))})
 	return {"suivi": suivi, "victoires": _victoires.duplicate(true),
 		"remplacant": _remplacant if remplacement_en_cours(equipe) else 0}
@@ -89,6 +91,7 @@ func depuis_dict(p: Partie, donnees: Dictionary) -> void:
 			continue
 		p.prochain_uid = maxi(p.prochain_uid, uid + 1)
 		var c := _inscrire(p, f.compte, f, uid)
+		c.priorite = p._priorite(c.espece, f.get("priorite"))
 		c.niveau = clampi(int(f.get("niveau", 1)), 1, int(p.reglages.niveaux.niveau_max))
 		c.stade = clampi(int(f.get("stade", 1)), 1, 2)
 		c.xp = clampf(float(f.get("xp", 0.0)), 0.0, p.xp_pour_niveau(c.niveau))
@@ -131,14 +134,7 @@ func _roles(p: Partie) -> void:
 	for uid: int in p.aventuriers.duplicate():
 		if p.trouver(uid).is_empty():
 			p.aventuriers.erase(uid)
-	# Préserver les consignes des autres Mons. Libérer un seul remplaçant
-	# si le dernier travailleur ou le dernier aventurier est parti.
-	if not p._a_un_travailleur(p.village.repartir(p.creatures, p.reproduction.absents(p.aventuriers))):
-		for c: Dictionary in p.creatures:
-			if not p.reproduction.reserve(c.uid):
-				c.consigne = Partie.Village.AUTO
-				p.aventuriers.erase(c.uid)
-				break
+	# Une vérification d'inventaire ne renvoie jamais un héros au village.
 	if p.aventuriers.is_empty():
 		remplacer_aventurier(p)
 	p.affecter(true)

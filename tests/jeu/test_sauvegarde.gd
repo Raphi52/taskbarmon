@@ -125,6 +125,30 @@ func test_reprendre_un_boss_en_cours_sans_double_victoire_ni_rattrapage() -> voi
 	verifier_egal(ids, [id], "pas de nouvel événement en relisant la victoire")
 
 
+func test_priorites_et_choix_explicites_des_anciennes_parties() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	verifier(p.deplacer(2, "cuisine") and p.choisir_aventuriers([3, 1]), "équipe incomplète et poste choisi")
+	verifier(p.choisir_priorite(3, "recolte") and p.choisir_priorite(1, "combat"), "priorités inversées")
+	var etat := p.vers_dict()
+	verifier(not p.choisir_priorite(3, "mine") and not p.choisir_priorite(42, "combat"), "choix inconnus refusés")
+	verifier_egal(p.vers_dict(), etat, "aucun effet du refus")
+	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde des priorités")
+	var suite := Partie.new()
+	suite.charger(CHEMIN, MAINTENANT)
+	verifier_egal(suite.vers_dict(), etat, "priorités, équipe et village relus")
+	for fiche: Dictionary in etat.creatures:
+		fiche.erase("priorite")
+	for version: int in [1, 2]:
+		etat.version = version
+		suite.depuis_dict(etat)
+		verifier_egal([suite.aventuriers, suite.trouver(2).poste, suite.trouver(1).priorite, suite.trouver(3).priorite],
+			[[3, 1], "cuisine", "recolte", "combat"], "migration v%d sans compléter ni réordonner" % version)
+	etat.aventuriers = [3]
+	suite.depuis_dict(etat)
+	verifier_egal(suite.aventuriers, [3], "pas de remplissage automatique de l'ancien solo")
+
+
 func test_reprise_conserve_le_prochain_tirage_local() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89

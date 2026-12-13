@@ -46,3 +46,22 @@ func test_le_combat_et_la_recolte_sont_independants_dans_la_partie() -> void:
 	verifier_egal(_premier_coup(0, 100, 0), combat, "la mine n'augmente pas les dégâts")
 	verifier(_premier_coup(0, 100, 1) > mine, "la mine accélère la récolte de minerai")
 	verifier_egal(_premier_coup(100, 0, 1), mine, "le combat n'accélère pas la mine")
+
+
+func test_la_progression_change_le_vrai_gain_sans_modifier_les_duels_par_la_priorite() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	var base: int = p.prevoir_aventure().gains[1].obtenu
+	var mineur := p.trouver(1)
+	p.gagner_xp(mineur, p.xp_pour_niveau(1) + p.xp_pour_niveau(2))
+	var projet := p.prevoir_aventure()
+	p.avancer(12.0, true)
+	verifier(p.aventure.dernier_gain.credite > base, "le même gisement paie davantage au niveau 3")
+	verifier_egal(p.ressources.minerai, 1.0 + projet.gains[1].obtenu, "gain prévu et prise du premier ennemi")
+	var equipe := preload("res://scripts/croisement/equipe_fantome.gd")
+	var duel := equipe.resumer(p.creatures)
+	var stats := p.stats(mineur)
+	verifier(p.choisir_priorite(1, "combat"), "changement en cours de partie")
+	verifier_egal([equipe.resumer(p.creatures), p.stats(mineur)], [duel, stats], "ni avantage en duel ni au village")
+	verifier(p.forces_aventure(mineur).mine < stats.mine and p.forces_aventure(mineur).mine > 0,
+		"le combattant conserve une part de sa mine")

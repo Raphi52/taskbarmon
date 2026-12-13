@@ -72,6 +72,7 @@
   },
   "depart": {
     "especes": ["bouloche", "patatou", "bricolin"],
+    "priorites": { "bouloche": "recolte", "patatou": "combat", "bricolin": "combat" },
     "ressources": { "minerai": 0, "recolte": 0, "outils": 0, "plats": 0 }
   },
   "demo": {

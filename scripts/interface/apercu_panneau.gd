@@ -2,13 +2,21 @@
 ## La fenêtre montre le panneau sur un fond de bureau, dans la langue demandée, avec une partie de démonstration :
 ## des espèces obtenues, une vue en liberté, une inconnue, deux rares. Rien n'est lu ni écrit sur le disque.
 ##
-## Le bureau caché ne lit pas le dessin de Godot : l'image vient du moteur lui-même (--write-movie). Exemple :
-##   Godot_console.exe --path <dépôt> --resolution 520x400 --write-movie <dossier>\image.png --fixed-fps 15
-##     --quit-after 12 res://scenes/interface/apercu_panneau.tscn -- --langue zh_CN --onglet collection
+## Pour une capture, utiliser une copie de travail sans override.cfg. Le film garde la taille de la bande
+## (1280 × 64) même avec --resolution. Dans cette copie, créer un override.cfg temporaire pour le panneau
+## (624 × 472 avec 26 px de marge de chaque côté), puis le retirer après la capture.
+## [display]
+## window/size/viewport_width=676
+## window/size/viewport_height=524
+##
+## Godot_console.exe --path <dépôt> --write-movie <dossier>/image.png --fixed-fps 15 --quit-after 6
+##     res://scenes/interface/apercu_panneau.tscn -- --sans-steam --langue fr --onglet collection
+## Remplacer « --onglet collection » par « --infobulle » pour voir une commune, une rare au stade 2 et une sauvage.
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
+const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
@@ -30,6 +38,9 @@ func _ready() -> void:
 	reglages.langue = langue
 	Langues.choisir(langue)
 	var partie: Partie = _partie_de_demo()
+	if arguments.has("--infobulle"):
+		_montrer_infobulles(partie)
+		return
 	var collection: Collection = Collection.new()
 	collection.suivre(partie)
 	collection.noter_vue("ornisoc")
@@ -42,6 +53,20 @@ func _ready() -> void:
 	add_child(panneau)
 	panneau.montrer_onglet(ONGLETS.get(onglet, Panneau.Onglet.COLLECTION))
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
+
+
+## Trois infobulles côte à côte, telles que scripts/interface/interface.gd les montre au survol d'une créature.
+func _montrer_infobulles(partie: Partie) -> void:
+	# [espèce, niveau, stade, variante, sauvage]
+	var cas: Array = [["patatou", 3, 1, 0, false], ["capioche", 7, 2, 2, false], ["ornisoc", 3, 1, 0, true]]
+	var x: float = 16.0
+	for c: Array in cas:
+		var infobulle: Infobulle = Infobulle.new()
+		add_child(infobulle)
+		infobulle.montrer(partie.especes[c[0]], c[1], c[2], c[3], c[4])
+		infobulle.position = Vector2(x, 16.0)
+		x += infobulle.get_combined_minimum_size().x + 16.0
+	print("Aperçu des infobulles : langue %s." % TranslationServer.get_locale())
 
 
 static func _option(arguments: PackedStringArray, nom: String, defaut: String) -> String:

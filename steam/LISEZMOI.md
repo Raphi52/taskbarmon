@@ -1,5 +1,33 @@
 # Steam — inventaire des boss et réglages avant activation
 
+**Version Windows à utiliser après intégration du 13 décembre 2026**
+
+`D:\TaskbarMon-Windows\20261213-ba3524b\TaskbarMon.exe`
+
+Les chemins et mesures associés à `20261213-L8-final` et à `Mon-L8-2499` plus bas
+documentent le premier essai. Cet export est périmé depuis l’intégration des sources et
+le changement de fins de ligne de `donnees/especes.json`. Pour vérifier la version reconstruite
+depuis `main`, exécuter ce bloc à la racine du jeu. Le relevé temporaire est propre au poste de test.
+
+```powershell
+$dist = 'D:\TaskbarMon-Windows\20261213-ba3524b'
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution $dist -Tests
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\verifier-legerete.ps1 -Rejouer "$env:TEMP\Mon-chef-2489-L8-bc63b304\controle\mesure\mesure.json"
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Publication -Distribution $dist
+```
+
+Sur cet export de 15 h 36, le contrôle local (216 tests) et la relecture des mesures (51 contrôles)
+ont réussi (codes **0**). La publication a été refusée (code **2**). Pour la sonde facultative
+de développement, utiliser `-Mode Sonde480 -Distribution $dist` avec le dossier ci-dessus.
+La lecture sur Spacewar (480) a réussi. Le jeu a conservé les dix victoires, le brassard et le bébé
+après redémarrage. Les captures et les journaux sont dans `%TEMP%\Mon-chef-2489-L8-bc63b304\parcours\`.
+
+Après 10 s de démarrage, sur 61,82 s sans capture, le processeur atteint 0,491 % en moyenne
+et le GPU 2,67 %. La mémoire de travail culmine à 36,86 Mo en jeu et à 172,67 Mo au lancement.
+La mémoire privée engagée atteint 167,27 Mo en jeu. Le masquage en plein écran reste non observé.
+Le paquet `TaskbarMon.pck` porte l’empreinte SHA-256
+`833036491688CFCE134CB816A340DECE9EF09BAF0D818A83F8BA201258B83592`.
+
 **État du dépôt** — l’AppID de développement est `480` (Spacewar). Aucun marché actif n’est
 déduit du banc local. Le jeu passe par [ServiceEnLigne](../scripts/en_ligne/service_en_ligne.gd).
 [InventaireSteam](../scripts/en_ligne/inventaire_steam.gd) décode les objets, sans accès au client.

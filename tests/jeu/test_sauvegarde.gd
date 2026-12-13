@@ -187,6 +187,45 @@ func test_ancienne_aventure_puis_boucle_hors_ligne_sans_aucune_prise() -> void:
 		"même travail et mêmes éclosions, aucune récolte de plus")
 
 
+## Extrait de la sauvegarde produite par 9366b5e (graine 43), après le brassard,
+## la Mine 2 et le déplacement de Patatou. Aucun champ de la refonte dans l'entrée.
+func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
+	var ancienne := {"version": 2, "horodatage": MAINTENANT, "fraction_seconde": 0.25,
+		"prochain_uid": 6, "aventuriers": [3], "prochain_sauvage": 2180.606842041667,
+		"ressources": {"minerai": 5.906742333333334, "outils": 7.020458, "plats": 3120000.0 / Partie.PRECISION,
+			"recolte": 10.109333333333334},
+		"atelier": {"file": [], "pieces": [{"id": 1, "recette": "brassard"}], "prochain_id": 2},
+		"village": {"atelier": 1, "cuisine": 1, "ferme": 1, "mine": 2},
+		"aventure": {"niveau": 3, "niveau_debloque": 3, "etape": 2, "id_rencontre": 13,
+			"restant": 73, "vie": 100, "secondes": 2, "repos": 0, "boss_vaincus": {"tricopaga": 4, "capioche": 5},
+			"dernier_gain": {"poste": "mine", "type": "ressource", "quantite": 3, "xp": 3, "espece": "",
+				"id_rencontre": 12, "capture": false, "defaite": false}},
+		"creatures": [
+			{"uid": 1, "espece": "bouloche", "niveau": 1, "xp": 1.5416666666666667},
+			{"uid": 2, "espece": "patatou", "niveau": 1, "xp": 1.5416666666666667, "consigne": "cuisine"},
+			{"uid": 3, "espece": "bricolin", "niveau": 3, "xp": 14.0, "equipement": 1},
+			{"uid": 4, "espece": "tricopaga", "niveau": 1, "xp": 0.9916666666666667, "boss": true},
+			{"uid": 5, "espece": "capioche", "niveau": 1, "xp": 0.31666666666666665, "boss": true}]}
+	var fichier := FileAccess.open(CHEMIN, FileAccess.WRITE)
+	fichier.store_string(JSON.stringify(ancienne, "", true, true))
+	fichier.close()
+	var p := Partie.new()
+	p.charger(CHEMIN, MAINTENANT)
+	var a := p.aventure
+	verifier_egal([p.aventuriers, a.niveau, a.etape, a.restant, a.secondes, p.fraction_seconde],
+		[[3], 3, 2, 73, 2, 0.25], "solo, rencontre et prochain coup conservés")
+	verifier_egal([p.ressources, p.village.niveaux, a.boss_vaincus, a.dernier_gain.credite],
+		[ancienne.ressources, ancienne.village, ancienne.aventure.boss_vaincus, 3.0], "dernier butin relu sans recrédit")
+	p.avancer(0.75, true)
+	verifier_egal(a.restant, 52, "le coup du seul porteur du brassard tombe à la bonne seconde")
+	verifier(p.choisir_aventuriers([3, 1, 4], true), "les deux places sont accessibles")
+	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde du nouveau trio")
+	var suite := Partie.new()
+	suite.charger(CHEMIN, MAINTENANT)
+	verifier_egal([suite.aventuriers, suite.trouver(2).poste, suite.porteur(1), suite.aventure.restant],
+		[[3, 1, 4], "cuisine", 3, 52], "trio, consigne, équipement et rencontre relus")
+
+
 func test_reprise_conserve_le_prochain_tirage_local() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89

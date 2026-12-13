@@ -85,6 +85,8 @@ static func ressource(ressource_id: String) -> String:
 ## Les compteurs nomment une catégorie, le reçu indique une quantité.
 static func gain(id: String, quantite: int) -> String:
 	var unite := ressource(id)
+	if quantite == 0:
+		return texte("GAIN_PLEIN", [unite])
 	if quantite == 1 and id in ["outils", "plats", "recolte"]:
 		unite = texte({"outils": "GAIN_OUTIL", "plats": "GAIN_PLAT", "recolte": "GAIN_RECOLTE"}[id])
 	return texte("GAIN_RECU", [quantite, unite])

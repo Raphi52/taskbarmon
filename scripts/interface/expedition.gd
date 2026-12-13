@@ -35,7 +35,6 @@ var _origine: Array[int] = []
 var _destination := -1
 var _projet := {}
 var _conseil := 0
-var _lance := false
 var _candidats: Array[int] = []
 var _boutons := {}
 var _textes := {}
@@ -82,7 +81,7 @@ func _suivre(id: String) -> void:
 
 
 func _choisir_carte(n: int) -> void:
-	_destination = n
+	_destination = -1 if n == partie.aventure.carte_ciblee else n
 	actualiser()
 
 
@@ -128,7 +127,6 @@ func _lancer() -> void:
 		a.reprendre_progression()
 	elif _destination > 0:
 		a.choisir_carte(_destination)
-	_lance = true
 	modification.emit()
 	_annuler()
 
@@ -262,7 +260,6 @@ func _draw() -> void:
 
 func actualiser() -> void:
 	if _origine != partie.aventuriers:
-		_lance = false
 		_repartir()
 	poste = objectif(partie, reglages.objectif)
 	var reel := partie.prevoir_cartes()
@@ -368,7 +365,8 @@ func _actualiser_carte(cible: int) -> void:
 	_boutons.avancer.text = Langues.texte("EXP_AVANCER" if a.carte_ciblee == 0 else "EXP_REPRENDRE", [a.niveau_progression])
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
-	var en_route: bool = _lance and _boutons.annuler.disabled
+	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
+	var en_route: bool = _boutons.annuler.disabled
 	_boutons.lancer.disabled = not carte.accessible or en_route
 	var verbe := "EXP_EN_ROUTE" if en_route else "EXP_LANCER"
 	_boutons.lancer.text = "%s\n%s" % [Langues.texte(verbe if carte.accessible else "EXP_VERROU"),
@@ -382,8 +380,10 @@ func _actualiser_carte(cible: int) -> void:
 	var g := a.dernier_gain
 	_textes.gain.text = Langues.texte("EXP_FILON" if a.cible.type == "ressource" else "EXP_PREMIER")
 	if not g.is_empty():
-		_textes.gain.text = Langues.texte("VILLAGE_REPLI") if g.defaite else \
-			Langues.gain(partie.ressource_du_poste(g.poste), g.quantite) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
+		if g.defaite:
+			_textes.gain.text = Langues.texte("EXP_REVERS", [g.restant]) if g.has("restant") else Langues.texte("VILLAGE_REPLI")
+		else:
+			_textes.gain.text = Langues.gain(partie.ressource_du_poste(g.poste), g.quantite) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
 func _nom(c: Dictionary) -> String:
@@ -506,6 +506,11 @@ func _comparer(reel: Dictionary) -> void:
 		if not is_zero_approx(ecart):
 			variation.append("%s %+.2f" % [Langues.ressource(res), ecart / 60.0])
 	_textes.prevision.text = Langues.texte("EXP_PREVISION")
+	if carte.defaite:
+		_textes.prevision.text = Langues.texte("EXP_RISQUE")
+	elif _conseil > 0 and poste not in partie.aventure.niveaux[numero - 1].postes:
+		_textes.prevision.text = Langues.texte("EXP_ABSENT", [
+			Langues.ressource(partie.ressource_du_poste(poste)), _boutons.conseil.text])
 	_textes.debit.text = "    ·    ".join(rendements)
 	_textes.issue.text = "%s   ·   %s" % [_evolution(Village.temps(avant.cycle), Village.temps(carte.cycle)),
 		_evolution(_issue(avant), _issue(carte))]

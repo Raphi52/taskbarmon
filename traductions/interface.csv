@@ -15,6 +15,7 @@ GAIN_OUTIL,Tool,Outil,工具
 GAIN_RECOLTE,Crop,Récolte,作物
 GAIN_PLAT,Dish,Plat,菜肴
 GAIN_RECU,Got +%d %s,Reçu +%d %s,已得 +%d %s
+GAIN_PLEIN,%s · Full,%s · Stock plein,%s · 已满
 BANDE_EQUIPE,Team,Équipe,队伍
 BANDE_ABSENTS,On expedition · %d,En expédition · %d,远征中 · %d
 EXP_OBJECTIF,Goal · %s,Objectif · %s,目标 · %s
@@ -47,14 +48,17 @@ EXP_ANNULER,Undo,Annuler,撤销
 EXP_FICHE,Details · %s,Fiche · %s,详情 · %s
 EXP_VIDE,Empty slot,Place libre,空位
 EXP_REMPLACER,Replace %s with…,Remplacer %s par…,替换 %s
-EXP_AJOUTER,Add to the party,Ajouter à l’équipe,加入队伍
+EXP_AJOUTER,Add to the party,Ajouter à l'équipe,加入队伍
 EXP_RENFORT,Next teammate,Prochain renfort,下一位伙伴
 EXP_TOUS,All away · Defeat a boss to recruit.,Tous en expédition · Bats un boss pour recruter.,全员远征中 · 击败首领即可招募
 EXP_GARDER,Last worker,Dernier résident,最后一名工人
 EXP_MINUTE,/min,/min,/分钟
 EXP_ECHEC,Retreat · stage %d,Repli · étape %d,撤退 · 第 %d 步
-EXP_VICTOIRE,Boss beaten · %d HP min.,Boss vaincu · %d PV min.,击败首领 · 最低 %d 生命
+EXP_VICTOIRE,Win · %d HP min.,Victoire · %d PV min.,预计获胜 · 最低 %d 生命
 EXP_PREVISION,Party forecast · Full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
+EXP_ABSENT,Forecast · %s 0/min here · %s,Prévision · %s 0/min ici · %s,队伍预测 · 本关%s 0/分钟 · %s
+EXP_RISQUE,Gains before retreat · Try more combat power,Gains avant repli · Renforce le combat pour gagner,撤退前的收益 · 增强战力可提高胜算
+EXP_REVERS,Retreat · %d enemy HP left · Retrying,Repli · Ennemi à %d PV · Nouvel essai,撤退 · 敌人剩余%d生命 · 自动重试
 EXP_RESIDENTS,Village · %s +%.2f/min separately,Village · %s +%.2f/min en plus,村庄另产 · %s +%.2f/分钟
 EXP_ECART,Village change per minute,Écart au village par minute,村庄每分钟变化
 ONGLET_RESSOURCES,Resources,Ressources,资源
@@ -154,8 +158,8 @@ VILLAGE_PLEIN,Full. Free a slot or upgrade.,Complet. Libère une place ou agrand
 VILLAGE_TRIO,Swap a Mon in Expedition.,Remplace un Mon dans Expédition.,在远征页替换一只伙伴。
 VILLAGE_TRAVAIL,Keep one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
 VILLAGE_GUIDE,Drag a Mon or select one and click a destination.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
-VILLAGE_PARCOURS,Level %d · Est. route time %s,Niveau %d · Parcours estimé · %s,第%d关 · 预计用时 %s
-VILLAGE_ESTIMATION,Full level at current stats without rest.,Niveau entier à forces constantes et hors repos.,以当前能力估算整关用时且不含休息。
+VILLAGE_PARCOURS,Map %d · Est. time excluding rest · %s,Carte %d · Durée estimée hors repos · %s,第%d关 · 预计用时（不含休息）%s
+VILLAGE_ESTIMATION,Full map with level gains and no rest.,Carte entière avec les niveaux gagnés et sans le repos.,整关预计用时含升级效果且不含休息。
 VILLAGE_REPLI,Retreat,Repli,撤退
 VILLAGE_TEMPS,%d s,%d s,%d秒
 VILLAGE_TAUX,%s/h,%s/h,%s/小时

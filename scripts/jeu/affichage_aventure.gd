@@ -26,6 +26,7 @@ var bandeau := false
 var alerte := false
 ## Libellé court fourni par le choix de destination (sans effet sur la simulation).
 var objectif := ""
+var unite_objectif := ""
 var _terrain := 0.0
 var _temps := 0.0
 var _impact := 0.0
@@ -84,12 +85,12 @@ func intervalles_clic() -> Array[Vector2]:
 
 func _bouton() -> Rect2:
 	if compacte:
-		return Rect2(_terrain - 84, 1, 50, 14)
+		return Rect2(_terrain - 78, 1, 43, 14)
 	return Rect2(42, 1, minf(66.0, _terrain - 83.0), 16)
 
 
 func clic(point: Vector2) -> bool:
-	if not is_visible_in_tree() or bandeau or alerte or heros.is_empty() or partie.aventure.niveau <= 1 or not _bouton().has_point(point - position):
+	if not is_visible_in_tree() or bandeau or heros.is_empty() or partie.aventure.niveau <= 1 or not _bouton().has_point(point - position):
 		return false
 	return partie.aventure.rejouer(partie.aventure.niveau - 1)
 
@@ -183,16 +184,24 @@ func _texte_gain(gain: Dictionary, place: float) -> String:
 	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= place else quantite
 
 
-func _entete_gain(gain: Dictionary, place: float) -> String:
+## L'objectif ne disparaît pas quand le rejeu, la couronne ou l'alerte prend de la place.
+func _objectif_compact(place: float, avec_unite := false) -> String:
+	var court := objectif.replace(" → ", "→").replace(" · ", " ")
+	var but := objectif.get_slice(" · ", 0).replace(" → ", "→")
+	var formats: Array[String] = []
+	if avec_unite and not unite_objectif.is_empty():
+		formats.append(objectif + " " + unite_objectif)
+		formats.append(court + " " + unite_objectif)
+	formats.append_array([objectif, court, but])
+	for texte: String in formats:
+		if _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x <= place:
+			return texte
+	return but.left(3) + "…" + but.substr(but.find("→")) if but.contains("→") else but
+
+
+func _xp_a_part(gain: Dictionary, recu: String) -> String:
 	var xp := Langues.texte("AVENTURE_XP", [gain.xp])
-	var titre_terrain := objectif
-	if not _texte_gain(gain, largeur - _terrain - 6).ends_with(xp):
-		titre_terrain = objectif.get_slice(" · ", 0) + " · " + xp if not objectif.is_empty() else xp
-		if _police.get_string_size(titre_terrain, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > place:
-			return xp
-	if _police.get_string_size(titre_terrain, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x > place:
-		return titre_terrain.get_slice(" · ", 0)
-	return titre_terrain
+	return "" if recu.ends_with(xp) else xp
 
 
 func _texte(texte: String, x: float, y: float, place: float, taille: int, couleur: Color) -> void:
@@ -286,25 +295,23 @@ func _dessiner_compact() -> void:
 	Lisse.rect(self, panneau, CREME, 7)
 	var butin: bool = not gain.is_empty() and not gain.defaite
 	if alerte:
-		var c := Vector2(largeur - 18 if bandeau else _terrain - 56, 8)
-		Lisse.cercle(self, c, 7, ROSE)
+		var c := Vector2(largeur - 18 if bandeau else _terrain - 7, 8)
+		Lisse.cercle(self, c, 6, ROSE)
 		_texte("!", c.x - 6, 12, 12, 12, ENCRE)
 	if not bandeau:
 		var niveau := Langues.texte("AVENTURE_NIVEAU", [a.niveau])
 		var etape := "%d/%d" % [a.etape + 1, a.etapes.size()]
-		var place := _terrain - 4.0
-		if alerte:
-			place -= 62
-		elif a.niveau > 1:
+		var place := _terrain - 35.0 if boss or bilan else _terrain - (15.0 if alerte else 4.0)
+		if a.niveau > 1:
 			var bouton := _bouton()
 			Lisse.rect(self, bouton, Color("685775"), 6)
 			_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), bouton.position.x, 12, bouton.size.x, 10, CREME)
-			place = bouton.position.x
+			place = bouton.position.x - 2
 		if place < 55:
 			niveau = str(a.niveau) + " ·"
 		var titre_terrain := niveau + "  " + etape
 		if butin and not objectif.is_empty():
-			titre_terrain = _entete_gain(gain, place - 1)
+			titre_terrain = _objectif_compact(place - 1)
 		_texte(titre_terrain, 1, 12, place - 1, 11, OR)
 		var nom := titre()
 		if not bilan:
@@ -315,19 +322,25 @@ func _dessiner_compact() -> void:
 		_texte(nom, _terrain + 2, 14, panneau.size.x - 4, 12, ENCRE)
 	_jauge(Rect2(7, 42, _terrain - 53, 5), float(a.vie) / a.vie_max, VERT)
 	var jauge := Rect2(_terrain + 4, 17, panneau.size.x - 8, 13)
+	var recu := _texte_gain(gain, panneau.size.x - 4) if butin else ""
+	var xp := _xp_a_part(gain, recu) if butin else ""
+	if not xp.is_empty():
+		var largeur_xp := _police.get_string_size(xp, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		jauge.size.x -= largeur_xp + 3
+		_texte(xp, jauge.end.x + 3, 27, largeur_xp, 10, ENCRE)
 	var statut := "%d / %d" % [a.restant, a.cible.total]
 	if bilan:
 		teinte = ROSE if gain.defaite else VERT
 		statut = Langues.texte("AVENTURE_NIVEAU", [a.niveau])
 	_jauge(jauge, float(a.restant) / int(a.cible.total), teinte)
-	var pos := Vector2(_terrain, 27)
-	draw_string_outline(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, 3, ENCRE)
-	draw_string(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, panneau.size.x, 10, CREME)
+	var pos := Vector2(jauge.position.x, 27)
+	draw_string_outline(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, jauge.size.x, 10, 3, ENCRE)
+	draw_string(_police, pos, statut, HORIZONTAL_ALIGNMENT_CENTER, jauge.size.x, 10, CREME)
 	if butin:
-		var place := panneau.size.x - 4
-		_texte(_texte_gain(gain, place), _terrain + 2, 42, place, 12, ENCRE)
+		_texte(recu, _terrain + 2, 42, panneau.size.x - 4, 12, ENCRE)
 	elif not objectif.is_empty():
-		_texte(objectif, _terrain + 2, 42, panneau.size.x - 4, 11, ENCRE)
+		var place := panneau.size.x - 4
+		_texte(_objectif_compact(place, true), _terrain + 2, 42, place, 11, ENCRE)
 	else:
 		for i: int in a.etapes.size():
 			var p := Vector2(_terrain + panneau.size.x * 0.5 + (i - 2) * 13, 38)
@@ -336,7 +349,7 @@ func _dessiner_compact() -> void:
 	if not adversaire.visible:
 		_gisement(_point, str(a.cible.poste))
 	elif not bandeau and (boss or (bilan and not gain.defaite)):
-		_couronne(Vector2(_point.x, 9))
+		_couronne(Vector2(_terrain - 24, 9))
 	if revelation.visible:
 		Lisse.rect(self, panneau, OR, 7)
 		var place := panneau.size.x - 35

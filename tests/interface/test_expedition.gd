@@ -85,6 +85,57 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	_fin()
 
 
+func test_depart_automatique_et_choix_a_confirmer_sont_distincts() -> void:
+	_debut()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		verifier(e._boutons.lancer.disabled and e._boutons.lancer.text.begins_with(Langues.texte("EXP_EN_ROUTE")),
+			code + " aucune action nécessaire au départ")
+		_clic("recolte1")
+		verifier(not e._boutons.lancer.disabled and e._boutons.lancer.text.begins_with(Langues.texte("EXP_LANCER")),
+			code + " confirmer le changement")
+		_clic("annuler")
+		_clic("avancer")
+		verifier(e._boutons.lancer.disabled, code + " aucune confirmation inutile")
+		_clic("atelier")
+		verifier(e._textes.prevision.text.contains(Langues.ressource("outils") + " 0") and
+			e._textes.prevision.text.contains(Langues.texte("CARTE_FORGE_LUCIOLES")), code + " source absente et solution")
+		_clic("mine")
+	Langues.choisir("fr")
+	p.ressources.minerai = p.reglages.plafond_stock
+	p.avancer(12, true)
+	vue._process(1.0)
+	verifier(e._textes.gain.text.contains("plein") and not e._textes.gain.text.contains("+0"), "stock saturé expliqué")
+	_fin()
+
+
+func test_repli_au_pic_annonce_puis_explique() -> void:
+	_debut()
+	var a := p.aventure
+	for seconde: int in 3600:
+		if a.niveau == 10 and a.repos == 0:
+			break
+		p.avancer(1, true)
+	e.actualiser()
+	_clic("recolte1")
+	_clic("recolte2")
+	verifier(e._textes.prevision.text.contains("combat") and e._textes.issue.text.contains("Repli"),
+		"le joueur voit le risque et la solution avant de partir")
+	_clic("lancer")
+	for seconde: int in 120:
+		p.avancer(1, true)
+		if a.repos > 0:
+			break
+	verifier(a.dernier_gain.defaite and a.niveau == 9, "repli réel")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		verifier_egal(e._textes.gain.text, Langues.texte("EXP_REVERS", [a.dernier_gain.restant]), code + " vie ennemie")
+		verifier(e._textes.gain.size.x <= 309, code + " bilan dans la colonne de la carte")
+	_fin()
+
+
 func test_une_ressource_encore_inaccessible_montre_la_carte_a_debloquer() -> void:
 	_debut()
 	var avant := p.vers_dict()
@@ -99,6 +150,30 @@ func test_une_ressource_encore_inaccessible_montre_la_carte_a_debloquer() -> voi
 		_clic("avancer")
 		verifier_egal(e.numero, 1, "retour à la progression")
 	verifier_egal(p.vers_dict(), avant, "aucune dépense ou partie modifiée")
+	_fin()
+
+
+func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
+	_debut()
+	for i: int in 97:
+		p.ajouter_creature("bouloche", 10, 0, "capture")
+	e.actualiser()
+	_clic("place1")
+	for i: int in 48:
+		_clic("apres")
+	verifier(e._boutons.apres.disabled and not e._boutons.candidat1.visible, "dernier choix seul sur la page 49")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		verifier(e._textes.remplacement.text.contains("49/49") and e._boutons.candidat0.text.contains("#100"),
+			code + " accès au dernier Mon")
+		_clic("avant")
+		_clic("apres")
+	_clic("candidat0")
+	verifier_egal([e.equipe, p.aventuriers], [[1, 100, 3], [1, 2, 3]], "choix encore en aperçu")
+	_clic("lancer")
+	verifier_egal(p.aventuriers, [1, 100, 3], "le dernier remplace le deuxième")
+	verifier_egal(p.trouver(100).poste, "", "le nouveau ne travaille pas deux fois")
 	_fin()
 
 

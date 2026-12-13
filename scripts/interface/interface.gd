@@ -90,12 +90,17 @@ func _actualiser_objectif() -> void:
 	var id := Panneau.Expedition.objectif(p, reglages.objectif)
 	var offre := p.village.amelioration(id)
 	var nom := Panneau.Expedition.Village.nom(id)
+	_jeu.affichage.unite_objectif = ""
 	if offre.is_empty():
 		_jeu.affichage.objectif = nom + " · " + Langues.texte("VILLAGE_MAX")
 	else:
 		var res := p.ressource_du_poste(id)
-		_jeu.affichage.objectif = "%s %d · %d/%d" % [nom, p.village.niveaux[id] + 1,
-			mini(int(p.ressources[res]), offre.cout[res]), offre.cout[res]]
+		var etat := "%d/%d" % [p.ressources[res], offre.cout[res]]
+		if p.ressources[res] >= offre.cout[res]:
+			etat = Langues.texte("EXP_PRET")
+		else:
+			_jeu.affichage.unite_objectif = Langues.ressource(res)
+		_jeu.affichage.objectif = "%s → %d · %s" % [nom, p.village.niveaux[id] + 1, etat]
 	_jeu.affichage.queue_redraw()
 
 
@@ -312,6 +317,7 @@ func ouvrir_panneau() -> void:
 	_panneau.preparer(_jeu.partie, collection, reglages, demarrage)
 	_panneau.fiche_mon.service = _jeu.service_inventaire()
 	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
+	_panneau.fiche_mon.modification.connect(_actualiser_objectif)
 	_panneau.expedition.modification.connect(_jeu.enregistrer)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)

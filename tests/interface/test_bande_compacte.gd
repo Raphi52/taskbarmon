@@ -118,6 +118,39 @@ func test_trio_anime_face_aux_trois_cibles_et_progression_village_cache() -> voi
 	_demonter()
 
 
+func test_la_bande_distingue_le_palier_vise_du_niveau_paye() -> void:
+	_monter()
+	var langue := TranslationServer.get_locale()
+	var p := jeu.partie
+	p.nouvelle()
+	var vue := jeu.affichage
+	for code: String in Reglages.Langues.CODES:
+		Reglages.Langues.choisir(code)
+		ui._actualiser_objectif()
+		verifier(vue.objectif.contains("→ 2") and vue.objectif.contains("0/12"), code + " premier but explicite")
+	Reglages.Langues.choisir("fr")
+	p.avancer(12, true)
+	ui._actualiser_objectif()
+	verifier_egal(vue.objectif, "Mine → 2 · Prêt", "la patte mène à une amélioration disponible")
+	_clic(ui.centre_du_bouton())
+	var panneau := ui.panneau()
+	panneau.expedition._boutons.village.pressed.emit()
+	panneau.fiche_mon.village.lignes.mine.hausse.pressed.emit()
+	verifier_egal(p.village.niveaux.mine, 2, "premier paiement possible")
+	verifier_egal(vue.objectif, "Mine → 3 · 3/45", "niveau 2 payé, prochain palier 3")
+	ui.fermer_panneau()
+	p.avancer(42, true)
+	verifier_egal(p.aventure.niveau, 2, "le bouton de rejeu prend sa place")
+	for largeur: int in [320, 349, 353, 355, 357, 365, 480]:
+		_vue("aventure", largeur)
+		var place := vue._bouton().position.x - 3
+		var titre := vue._objectif_compact(place)
+		verifier(titre.replace(" ", "").begins_with("Mine→3"), "la cible reste à %d px" % largeur)
+		verifier(vue._police.get_string_size(titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x <= place, "hors du rejeu")
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
 func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 	_monter()
 	var vue := jeu.affichage
@@ -131,8 +164,9 @@ func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 			var place := vue.largeur - vue._terrain - 6
 			verifier_egal(vue._texte_gain(gain, place), attendus[code], "%s à %d px" % [code, largeur])
 			var xp := Reglages.Langues.texte("AVENTURE_XP", [4])
-			verifier(vue._texte_gain(gain, place).ends_with(xp) or vue._entete_gain(gain, 53).ends_with(xp),
-				"%s à %d px : expérience visible une fois le gain identifié" % [code, largeur])
+			var recu := vue._texte_gain(gain, place)
+			verifier_egal(vue._xp_a_part(gain, recu), "" if recu.ends_with(xp) else xp,
+				"%s à %d px : expérience visible une seule fois sans prendre la place du but" % [code, largeur])
 	Reglages.Langues.choisir("fr")
 	verifier_egal(vue._texte_gain(gain, 60), "Reçu +7 Minerai", "priorité à la quantité reçue")
 	gain.poste = "atelier"
@@ -221,6 +255,22 @@ func test_masquage_aucun_clic_invisible_et_le_jeu_avance() -> void:
 	_clic(ui.centre_du_bouton())
 	verifier(ui.panneau_ouvert(), "la patte répond au retour")
 	ui.fermer_panneau()
+	_demonter()
+
+
+func test_une_alerte_ne_prend_pas_le_bouton_de_rejeu() -> void:
+	_monter()
+	var vue := jeu.affichage
+	var a := jeu.partie.aventure
+	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 3})
+	for largeur: int in [320, 349, 357, 365, 480]:
+		_vue("aventure", largeur)
+		verifier(a.rejouer(2) and vue.alerte, "alerte et carte 2 à %d px" % largeur)
+		var point := vue.position + vue._bouton().get_center()
+		verifier(_garde(point), "raccourci cliquable")
+		_clic(point)
+		verifier_egal(a.niveau, 1, "le rejeu reste disponible pendant une alerte à %d px" % largeur)
+		verifier_egal(vue.heros.keys(), [1, 2, 3], "le trio reste en place")
 	_demonter()
 
 

@@ -86,7 +86,94 @@ func _mesurer(p: Partie, carte: Dictionary) -> Dictionary:
 	for nom: String in p.ressources:
 		var gain: float = prises.get(nom, 0.0)
 		verifier_egal([gain, gain * 60.0 / secondes], [carte.credite[nom], carte.par_minute[nom]], "rendement de " + nom)
-	return {"secondes": secondes, "filons": filons, "prises": prises}
+	return {"secondes": secondes, "filons": filons, "prises": prises, "vie_min": vie_min}
+
+
+## Comparaison à inventaire vide, après paiement de Mine 2. Le même trio et les mêmes
+## résidents sont restaurés avant chaque essai. Les replis comptent dans le délai.
+func _chrono_mine(depart: Dictionary, numero: int, recolteurs: int) -> Dictionary:
+	var p := Partie.new()
+	p.depuis_dict(depart)
+	verifier(p.aventure.choisir_carte(numero), "carte ouverte")
+	for i: int in p.aventuriers.size():
+		var uid := p.aventuriers[i]
+		verifier(p.choisir_priorite(uid, "recolte" if i < recolteurs else "combat"), "priorité")
+		verifier_egal(p.trouver(uid).poste, "", "pas de second emploi")
+	var offre := p.village.amelioration("mine")
+	var cout: int = offre.cout.minerai
+	var chrono := Partie.new()
+	chrono.depuis_dict(p.vers_dict())
+	var tour := _mesurer(p, p.prevoir_cartes().cartes[numero])
+	# Recompter seconde par seconde le travail des résidents, y compris les
+	# changements de niveau et l'arrivée éventuelle d'un boss au village.
+	var attendu := {}
+	for nom: String in p.ressources:
+		attendu[nom] = roundi(tour.prises.get(nom, 0) * Partie.PRECISION)
+	var delai := 0
+	for seconde: int in range(1, 901):
+		if seconde <= tour.secondes:
+			for c: Dictionary in chrono.creatures:
+				if not chrono.aventuriers.has(c.uid) and c.poste != "":
+					var nom := chrono.ressource_du_poste(c.poste)
+					attendu[nom] += roundi(chrono.production_par_seconde(c) * Partie.PRECISION)
+		chrono.avancer(1, true)
+		if delai == 0 and chrono.peut_payer(offre.cout):
+			delai = seconde
+			# Payer sur une copie pour ne pas modifier la production du tour mesuré.
+			var achat := Partie.new()
+			achat.depuis_dict(chrono.vers_dict())
+			verifier(achat.ameliorer("mine") and achat.village.niveaux.mine == 3, "vrai palier après la collecte")
+			verifier_egal(achat.ressources.minerai, Partie._quantite(chrono.ressources.minerai - cout), "prix exact")
+		if delai > 0 and seconde >= tour.secondes:
+			break
+	verifier(delai > 0, "palier accessible y compris après un repli")
+	for nom: String in p.ressources:
+		verifier_egal(roundi(p.ressources[nom] * Partie.PRECISION), attendu[nom], "trio + résidents une seule fois " + nom)
+	print("CYCLE carte %d équipe %d+%d, %d s, %d PV min, Mine 3 à %d s, trio " % [
+		numero, 3 - recolteurs, recolteurs, tour.secondes, tour.vie_min, delai], tour.prises, " avec village ", p.ressources)
+	tour.delai = delai
+	return tour
+
+
+func test_une_utilite_par_composition_sur_trois_cartes_a_niveau_identique() -> void:
+	var p := _neuve()
+	for seconde: int in 3600:
+		if p.aventure.niveau == 10 and p.aventure.repos == 0:
+			break
+		p.avancer(1, true)
+	verifier_egal([p.aventuriers, p.creatures.size(), p.aventure.niveau], [[1, 2, 3], 12, 10], "mêmes douze Mons")
+	for uid: int in p.aventuriers:
+		verifier_egal(p.trouver(uid).niveau, 7, "même niveau au départ")
+	verifier(p.ameliorer("mine"), "premier palier payé sur les gains du parcours")
+	for nom: String in p.ressources:
+		p.ressources[nom] = 0.0
+	var depart := p.vers_dict()
+	var essais := {}
+	for numero: int in [1, 3, 10]:
+		essais[numero] = {}
+		for r: int in [1, 2, 3]:
+			essais[numero][r] = _chrono_mine(depart, numero, r)
+	var mine: Dictionary = essais[1]
+	var baie: Dictionary = essais[3]
+	var pic: Dictionary = essais[10]
+	verifier(mine[2].delai < mini(mine[1].delai, mine[3].delai), "1+2 finance la Mine plus vite à la Mine de miel")
+	verifier(baie[3].delai < mini(baie[1].delai, baie[2].delai) and baie[3].vie_min > 0,
+		"trois récolteurs atteignent le palier les premiers à la Baie")
+	verifier(pic[1].secondes < pic[2].secondes and pic[1].vie_min > pic[2].vie_min and pic[2].vie_min > 0,
+		"2+1 bat le boss du Pic plus vite et conserve davantage de vie")
+	verifier(pic[3].vie_min == 0 and pic[3].delai > pic[1].delai, "le repli et le retour automatique coûtent du temps")
+
+
+func test_seul_le_potentiel_individuel_change_le_credit_du_meme_filon() -> void:
+	var prises: Array[float] = []
+	for valeur: int in [0, 100]:
+		var p := _neuve()
+		p.trouver(1).potentiel.mine = valeur
+		var mesure := _mesurer(p, p.prevoir_cartes().cartes[1])
+		prises.append(mesure.filons.minerai)
+		verifier_egal(p.ressources.minerai, 1.0 + prises[-1], "un minerai de combat puis le filon, sans résident mineur")
+	verifier(prises[0] < prises[1], "seule l'aptitude à la mine de Bouloche varie")
+	print("POTENTIEL mine 0 puis 100, minerai crédité sur le même filon ", prises)
 
 
 func test_deux_besoins_inversent_le_choix_des_le_premier_boss() -> void:

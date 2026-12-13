@@ -3,11 +3,11 @@
 ## des espèces obtenues, une vue en liberté, une inconnue, deux rares. Rien n'est lu ni écrit sur le disque.
 ##
 ## Pour une capture, utiliser une copie de travail sans override.cfg. Le film garde la taille de la bande
-## (1280 × 64) même avec --resolution. Dans cette copie, créer un override.cfg temporaire pour le panneau
-## (624 × 472 avec 26 px de marge de chaque côté), puis le retirer après la capture.
+## même avec --resolution. Dans cette copie, créer un override.cfg temporaire pour le panneau
+## (1200 × 602 avec 26 px de marge de chaque côté), puis le retirer après la capture.
 ## [display]
-## window/size/viewport_width=676
-## window/size/viewport_height=524
+## window/size/viewport_width=1252
+## window/size/viewport_height=654
 ##
 ## Godot_console.exe --path <dépôt> --write-movie <dossier>/image.png --fixed-fps 15 --quit-after 6
 ##     res://scenes/interface/apercu_panneau.tscn -- --sans-steam --langue fr --onglet collection
@@ -23,13 +23,13 @@ const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 
 const ONGLETS := {"collection": Panneau.Onglet.COLLECTION, "ressources": Panneau.Onglet.RESSOURCES,
-	"reglages": Panneau.Onglet.REGLAGES}
+	"reglages": Panneau.Onglet.REGLAGES, "expedition": Panneau.Onglet.EXPEDITION}
 
 
 func _ready() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
 	var langue: String = _option(arguments, "--langue", "en")
-	var onglet: String = _option(arguments, "--onglet", "collection")
+	var onglet: String = _option(arguments, "--onglet", "aventure")
 	var fond := ColorRect.new()
 	fond.color = Color("6f8fb8")
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -51,7 +51,8 @@ func _ready() -> void:
 	panneau.preparer(partie, collection, reglages, demarrage)
 	panneau.position = Vector2(26.0, 26.0)
 	add_child(panneau)
-	panneau.montrer_onglet(ONGLETS.get(onglet, Panneau.Onglet.COLLECTION))
+	if ONGLETS.has(onglet):
+		panneau.montrer_onglet(ONGLETS[onglet])
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
 
 
@@ -82,10 +83,12 @@ static func _partie_de_demo() -> Partie:
 	partie.hasard.seed = int(demo.get("graine", 1))
 	partie.nouvelle()
 	partie.creatures.clear()
+	partie.aventuriers.clear()
 	for espece: Variant in demo.get("especes", []):
 		partie.ajouter_creature(str(espece), 1 + partie.hasard.randi_range(0, 4), 0, "depart")
 	partie.ajouter_rare("capioche", 2)
 	partie.ajouter_rare("bouloche", 1)
+	partie._equipe_initiale()
 	for nom: String in (demo.get("ressources", {}) as Dictionary):
 		partie.ressources[nom] = float(demo["ressources"][nom])
 	partie.oeuf = {"espece": "tricopaga", "avancement": 0.9 * 3600.0, "duree": 3600.0}

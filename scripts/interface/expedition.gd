@@ -223,8 +223,8 @@ func _construire() -> void:
 		var id := "place%d" % i
 		var b := _bouton(id, Rect2(x, 131, 167, 107), _choisir_place.bind(i))
 		b.toggle_mode = true
-		_portrait(id, Vector2(28, 61), 1.25)
-		_texte("nom%d" % i, Rect2(x, 134, 167, 22), 14, true)
+		_portrait(id, Vector2(32, 58), 1.12)
+		_texte("nom%d" % i, Rect2(x + 54, 134, 111, 22), 14, true)
 		_texte("niveau%d" % i, Rect2(x + 76, 158, 84, 23))
 		_texte("forces%d" % i, Rect2(x, 187, 167, 48), 14)
 		for j: int in 2:

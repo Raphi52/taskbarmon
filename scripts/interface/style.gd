@@ -1,63 +1,162 @@
-## Habit de l'interface (AGENTS.md, Style) : menus brillants, formes rondes, contour épais de la couleur des
-## créatures, couleurs vives. Tout est vectoriel : boîtes StyleBoxFlat lissées (anti_aliasing), police Noto Sans SC
-## (assets/polices, SIL OFL 1.1) qui couvre l'anglais, le chinois simplifié et le français.
+## Caravane. Sur le verger, cuir fauve et texte ivoire. Sur les feuilles de
+## détail du village et d'Expédition, encre sombre et boutons clairs.
 extends RefCounted
 
 const Langues := preload("res://scripts/interface/langues.gd")
 
-const CONTOUR := Color("3b2a3a")
-const CREME := Color("fff7ea")
-const ORANGE := Color("ff9f68")
-const PECHE := Color("ffe7c2")
-const PECHE_SURVOL := Color("ffd89a")
-const ROSE := Color("f27c8c")
-const OR := Color("ffc93c")
-const VERT := Color("6cc24a")
-const GRIS_DOUX := Color("8a7d8f")
+const CONTOUR := Color("39221c")
+const FAUVE := Color("8a4224")
+const CREME := Color("fff5d4")
+const ORANGE := Color("ffbf4a")
+const PECHE := Color("ffe7b2")
+const PECHE_SURVOL := Color("ffdb88")
+const ROSE := Color("d55554")
+const OR := Color("ffdc89")
+const VERT := Color("41c68f")
+const GRIS_DOUX := Color("786155")
+const NUIT := Color("0a132a")
 const TAILLE_TEXTE := 14
 const TAILLE_PETIT := 12
+const VERGER := preload("res://assets/caravane/verger.png")
+const POSTES := {
+	"mine": preload("res://assets/caravane/mine.png"),
+	"ferme": preload("res://assets/caravane/ferme.png"),
+	"atelier": preload("res://assets/caravane/atelier.png"),
+	"cuisine": preload("res://assets/caravane/cuisine.png")
+}
 
-static var _theme: Theme = null
+static var _theme: Theme
+static var _cuir: StyleBoxTexture
+static var _or: StyleBoxTexture
+static var _capsule: StyleBoxTexture
 
 
-## Le thème commun du panneau et de l'infobulle (fait une fois).
+static func police(famille := "Georgia", poids := 700, italique := false) -> Font:
+	var fonte := SystemFont.new()
+	fonte.font_names = PackedStringArray([famille])
+	fonte.font_weight = poids
+	fonte.font_italic = italique
+	fonte.fallbacks = [preload(Langues.CHEMIN_POLICE)]
+	return fonte
+
+
+## Neuf zones extensibles. Les angles, les deux filets et le reflet gardent
+## leur épaisseur quelle que soit la largeur ou la hauteur du texte.
+static func _degrade(haut: Color, bas: Color, rayon: int, bord: int) -> StyleBoxTexture:
+	var cote := 96 if bord > 0 and rayon <= 12 else rayon * 2 + 6
+	var image := Image.create_empty(cote, cote, false, Image.FORMAT_RGBA8)
+	for y: int in cote:
+		var teinte := haut.lerp(bas, float(y) / (cote - 1))
+		for x: int in cote:
+			var coin := Vector2(mini(x, cote - 1 - x), mini(y, cote - 1 - y)) + Vector2.ONE * 0.5
+			var distance := rayon - (Vector2.ONE * rayon - coin).max(Vector2.ZERO).length()
+			var couleur := teinte
+			if bord > 0:
+				if y < bord * 2 + 3:
+					couleur = couleur.lightened(0.17)
+				couleur = OR.lerp(couleur, clampf(distance - bord * 2 + 0.5, 0, 1))
+				couleur = CONTOUR.lerp(couleur, clampf(distance - bord + 0.5, 0, 1))
+			couleur.a *= clampf(distance + 0.5, 0, 1)
+			image.set_pixel(x, y, couleur)
+	var boite_texture := StyleBoxTexture.new()
+	boite_texture.texture = ImageTexture.create_from_image(image)
+	boite_texture.set_texture_margin_all(rayon)
+	boite_texture.set_content_margin_all(0)
+	return boite_texture
+
+
+static func cuir() -> StyleBoxTexture:
+	if not _cuir:
+		_cuir = _degrade(FAUVE, CONTOUR, 12, 3)
+	return _cuir
+
+
+static func dore() -> StyleBoxTexture:
+	if not _or:
+		_or = _degrade(Color("fff0b3"), ORANGE, 16, 0)
+	return _or
+
+
+static func capsule() -> StyleBoxTexture:
+	if not _capsule:
+		_capsule = _degrade(FAUVE, CONTOUR, 21, 3)
+	return _capsule
+
+
+static func onglet(bouton: Button) -> void:
+	bouton.toggle_mode = true
+	bouton.focus_mode = Control.FOCUS_NONE
+	bouton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bouton.add_theme_font_size_override("font_size", 17)
+	bouton.add_theme_color_override("font_color", CREME)
+	bouton.add_theme_stylebox_override("normal", boite(FAUVE, OR, 1, 7, 6, 2))
+	bouton.add_theme_stylebox_override("hover", boite(PECHE, OR, 1, 7, 6, 2))
+	for etat: String in ["pressed", "hover_pressed"]:
+		bouton.add_theme_stylebox_override(etat, dore())
+
+
+## Le verger est plus large que le cadre. On recoupe les deux côtés à parts égales.
+static func verger(parent: Control) -> void:
+	var decor := TextureRect.new()
+	decor.texture = VERGER
+	decor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	decor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	decor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	decor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(decor)
+
+
+static func _interrupteur(t: Theme) -> void:
+	t.set_font_size("font_size", "CheckButton", 20)
+	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(propriete, "CheckButton", CREME)
+	t.set_color("font_disabled_color", "CheckButton", Color("e6c6ab"))
+	for etat: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		var actif := etat.begins_with("checked")
+		var fond := Color("1fc89b") if actif else Color("8e8d92")
+		var centre := Vector2(46 if actif else 14, 14)
+		var image := Image.create_empty(60, 28, false, Image.FORMAT_RGBA8)
+		for x: int in 60:
+			for y: int in 28:
+				var p := Vector2(x, y) + Vector2.ONE * 0.5
+				var axe := Vector2(clampf(p.x, 14, 46), 14)
+				var teinte := fond.lerp(Color.WHITE, clampf(11.5 - p.distance_to(centre), 0, 1))
+				teinte.a = clampf(14.5 - p.distance_to(axe), 0, 1) * (0.6 if etat.ends_with("disabled") else 1.0)
+				image.set_pixel(x, y, teinte)
+		t.set_icon(etat, "CheckButton", ImageTexture.create_from_image(image))
+
+
 static func theme() -> Theme:
 	if _theme != null:
 		return _theme
 	var t := Theme.new()
-	var police: Font = load(Langues.CHEMIN_POLICE) as Font
-	t.default_font = police
+	t.default_font = police("Georgia", 400)
 	t.default_font_size = TAILLE_TEXTE
 	t.set_color("font_color", "Label", CONTOUR)
+	t.set_font("font", "Button", police())
+	t.set_font("font", "CheckButton", t.get_font("font", "Button"))
 	for type: String in ["Button", "CheckButton"]:
-		t.set_color("font_color", type, CONTOUR)
-		t.set_color("font_hover_color", type, CONTOUR)
-		t.set_color("font_focus_color", type, CONTOUR)
-		t.set_color("font_hover_pressed_color", type, Color.WHITE if type == "Button" else CONTOUR)
-		t.set_color("font_pressed_color", type, Color.WHITE if type == "Button" else CONTOUR)
-		t.set_color("font_disabled_color", type, Color(CONTOUR, 0.45))
 		t.set_stylebox("focus", type, StyleBoxEmpty.new())
-	t.set_font("font", "Button", gras(police))
-	t.set_stylebox("normal", "Button", boite(PECHE, CONTOUR, 2, 12, 10, 4))
-	t.set_stylebox("hover", "Button", boite(PECHE_SURVOL, CONTOUR, 2, 12, 10, 4))
-	t.set_stylebox("pressed", "Button", boite(ORANGE, CONTOUR, 2, 12, 10, 4))
-	t.set_stylebox("hover_pressed", "Button", boite(ORANGE.lightened(0.1), CONTOUR, 2, 12, 10, 4))
-	t.set_stylebox("disabled", "Button", boite(PECHE.darkened(0.05), Color(CONTOUR, 0.4), 2, 12, 10, 4))
+	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_pressed_color"]:
+		t.set_color(propriete, "Button", CONTOUR)
+	t.set_color("font_disabled_color", "Button", GRIS_DOUX)
+	_interrupteur(t)
+	t.set_stylebox("normal", "Button", boite(CREME, FAUVE, 2, 8, 8, 4))
+	t.set_stylebox("hover", "Button", boite(PECHE_SURVOL, FAUVE, 2, 8, 8, 4))
+	for etat: String in ["pressed", "hover_pressed"]:
+		t.set_stylebox(etat, "Button", boite(ORANGE, CONTOUR, 2, 8, 8, 4))
+	t.set_stylebox("disabled", "Button", boite(Color("ebdfcb"), GRIS_DOUX, 1, 8, 8, 4))
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		t.set_stylebox(etat, "CheckButton", boite(Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), 0, 10, 6, 4))
-	t.set_stylebox("hover", "CheckButton", boite(Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0), 0, 10, 6, 4))
-	t.set_stylebox("panel", "PanelContainer", boite(CREME, CONTOUR, 3, 16, 12, 10))
-	# Infobulles des cartes de la collection : même habit, en petit.
-	t.set_stylebox("panel", "TooltipPanel", boite(CREME, CONTOUR, 2, 10, 8, 5))
-	t.set_color("font_color", "TooltipLabel", CONTOUR)
+		var fond := Color(CREME, 0.12) if etat.contains("hover") else Color.TRANSPARENT
+		t.set_stylebox(etat, "CheckButton", boite(fond, Color.TRANSPARENT, 0, 6, 0, 2))
+	t.set_stylebox("panel", "PanelContainer", boite(CREME, CONTOUR, 3, 12, 12, 10))
+	t.set_stylebox("panel", "TooltipPanel", boite(CONTOUR, OR, 2, 8, 10, 6))
+	t.set_color("font_color", "TooltipLabel", CREME)
 	t.set_font_size("font_size", "TooltipLabel", TAILLE_PETIT)
-	# Barre de défilement ronde.
-	var rail: StyleBoxFlat = boite(Color(CONTOUR, 0.08), Color(1, 1, 1, 0.0), 0, 4, 0, 0)
-	var curseur: StyleBoxFlat = boite(Color(ORANGE, 0.85), Color(1, 1, 1, 0.0), 0, 4, 0, 0)
-	t.set_stylebox("scroll", "VScrollBar", rail)
-	t.set_stylebox("grabber", "VScrollBar", curseur)
-	t.set_stylebox("grabber_highlight", "VScrollBar", curseur)
-	t.set_stylebox("grabber_pressed", "VScrollBar", curseur)
+	t.set_stylebox("scroll", "VScrollBar", boite(Color(CONTOUR, 0.12), Color.TRANSPARENT, 0, 4, 0, 0))
+	var curseur := boite(FAUVE, Color.TRANSPARENT, 0, 4, 0, 0)
+	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(etat, "VScrollBar", curseur)
 	_theme = t
 	return t
 

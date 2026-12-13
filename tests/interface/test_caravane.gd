@@ -1,0 +1,197 @@
+## Le direct se lit dans la partie du joueur dès le premier clic sur la patte.
+extends "res://tests/cas_de_test.gd"
+
+const Panneau := preload("res://scripts/interface/panneau.gd")
+const Souris := preload("res://tests/interface/test_village.gd")
+
+
+func _init() -> void:
+	Panneau.Langues.charger_traductions()
+
+
+func test_ouverture_sur_le_verger() -> void:
+	var p := Panneau.Partie.new()
+	p.nouvelle()
+	var c := Panneau.Collection.new()
+	c.suivre(p)
+	var panneau := Panneau.new()
+	panneau.preparer(p, c, Panneau.Reglages.new(), null)
+	(Engine.get_main_loop() as SceneTree).root.add_child(panneau)
+	var direct := panneau.find_child("Aventure", true, false) as Control
+	verifier(direct != null and direct.is_visible_in_tree(), "la patte montre le combat en cours")
+	verifier(not panneau.expedition.is_visible_in_tree(), "préparation accessible à part")
+	panneau.free()
+
+
+func test_credit_fractionnaire_et_stock_plein() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.choisir("fr")
+	var p := Panneau.Partie.new()
+	p.nouvelle()
+	var v := Panneau.Aventure.new(p)
+	p.ressources.minerai = p.reglages.plafond_stock - 1.25
+	p.avancer(12.0, true)
+	v.actualiser(true)
+	verifier_egal(p.aventure.dernier_gain.credite, 0.25, "stock presque plein")
+	verifier_egal(v.gain, "+0.25 Minerai · +%d XP" % p.aventure.dernier_gain.xp, "quantité réellement créditée")
+	verifier(p.aventure.rejouer(1), "autre passage")
+	p.avancer(12.0, true)
+	v.actualiser(true)
+	verifier_egal(v.gain, "Minerai · Stock plein · +%d XP" % p.aventure.dernier_gain.xp, "aucun faux gain de stock")
+	v.free()
+	TranslationServer.set_locale(langue)
+
+
+func test_vue_en_direct_sans_rejouer_la_partie() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	var a := p.aventure
+	var vue := cas.panneau
+	var direct := vue.aventure
+	cas._cliquer(vue._direct)
+	verifier(direct.is_visible_in_tree() and vue._direct.button_pressed, "l'onglet Aventure répond")
+	verifier(absf(direct.size.y - direct.size.x * 0.46) < 1, "verger en 100:46")
+	verifier_egal(vue.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "filtre des textures du panneau")
+	verifier(direct.partie == p and vue.expedition.partie == p, "même partie dans les deux vues")
+	var avant := p.vers_dict()
+	for i: int in 60:
+		direct._process(0.1)
+	verifier_egal(p.vers_dict(), avant, "l'animation ne distribue rien et n'avance pas l'horloge")
+	verifier_egal(direct.degats, 0, "pas de coup au retour du menu")
+	for groupe: Array in [[1], [1, 3], [3, 2, 1]]:
+		verifier(p.choisir_aventuriers(groupe), "changer les places en jeu")
+		direct._process(0.1)
+		for i: int in direct.equipe.size():
+			verifier_egal(direct.equipe[i].visible, i < groupe.size(), "effectif affiché")
+			if i < groupe.size():
+				verifier_egal(direct.equipe[i].uid, groupe[i], "ordre des vrais équipiers")
+				verifier(direct.equipe[i].scale.x > 0, "partenaires tournés vers la droite")
+	verifier(direct.adversaire.scale.x < 0, "adversaire retourné")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	verifier(vue.expedition.is_visible_in_tree() and not direct.visible, "préparation distincte")
+	cas._cliquer(vue.expedition._boutons.place1)
+	cas._cliquer(vue.expedition._boutons.candidat0)
+	var projet := vue.expedition.equipe.duplicate()
+	verifier(projet != p.aventuriers, "échange en attente")
+	cas._cliquer(vue._direct)
+	verifier_egal(direct.equipe[1].uid, p.aventuriers[1], "aucune projection dans le combat")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	verifier_egal(vue.expedition.equipe, projet, "échange toujours en attente")
+	cas._cliquer(vue.expedition._boutons.lancer)
+	cas._cliquer(vue._direct)
+	verifier_egal(direct.equipe[1].uid, projet[1], "échange validé dans le verger")
+	p.aventuriers.clear()
+	direct._process(0.1)
+	verifier(not direct.adversaire.visible and not direct.gisement.visible, "pas de combat sans équipe")
+	verifier_egal(direct.titre, Panneau.Langues.texte("AVENTURE_VIDE"), "indication pour former l'équipe")
+	verifier_egal(direct.niveau, a.niveau, "repère conservé")
+	cas._demonter()
+
+
+func test_coups_reels_gisement_capture_et_revers() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	var a := p.aventure
+	var v := cas.panneau.aventure
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.choisir("fr")
+	a.depuis_dict({"niveau_debloque": 6, "niveau": 6, "etape": 3, "id_rencontre": 100})
+	var trio: Array[int] = []
+	for id: String in ["patatou", "tricopaga", "ornisoc"]:
+		trio.append(p.ajouter_creature(id, 5, 0, "capture").uid)
+	verifier(p.choisir_aventuriers(trio), "trio du verger")
+	cas._cliquer(cas.panneau._direct)
+	verifier(v.gisement.visible and not v.adversaire.visible and v.gisement.texture == Panneau.Style.POSTES[a.cible.poste], "bon poste")
+	verifier_egal(v.gain, Panneau.Langues.texte("AVENTURE_SANS_GAIN"), "première étape sans butin")
+	var x := v.equipe[0].position.x
+	p.avancer(a.secondes_par_coup - 0.15, true)
+	v._process(0.1)
+	verifier(v.equipe[0].position.x > x and v.degats == 0, "charge avant le coup")
+	var tous := {}
+	for i: int in 120:
+		var restant := a.restant
+		var id := a.id_rencontre
+		p.avancer(1, true)
+		v._process(0.1)
+		var cible: Dictionary = a.dernier_gain if a.id_rencontre != id else {}
+		var inflige := restant - int(cible.get("restant", a.restant))
+		verifier_egal(v.degats, inflige, "seule la différence de résistance compte, coup final compris")
+		if inflige > 0:
+			tous[id] = true
+		if a.repos > 0:
+			break
+		verifier_egal([v.niveau, v.etape, v.vie, v.restant, v.total], [a.niveau, a.etape, a.vie, a.restant, a.cible.total], "deux jauges et niveau")
+		if a.etape == 4:
+			verifier_egal(v.titre, "Boss · Râtelou", "boss du niveau 6")
+			verifier_egal(v.gain, "+%d Récolte · +%d XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "crédit du gisement et XP")
+		v._process(v.DUREE_IMPACT + 0.01)
+		verifier_egal(v.degats, 0, "éclat éteint entre deux coups")
+	verifier(tous.size() == 2 and a.repos > 0 and a.dernier_gain.get("capture", false), "capture après le filon et le boss")
+	verifier_egal(v.titre, "Râtelou capturé !", "capture pendant le repos")
+	verifier_egal([v.vie, v.restant], [a.dernier_gain.vie, 0], "bilan du combat terminé")
+	p.avancer(a.repos, true)
+	v._process(1)
+	verifier_egal(v.niveau, a.niveau, "départ sur la carte suivante sans nouveau clic")
+	verifier_egal(v.gain, "+%d Récolte · +%d XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "reçu du boss conservé")
+	verifier(p.choisir_aventuriers([1]), "équipe seule")
+	a.depuis_dict({"niveau": 10, "niveau_debloque": 10, "etape": 4, "id_rencontre": 200})
+	v._process(1)
+	for i: int in 100:
+		p.avancer(1, true)
+		v._process(1)
+		if a.repos > 0:
+			break
+	verifier(a.repos > 0 and a.dernier_gain.get("defaite", false), "revers réel")
+	verifier_egal([v.vie, v.restant, v.total], [0, a.dernier_gain.restant, int(a.niveaux[9].pv)], "vie épuisée et reliquat du boss")
+	verifier_egal(v.titre, "Repli · Niv. %d" % a.niveau, "repli")
+	verifier(not v.gain.contains("+"), "aucun crédit de défaite")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
+func test_collection_et_commandes_dans_les_trois_langues() -> void:
+	var langue := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	var rare := p.ajouter_creature("tricopaga", p.reglages.niveaux.niveau_evolution, 2, "rare")
+	cas._disposer(vue)
+	var carte := vue._grille.get_node("Carte_tricopaga") as Control
+	cas._bouger(carte.get_global_rect().get_center())
+	verifier_egal(vue._selection, "tricopaga", "survol agrandi")
+	var mon := vue._portrait._creature
+	verifier_egal([mon.uid, mon.stade, mon.variante], [rare.uid, rare.stade, rare.variante], "exemplaire sélectionné en grand")
+	verifier_egal(vue._grille.columns, 5, "cinq colonnes")
+	var cadre := vue._grille.get_parent() as ScrollContainer
+	for vignette: Control in vue._grille.get_children():
+		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les dix cartes visibles")
+	cas._cliquer(vue._portrait)
+	verifier_egal(vue.fiche_mon.uid, rare.uid, "le grand portrait ouvre la fiche correspondante")
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		vue.rafraichir()
+		cas._disposer(vue)
+		cas._cliquer(vue._direct)
+		verifier(vue.aventure.visible and vue._direct.text == Panneau.Langues.texte("BANDE_AVENTURE"), "direct traduit " + code)
+		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.RESSOURCES])
+		p.crediter("minerai", 2)
+		vue._process(1)
+		for poste: Dictionary in p.postes():
+			var ligne: Dictionary = vue._lignes_ressources[poste.ressource]
+			verifier_egal(ligne.quantite.text, Panneau.FicheMon.Village.stock(p.ressources[poste.ressource]), "stock réel")
+			verifier_egal(ligne.rythme.text, Panneau.Langues.texte("RESSOURCES_PAR_HEURE", [p.revenus()[poste.id]]), "revenu réel")
+		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.REGLAGES])
+		verifier_egal(vue.onglet, Panneau.Onglet.REGLAGES, "accès aux réglages en " + code)
+		for i: int in vue._vues.size():
+			cas._cliquer(vue._vues[i])
+			verifier_egal(vue.reglages.vue, Panneau.Reglages.VUES[i], "changer la bande")
+		for c: Control in [vue._case_son, vue._case_masquer, vue._case_dessus, vue._case_demarrage, vue._boutons_langues[code], vue._fermer]:
+			verifier(c.is_visible_in_tree() and vue.get_global_rect().encloses(c.get_global_rect()), "option visible en %s · %s %s" % [code, c.name, c.get_global_rect()])
+		var son := vue.reglages.son
+		cas._cliquer(vue._case_son)
+		verifier_egal(vue.reglages.son, not son, "interrupteur cliquable")
+	cas._demonter()
+	TranslationServer.set_locale(langue)

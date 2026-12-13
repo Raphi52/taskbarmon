@@ -1,27 +1,38 @@
 ## Vue en direct de l'expédition. Les secondes, les coups, les récompenses et
-## les rencontres appartiennent exclusivement à Partie. Seuls les mouvements
-## de respiration et la durée de l'éclat ont une horloge graphique.
+## les rencontres appartiennent exclusivement à Partie. L'arrivée est jouée
+## uniquement si la page était ouverte lors du dernier coup.
 extends Control
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Creature := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
+const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
-const SOCLE := preload("res://assets/caravane/socle.png")
+const SOCLE := Paysage.ILOT
 const MENTHE := Color("54eaa4")
 const ORANGE := Color("ff864f")
 const DUREE_IMPACT := 0.52
+const DUREE_ACCUEIL := 1.65
+const REPERE := Paysage.CADRE
+enum Etat { VIDE, COMBAT, GISEMENT, CAPTURE, VICTOIRE, REVERS }
 ## Proportions de jeu.css .tm.x6. Chaque rectangle décrit gauche, bas, largeur,
 ## hauteur en fractions du cadre, dans l'ordre u0, u1, u2 et boss.
 const PLACES := [
 	Rect2(0.38, 0.15, 0.25, 0.54), Rect2(0.192, 0.30, 0.20, 0.46),
-	Rect2(0.01, 0.22, 0.20, 0.46), Rect2(0.685, 0.15, 0.30, 0.51)
+	Rect2(0.01, 0.24, 0.20, 0.46), Rect2(0.685, 0.15, 0.30, 0.51)
+]
+## Le trio se resserre pour accueillir le compagnon. Ce tableau ne modifie
+## jamais la composition de l'équipe de combat.
+const ACCUEIL := [
+	Rect2(0.26, 0.154, 0.184, 0.46), Rect2(0.146, 0.34, 0.17, 0.40),
+	Rect2(0.008, 0.24, 0.16, 0.395), Rect2(0.458, 0.16, 0.23, 0.48)
 ]
 
 var partie: Partie
 var equipe: Array[Creature] = []
 var adversaire := Creature.new()
+var compagnon := Creature.new()
 var gisement := TextureRect.new()
 var degats := 0
 var vie := 0
@@ -31,6 +42,14 @@ var niveau := 0
 var etape := 0
 var titre := ""
 var gain := ""
+var etat := Etat.VIDE
+var nom_carte := ""
+var specialite := ""
+var _metier := ""
+var _boss := ""
+var _parcours: Array[Texture2D] = []
+var _paysage := Paysage.new()
+var _accueil := DUREE_ACCUEIL
 var _nom_equipe := ""
 var _repos := ""
 var _temps := 0.0
@@ -38,6 +57,7 @@ var _impact := 0.0
 var _rencontre := -1
 var _precedent := 0
 var _socles: Array[TextureRect] = []
+var _coeurs := Node2D.new()
 var _indications := Control.new()
 var _lettres := Style.theme().get_font("font", "Button")
 var _chiffres := Style.police("Segoe UI")
@@ -52,6 +72,9 @@ func _init(p: Partie) -> void:
 	partie = p
 	name = "Aventure"
 	mouse_filter = MOUSE_FILTER_IGNORE
+	clip_contents = true
+	add_child(_paysage)
+	_paysage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var voile := TextureRect.new()
 	var ombres := GradientTexture2D.new()
 	ombres.gradient = Gradient.new()
@@ -63,6 +86,8 @@ func _init(p: Partie) -> void:
 	voile.mouse_filter = MOUSE_FILTER_IGNORE
 	voile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(voile)
+	_coeurs.draw.connect(_envol)
+	add_child(_coeurs)
 	for i: int in PLACES.size():
 		var socle := TextureRect.new()
 		socle.texture = SOCLE
@@ -74,7 +99,8 @@ func _init(p: Partie) -> void:
 		if i < Partie.Aventure.MAX_AVENTURIERS:
 			equipe.append(Creature.new())
 	# L'avant du triangle passe devant les deux partenaires.
-	for mon: Creature in [equipe[2], equipe[1], equipe[0], adversaire]:
+	adversaire.scale.x = -1
+	for mon: Creature in [equipe[2], equipe[1], equipe[0], adversaire, compagnon]:
 		mon.process_mode = PROCESS_MODE_DISABLED
 		add_child(mon)
 	gisement.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -85,19 +111,44 @@ func _init(p: Partie) -> void:
 	_indications.draw.connect(_dessiner)
 	add_child(_indications)
 	resized.connect(_placer)
+	visibility_changed.connect(_visibilite)
+
+
+func _ready() -> void:
+	set_process(is_visible_in_tree())
+	if is_visible_in_tree() and niveau == 0:
+		actualiser(true)
+
+
+func _visibilite() -> void:
+	set_process(is_visible_in_tree())
+	if is_visible_in_tree() and is_node_ready():
+		actualiser(true)
 
 
 func _ombre(socle: TextureRect) -> void:
 	Lisse.ellipse(socle, socle.size * Vector2(0.5, 0.46), socle.size * Vector2(0.3, 0.17), Color("21361599"))
 
 
-func _placer() -> void:
+func _placer_socles() -> void:
+	var trajet := smoothstep(0.16, 0.98, _accueil) if etat == Etat.CAPTURE else 0.0
 	for i: int in PLACES.size():
 		var cadre: Rect2 = PLACES[i]
+		if trajet > 0:
+			var fin: Rect2 = ACCUEIL[i]
+			cadre = Rect2(cadre.position.lerp(fin.position, trajet), cadre.size.lerp(fin.size, trajet))
 		var sol := _socles[i]
-		sol.size = size * cadre.size * Vector2(1, 0.32)
-		sol.position = size * Vector2(cadre.position.x, 1.0 - cadre.position.y) - Vector2(0, sol.size.y)
+		# Bords entiers pour que la texture soit échantillonnée de la même
+		# façon à la fin du déplacement et après réouverture de la page.
+		sol.size = (size * cadre.size * Vector2(1, 0.32)).round()
+		sol.position = (size * Vector2(cadre.position.x, 1.0 - cadre.position.y)).round() - Vector2(0, sol.size.y)
+
+
+func _placer() -> void:
+	_placer_socles()
 	_animer()
+	_coeurs.scale = size / REPERE
+	_coeurs.visible = _accueil < DUREE_ACCUEIL
 	_indications.queue_redraw()
 
 
@@ -105,6 +156,13 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_temps += delta
+	_paysage.animer(_temps)
+	if _accueil < DUREE_ACCUEIL:
+		_accueil = minf(DUREE_ACCUEIL, _accueil + delta)
+		_placer_socles()
+		_coeurs.visible = _accueil < DUREE_ACCUEIL
+		_coeurs.queue_redraw()
+		_indications.queue_redraw()
 	if _impact > 0:
 		_impact = maxf(0, _impact - delta)
 		if _impact == 0:
@@ -163,10 +221,11 @@ func _lire_coup(reprise: bool) -> void:
 
 
 func actualiser(reprise := false) -> void:
-	_lire_coup(reprise)
 	var a := partie.aventure
 	var g := a.dernier_gain
 	var bilan := a.repos > 0 and not g.is_empty()
+	var vu: bool = not reprise and is_visible_in_tree() and g.get("id_rencontre") == _rencontre
+	_lire_coup(reprise)
 	_secondes_repos = a.repos
 	var cible := g if bilan else a.cible
 	niveau = cible.get("niveau", a.niveau)
@@ -187,30 +246,72 @@ func actualiser(reprise := false) -> void:
 			nombre += 1
 	if nombre != 1:
 		_nom_equipe = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), nombre, equipe.size()]
-	_socles.back().visible = nombre > 0
-	adversaire.visible = nombre > 0 and cible.type != "ressource"
-	gisement.visible = nombre > 0 and cible.type == "ressource"
-	if adversaire.visible:
-		_habiller(adversaire, cible.espece, {})
-		var nom := Langues.nom_espece(partie.especes[cible.espece])
-		titre = Langues.texte("AVENTURE_BOSS" if cible.type == "boss" else "AVENTURE_ENNEMI", [nom])
-		if bilan:
-			if g.defaite:
-				titre = Langues.texte("AVENTURE_REPLI", [a.niveau])
-			elif g.capture:
-				titre = Langues.texte("AVENTURE_CAPTURE", [nom])
-			else:
-				titre = Langues.texte("CROISEMENT_VICTOIRE")
-	elif gisement.visible:
-		gisement.texture = Style.POSTES[cible.poste]
-		titre = Langues.ressource(partie.ressource_du_poste(cible.poste))
-	else:
+	specialite = ""
+	_metier = ""
+	if nombre == 0:
+		etat = Etat.VIDE
 		titre = Langues.texte("AVENTURE_VIDE")
 		niveau = a.niveau
 		etape = a.etape
+	elif cible.type == "ressource":
+		etat = Etat.GISEMENT
+		gisement.texture = Style.POSTES[cible.poste]
+		titre = Langues.ressource(partie.ressource_du_poste(cible.poste))
+	else:
+		_presenter_mon(cible, bilan)
+	if reprise or etat != Etat.CAPTURE:
+		_accueil = DUREE_ACCUEIL
+	elif vu:
+		_accueil = 0.0
+	gisement.visible = etat == Etat.GISEMENT
+	adversaire.visible = etat in [Etat.COMBAT, Etat.VICTOIRE, Etat.REVERS]
+	# Un échange dans Expédition pendant le repos peut déjà l'avoir mis dans le trio.
+	compagnon.visible = etat == Etat.CAPTURE and not partie.aventuriers.has(compagnon.uid)
+	_socles.back().visible = adversaire.visible or gisement.visible or compagnon.visible
+	_itineraire(a.niveaux[niveau - 1])
 	gain = _butin(g)
-	_animer()
-	_indications.queue_redraw()
+	_placer()
+
+
+func _presenter_mon(cible: Dictionary, bilan: bool) -> void:
+	var a := partie.aventure
+	var nom := Langues.nom_espece(partie.especes[cible.espece])
+	if not bilan:
+		etat = Etat.COMBAT
+		titre = Langues.texte("AVENTURE_BOSS" if cible.type == "boss" else "AVENTURE_ENNEMI", [nom])
+	elif cible.defaite:
+		etat = Etat.REVERS
+		titre = Langues.texte("AVENTURE_REPLI", [a.niveau])
+	elif cible.capture:
+		etat = Etat.CAPTURE
+		titre = Langues.texte("AVENTURE_CAPTURE", [nom])
+		var exemplaire := partie.trouver(a.boss_vaincus.get(cible.espece, 0))
+		_metier = partie.metier(cible)
+		specialite = Langues.metier(_metier)
+		if exemplaire.get("boss", false):
+			specialite += " +%d%%" % roundi(100 * float(a.specialites[cible.espece]))
+		_habiller(compagnon, cible.espece, exemplaire)
+		return
+	else:
+		etat = Etat.VICTOIRE
+		titre = Langues.texte("CROISEMENT_VICTOIRE")
+	_habiller(adversaire, cible.espece, {})
+
+
+func _itineraire(carte: Dictionary) -> void:
+	nom_carte = Langues.texte(carte.nom)
+	_boss = Langues.nom_espece(partie.especes[carte.boss])
+	if _paysage.lieu == carte.nom:
+		return
+	_paysage.ouvrir(carte.nom)
+	_parcours.clear()
+	for i: int in partie.aventure.etapes.size():
+		var type: String = partie.aventure.etapes[i].type
+		if type == "ressource":
+			_parcours.append(Style.POSTES[Partie.Aventure._poste(carte, i)])
+		else:
+			var id: String = carte.boss if type == "boss" else carte.ennemis[i >> 1]
+			_parcours.append(Creature.charger_image(partie.especes[id], 1, 0))
 
 
 func _butin(g: Dictionary) -> String:
@@ -229,43 +330,84 @@ func _animer() -> void:
 		var socle := _socles[i]
 		if not socle.visible:
 			continue
-		var hauteur: float = PLACES[i].size.y * size.y
+		var hauteur := socle.size.y / 0.32
 		var pied := socle.position + Vector2(socle.size.x * 0.5, hauteur * 0.15)
-		var boite := Vector2(socle.size.x * 0.91, hauteur * 0.93)
+		# Même une silhouette très haute (ex. Tricopaga au second rang)
+		# garde de la place sous le trajet pour sa charge ou son salut.
+		var plafond := 0.29 if etat == Etat.CAPTURE else 0.26
+		var disponible := pied.y - plafond * size.y if i == 1 else hauteur
+		var boite := Vector2(socle.size.x * 0.91, minf(hauteur * 0.93, disponible))
 		if i == equipe.size() and gisement.visible:
 			gisement.size = boite
 			gisement.position = pied - Vector2(boite.x * 0.5, boite.y * 0.94) + Vector2.RIGHT * recul * 4
 			continue
-		var mon := equipe[i] if i < equipe.size() else adversaire
+		var mon := equipe[i] if i < equipe.size() else (compagnon if compagnon.visible else adversaire)
 		if mon.texture != null:
 			boite /= _proportions.get(mon.texture.resource_path, Vector2.ONE)
 		var cote := minf(boite.x, boite.y)
 		var souffle := sin(_temps * 3.8 + i * 1.7)
 		mon.position = pied + Vector2(0, (0.015 - souffle * 0.009) * cote)
 		mon.scale = Vector2(1, 1 + 0.014 * souffle) * cote / Creature.HAUTEUR_IMAGE
-		if mon == adversaire:
+		mon.rotation = 0.0
+		mon.modulate = Color.WHITE
+		if etat == Etat.CAPTURE:
+			_rejoindre(mon, i, cote)
+		elif mon == adversaire:
 			mon.scale.x *= -1
-			mon.position.x += recul * cote * 0.04
-			mon.rotation = recul * 0.08
-			mon.modulate = Color.WHITE.lerp(Color("ffb482"), recul * 0.65)
+			if etat == Etat.VICTOIRE:
+				mon.rotation = -0.10
+			else:
+				mon.position.x += recul * cote * 0.04
+				mon.rotation = recul * 0.08
+				mon.modulate = Color.WHITE.lerp(Color("ffb482"), recul * 0.65)
+		elif etat == Etat.REVERS:
+			mon.rotation = 0.12
+			mon.scale.y *= 0.89
 		else:
 			mon.position += Vector2(charge * (0.085 if i == 0 else 0.034), -0.035 * sin(PI * charge)) * cote
 			mon.rotation = 0.056 * charge
 
 
-## Les textes et les jauges sont dessinés au-dessus des acteurs, dans le
-## repère de la maquette (1 % de la largeur vaut dix unités).
+func _rejoindre(mon: Creature, i: int, cote: float) -> void:
+	if mon != compagnon:
+		# Salut décalé des trois partenaires à la réception.
+		var joie := sin(PI * clampf((_accueil - 0.80 - 0.13 * i) / 0.43, 0, 1))
+		mon.position.y -= joie * cote * 0.083
+		mon.rotation = -joie * 0.08
+		return
+	var envol := clampf((_accueil - 0.16) / 0.82, 0, 1)
+	var bond := sin(PI * envol)
+	var salut := sin(PI * clampf((_accueil - 1.10) / 0.42, 0, 1))
+	var appui := sin(PI * minf(1, _accueil / 0.16)) + sin(PI * clampf((_accueil - 0.98) / 0.12, 0, 1))
+	mon.position.y -= cote * (0.18 * bond + 0.075 * salut)
+	mon.rotation = 0.19 * sin(TAU * envol) - 0.10 * salut
+	mon.scale.y *= 1.0 + 0.05 * bond - 0.14 * appui
+	mon.scale.x *= (-1.0 if envol < 0.5 else 1.0) * (1.0 + 0.09 * appui - 0.35 * pow(bond, 8))
+
+
+## Les textes et les jauges sont dessinés au-dessus des acteurs. Le coin
+## inférieur droit (690..980, 395..440) reste libre pour le carnet.
 func _dessiner() -> void:
-	_indications.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * (size.x / 1000.0))
+	_indications.draw_set_transform(Vector2.ZERO, 0, size / REPERE)
 	_niveau()
-	if not _socles.back().visible:
+	if etat == Etat.VIDE:
 		_cartouche(titre, 500, 207, 820)
 		return
-	_jauge(Rect2(37, 351, 266, 89), _nom_equipe, vie, partie.aventure.vie_max, MENTHE)
-	_jauge(Rect2(693, 20, 286, 89), titre, restant, total, ORANGE)
-	_cartouche(gain, 750, 392, 425, true)
-	if not _repos.is_empty():
-		_cartouche(_repos, 456, 20, 428)
+	if etat != Etat.REVERS:
+		_jauge(Rect2(16, 355, 235, 89), _nom_equipe, vie, partie.aventure.vie_max, MENTHE)
+	var droite := Rect2(679, 15, 305, 89)
+	match etat:
+		Etat.CAPTURE:
+			_souvenir()
+		Etat.VICTOIRE, Etat.REVERS:
+			_resultat(droite)
+		Etat.GISEMENT:
+			var action := "%s · %s" % [titre, Langues.texte("EXP_FILON")]
+			_jauge(droite, action, restant, total, Color("50d6f2"))
+		Etat.COMBAT:
+			_jauge(droite, titre, restant, total, ORANGE)
+	if etat != Etat.REVERS and not partie.aventure.dernier_gain.is_empty():
+		_cartouche(gain, 493, 394, 366)
 	if degats > 0:
 		_eclat()
 
@@ -282,9 +424,9 @@ func _texte(texte: String, cadre: Rect2, taille: int, couleur: Color, centre := 
 		HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT, cadre.size.x, t, couleur)
 
 
-func _cartouche(texte: String, x: float, y: float, maximum: float, droite := false) -> void:
+func _cartouche(texte: String, x: float, y: float, maximum: float) -> void:
 	var largeur := minf(maximum, _lettres.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 40)
-	var cadre := Rect2(x - largeur * (1 if droite else 0.5), y, largeur, 48)
+	var cadre := Rect2(x - largeur * 0.5, y, largeur, 48)
 	_indications.draw_style_box(Style.capsule(), cadre)
 	_texte(texte, cadre.grow_individual(-17, 0, -17, 0), 21, Style.CREME, true)
 
@@ -297,17 +439,88 @@ func _losange(point: Vector2, couleur: Color, rayon: float) -> void:
 
 
 func _niveau() -> void:
-	var cadre := Rect2(17, 20, 197, 54)
+	_indications.draw_style_box(Style.cuir(), Rect2(16, 15, 376, 89))
+	_texte("%02d  ·  %s" % [niveau, nom_carte], Rect2(32, 23, 268, 29), 22, Style.CREME)
+	_texte("%d / %d" % [etape + 1, _parcours.size()], Rect2(306, 23, 73, 29), 19, Style.OR, true)
+	var origine := Vector2(49, 73)
+	var pas := Vector2.RIGHT * 45
+	var gagne := etat in [Etat.CAPTURE, Etat.VICTOIRE]
+	Lisse.ligne(_indications, origine, origine + pas * (_parcours.size() - 1), Color("a4754b"), 5)
+	if etape > 0:
+		Lisse.ligne(_indications, origine, origine + pas * etape, MENTHE, 4)
+	for i: int in _parcours.size():
+		var centre := origine + i * pas
+		var ici := etape == i and not gagne
+		var passe := i < etape or gagne
+		var couleur := MENTHE if passe else (Style.OR if ici else Color("b6855d"))
+		Lisse.cercle(_indications, centre, 20 if ici else 17, couleur)
+		Lisse.cercle(_indications, centre, 15.5, Style.ORANGE if ici else Style.CONTOUR)
+		if _parcours[i]:
+			var rayon := 16 if ici else 14
+			_indications.draw_texture_rect(_parcours[i], Rect2(centre - Vector2.ONE * rayon, Vector2.ONE * rayon * 2), false)
+		if passe:
+			var coche := centre + Vector2(10, 10)
+			Lisse.cercle(_indications, coche, 7, MENTHE)
+			Lisse.polyligne(_indications, PackedVector2Array([coche + Vector2(-4, 0), coche + Vector2(-1, 3),
+				coche + Vector2(4, -3)]), Style.CONTOUR, 2)
+	_couronne(Vector2(265, 73))
+	_texte(_boss, Rect2(281, 56, 96, 34), 17, Style.OR, true)
+
+
+func _couronne(c: Vector2) -> void:
+	var points := PackedVector2Array([c + Vector2(-10, 5), c + Vector2(-13, -7), c + Vector2(-5, -2),
+		c + Vector2(0, -11), c + Vector2(5, -2), c + Vector2(13, -7), c + Vector2(10, 5)])
+	Lisse.polygone(_indications, points, Style.ORANGE)
+	Lisse.polyligne(_indications, points, Style.OR, 1.6)
+	Lisse.ligne(_indications, c + Vector2(-9, 8), c + Vector2(9, 8), Style.OR, 2)
+
+
+func _resultat(cadre: Rect2) -> void:
+	var repli := etat == Etat.REVERS
 	_indications.draw_style_box(Style.cuir(), cadre)
-	_texte(Langues.texte("AVENTURE_NIVEAU", [niveau]), Rect2(37, 20, 72, 54), 20, Style.OR)
-	for i: int in partie.aventure.etapes.size():
-		var centre := Vector2(121 + i * 15, 47)
-		if i == partie.aventure.etapes.size() - 1:
-			_losange(centre + Vector2(5, 0), Style.CREME if i <= etape else Style.CONTOUR, 9)
-		else:
-			Lisse.cercle(_indications, centre, 5.3, Style.OR)
-			if i > etape:
-				Lisse.cercle(_indications, centre, 3.6, Style.CONTOUR)
+	_texte(titre, Rect2(696, 25, 271, 32), 25, Style.PECHE if repli else MENTHE, true)
+	_texte(_repos, Rect2(695, 57, 273, 33), 19, Style.CREME, true)
+	if repli:
+		_cartouche(Langues.texte("EXP_REVERS", [restant]), 271, 394, 508)
+	else:
+		_couronne(Vector2(727, 42))
+		_couronne(Vector2(936, 42))
+
+
+func _souvenir() -> void:
+	_cartouche(_repos, 825, 16, 322)
+	if _accueil < 0.55:
+		return
+	# Le bâtiment remplace le boss quand celui-ci quitte son socle.
+	var ouvert := smoothstep(0.55, 1.03, _accueil)
+	var centre := Vector2(842, 212)
+	var zoom := 0.15 + 0.85 * ouvert
+	_indications.draw_set_transform(centre * (size / REPERE), 0, size / REPERE * zoom)
+	var ici := Vector2(0, -37)
+	Lisse.cercle(_indications, ici, 78, Style.CONTOUR)
+	Lisse.cercle(_indications, ici, 74, Style.OR)
+	Lisse.cercle(_indications, ici, 70, Color("ffeec6"))
+	_indications.draw_texture_rect(Style.POSTES[_metier], Rect2(-72, -111, 144, 144), false)
+	_indications.draw_style_box(Style.cuir(), Rect2(-142, 10, 284, 97))
+	_texte(titre, Rect2(-126, 20, 252, 37), 25, Style.CREME, true)
+	_texte(specialite, Rect2(-118, 56, 236, 36), 23, MENTHE, true)
+	_indications.draw_set_transform(Vector2.ZERO, 0, size / REPERE)
+
+
+func _envol() -> void:
+	if _accueil <= 0.7 or _accueil >= DUREE_ACCUEIL:
+		return
+	var t := inverse_lerp(0.7, DUREE_ACCUEIL, _accueil)
+	for i: int in 7:
+		var direction := Vector2.UP.rotated((i - 3) * 0.34)
+		var pos := Vector2(569, 234) + direction * (73 + 134 * t)
+		var r := 10 * sin(PI * t)
+		var rouge := Color("ff6170")
+		Lisse.cercle(_coeurs, pos + Vector2(-0.4, 0) * r, r * 0.59, rouge)
+		Lisse.cercle(_coeurs, pos + Vector2(0.4, 0) * r, r * 0.59, rouge)
+		Lisse.polygone(_coeurs, PackedVector2Array([pos + Vector2(-0.94, 0.2) * r,
+			pos + Vector2(0.94, 0.2) * r, pos + Vector2.DOWN * r * 1.2]), rouge)
+		Lisse.cercle(_coeurs, pos - Vector2(0.45, 0.16) * r, 0.18 * r, Color.WHITE)
 
 
 func _jauge(cadre: Rect2, nom: String, valeur: int, maximum: int, couleur: Color) -> void:
@@ -333,9 +546,8 @@ func _jauge(cadre: Rect2, nom: String, valeur: int, maximum: int, couleur: Color
 
 
 func _eclat() -> void:
-	var facteur := size.x / 1000.0
 	var centre := Vector2(618, 99 if _repos.is_empty() else 135)
-	_indications.draw_set_transform(centre * facteur, deg_to_rad(-9), Vector2.ONE * facteur)
+	_indications.draw_set_transform(centre * (size / REPERE), deg_to_rad(-9), size / REPERE)
 	# Contour de .tm .impact:before dans jeu.css, centré sur les dégâts.
 	var pointes := PackedVector2Array()
 	for point: Vector2 in [Vector2(47,25), Vector2(55,0), Vector2(57,26), Vector2(84,8),

@@ -1,0 +1,168 @@
+## La scène suit la partie réelle. Elle n'accorde ni capture, ni XP, ni temps.
+extends "res://tests/cas_de_test.gd"
+
+const Vue := preload("res://scripts/interface/aventure.gd")
+const Langues := Vue.Langues
+
+
+func _ouvrir(p: Vue.Partie) -> Vue:
+	var v := Vue.new(p)
+	v.size = Vector2(1176, 541)
+	(Engine.get_main_loop() as SceneTree).root.add_child(v)
+	v.actualiser(true)
+	return v
+
+
+func _jusqu_au_repos(v: Vue) -> void:
+	for i: int in 120:
+		v.partie.avancer(1, true)
+		v._process(1)
+		if v.partie.aventure.repos > 0:
+			return
+	verifier(false, "repos jamais atteint")
+
+
+func test_compagnon_et_reprise() -> void:
+	var langue := TranslationServer.get_locale()
+	Langues.choisir("en")
+	var p := Vue.Partie.new()
+	p.hasard.seed = 13
+	p.nouvelle()
+	var v := _ouvrir(p)
+	verifier_egal(v.nom_carte, "Honey Mine", "nom dès la première rencontre")
+	verifier_egal(v.etat, Vue.Etat.COMBAT, "première cible")
+	verifier_egal(v._boss, "Knitpaca", "destination connue dès l'ouverture")
+	var trio := p.aventuriers.duplicate()
+	_jusqu_au_repos(v)
+	verifier_egal(v.titre, "Caught Knitpaca!", "première prise")
+	verifier_egal(v.etat, Vue.Etat.CAPTURE, "la jauge cède la place au souvenir")
+	verifier_egal(v.specialite, "Crafter +40%", "souvenir du métier et de son avantage")
+	verifier_egal(v.compagnon.uid, p.aventure.boss_vaincus.tricopaga, "l'exemplaire réellement recruté")
+	verifier(v.compagnon.visible and not v.adversaire.visible, "un seul Mon rejoint le trio")
+	var avant := p.vers_dict()
+	var depart := v.compagnon.position
+	verifier(depart.x > v.size.x * 0.8 and v.compagnon.scale.x < 0, "départ du socle du boss")
+	v._process(0.61)
+	verifier(v.compagnon.position.y < depart.y - 20 and v.compagnon.position.x < depart.x, "bond vers le trio")
+	var en_vol := v.compagnon.position
+	v.actualiser()
+	verifier(v.compagnon.position.is_equal_approx(en_vol), "rafraîchir ne relance pas le saut")
+	v._process(1.5)
+	verifier(v.compagnon.position.x < 0.65 * v.size.x and v.compagnon.scale.x > 0, "la prise rejoint le trio")
+	verifier_egal(p.aventuriers, trio, "le trio n'est pas remplacé")
+	verifier_egal(p.vers_dict(), avant, "l'accueil ne touche pas à la partie")
+	v.hide()
+	verifier(not v.is_processing(), "horloge de la vue arrêtée hors champ")
+	var t := v._paysage._t
+	p.avancer(1, true)
+	v._process(5)
+	verifier_egal(v._paysage._t, t, "aucun mouvement caché")
+	v.show()
+	verifier(v.is_processing() and v._accueil == Vue.DUREE_ACCUEIL and v.degats == 0, "retour sans saut ni impact")
+	verifier_egal(v._secondes_repos, p.aventure.repos, "le repos continue page masquée")
+	verifier_egal(v.niveau, 1, "le décor suit le reçu")
+	verifier_egal(p.aventure.niveau, 2, "le moteur a déjà choisi la suite")
+	var relue := Vue.Partie.new()
+	relue.depuis_dict(JSON.parse_string(JSON.stringify(p.vers_dict())))
+	var retour := _ouvrir(relue)
+	verifier_egal([retour.etat, retour.specialite, retour.gain], [v.etat, v.specialite, v.gain], "souvenir relu")
+	verifier_egal(retour._accueil, Vue.DUREE_ACCUEIL, "pas d'animation après rechargement")
+	retour.free()
+	var recu := v.gain
+	p.avancer(p.aventure.repos, true)
+	v._process(0.1)
+	verifier_egal([v.nom_carte, v.etat, v.gain], ["Firefly Forge", Vue.Etat.COMBAT, recu], "enchaînement automatique")
+	verifier(v.adversaire.visible and v.adversaire.scale.x < 0 and not v.compagnon.visible, "nouvel adversaire")
+	verifier(p.aventure.rejouer(1), "retour au premier boss")
+	v._process(0.1)
+	_jusqu_au_repos(v)
+	verifier_egal([v.etat, v.titre, v.specialite], [Vue.Etat.VICTOIRE, "Victory!", ""], "aucune seconde prise")
+	verifier(not v.compagnon.visible and v.adversaire.visible, "le boss reste en face")
+	v.free()
+	TranslationServer.set_locale(langue)
+
+
+func test_cinq_etapes_et_dix_paysages() -> void:
+	var p := Vue.Partie.new()
+	p.nouvelle()
+	var a := p.aventure
+	var v := _ouvrir(p)
+	var lieux := {}
+	var etapes := {}
+	for i: int in 900:
+		if a.repos == 0:
+			lieux[v._paysage.lieu] = true
+			verifier_egal(v._paysage.lieu, a.niveaux[a.niveau - 1].nom, "paysage de la rencontre")
+			if a.niveau == 1 and not etapes.has(a.etape):
+				etapes[a.etape] = true
+				var filon: bool = a.cible.type == "ressource"
+				verifier_egal(v.etat, Vue.Etat.GISEMENT if filon else Vue.Etat.COMBAT, "étape %d" % a.etape)
+				var visuel := v.gisement.texture if filon else v.adversaire.texture
+				verifier(visuel != null and v._parcours[a.etape] == visuel, "repère de la vraie cible")
+		if lieux.size() == a.niveaux.size():
+			break
+		p.avancer(1, true)
+		v._process(1)
+	verifier_egal([lieux.size(), etapes.size()], [10, 5], "les dix lieux et le premier trajet sans intervention")
+	v.free()
+
+
+func test_coup_final_hors_champ_et_repli() -> void:
+	var p := Vue.Partie.new()
+	p.nouvelle()
+	var v := _ouvrir(p)
+	v.hide()
+	_jusqu_au_repos(v)
+	v.show()
+	verifier(v.compagnon.visible and v.compagnon.scale.x > 0 and not v._coeurs.visible, "prise déjà passée")
+	verifier_egal(v._accueil, Vue.DUREE_ACCUEIL, "pas de rattrapage")
+	var uid: int = p.aventure.boss_vaincus.tricopaga
+	verifier(p.choisir_aventuriers([1, uid, 3]), "le compagnon entre dans le trio")
+	v._process(0.1)
+	verifier(v.equipe[1].uid == uid and not v.compagnon.visible and not v._socles[3].visible, "aucun doublon pendant le repos")
+	var mon := v.equipe[1]
+	var hauteur: float = Vue._proportions[mon.texture.resource_path].y * mon.scale.y * Vue.Creature.HAUTEUR_IMAGE
+	verifier(mon.position.y - hauteur > 104 * v.size.y / Vue.REPERE.y, "tête dégagée sous le trajet")
+	verifier(p.choisir_aventuriers([1]), "équipe réduite")
+	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10, "etape": 4, "id_rencontre": 200})
+	v.actualiser(true)
+	_jusqu_au_repos(v)
+	verifier_egal([v.etat, v.niveau, p.aventure.niveau], [Vue.Etat.REVERS, 10, 9], "repli sur une autre carte")
+	verifier(v.restant > 0 and v.specialite.is_empty() and not v.gain.contains("+"), "aucun faux gain")
+	v.free()
+
+
+func _verifier_socles(v: Vue) -> void:
+	for i: int in v._socles.size():
+		var sol := v._socles[i].get_rect()
+		verifier(Rect2(Vector2.ZERO, v.size).encloses(sol), "socle %d dans le paysage" % i)
+		var mon := v.equipe[i] if i < 3 else (v.compagnon if v.compagnon.visible else v.adversaire)
+		verifier(absf(mon.position.x - sol.get_center().x) < 1 and sol.has_point(mon.position), "pied sur le socle %d" % i)
+		var echelle := v.size / Vue.REPERE
+		var jauge := Rect2(Vector2(16, 355) * echelle, Vector2(235, 89) * echelle)
+		verifier(not sol.intersects(jauge), "socle %d dégagé de la jauge" % i)
+	verifier(v._socles[0].get_rect().end.x < v._socles[3].position.x, "les deux socles au premier plan restent distincts")
+
+
+func test_socles_et_langues() -> void:
+	var langue := TranslationServer.get_locale()
+	var p := Vue.Partie.new()
+	p.nouvelle()
+	var v := _ouvrir(p)
+	for largeur: int in [760, 960, 1176, 1440]:
+		v.size = Vector2(largeur, roundi(largeur * 0.46))
+		_verifier_socles(v)
+	_jusqu_au_repos(v)
+	v._process(2)
+	var titres := {"fr": "Mine de miel", "en": "Honey Mine", "zh_CN": "蜂蜜矿场"}
+	var metiers := {"fr": "Artisan +40%", "en": "Crafter +40%", "zh_CN": "工匠 +40%"}
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		v.actualiser()
+		verifier_egal([v.nom_carte, v.specialite], [titres[code], metiers[code]], "carte et spécialité en " + code)
+		verifier(v._taille(v.titre, 252, 25) >= 18 and v._taille(v._repos, 288, 21) >= 16, "titres lisibles en " + code)
+		for largeur: int in [760, 960, 1176, 1440]:
+			v.size = Vector2(largeur, roundi(largeur * 0.46))
+			_verifier_socles(v)
+	v.free()
+	TranslationServer.set_locale(langue)

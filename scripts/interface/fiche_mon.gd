@@ -1,6 +1,6 @@
 ## La sélection reste individuelle, même pour deux Mons de même espèce.
 ## Le village et l'atelier partagent le même sélecteur et la même comparaison.
-extends HBoxContainer
+extends MarginContainer
 
 signal selection_changee(uid: int)
 signal modification
@@ -32,7 +32,7 @@ var garanties := Label.new()
 var _echange := Label.new()
 var _local := Label.new()
 var _conditions := Label.new()
-var _commerce := VBoxContainer.new()
+var _commerce := PanelContainer.new()
 var _details := false
 var _fabrication := false
 var _elevage := false
@@ -41,6 +41,8 @@ var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
 var _boutons := {}
 var _comparer := Button.new()
+var _bandeau := PanelContainer.new()
+var _page := Label.new()
 var _entete := PanelContainer.new()
 var _titre := Label.new()
 var _detail := Label.new()
@@ -49,10 +51,15 @@ var _stats := {}
 
 func _init(p: Partie) -> void:
 	partie = p
-	add_theme_constant_override("separation", 10)
+	for bord: String in ["left", "top", "right", "bottom"]:
+		add_theme_constant_override("margin_" + bord, 8)
+	var colonnes := HBoxContainer.new()
+	colonnes.add_theme_constant_override("separation", 12)
+	add_child(colonnes)
 	var gauche := VBoxContainer.new()
-	gauche.custom_minimum_size.x = 222
-	add_child(gauche)
+	gauche.custom_minimum_size.x = 228
+	gauche.add_theme_constant_override("separation", 6)
+	colonnes.add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	# Conserver sept lignes complètes même quand Comparer ou Propriété disparaît.
 	_defilement.get_v_scroll_bar().changed.connect(_montrer_selection, CONNECT_DEFERRED)
@@ -66,47 +73,63 @@ func _init(p: Partie) -> void:
 	propriete.pressed.connect(montrer_propriete)
 	propriete.add_theme_font_size_override("font_size", 12)
 	gauche.add_child(propriete)
+	for bouton: Button in [_comparer, propriete]:
+		bouton.custom_minimum_size.y = 38
+		bouton.add_theme_stylebox_override("normal", Style.dore())
 	var droite := VBoxContainer.new()
 	droite.size_flags_horizontal = SIZE_EXPAND_FILL
 	droite.add_theme_constant_override("separation", 5)
-	add_child(droite)
-	_entete.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Style.PECHE, 2, 12, 8, 5))
+	colonnes.add_child(droite)
+	village = Village.new(p)
+	atelier = Atelier.new(p)
+	nurserie = Nurserie.new(p)
+	_construire_bandeau()
+	droite.add_child(_bandeau)
+	for page: Control in [village, atelier, nurserie]:
+		page.size_flags_vertical = SIZE_EXPAND_FILL
+		droite.add_child(page)
+		page.connect("modification", _apres_action)
+	_entete.add_theme_stylebox_override("panel", Village.cuir(18, 7))
 	droite.add_child(_entete)
+	var fiche := HBoxContainer.new()
+	fiche.add_theme_constant_override("separation", 16)
+	_entete.add_child(fiche)
 	var identite := VBoxContainer.new()
+	identite.custom_minimum_size.x = 372
+	identite.alignment = BoxContainer.ALIGNMENT_CENTER
 	identite.add_theme_constant_override("separation", 1)
-	_entete.add_child(identite)
-	_titre.add_theme_font_override("font", Style.gras(Style.theme().default_font))
+	fiche.add_child(identite)
+	_titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	_titre.add_theme_color_override("font_color", Style.OR)
 	_titre.add_theme_font_size_override("font_size", 16)
 	identite.add_child(_titre)
-	_detail.add_theme_font_size_override("font_size", 12)
+	_detail.add_theme_font_size_override("font_size", 13)
+	_detail.add_theme_color_override("font_color", Style.CREME)
 	identite.add_child(_detail)
 	var scores := HBoxContainer.new()
-	identite.add_child(scores)
+	scores.size_flags_horizontal = SIZE_EXPAND_FILL
+	fiche.add_child(scores)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		var note := Label.new()
 		note.mouse_filter = MOUSE_FILTER_PASS
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.size_flags_horizontal = SIZE_EXPAND_FILL
-		note.add_theme_font_size_override("font_size", 12)
+		note.add_theme_font_size_override("font_size", 13)
 		note.add_theme_constant_override("line_spacing", 0)
 		scores.add_child(note)
 		_stats[cle] = note
-	village = Village.new(p)
-	atelier = Atelier.new(p)
-	nurserie = Nurserie.new(p)
-	for page: Control in [village, atelier, nurserie]:
-		droite.add_child(page)
-		page.connect("modification", _apres_action)
 	droite.add_child(_commerce)
-	_commerce.add_theme_constant_override("separation", 6)
+	var informations := VBoxContainer.new()
+	informations.add_theme_constant_override("separation", 6)
+	_commerce.add_child(informations)
 	statut.add_theme_font_override("font", Style.gras(Style.theme().default_font))
 	garanties.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
 	for ligne: Label in [statut, garanties, _echange, _local, _conditions]:
 		ligne.add_theme_font_size_override("font_size", 13)
 		ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_commerce.add_child(ligne)
+		informations.add_child(ligne)
 	var liens := HBoxContainer.new()
-	_commerce.add_child(liens)
+	informations.add_child(liens)
 	for bouton: Button in [inventaire, marche]:
 		bouton.pressed.connect(_ouvrir.bind(bouton == marche))
 		liens.add_child(bouton)
@@ -116,6 +139,31 @@ func _init(p: Partie) -> void:
 	if uid != 0:
 		atelier.actualiser(uid)
 		_informations(partie.fiche(uid))
+
+
+func _construire_bandeau() -> void:
+	_bandeau.add_theme_stylebox_override("panel", Village.cuir(24, 6))
+	_bandeau.custom_minimum_size = Vector2(700, 56)
+	_bandeau.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var ligne := HBoxContainer.new()
+	_bandeau.add_child(ligne)
+	_page.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	_page.add_theme_font_size_override("font_size", 29)
+	_page.add_theme_color_override("font_color", Style.CREME)
+	_page.size_flags_horizontal = SIZE_EXPAND_FILL
+	ligne.add_child(_page)
+	for info: Control in [village.tout_auto, atelier.file, nurserie.parents]:
+		info.size_flags_vertical = SIZE_SHRINK_CENTER
+		info.custom_minimum_size.y = 34
+		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+		info.add_theme_font_size_override("font_size", 16)
+		var fond := Style.dore().duplicate() as StyleBoxTexture
+		fond.content_margin_left = 18
+		fond.content_margin_right = 18
+		info.add_theme_stylebox_override("normal", fond)
+		if info is Label:
+			info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ligne.add_child(info)
 
 
 func montrer(fabrication: bool, elevage: bool = false) -> void:
@@ -133,6 +181,11 @@ func _pages() -> void:
 	_comparer.visible = not nurserie.visible and not _commerce.visible
 	atelier.visible = _fabrication and not _commerce.visible
 	village.visible = not _fabrication and not _elevage and not _commerce.visible
+	_bandeau.visible = not _commerce.visible
+	_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else ("ONGLET_ATELIER" if _fabrication else "ONGLET_VILLAGE"))
+	village.tout_auto.visible = village.visible
+	atelier.file.visible = atelier.visible
+	nurserie.parents.visible = nurserie.visible
 	propriete.visible = not bloque
 	propriete.text = Langues.texte("STEAM_RETOUR" if _details else "STEAM_FICHE")
 
@@ -209,13 +262,14 @@ func _comparer_avec() -> void:
 
 
 func _glisser(_point: Vector2, id: int) -> Variant:
-	if not village.visible:
+	var c := partie.trouver(id)
+	if not village.visible or c.is_empty():
 		return null
 	choisir(id)
 	var apercu := Control.new()
 	apercu.theme = Style.theme()
 	var etiquette := Button.new()
-	etiquette.text = _nom(partie.trouver(id))
+	etiquette.text = _nom(c)
 	apercu.add_child(etiquette)
 	etiquette.position = Vector2(-etiquette.get_combined_minimum_size().x - 72, -18)
 	_boutons[id].set_drag_preview(apercu)
@@ -241,16 +295,17 @@ func _ligne(c: Dictionary) -> Button:
 	var bouton := Button.new()
 	bouton.name = "Mon%d" % c.uid
 	bouton.toggle_mode = true
-	bouton.clip_text = true
 	bouton.custom_minimum_size.y = HAUTEUR_LIGNE
 	bouton.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bouton.add_theme_font_size_override("font_size", 14)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var boite := Style.boite(Color.WHITE, Style.PECHE, 2, 12, 5, 3)
+		var boite := Style.boite(Style.CONTOUR, Style.OR, 1, 9, 5, 3)
 		if etat != "normal":
 			boite = Style.theme().get_stylebox(etat, "Button").duplicate()
-		boite.content_margin_left = 48
+		boite.content_margin_left = 56
 		bouton.add_theme_stylebox_override(etat, boite)
+	bouton.add_theme_color_override("font_color", Style.CREME)
+	bouton.add_theme_color_override("font_focus_color", Style.CREME)
 	bouton.add_theme_color_override("font_pressed_color", Style.CONTOUR)
 	bouton.add_theme_color_override("font_hover_pressed_color", Style.CONTOUR)
 	bouton.pressed.connect(choisir.bind(c.uid))
@@ -258,7 +313,7 @@ func _ligne(c: Dictionary) -> Button:
 	var portrait := Portrait.new()
 	portrait.name = "Portrait"
 	portrait.process_mode = PROCESS_MODE_DISABLED
-	portrait.position = Vector2(21, 39)
+	portrait.position = Vector2(28, 51)
 	bouton.add_child(portrait)
 	_liste.add_child(bouton)
 	return bouton
@@ -272,10 +327,7 @@ func _relire_liste() -> void:
 			_boutons[c.uid] = _ligne(c)
 		var bouton: Button = _boutons[c.uid]
 		var portrait := bouton.get_node("Portrait") as Portrait
-		if portrait.espece_id != c.espece or portrait.stade != c.stade or portrait.variante != c.variante:
-			var fiche: Dictionary = partie.especes[c.espece]
-			portrait.configurer(fiche, c, partie.decalage_teinte(fiche, c.variante))
-			portrait.scale = Vector2.ONE * 0.82
+		Village.portrait(partie, portrait, c, 46)
 		bouton.text = "%s\n%s" % [_nom(c), _role(c)]
 		bouton.tooltip_text = "%s · %s" % [_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
 		bouton.set_pressed_no_signal(c.uid == uid)
@@ -334,8 +386,8 @@ func rafraichir() -> void:
 		if temoin != 0:
 			valeur += " %+.1f" % ecart
 		note.text = "%s\n%s" % [Village.nom(cle), valeur]
-		note.add_theme_color_override("font_color", Style.CONTOUR if is_zero_approx(ecart) else
-			(Style.VERT.darkened(0.45) if ecart > 0 else Style.ROSE.darkened(0.35)))
+		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else
+			(Style.VERT.lightened(0.4) if ecart > 0 else Style.ROSE.lightened(0.55)))
 	if village.visible:
 		village.actualiser(uid)
 	if atelier.visible:

@@ -10,69 +10,120 @@ const Village := preload("res://scripts/interface/village.gd")
 const NOMS := {"brassard": "OBJET_BRASSARD", "panier": "OBJET_PANIER", "casque": "OBJET_CASQUE",
 	"gants": "OBJET_GANTS", "tablier": "OBJET_TABLIER", "toque": "OBJET_TOQUE"}
 
+const IMAGES := {
+	"brassard": preload("res://assets/caravane/brassard.png"),
+	"casque": preload("res://assets/caravane/casque.png")
+}
+
 var partie: Partie
 var uid := 0
 var recette: String
 var boutons := {}
-var effet := Label.new()
+var file := Label.new()
 var cout := Label.new()
-var fabriquer := Button.new()
 var equiper := Button.new()
 var retirer := Button.new()
 var attente := Label.new()
 var objets := Label.new()
 var _avancement := ProgressBar.new()
 var _piece := 0
+var _effets := {}
+var _commandes := {}
+var _autre_effet := Label.new()
+var _autre_commande := Button.new()
+var fabriquer: Button:
+	get: return _commandes.get(recette, _autre_commande)
+var effet: Label:
+	get: return _effets.get(recette, _autre_effet)
 
 
 func _init(p: Partie) -> void:
 	partie = p
 	recette = partie.atelier.recettes.keys()[0]
-	add_theme_constant_override("separation", 10)
-	var grille := GridContainer.new()
-	grille.columns = 3
-	add_child(grille)
+	add_theme_constant_override("separation", 6)
+	var duo := HBoxContainer.new()
+	duo.alignment = BoxContainer.ALIGNMENT_CENTER
+	duo.size_flags_vertical = SIZE_EXPAND_FILL
+	duo.add_theme_constant_override("separation", 82)
+	add_child(duo)
+	var fond := PanelContainer.new()
+	fond.add_theme_stylebox_override("panel", Village.cuir(18, 11))
+	add_child(fond)
+	var inventaire := VBoxContainer.new()
+	inventaire.add_theme_constant_override("separation", 5)
+	fond.add_child(inventaire)
+	var autres := HBoxContainer.new()
+	inventaire.add_child(autres)
 	var groupe := ButtonGroup.new()
 	for id: String in partie.atelier.recettes:
 		var bouton := Button.new()
-		bouton.custom_minimum_size.y = 34
 		bouton.toggle_mode = true
 		bouton.button_group = groupe
 		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
-		bouton.add_theme_font_size_override("font_size", 13)
-		bouton.add_theme_color_override("font_pressed_color", Style.CONTOUR)
 		bouton.pressed.connect(_selectionner.bind(id))
-		grille.add_child(bouton)
 		boutons[id] = bouton
-	for label: Label in [effet, cout]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 13)
-		add_child(label)
+		if IMAGES.has(id):
+			_carte(duo, id, bouton)
+		else:
+			autres.add_child(bouton)
+	var infos := HBoxContainer.new()
+	inventaire.add_child(infos)
+	infos.add_child(_autre_effet)
+	infos.add_child(cout)
+	objets.add_theme_constant_override("line_spacing", 0)
+	infos.add_child(objets)
 	var commandes := HBoxContainer.new()
-	add_child(commandes)
-	for bouton: Button in [fabriquer, equiper, retirer]:
-		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
-		bouton.add_theme_font_size_override("font_size", 13)
+	inventaire.add_child(commandes)
+	for bouton: Button in [_autre_commande, equiper, retirer]:
+		bouton.custom_minimum_size.x = 115
 		commandes.add_child(bouton)
-	fabriquer.pressed.connect(_commander)
+	_autre_commande.pressed.connect(_commander)
 	equiper.pressed.connect(_equiper)
 	retirer.pressed.connect(_retirer)
-	add_child(objets)
-	var fond := PanelContainer.new()
-	fond.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Style.PECHE, 2, 12, 8, 8))
-	add_child(fond)
-	var progression := VBoxContainer.new()
-	fond.add_child(progression)
-	_avancement.show_percentage = false
-	_avancement.custom_minimum_size.y = 8
-	_avancement.add_theme_stylebox_override("background", Style.boite(Style.PECHE, Style.PECHE, 0, 4, 0, 0))
-	_avancement.add_theme_stylebox_override("fill", Style.boite(Style.VERT, Style.VERT, 0, 4, 0, 0))
-	progression.add_child(_avancement)
-	progression.add_child(attente)
-	for label: Label in [objets, attente]:
-		label.add_theme_font_size_override("font_size", 12)
+	commandes.add_child(attente)
+	for label: Label in [_autre_effet, cout, objets, attente]:
+		label.size_flags_horizontal = SIZE_EXPAND_FILL
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_color_override("font_color", Style.CREME)
+	attente.add_theme_color_override("font_color", Style.OR)
+	Village.jauge(_avancement)
+	inventaire.add_child(_avancement)
+
+
+func _carte(duo: HBoxContainer, id: String, bouton: Button) -> void:
+	var cadre := PanelContainer.new()
+	cadre.custom_minimum_size.x = 324
+	cadre.add_theme_stylebox_override("panel", Village.cuir(14, 14))
+	duo.add_child(cadre)
+	var contenu := VBoxContainer.new()
+	cadre.add_child(contenu)
+	bouton.icon = IMAGES[id]
+	bouton.expand_icon = true
+	bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bouton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	bouton.custom_minimum_size.y = 125
+	bouton.size_flags_vertical = SIZE_EXPAND_FILL
+	bouton.add_theme_font_size_override("font_size", 22)
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var alpha := 0.13 if etat.contains("hover") else 0.0
+		var couleur := Style.OR if etat.contains("pressed") else Color.TRANSPARENT
+		bouton.add_theme_stylebox_override(etat, Style.boite(Color(Style.OR, alpha), couleur, 1, 8, 0, 3))
+		bouton.add_theme_color_override("font_color" if etat == "normal" else "font_" + etat + "_color", Style.OR)
+	contenu.add_child(bouton)
+	var bonus := Label.new()
+	bonus.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bonus.add_theme_color_override("font_color", Style.CREME)
+	bonus.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	contenu.add_child(bonus)
+	_effets[id] = bonus
+	var action := Button.new()
+	action.size_flags_horizontal = SIZE_SHRINK_CENTER
+	action.custom_minimum_size = Vector2(158, 33)
+	action.add_theme_stylebox_override("normal", Style.dore())
+	action.pressed.connect(_commander.bind(id))
+	contenu.add_child(action)
+	_commandes[id] = action
 
 
 func _selectionner(id: String) -> void:
@@ -80,9 +131,30 @@ func _selectionner(id: String) -> void:
 	actualiser(uid)
 
 
-func _commander() -> void:
+func _commander(id := "") -> void:
+	if not id.is_empty():
+		recette = id
 	if partie.fabriquer(recette):
 		modification.emit()
+	else:
+		actualiser(uid)
+
+
+func _decrire(id: String, bonus: Label, action: Button) -> void:
+	var definition: Dictionary = partie.atelier.recettes[id]
+	var cible := Langues.texte("ATELIER_RECOLTE") if definition.effet == "recolte" else Village.nom(definition.effet)
+	bonus.text = Langues.texte("ATELIER_EFFET", [cible, roundi(100 * float(definition.bonus)), definition.secondes])
+	var disponible := partie.atelier.disponible(id)
+	action.text = Langues.texte("ATELIER_CREER" if disponible else "ATELIER_PLEIN")
+	action.disabled = not disponible or not partie.peut_payer(definition.cout)
+	action.tooltip_text = _cout(definition)
+
+
+func _cout(definition: Dictionary) -> String:
+	var besoins: Array[String] = []
+	for nom: String in definition.cout:
+		besoins.append("%s %d/%d" % [Langues.ressource(nom), int(partie.ressources[nom]), definition.cout[nom]])
+	return Langues.texte("ATELIER_COUT", ["   ·   ".join(besoins)])
 
 
 func _equiper() -> void:
@@ -127,14 +199,13 @@ func actualiser(id_mon: int) -> void:
 	for id: String in boutons:
 		boutons[id].text = "%s ×%d" % [_nom(id), libres.get(id, 0)]
 		boutons[id].set_pressed_no_signal(recette == id)
-	var cible := Langues.texte("ATELIER_RECOLTE") if fiche.effet == "recolte" else Village.nom(fiche.effet)
-	effet.text = Langues.texte("ATELIER_EFFET", [cible, roundi(100 * float(fiche.bonus)), fiche.secondes])
-	var besoins: Array[String] = []
-	for nom: String in fiche.cout:
-		besoins.append("%s %d/%d" % [Langues.ressource(nom), int(partie.ressources[nom]), fiche.cout[nom]])
-	cout.text = Langues.texte("ATELIER_COUT", ["   ·   ".join(besoins)])
-	fabriquer.text = Langues.texte("ATELIER_CREER" if atelier.disponible(recette) else "ATELIER_PLEIN")
-	fabriquer.disabled = not atelier.disponible(recette) or not partie.peut_payer(fiche.cout)
+	for id: String in _commandes:
+		_decrire(id, _effets[id], _commandes[id])
+	_autre_effet.visible = not _commandes.has(recette)
+	_autre_commande.visible = _autre_effet.visible
+	if _autre_effet.visible:
+		_decrire(recette, effet, fabriquer)
+	cout.text = _cout(fiche)
 	equiper.text = Langues.texte("ATELIER_EQUIPER")
 	equiper.disabled = c.equipement != 0 or _piece == 0
 	retirer.text = Langues.texte("ATELIER_RETIRER")
@@ -142,11 +213,14 @@ func actualiser(id_mon: int) -> void:
 	objets.text = Langues.texte("ATELIER_STOCK", [_nom(recette), libres.get(recette, 0)])
 	if not utilises.is_empty():
 		var ids: Array = utilises.keys()
-		objets.text += "  ·  " + Langues.texte("ATELIER_PORTEURS", [", ".join(ids.slice(0, 4))])
+		# La troisième colonne partage la ligne avec l'effet des recettes sans dessin.
+		objets.text += ("\n" if _autre_effet.visible else "  ·  ") + Langues.texte("ATELIER_PORTEURS", [", ".join(ids.slice(0, 4))])
 		if ids.size() > 4:
 			objets.text += " +%d" % (ids.size() - 4)
 	_avancement.value = 0.0
-	attente.text = Langues.texte("ATELIER_FILE", [atelier.file.size(), atelier.capacite])
+	file.text = Langues.texte("ATELIER_FILE", [atelier.file.size(), atelier.capacite])
+	attente.visible = not atelier.file.is_empty()
+	_avancement.visible = attente.visible
 	if not atelier.file.is_empty():
 		var tete: Dictionary = atelier.file[0]
 		var secondes := atelier.secondes_restantes()
@@ -154,4 +228,4 @@ func actualiser(id_mon: int) -> void:
 		var ordre: Array[String] = []
 		for commande: Dictionary in atelier.file:
 			ordre.append(_nom(commande.recette))
-		attente.text += "  ·  " + Village.temps(ceili(secondes)) + "\n" + " → ".join(ordre)
+		attente.text = Village.temps(ceili(secondes)) + "  ·  " + " → ".join(ordre)

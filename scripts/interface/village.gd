@@ -7,6 +7,7 @@ signal modification
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
+const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const NOMS := {"mine": "BATIMENT_MINE", "ferme": "BATIMENT_FERME", "atelier": "BATIMENT_ATELIER",
 	"cuisine": "BATIMENT_CUISINE", "combat": "FICHE_COMBAT"}
 const REFUS := {"dernier": "VILLAGE_DERNIER", "plein": "VILLAGE_PLEIN", "trio": "VILLAGE_TRIO",
@@ -19,7 +20,7 @@ var lignes := {}
 var parcours := Label.new()
 var aide := Label.new()
 var _survol := ""
-var _auto := Button.new()
+var tout_auto := Button.new()
 var objectif := ""
 var _effet := Label.new()
 var _dernier_achat := ""
@@ -39,46 +40,155 @@ static func stock(quantite: float) -> String:
 	return "%.2f" % (floorf(quantite * 100.0) / 100.0)
 
 
+## Éléments communs aux trois pages métier.
+static func cuir(x: int, y: int) -> StyleBoxTexture:
+	var fond := Style.cuir().duplicate() as StyleBoxTexture
+	fond.content_margin_left = x
+	fond.content_margin_right = x
+	fond.content_margin_top = y
+	fond.content_margin_bottom = y
+	return fond
+
+
+static func portrait(p: Partie, dessin: Portrait, c: Dictionary, taille: float, inverse := false) -> void:
+	dessin.visible = not c.is_empty()
+	if not dessin.visible:
+		return
+	var stade := int(c.get("stade", 1))
+	var variante := int(c.get("variante", 0))
+	if dessin.uid != c.uid or dessin.espece_id != c.espece or dessin.stade != stade or dessin.variante != variante:
+		var espece: Dictionary = p.especes[c.espece]
+		dessin.configurer(espece, c, p.decalage_teinte(espece, variante))
+	dessin.scale = Vector2(-1 if inverse else 1, 1) * taille / Portrait.HAUTEUR_IMAGE
+
+
+static func jauge(barre: ProgressBar) -> void:
+	barre.show_percentage = false
+	barre.custom_minimum_size.y = 11
+	barre.add_theme_stylebox_override("background", Style.boite(Style.NUIT, Style.OR, 1, 6, 0, 0))
+	barre.add_theme_stylebox_override("fill", Style.boite(Style.VERT, Style.NUIT, 1, 6, 0, 0))
+
+
 func _init(p: Partie) -> void:
 	partie = p
-	add_theme_constant_override("separation", 5)
+	add_theme_constant_override("separation", 4)
+	tout_auto.pressed.connect(_automatique)
+	var batiments := HBoxContainer.new()
+	batiments.size_flags_vertical = SIZE_EXPAND_FILL
+	batiments.add_theme_constant_override("separation", 12)
+	add_child(batiments)
+	for poste: Dictionary in p.postes():
+		_batiment(batiments, poste.id)
+	var fond := PanelContainer.new()
+	fond.add_theme_stylebox_override("panel", cuir(16, 9))
+	add_child(fond)
+	var bas := VBoxContainer.new()
+	fond.add_child(bas)
 	var commandes := HBoxContainer.new()
-	add_child(commandes)
+	bas.add_child(commandes)
 	for role: String in ["aventure", "reserve", "auto"]:
 		commandes.add_child(_cible(role))
-	_auto.pressed.connect(_automatique)
-	commandes.add_child(_auto)
-	parcours.add_theme_font_size_override("font_size", 13)
+	parcours.custom_minimum_size.x = 434
 	parcours.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(parcours)
-	for poste: Dictionary in p.postes():
-		var id: String = poste.id
-		var ligne := HBoxContainer.new()
-		add_child(ligne)
-		var bouton := _cible(id)
-		bouton.custom_minimum_size = Vector2(148, 58)
-		bouton.size_flags_horizontal = SIZE_FILL
-		ligne.add_child(bouton)
-		var taux := Label.new()
-		taux.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		taux.size_flags_horizontal = SIZE_EXPAND_FILL
-		taux.add_theme_font_size_override("font_size", 14)
-		taux.add_theme_constant_override("line_spacing", 0)
-		ligne.add_child(taux)
-		var hausse := Button.new()
-		hausse.add_theme_font_size_override("font_size", 14)
-		hausse.custom_minimum_size.x = 176
-		hausse.pressed.connect(_ameliorer.bind(id))
-		ligne.add_child(hausse)
-		lignes[id] = {"taux": taux, "hausse": hausse}
-	aide.add_theme_font_size_override("font_size", 12)
-	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(aide)
-	_effet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parcours.add_theme_color_override("font_color", Style.OR)
+	commandes.add_child(parcours)
+	var conseils := HBoxContainer.new()
+	bas.add_child(conseils)
+	for texte: Label in [aide, _effet]:
+		texte.size_flags_horizontal = SIZE_EXPAND_FILL
+		texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		texte.add_theme_font_size_override("font_size", 13)
+		conseils.add_child(texte)
 	_effet.hide()
 	_effet.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_effet.add_theme_color_override("font_color", Style.VERT.darkened(0.52))
-	add_child(_effet)
+	_effet.add_theme_color_override("font_color", Style.VERT.lightened(0.4))
+
+
+func _batiment(rangee: HBoxContainer, id: String) -> void:
+	var colonne := VBoxContainer.new()
+	colonne.size_flags_horizontal = SIZE_EXPAND_FILL
+	colonne.add_theme_constant_override("separation", 0)
+	rangee.add_child(colonne)
+	# Le bâtiment entier reçoit le dépôt, ouvriers et enseigne compris.
+	var bouton := _cible(id)
+	bouton.icon = Style.POSTES[id]
+	bouton.expand_icon = true
+	bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bouton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	bouton.add_theme_font_size_override("font_size", 22)
+	bouton.add_theme_constant_override("h_separation", 7)
+	var decale := colonne.get_index() % 2 == 0
+	var vide := StyleBoxEmpty.new()
+	vide.content_margin_top = 12 if decale else 0
+	vide.content_margin_bottom = 7
+	for etat: String in ["normal", "hover", "pressed"]:
+		bouton.add_theme_stylebox_override(etat, vide)
+	bouton.add_theme_color_override("font_color", Style.CREME)
+	bouton.add_theme_color_override("font_focus_color", Style.CREME)
+	bouton.add_theme_color_override("font_hover_color", Style.OR)
+	bouton.add_theme_color_override("font_pressed_color", Style.ORANGE)
+	bouton.custom_minimum_size.y = 182 if decale else 170
+	bouton.size_flags_vertical = SIZE_EXPAND_FILL
+	colonne.add_child(bouton)
+	var plaque := Panel.new()
+	plaque.mouse_filter = MOUSE_FILTER_IGNORE
+	plaque.show_behind_parent = true
+	plaque.add_theme_stylebox_override("panel", Style.cuir())
+	bouton.add_child(plaque)
+	plaque.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	plaque.offset_left = 14
+	plaque.offset_right = -14
+	plaque.offset_top = -43
+	var equipe := Node2D.new()
+	bouton.add_child(equipe)
+	var taux := Label.new()
+	taux.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	taux.size_flags_horizontal = SIZE_SHRINK_CENTER
+	taux.custom_minimum_size.x = 154
+	taux.add_theme_stylebox_override("normal", cuir(10, 4))
+	taux.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	taux.add_theme_font_size_override("font_size", 16)
+	colonne.add_child(taux)
+	var etat := Label.new()
+	etat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etat.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	etat.custom_minimum_size.y = 42 if decale else 54
+	etat.add_theme_constant_override("line_spacing", 0)
+	etat.add_theme_font_size_override("font_size", 13)
+	etat.add_theme_color_override("font_color", Style.CREME)
+	etat.add_theme_stylebox_override("normal", Style.boite(Color(Style.CONTOUR, 0.94), Style.OR, 1, 8, 3, 1))
+	colonne.add_child(etat)
+	var hausse := Button.new()
+	hausse.custom_minimum_size.y = 44
+	hausse.add_theme_font_size_override("font_size", 14)
+	hausse.pressed.connect(_ameliorer.bind(id))
+	colonne.add_child(hausse)
+	lignes[id] = {"taux": taux, "etat": etat, "hausse": hausse, "equipe": equipe}
+	bouton.resized.connect(_placer_ouvriers.bind(id))
+
+
+func _placer_ouvriers(id: String) -> void:
+	var equipe: Node2D = lignes[id].equipe
+	var cible: Button = cibles[id]
+	var nombre := equipe.get_child_count()
+	var taille := minf(110.0, (cible.size.x - 12) / maxf(1, 0.8 * nombre + 0.2))
+	for i: int in nombre:
+		var dessin := equipe.get_child(i) as Portrait
+		dessin.position = Vector2(cible.size.x - taille * (0.5 + 0.8 * i) - 6, cible.size.y - 44)
+		dessin.scale = Vector2.ONE * taille / Portrait.HAUTEUR_IMAGE
+
+
+func _ouvriers(id: String, affectes: Array[Dictionary]) -> void:
+	var equipe: Node2D = lignes[id].equipe
+	while equipe.get_child_count() > affectes.size():
+		equipe.get_child(-1).free()
+	for i: int in affectes.size():
+		if i >= equipe.get_child_count():
+			var dessin := Portrait.new()
+			dessin.process_mode = PROCESS_MODE_DISABLED
+			equipe.add_child(dessin)
+		portrait(partie, equipe.get_child(i), affectes[i], Portrait.HAUTEUR_IMAGE)
+	_placer_ouvriers(id)
 
 
 func _cible(role: String) -> Button:
@@ -143,8 +253,8 @@ func actualiser(id_mon: int) -> void:
 	cibles.aventure.text = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), partie.aventuriers.size(), Partie.Aventure.MAX_AVENTURIERS]
 	cibles.reserve.text = Langues.texte("ROLE_RESERVE")
 	cibles.auto.text = Langues.texte("ROLE_AUTO")
-	_auto.text = Langues.texte("VILLAGE_AUTO")
-	_auto.tooltip_text = Langues.texte("VILLAGE_AUTO_AIDE")
+	tout_auto.text = Langues.texte("VILLAGE_AUTO")
+	tout_auto.tooltip_text = Langues.texte("VILLAGE_AUTO_AIDE")
 	var taux := partie.revenus()
 	var duree := partie.duree_parcours()
 	var projet := partie.prevoir(uid, _survol) if _survol != "" else {}
@@ -163,16 +273,17 @@ func actualiser(id_mon: int) -> void:
 		_effet.text = Langues.texte("EXP_OBJECTIF", [nom(objectif)])
 		if _dernier_achat == objectif:
 			_effet.text = "%s · %s" % [nom(objectif), benefice(_achat[0], _achat[1], _achat[2], _achat[3])]
-	aide.add_theme_color_override("font_color", Style.CONTOUR if refus == "" else Style.ROSE.darkened(0.35))
+	aide.add_theme_color_override("font_color", Style.CREME if refus == "" else Style.ROSE.lightened(0.55))
 	for poste: Dictionary in partie.postes():
 		var id: String = poste.id
 		var village := partie.village
-		var occupes := 0
+		var affectes: Array[Dictionary] = []
 		for c: Dictionary in partie.creatures:
 			if c.poste == id:
-				occupes += 1
+				affectes.append(c)
+		_ouvriers(id, affectes)
 		var niveau := Langues.texte("FICHE_NIVEAU", [village.niveaux[id]])
-		cibles[id].text = "%s  %d/%d\n%s  +%d%%" % [nom(id), occupes, village.places(id), niveau, roundi(village.bonus(id) * 100)]
+		cibles[id].text = nom(id)
 		cibles[id].tooltip_text = Langues.texte("VILLAGE_BOSS", [roundi(village.bonus_boss(id) * 100)])
 		var ressource := Langues.ressource(poste.ressource)
 		var gain := "%.2f" % float(taux[id])
@@ -180,9 +291,11 @@ func actualiser(id_mon: int) -> void:
 		if not is_zero_approx(difference):
 			gain += " → %.2f" % float(apres[id])
 		var label: Label = lignes[id].taux
-		label.text = "%s · %s\n%s" % [ressource, stock(partie.ressources[poste.ressource]), Langues.texte("VILLAGE_TAUX", [gain])]
-		label.add_theme_color_override("font_color", Style.CONTOUR if is_zero_approx(difference) else
-			(Style.VERT.darkened(0.45) if difference > 0 else Style.ROSE.darkened(0.35)))
+		label.text = Langues.texte("VILLAGE_TAUX", [gain])
+		label.add_theme_color_override("font_color", Style.OR if is_zero_approx(difference) else
+			(Style.VERT.lightened(0.4) if difference > 0 else Style.ROSE.lightened(0.55)))
+		lignes[id].etat.text = "%d/%d  ·  %s  +%d%%\n%s · %s" % [affectes.size(), village.places(id),
+			niveau, roundi(village.bonus(id) * 100), ressource, stock(partie.ressources[poste.ressource])]
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
 		var suivi := objectif == id

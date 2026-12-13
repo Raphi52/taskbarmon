@@ -889,22 +889,6 @@ func _peindre_couveuse(c: float) -> void:
 		Lisse.rect(self, charge, Bande.OR, 1.5)
 
 
-## Coquille du panneau de nurserie, dessinée depuis la base de l'œuf.
-static func dessiner_oeuf(cible: CanvasItem, tache: Color) -> void:
-	var oeuf := PackedVector2Array()
-	for i: int in 32:
-		var a: float = TAU * float(i) / 32.0
-		var p := Vector2(cos(a) * 11.0, sin(a) * 14.0)
-		if p.y < 0.0:
-			p.x *= 0.86
-		oeuf.append(p + Vector2(0, -14))
-	Lisse.polygone(cible, oeuf, Color("fff7ea"))
-	Lisse.polyligne(cible, oeuf, CONTOUR, 1.5, true)
-	Lisse.cercle(cible, Vector2(-4, -18), 3.0, tache)
-	Lisse.cercle(cible, Vector2(5, -10), 2.5, tache)
-	Lisse.cercle(cible, Vector2(3, -23), 1.8, tache)
-
-
 func _peindre_bulle_sauvage(p: Vector2) -> void:
 	Lisse.cercle(_dessus, p, 7.0, CONTOUR)
 	Lisse.cercle(_dessus, p, 5.8, Color("fff7ea"))

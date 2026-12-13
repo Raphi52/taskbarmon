@@ -101,7 +101,7 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	for i: int in _pages.size():
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
-	_feuille.visible = expedition.visible or fiche_mon.visible
+	_feuille.visible = expedition.visible
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
 	if onglet in [Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE]:
@@ -230,7 +230,7 @@ func _construire() -> void:
 	expedition.voir_fiche.connect(ouvrir_fiche)
 	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages(), expedition]:
 		if page.get_parent() == null:
-			if page == expedition or page == fiche_mon:
+			if page == expedition:
 				page.position = Vector2(168, 0)
 				page.size = Vector2(840, 540)
 			else:

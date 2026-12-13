@@ -6,7 +6,6 @@ signal modification
 signal ouvrir_fiche(uid: int)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
-const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
@@ -24,9 +23,12 @@ var _bebe := 0
 var automatique := Label.new()
 var choix_a := Button.new()
 var choix_b := Button.new()
-var _choix := HBoxContainer.new()
+var parents := Label.new()
+var _places: Array[Label] = []
+var _premier := Portrait.new()
+var _second := Portrait.new()
 var _table := GridContainer.new()
-var _oeuf := Node2D.new()
+var _oeuf := TextureRect.new()
 var _portrait := Portrait.new()
 var espece := Label.new()
 var regle := Label.new()
@@ -41,70 +43,107 @@ var nouveau := Button.new()
 
 func _init(p: Partie) -> void:
 	partie = p
-	add_theme_constant_override("separation", 7)
-	size_flags_vertical = SIZE_EXPAND_FILL
-	alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(automatique)
-	add_child(_choix)
-	_choix.add_child(choix_a)
-	_choix.add_child(choix_b)
+	add_theme_constant_override("separation", 4)
+	var nid := Control.new()
+	nid.custom_minimum_size = Vector2(700, 202)
+	nid.size_flags_horizontal = SIZE_SHRINK_CENTER
+	nid.size_flags_vertical = SIZE_EXPAND_FILL
+	add_child(nid)
+	_oeuf.texture = preload("res://assets/caravane/oeuf.png")
+	_oeuf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_oeuf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_oeuf.size = Vector2(202, 202)
+	_oeuf.position.x = 249
+	nid.add_child(_oeuf)
+	for dessin: Portrait in [_premier, _portrait, _second]:
+		dessin.process_mode = PROCESS_MODE_DISABLED
+		nid.add_child(dessin)
+	_premier.position = Vector2(135, 192)
+	_portrait.position = Vector2(350, 192)
+	_second.position = Vector2(565, 192)
+	for x: int in [135, 565]:
+		var place := Label.new()
+		place.text = "A" if x == 135 else "B"
+		place.position = Vector2(x - 42, 66)
+		place.size = Vector2(84, 84)
+		place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		place.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		place.add_theme_stylebox_override("normal", Style.boite(Color(Style.CONTOUR, 0.78), Style.OR, 2, 42, 0, 0))
+		place.add_theme_font_size_override("font_size", 32)
+		place.add_theme_color_override("font_color", Style.OR)
+		nid.add_child(place)
+		_places.append(place)
+	var choix := HBoxContainer.new()
+	choix.alignment = BoxContainer.ALIGNMENT_CENTER
+	choix.add_theme_constant_override("separation", 14)
+	add_child(choix)
+	choix.add_child(choix_a)
+	choix.add_child(automatique)
+	choix.add_child(choix_b)
 	choix_a.pressed.connect(_placer.bind(true))
 	choix_b.pressed.connect(_placer.bind(false))
+	automatique.add_theme_stylebox_override("normal", Village.cuir(18, 8))
+	automatique.add_theme_color_override("font_color", Style.CREME)
+	automatique.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	automatique.add_theme_font_size_override("font_size", 19)
+	automatique.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	automatique.custom_minimum_size.x = 320
 	var fond := PanelContainer.new()
-	fond.add_theme_stylebox_override("panel", Style.boite(Color.WHITE, Style.PECHE, 2, 12, 8, 8))
+	fond.add_theme_stylebox_override("panel", Village.cuir(18, 11))
 	add_child(fond)
-	fond.add_child(_table)
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 3)
+	fond.add_child(details)
+	details.add_child(_table)
 	_table.columns = CLES.size() + 1
-	_table.add_theme_constant_override("v_separation", 5)
+	_table.add_theme_constant_override("v_separation", 1)
 	for i: int in 4 * _table.columns:
 		var note := Label.new()
-		note.add_theme_font_size_override("font_size", 12)
+		note.add_theme_font_size_override("font_size", 14)
 		if i % _table.columns == 0:
-			note.custom_minimum_size.x = 130
-			note.clip_text = true
-			note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			note.custom_minimum_size.x = 190
+			note.add_theme_color_override("font_color", Style.OR if i == 0 else Style.CREME)
+			note.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
 		else:
 			note.size_flags_horizontal = SIZE_EXPAND_FILL
 			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_table.add_child(note)
-	var resultat := HBoxContainer.new()
-	resultat.alignment = BoxContainer.ALIGNMENT_CENTER
-	add_child(resultat)
-	var apercu := Control.new()
-	apercu.custom_minimum_size = Vector2(50, 46)
-	resultat.add_child(apercu)
-	_oeuf.position = Vector2(25, 40)
-	_oeuf.scale = Vector2.ONE * 1.25
-	_oeuf.draw.connect(Jeu.dessiner_oeuf.bind(_oeuf, Style.ROSE))
-	apercu.add_child(_oeuf)
-	_portrait.position = Vector2(18, 41)
-	_portrait.process_mode = PROCESS_MODE_DISABLED
-	apercu.add_child(_portrait)
-	resultat.add_child(espece)
-	for label: Label in [regle, chance, cout, aide]:
-		add_child(label)
-	for label: Label in [automatique, espece, regle, chance, cout, aide]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 13)
-	for label: Label in [espece, chance, cout]:
-		label.add_theme_font_override("font", Style.gras(Style.theme().default_font))
-	automatique.add_theme_color_override("font_color", Style.GRIS_DOUX.darkened(0.25))
-	progression.custom_minimum_size.y = 12
-	progression.show_percentage = false
-	progression.add_theme_stylebox_override("background", Style.boite(Style.PECHE, Style.PECHE, 0, 6, 0, 0))
-	progression.add_theme_stylebox_override("fill", Style.boite(Style.VERT, Style.VERT, 0, 6, 0, 0))
-	add_child(progression)
+	for paire: Array in [[espece, regle], [chance, cout]]:
+		var ligne := HBoxContainer.new()
+		details.add_child(ligne)
+		for label: Label in paire:
+			ligne.add_child(label)
+			label.size_flags_horizontal = SIZE_EXPAND_FILL
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.add_theme_font_size_override("font_size", 14)
+			label.add_theme_color_override("font_color", Style.CREME)
+	for label: Label in [chance, cout]:
+		label.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+		label.add_theme_color_override("font_color", Style.OR)
+	Village.jauge(progression)
+	details.add_child(progression)
 	var actions := HBoxContainer.new()
-	add_child(actions)
+	details.add_child(actions)
+	actions.add_child(aide)
+	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aide.size_flags_horizontal = SIZE_EXPAND_FILL
 	for bouton: Button in [lancer, fiche, nouveau]:
 		actions.add_child(bouton)
 	for bouton: Button in [choix_a, choix_b, lancer, fiche, nouveau]:
-		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
-		bouton.custom_minimum_size.y = 33
-		bouton.add_theme_font_size_override("font_size", 13)
+		bouton.custom_minimum_size = Vector2(182, 34)
+		bouton.size_flags_vertical = SIZE_SHRINK_CENTER
+		bouton.add_theme_stylebox_override("normal", Style.dore())
 	lancer.pressed.connect(_lancer)
 	fiche.pressed.connect(func() -> void: ouvrir_fiche.emit(_bebe))
 	nouveau.pressed.connect(_nouveau)
+
+
+## Une filiation enregistrée contient l'espèce et l'UID, même après un départ.
+## Tant que le parent est présent, son portrait garde son stade et sa variante.
+func _parent(dessin: Portrait, parent: Dictionary, place: int) -> void:
+	_places[place].visible = parent.is_empty()
+	var actuel := partie.trouver(parent.uid) if not parent.is_empty() else {}
+	Village.portrait(partie, dessin, parent if actuel.is_empty() else actuel, 184, place == 1)
 
 
 func etat_automatique() -> String:
@@ -156,7 +195,8 @@ func _ligne(index: int, nom: String, c: Dictionary, fort: String = "") -> void:
 		note.text = Village.nom(cle) if index == 0 else ("-" if c.is_empty() else str(c.potentiel[cle]))
 		if index == 3 and _bebe != 0:
 			note.text += " " + str(c.ascendance.sources[cle]).to_upper()
-		note.add_theme_color_override("font_color", Style.VERT.darkened(0.5) if cle == fort else Style.CONTOUR)
+		note.add_theme_color_override("font_color", Style.VERT.lightened(0.4) if cle == fort else
+			(Style.OR if index == 0 else Style.CREME))
 
 
 func _nom(c: Dictionary) -> String:
@@ -192,18 +232,24 @@ func actualiser(selection: int) -> void:
 	var premier: Dictionary = partie.trouver(a) if choix else dossier.a
 	var second: Dictionary = partie.trouver(b) if choix else dossier.b
 	var objectifs: Dictionary = offre.get("objectifs", {}) if choix else Partie.Reproduction.objectifs(premier, second, offre.gain)
-	_choix.visible = choix
+	_parent(_premier, premier, 0)
+	_parent(_second, second, 1)
+	if not premier.is_empty() and not second.is_empty():
+		parents.text = Langues.texte("NUR_PARENTS", [premier.uid, second.uid])
+	else:
+		parents.text = "A  %s   +   B  %s" % ["—" if premier.is_empty() else "#%d" % premier.uid,
+			"—" if second.is_empty() else "#%d" % second.uid]
+	choix_a.visible = choix
+	choix_b.visible = choix
 	choix_a.text = Langues.texte("NUR_PLACER", [uid, "A"])
 	choix_b.text = Langues.texte("NUR_PLACER", [uid, "B"])
 	_ligne(0, Langues.texte("NUR_BASE"), {})
 	_ligne(1, "A   " + _nom(premier), premier, objectifs.get("a", ""))
 	_ligne(2, "B   " + _nom(second), second, objectifs.get("b", ""))
 	_oeuf.visible = _bebe == 0
-	_portrait.visible = _bebe != 0
+	Village.portrait(partie, _portrait, bebe, 160)
 	if _bebe != 0:
 		_ligne(3, Langues.texte("NUR_BEBE", [_bebe]), bebe)
-		if _portrait.uid != _bebe:
-			_portrait.configurer(partie.especes[bebe.espece], {"uid": _bebe, "stade": 1, "variante": 0}, 0.0)
 	elif incubation or (not objectifs.is_empty() and uid in [a, b]):
 		_possibilites(premier, second, offre.gain)
 	else:
@@ -235,7 +281,7 @@ func _afficher_offre(offre: Dictionary) -> void:
 	lancer.disabled = offre.refus != ""
 	aide.text = Langues.texte(REFUS[offre.refus] if lancer.disabled else "NUR_OCCUPE")
 	var erreur: bool = lancer.disabled and offre.refus != "choix"
-	aide.add_theme_color_override("font_color", Style.ROSE.darkened(0.42) if erreur else Style.CONTOUR)
+	aide.add_theme_color_override("font_color", Style.ROSE.lightened(0.55) if erreur else Style.CREME)
 
 
 func _afficher_incubation(dossier: Dictionary) -> void:
@@ -243,7 +289,7 @@ func _afficher_incubation(dossier: Dictionary) -> void:
 	cout.text = Langues.texte("NUR_INCUBATION", [dossier.cout.plats, ceili(dossier.restant), dossier.duree])
 	var absent := partie.trouver(dossier.a.uid).is_empty() or partie.trouver(dossier.b.uid).is_empty()
 	aide.text = Langues.texte("NUR_DEPART" if absent else "NUR_OCCUPE")
-	aide.add_theme_color_override("font_color", Style.CONTOUR)
+	aide.add_theme_color_override("font_color", Style.CREME)
 
 
 func _afficher_naissance(bebe: Dictionary, objectifs: Dictionary) -> void:
@@ -254,6 +300,6 @@ func _afficher_naissance(bebe: Dictionary, objectifs: Dictionary) -> void:
 			reussis += 1
 	cout.text = Langues.texte("NUR_NAISSANCE", [_nom(bebe)])
 	aide.text = Langues.texte("NUR_SUCCES") if reussis == 2 else Langues.texte("NUR_ECART", [reussis])
-	aide.add_theme_color_override("font_color", Style.VERT.darkened(0.5) if reussis == 2 else Style.CONTOUR)
+	aide.add_theme_color_override("font_color", Style.VERT.lightened(0.4) if reussis == 2 else Style.CREME)
 	fiche.text = Langues.texte("NUR_FICHE", [_bebe])
 	nouveau.text = Langues.texte("NUR_NOUVEAU")

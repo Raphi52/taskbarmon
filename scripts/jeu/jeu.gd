@@ -18,11 +18,15 @@ const Apparence := preload("res://scripts/jeu/apparence.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 ## Croisement des barres : les équipes-fantômes des amis traversent la bande (scripts/croisement/croisement.gd).
 const SceneCroisement := preload("res://scenes/croisement/croisement.tscn")
+const Croisement := preload("res://scripts/croisement/croisement.gd")
 
 ## Réglage de projet qui déplace la sauvegarde : le banc de tests le pose, la partie du joueur n'est jamais touchée.
 const REGLAGE_SAUVEGARDE := "taskbar_mon/sauvegarde"
 const SAUVEGARDE := "user://sauvegarde.json"
 const CONTOUR := Color("3b2a3a")
+const RAYON_COUVEUSE := 28.0 # socle de 52 px, contour compris
+const PLACE_ALERTE := 18.0
+const HAUTEUR_BANDEAU := 19.0
 const COULEURS_RESSOURCES := {"minerai": Color("7fc8f0"), "recolte": Color("8fd16a"), "outils": Color("f2a541"),
 	"plats": Color("f27c8c")}
 
@@ -56,7 +60,7 @@ var _service: Node = null
 # fix-ok: peints par _draw de ce nœud, ils passaient SOUS les créatures (nœud Creatures dessiné après) : le casque
 # du stade 2 cachait le compteur de la mine sur le film du mode démo du 2026-12-02 (images de 16 à 28 s).
 var _dessus: Node2D = null
-var croisement: Node2D = null
+var croisement: Croisement = null
 
 
 func _ready() -> void:
@@ -98,9 +102,10 @@ func _ready() -> void:
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
-	croisement = SceneCroisement.instantiate() as Node2D
+	croisement = SceneCroisement.instantiate() as Croisement
 	add_child(croisement)
-	croisement.call("brancher", self, _service, _largeur, affichage.position.x)
+	croisement.ligne_des_stocks_changee.connect(_adapter_hauteur_village)
+	croisement.brancher(self, _service, _largeur, affichage.position.x)
 
 
 func _process(delta: float) -> void:
@@ -152,7 +157,7 @@ func _sur_place_changee(taille: Vector2i) -> void:
 	_largeur = float(taille.x)
 	affichage.placer(_largeur)
 	if croisement != null:
-		croisement.call("placer", _largeur, affichage.position.x)
+		croisement.placer(_largeur, affichage.position.x)
 	for uid: int in _visuels:
 		if _retenue(uid) or affichage.heros.has(uid):
 			continue
@@ -164,7 +169,7 @@ func _sur_place_changee(taille: Vector2i) -> void:
 
 ## Vrai pour une créature partie loin de son poste, à la rencontre d'une équipe-fantôme : le jeu ne la rappelle pas.
 func _retenue(uid: int) -> bool:
-	return croisement != null and bool(croisement.call("retient", uid))
+	return croisement != null and croisement.retient(uid)
 
 
 func _village() -> float:
@@ -177,9 +182,19 @@ func _demi_poste() -> float:
 
 func _redimensionner(v: CreatureJeu, poste: String) -> void:
 	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
+	if croisement != null and croisement.bandeau.deux_lignes:
+		maximum = minf(maximum, (Bande.SOL - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
 	var occupants: Array = _occupants.get(poste, [])
 	var place: float = 2.0 * _demi_poste() / maxi(1, occupants.size())
 	v.scale = Vector2.ONE * minf(maximum, place / CreatureJeu.HAUTEUR_IMAGE)
+
+
+func _adapter_hauteur_village() -> void:
+	for uid: int in _visuels:
+		if not affichage.heros.has(uid):
+			_redimensionner(_visuels[uid], partie.trouver(uid).poste)
+	if _sauvage != null:
+		_redimensionner(_sauvage, "")
 
 
 ## Centre d'un poste (pixels) dans la partie gauche de la bande.
@@ -208,6 +223,94 @@ func centre_couveuse() -> float:
 	return float(_regle("couveuse", "position", 0.88)) * _village()
 
 
+## Chaque cadre tient dans son poste, même si le nombre de chiffres change. La dernière
+## colonne laisse aussi passer la bulle de la sauvage avant la cloche de la couveuse.
+func _cadre_stock(poste: Dictionary, rang: int, nombre: int) -> Rect2:
+	var demi := _demi_poste()
+	var centre := centre_du_poste(poste.id)
+	var limite := centre_couveuse() - RAYON_COUVEUSE - PLACE_ALERTE
+	var pas := minf(2.0 * demi, limite / nombre)
+	var texte := _stock(poste)
+	var chiffres := ThemeDB.fallback_font.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var largeur := maxf(17.0, floorf(minf(pas - 3.0, chiffres + 22.0)))
+	var gauche := minf(centre - demi + 4.0, centre + demi - largeur - 1.5)
+	var fin := limite - (nombre - 1 - rang) * pas
+	return Rect2(roundf(minf(gauche, fin - largeur - 1.5)), 2.0, largeur, 15.0)
+
+
+func _stock(poste: Dictionary) -> String:
+	return str(int(partie.ressources.get(poste.ressource, 0.0)))
+
+
+func fin_postes() -> float:
+	return centre_couveuse() - RAYON_COUVEUSE - 2.0
+
+
+## Intervalle libre sur la ligne des compteurs. Le croisement mesure son propre texte
+## avant de choisir entre cet intervalle et une ligne entière au-dessus des stocks.
+func espace_croisement() -> Vector2:
+	var postes := partie.postes()
+	var droite := _cadre_stock(postes[-1], postes.size() - 1, postes.size()).end.x
+	if _alerte_visible():
+		droite += PLACE_ALERTE
+	return Vector2(droite + 4.0, fin_postes())
+
+
+func cadres_stocks() -> Array[Rect2]:
+	var postes := partie.postes()
+	var cadres: Array[Rect2] = []
+	var bord := 0.0
+	var reserver := _alerte_visible()
+	for i: int in postes.size():
+		var cadre := _cadre_stock(postes[i], i, postes.size())
+		# Sur une petite bande, ouvrir un interstice au plus près de la sauvage.
+		# Seuls les compteurs sans assez de place à gauche se décalent.
+		if reserver and cadre.get_center().x >= _sauvage.position.x + 12.0:
+			bord += PLACE_ALERTE
+			reserver = false
+		cadre.position.x = maxf(bord, cadre.position.x)
+		bord = cadre.end.x + 3.0
+		if croisement != null and croisement.bandeau.deux_lignes:
+			cadre.position.y += HAUTEUR_BANDEAU
+		cadres.append(cadre)
+	return cadres
+
+
+func _alerte_visible() -> bool:
+	return _sauvage != null and _phase_sauvage != PhaseSauvage.FUITE
+
+
+## La bulle suit la sauvage dans l'espace libre le plus proche, jamais sur une valeur.
+func cadre_alerte(cadres: Array[Rect2]) -> Rect2:
+	if not _alerte_visible():
+		return Rect2()
+	var voulu := _sauvage.position.x + 12.0
+	var x := INF
+	var gauche := 0.0
+	for cadre: Rect2 in cadres:
+		if cadre.position.x - gauche >= PLACE_ALERTE:
+			var candidat := clampf(voulu, gauche + PLACE_ALERTE * 0.5, cadre.position.x - PLACE_ALERTE * 0.5)
+			if absf(candidat - voulu) < absf(x - voulu):
+				x = candidat
+		gauche = cadre.end.x
+	if absf(gauche + PLACE_ALERTE * 0.5 - voulu) < absf(x - voulu):
+		x = gauche + PLACE_ALERTE * 0.5
+	return Rect2(x - 7.0, cadres[0].position.y + 0.5, 14.0, 14.0)
+
+
+func cadre_couveuse() -> Rect2:
+	var centre := centre_couveuse()
+	var bandeau := croisement.bandeau.limites() if croisement != null else Vector2.ZERO
+	var echelle := 0.75 if bandeau.y > fin_postes() else 1.0
+	return Rect2(centre - RAYON_COUVEUSE * echelle, Bande.SOL - 50.0 * echelle,
+		2.0 * RAYON_COUVEUSE * echelle, 52.0 * echelle)
+
+
+func _demi_couveuse() -> float:
+	var zone := minf(_demi_poste(), float(_regle("couveuse", "demi_largeur", 40)))
+	return maxf(cadre_couveuse().size.x * 0.5, zone)
+
+
 ## Zones qui gardent les clics, donc aussi les seules dessinées (scripts/bande.gd, région de la fenêtre) :
 ## postes, couveuse et sauvage. Les créatures de l'équipe donnent les leurs elles-mêmes.
 func intervalles_clic() -> Array[Vector2]:
@@ -215,14 +318,23 @@ func intervalles_clic() -> Array[Vector2]:
 	if partie == null:
 		return zones
 	var demi: float = _demi_poste()
-	for poste: Dictionary in partie.postes():
-		var centre: float = centre_du_poste(str(poste["id"]))
-		zones.append(Vector2(centre - demi, centre + demi))
+	var cadres := cadres_stocks()
+	var postes := partie.postes()
+	for i: int in cadres.size():
+		var centre := centre_du_poste(postes[i].id)
+		zones.append(Vector2(minf(centre - demi, cadres[i].position.x - 1.0), maxf(centre + demi, cadres[i].end.x + 1.0)))
 	var couveuse: float = centre_couveuse()
-	var demi_couveuse: float = minf(_demi_poste(), float(_regle("couveuse", "demi_largeur", 40)))
+	var demi_couveuse := _demi_couveuse()
 	zones.append(Vector2(couveuse - demi_couveuse, couveuse + demi_couveuse))
 	if _sauvage != null:
-		zones.append(_sauvage.intervalle_clic())
+		var passage := _sauvage.intervalle_clic()
+		if _alerte_visible():
+			var alerte := cadre_alerte(cadres)
+			if alerte.position.x <= passage.y + 2.0 and alerte.end.x >= passage.x - 2.0:
+				passage = Vector2(minf(passage.x, alerte.position.x), maxf(passage.y, alerte.end.x))
+			else:
+				zones.append(Vector2(alerte.position.x, alerte.end.x))
+		zones.append(passage)
 	return zones
 
 
@@ -357,6 +469,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 	var fiche: Dictionary = partie.especes.get(donnees["espece"], {})
 	_sauvage.configurer(fiche, {"uid": 0, "stade": 2 if int(donnees["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)) else 1}, 0.0)
 	_sauvage.z_index = 1
+	_redimensionner(_sauvage, "")
 	_sauvage.position = Vector2(-CreatureJeu.DEMI_LARGEUR, Bande.SOL)
 	add_child(_sauvage)
 	_sauvage.aller_vers(float(_regle("sauvages", "point_rencontre", 0.4)) * _village(), float(_regle("sauvages", "vitesse_pixels_seconde", 70)))
@@ -417,24 +530,36 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	if affichage.clic(clic.position):
 		get_viewport().set_input_as_handled()
 		return
+	# Les compteurs peuvent quitter l'aplomb du poste pour laisser passer l'alerte.
+	var cadres := cadres_stocks()
+	if cadre_alerte(cadres).has_point(clic.position):
+		get_viewport().set_input_as_handled()
+		return
+	var postes := partie.postes()
+	for i: int in cadres.size():
+		if cadres[i].has_point(clic.position):
+			_recolter_poste(postes[i])
+			return
 	for v: CreatureJeu in _visuels.values():
 		if v.contient(clic.position):
 			return  # la bande donne le coup de pouce à la créature
 	var demi: float = _demi_poste()
-	for poste: Dictionary in partie.postes():
-		var id: String = poste["id"]
-		var centre: float = centre_du_poste(id)
-		if absf(clic.position.x - centre) <= demi:
-			get_viewport().set_input_as_handled()
-			if _delai_passe("p" + id):
-				var quantite: float = partie.recolter_poste(id)
-				if quantite >= 1.0:
-					_effet("gain", centre, 1.4, "+%d" % int(quantite), _couleur_ressource(str(poste["ressource"])))
+	for poste: Dictionary in postes:
+		if absf(clic.position.x - centre_du_poste(poste.id)) <= demi:
+			_recolter_poste(poste)
 			return
-	if absf(clic.position.x - centre_couveuse()) <= minf(demi, float(_regle("couveuse", "demi_largeur", 40))):
+	if absf(clic.position.x - centre_couveuse()) <= _demi_couveuse():
 		get_viewport().set_input_as_handled()
 		if _delai_passe("couveuse") and partie.rechauffer_oeuf():
 			_effet("coeur", centre_couveuse(), 1.0)
+
+
+func _recolter_poste(poste: Dictionary) -> void:
+	get_viewport().set_input_as_handled()
+	if _delai_passe("p" + poste.id):
+		var quantite := partie.recolter_poste(poste.id)
+		if quantite >= 1.0:
+			_effet("gain", centre_du_poste(poste.id), 1.4, "+%d" % int(quantite), _couleur_ressource(poste.ressource))
 
 
 func _delai_passe(cle: String) -> bool:
@@ -526,28 +651,33 @@ func _draw() -> void:
 func _peindre_dessus() -> void:
 	if partie == null or _largeur <= 0.0:
 		return
-	for poste: Dictionary in partie.postes():
-		_peindre_compteur(centre_du_poste(str(poste["id"])) - _demi_poste() + 4.0,
-			str(poste["ressource"]), float(partie.ressources.get(poste["ressource"], 0.0)))
-	_peindre_bulle_sauvage()
 	for effet: Dictionary in _effets:
 		_peindre_effet(effet)
+	var cadres := cadres_stocks()
+	var postes := partie.postes()
+	for i: int in cadres.size():
+		var poste: Dictionary = postes[i]
+		_peindre_compteur(cadres[i], poste.ressource, _stock(poste))
+	if _alerte_visible():
+		_peindre_bulle_sauvage(cadre_alerte(cadres).get_center())
 
 
 ## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.
-func _peindre_compteur(x: float, ressource: String, quantite: float) -> void:
+func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
 	var police: Font = ThemeDB.fallback_font
-	var texte: String = str(int(quantite))
-	var largeur: float = police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
-	var cadre := Rect2(x, 2.0, largeur, 15.0)
 	Lisse.rect(_dessus, cadre.grow(1.0), Color(CONTOUR, 0.85), 5.0)
 	Lisse.rect(_dessus, cadre, Color("fff7ea"), 4.0)
 	Lisse.rect(_dessus, Rect2(cadre.position + Vector2(2.0, 1.0), Vector2(cadre.size.x - 4.0, 4.0)), Color(1.0, 1.0, 1.0, 0.7), 2.0)
 	var couleur: Color = _couleur_ressource(ressource)
-	Lisse.cercle(_dessus, Vector2(x + 8.0, 9.5), 5.0, couleur.darkened(0.35))
-	Lisse.cercle(_dessus, Vector2(x + 8.0, 9.5), 3.8, couleur)
-	Lisse.cercle(_dessus, Vector2(x + 6.8, 8.2), 1.3, Color(1, 1, 1, 0.8))
-	_dessus.draw_string(police, Vector2(x + 16.0, 14.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
+	var centre := cadre.position + Vector2(7.0, 7.5)
+	Lisse.cercle(_dessus, centre, 5.0, couleur.darkened(0.35))
+	Lisse.cercle(_dessus, centre, 3.8, couleur)
+	Lisse.cercle(_dessus, centre - Vector2(1.2, 1.3), 1.3, Color(1, 1, 1, 0.8))
+	var largeur := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var facteur := minf(1.0, (cadre.size.x - 16.0) / largeur)
+	_dessus.draw_set_transform(cadre.position + Vector2(14, 12), 0.0, Vector2(facteur, 1.0))
+	_dessus.draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
+	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _peindre_mine(c: float) -> void:
@@ -652,6 +782,9 @@ func _peindre_cuisine(c: float) -> void:
 
 func _peindre_couveuse(c: float) -> void:
 	var sol: float = Bande.SOL
+	var echelle := cadre_couveuse().size.x / (2.0 * RAYON_COUVEUSE)
+	var base := Transform2D(0.0, Vector2.ONE * echelle, 0.0, Vector2(c, sol) * (1.0 - echelle))
+	draw_set_transform_matrix(base)
 	# Socle douillet.
 	var socle := Rect2(c - 26, sol - 8, 52, 8)
 	Lisse.rect(self, socle, Color("e9a6c0"), 3.0)
@@ -662,7 +795,7 @@ func _peindre_couveuse(c: float) -> void:
 		var tache: Color = Apparence.de(str(espece.get("id", "")), str(espece.get("metier", "")))["accent"]
 		# Plus il est près d'éclore, plus il tremble.
 		var tremble: float = sin(_temps * 18.0) * (0.25 * maxf(0.0, avancement - 0.75) / 0.25)
-		draw_set_transform(Vector2(c, sol - 8), tremble, Vector2.ONE)
+		draw_set_transform_matrix(base * Transform2D(tremble, Vector2(c, sol - 8)))
 		var oeuf := PackedVector2Array()
 		for i: int in 32:
 			var a: float = TAU * float(i) / 32.0
@@ -675,7 +808,7 @@ func _peindre_couveuse(c: float) -> void:
 		Lisse.cercle(self, Vector2(-4, -18), 3.0, tache)
 		Lisse.cercle(self, Vector2(5, -10), 2.5, tache)
 		Lisse.cercle(self, Vector2(3, -23), 1.8, tache)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_set_transform_matrix(base)
 	# Cloche de verre et anneau d'avancement doré.
 	var cloche := PackedVector2Array()
 	for i: int in 33:
@@ -686,12 +819,10 @@ func _peindre_couveuse(c: float) -> void:
 	Lisse.ligne(self, Vector2(c - 12, sol - 40), Vector2(c - 16, sol - 26), Color(1, 1, 1, 0.8), 2.0)
 	if avancement >= 0.0:
 		Lisse.arc(self, Vector2(c, sol - 8), 25.0, PI, PI + PI * avancement, Color("ffc93c"), 3.0)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _peindre_bulle_sauvage() -> void:
-	if _sauvage == null or _phase_sauvage == PhaseSauvage.FUITE:
-		return
-	var p := Vector2(_sauvage.position.x + 12.0, 8.0)
+func _peindre_bulle_sauvage(p: Vector2) -> void:
 	Lisse.cercle(_dessus, p, 7.0, CONTOUR)
 	Lisse.cercle(_dessus, p, 5.8, Color("fff7ea"))
 	var texte: String = "!" if _phase_sauvage == PhaseSauvage.APPROCHE else "?"

@@ -16,6 +16,8 @@ signal passage_commence(ami: Dictionary)
 signal duel_joue(resultat: Dictionary, recompense: Dictionary)
 ## Les fantômes ont quitté la bande.
 signal passage_fini
+## La hauteur laissée aux créatures change seulement quand les compteurs changent de ligne.
+signal ligne_des_stocks_changee
 
 const Bande := preload("res://scripts/bande.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -36,9 +38,12 @@ const COULEUR_JOUEUR := Color("6cc24a")
 const COULEUR_FANTOME := Color("7fb4f0")
 ## Au-delà, une équipe qui n'arrive pas (bande masquée, créature rappelée) n'empêche pas le duel (secondes).
 const ARRIVEE_MAX := 25.0
-## Bandeau du duel : bout extérieur de chaque barre de vie, depuis le point de rencontre (pixels). Il tient entre
-## l'atelier et la cuisine d'une bande de 1920 px, sans couvrir leurs compteurs.
+## Distance maximale entre le VS et l'extrémité de chaque barre de vie.
 const BORD_BARRE := 72.0
+const BORD_MIN := 36.0
+const MARGE := 4.0
+const ECART_SCORE := 8.0
+const ENTETE_SCORE := 24.0
 ## Le classement montré par un clic sur la coupe (secondes).
 const CLASSEMENT_AU_CLIC := 6.0
 const LIGNES_CLASSEMENT := 5
@@ -46,6 +51,21 @@ const LIGNES_CLASSEMENT := 5
 const Langues := preload("res://scripts/interface/langues.gd")
 
 enum Phase { ATTENTE, ARRIVEE, DUEL, RESULTAT, DEPART }
+
+## Le dessin et les zones visibles de la fenêtre partagent les mêmes mesures.
+class Bandeau:
+	var passage := Rect2()
+	var scores := Rect2()
+	var nom := ""
+	var bord := BORD_BARRE
+	var lignes: Array[Dictionary] = []
+	var deux_lignes := false
+
+	func limites() -> Vector2:
+		if not scores.has_area():
+			return Vector2(passage.position.x, passage.end.x)
+		return Vector2(passage.position.x if passage.has_area() else scores.position.x, scores.end.x)
+
 
 var reglages: Dictionary = {}
 var phase: Phase = Phase.ATTENTE
@@ -61,12 +81,14 @@ var recompense: Dictionary = {}
 var demo: bool = false
 ## Les fantômes sur la bande, dans l'ordre de leur équipe.
 var visuels: Array[CreatureJeu] = []
+var bandeau := Bandeau.new()
 
 var _jeu: Node = null
 var _partie: Partie = null
 var _service: Node = null
 var _largeur: float = 0.0
 var _fin_village: float = 0.0
+var _pas: float = 0.0
 var _hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 var _suivant: int = 0
 var _minuteur: float = 0.0
@@ -117,6 +139,9 @@ func brancher(jeu: Node, service: Node, largeur: float, fin_village: float = 0.0
 func placer(largeur: float, fin_village: float = 0.0) -> void:
 	_largeur = largeur
 	_fin_village = fin_village if fin_village > 0 else largeur
+	if phase in [Phase.ARRIVEE, Phase.DUEL, Phase.RESULTAT]:
+		_disposer_equipes(false)
+	_actualiser_bandeau()
 
 
 func _process(delta: float) -> void:
@@ -143,9 +168,9 @@ func avancer(delta: float) -> void:
 			if prochain_passage <= 0.0 and not commencer_passage():
 				programmer(false)
 		Phase.ARRIVEE:
-			# Les fantômes entrent par la droite du village, sans traverser la cible ni sa jauge.
+			# L'entrée des fantômes est à gauche de la couveuse, même sur la bande étroite.
 			for visiteur: CreatureJeu in visuels:
-				visiteur.visible = visiteur.position.x + 20.0 <= _fin_village
+				visiteur.visible = visiteur.position.x + 18.0 * visiteur.scale.x <= _fin_duel()
 			_minuteur -= delta
 			if _minuteur <= 0.0 or _tous_arrives():
 				_commencer_duel()
@@ -160,8 +185,8 @@ func avancer(delta: float) -> void:
 		Phase.DEPART:
 			if visuels.all(func(v: CreatureJeu) -> bool: return v.est_arrivee()):
 				_finir()
-	queue_redraw()
-	_dessus.queue_redraw()
+	if phase != Phase.ATTENTE or _classement_au_clic > 0.0 or bandeau.limites() != Vector2.ZERO:
+		_actualiser_bandeau()
 
 
 ## Prochain passage : tout de suite après le lancement en démo, sinon dans intervalle_min..max minutes de jeu ouvert.
@@ -183,15 +208,7 @@ func commencer_passage() -> bool:
 	_suivant += 1
 	resultat = {}
 	recompense = {}
-	var regles: Dictionary = reglages.get("passage", {})
-	var vitesse: float = float(regles.get("vitesse_pixels_seconde", 85))
-	var ecart: float = float(regles.get("ecart_pixels", 34))
-	var rencontre: float = point_rencontre()
 	var equipe: Array = ami.get("equipe", [])
-	var places: int = maxi(equipe.size(), mini(_partie.creatures.size(), EquipeFantome.TAILLE_EQUIPE))
-	if places > 1:
-		var rayon: float = minf(rencontre, _fin_village - rencontre)
-		ecart = minf(ecart, maxf(0.0, rayon - 44.0) / (places - 1))
 	for i: int in equipe.size():
 		var membre: Dictionary = equipe[i]
 		var fiche: Dictionary = _partie.especes.get(membre["espece"], {})
@@ -201,20 +218,15 @@ func commencer_passage() -> bool:
 			float(_jeu.call("decalage_teinte", fiche, int(membre["variante"]))))
 		visuel.modulate = VOILE_FANTOME
 		visuel.z_index = 1
-		visuel.position = Vector2(_largeur + CreatureJeu.DEMI_LARGEUR + i * ecart, Bande.SOL)
 		add_child(visuel)
-		visuel.aller_vers(rencontre + 22.0 + i * ecart, vitesse)
 		visuels.append(visuel)
 	# Les meilleures créatures du joueur viennent à sa rencontre (celles qui sont sur la bande, au travail).
 	_champions = EquipeFantome.choisir(_partie.creatures)
 	_vitesses.clear()
-	for i: int in _champions.size():
-		var champion: CreatureJeu = _visuel_champion(i)
-		if champion != null:
-			_vitesses[int(_champions[i]["uid"])] = champion.vitesse
-			champion.aller_vers(rencontre - 22.0 - i * ecart, vitesse)
 	phase = Phase.ARRIVEE
 	_minuteur = ARRIVEE_MAX
+	_disposer_equipes(true)
+	_actualiser_bandeau()
 	passage_commence.emit(ami)
 	return true
 
@@ -230,11 +242,50 @@ func retient(uid: int) -> bool:
 	return false
 
 
-## Milieu du duel sur la bande (pixels).
+func _fin_duel() -> float:
+	return float(_jeu.call("fin_postes")) if _jeu != null else _fin_village
+
+
 func point_rencontre() -> float:
-	var voulu: float = float((reglages.get("passage", {}) as Dictionary).get("point_rencontre", 0.56)) * _largeur
-	# Le classement et les équipes du duel doivent tenir à gauche de l'aventure.
-	return minf(voulu, maxf(_fin_village * 0.5, _fin_village - 185.0))
+	var regles: Dictionary = reglages.get("passage", {})
+	var voulu := float(regles.get("point_rencontre", 0.56)) * _largeur
+	var fin := _fin_duel()
+	var equipe := EquipeFantome.TAILLE_EQUIPE * float(regles.get("ecart_pixels", 34))
+	return minf(voulu, maxf(fin * 0.5, fin - equipe))
+
+
+## Les deux équipes se font face dans l'espace des postes, sans occuper la couveuse.
+func _disposer_equipes(entree: bool) -> void:
+	var regles: Dictionary = reglages.get("passage", {})
+	var vitesse := float(regles.get("vitesse_pixels_seconde", 85))
+	var milieu := point_rencontre()
+	var rayon := minf(milieu, _fin_duel() - milieu)
+	var places := maxi(visuels.size(), _champions.size())
+	_pas = minf(float(regles.get("ecart_pixels", 34)), rayon / maxi(1, places))
+	for i: int in visuels.size():
+		var visiteur := visuels[i]
+		if entree:
+			visiteur.position = Vector2(_largeur + CreatureJeu.DEMI_LARGEUR + i * _pas, Bande.SOL)
+		var cible := milieu + (i + 0.5) * _pas
+		if phase != Phase.ARRIVEE:
+			visiteur.position.x = cible
+		visiteur.aller_vers(cible, vitesse)
+	for i: int in _champions.size():
+		var champion := _visuel_champion(i)
+		if champion == null:
+			continue
+		if entree:
+			_vitesses[champion.uid] = champion.vitesse
+		var cible := milieu - (i + 0.5) * _pas
+		if phase != Phase.ARRIVEE:
+			champion.position.x = cible
+		champion.aller_vers(cible, vitesse)
+	_redimensionner_fantomes()
+
+
+func _redimensionner_fantomes() -> void:
+	for visiteur: CreatureJeu in visuels:
+		visiteur.scale = Vector2.ONE * minf(_pas / 36.0, 0.50 if bandeau.deux_lignes else 1.0)
 
 
 ## Zones visibles (scripts/bande.gd, région de la fenêtre) : la coupe, les fantômes, le bandeau du duel et le classement.
@@ -246,11 +297,9 @@ func intervalles_clic() -> Array[Vector2]:
 	for visuel: CreatureJeu in visuels:
 		if visuel.visible:
 			zones.append(visuel.intervalle_clic())
-	var bandeau: Vector2 = _bandeau()
-	if bandeau.y > bandeau.x:
-		zones.append(bandeau)
-	if _classement_au_clic > 0.0:
-		zones.append(_zone_classement_au_clic())
+	var limites := _bandeau()
+	if limites.y > limites.x:
+		zones.append(Vector2(limites.x - 1.0, limites.y + 1.0))
 	return zones
 
 
@@ -262,12 +311,16 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	if clic.position.x >= coupe.x and clic.position.x <= coupe.y:
 		get_viewport().set_input_as_handled()
 		montrer_classement()
+	elif bandeau.passage.has_point(clic.position) or bandeau.scores.has_point(clic.position):
+		# Le bandeau est devant les postes et les créatures, même sur une seule ligne.
+		get_viewport().set_input_as_handled()
 
 
 ## Montre le classement des amis quelques secondes (clic sur la coupe ; jamais obligatoire).
 func montrer_classement() -> void:
 	_classement_au_clic = CLASSEMENT_AU_CLIC
 	_rafraichir_amis()
+	_actualiser_bandeau()
 
 
 ## Texte du croisement dans la langue du jeu.
@@ -416,49 +469,97 @@ func _draw() -> void:
 func _peindre_dessus() -> void:
 	if _largeur <= 0.0:
 		return
-	var regles: Dictionary = reglages.get("passage", {})
-	match phase:
-		Phase.ARRIVEE, Phase.DEPART:
-			if not visuels.is_empty() and visuels[0].visible:
-				_peindre_nom(visuels[0].position.x, str(ami.get("nom", "")))
-		Phase.DUEL:
-			_peindre_duel()
-		Phase.RESULTAT:
-			if _minuteur > float(regles.get("classement_secondes", 5.0)) or classement.is_empty():
-				_peindre_resultat()
-			else:
-				_peindre_classement(point_rencontre(), true)
-	if _classement_au_clic > 0.0:
-		_peindre_classement(_zone_classement_au_clic().y, false)
 	for choc: Dictionary in _chocs:
-		_peindre_choc(Vector2(float(choc["x"]), Bande.SOL - 22.0), float(choc["age"]) / 0.5)
+		var hauteur := 10.0 if bandeau.deux_lignes else 22.0
+		_peindre_choc(Vector2(float(choc["x"]), Bande.SOL - hauteur), float(choc["age"]) / 0.5)
+	var vue := bandeau
+	if vue.passage.has_area():
+		match phase:
+			Phase.ARRIVEE, Phase.DEPART:
+				_pastille(vue.passage, Color("e4f0ff"))
+				_ecrire(Vector2(vue.passage.position.x + 6.0, 13.0), vue.nom, 10, CONTOUR)
+			Phase.DUEL:
+				_peindre_duel(vue)
+			Phase.RESULTAT:
+				_peindre_resultat(vue.passage)
+	if vue.scores.has_area():
+		_peindre_classement(vue)
 
 
-## Zone [gauche, droite] du bandeau au-dessus du duel (vide hors duel et résultat).
+## Zone [gauche, droite] du passage et du classement, y compris au clic sur la coupe.
 func _bandeau() -> Vector2:
+	return bandeau.limites()
+
+
+func _actualiser_bandeau() -> void:
+	var decale := bandeau.deux_lignes
+	bandeau = _mesurer_bandeau()
+	if decale != bandeau.deux_lignes:
+		_redimensionner_fantomes()
+		ligne_des_stocks_changee.emit()
+	queue_redraw()
+	if _dessus != null:
+		_dessus.queue_redraw()
+
+
+## Utiliser le vide entre stocks et couveuse en priorité. Quand le texte ne tient pas,
+## la ligne haute du village lui revient et Jeu décale les quatre stocks ensemble.
+func _mesurer_bandeau() -> Bandeau:
+	var vue := Bandeau.new()
+	if _jeu == null or _fin_village <= 2.0 * MARGE:
+		return vue
+	var disponible := _fin_village - 2.0 * MARGE
+	var duree := float((reglages.get("passage", {}) as Dictionary).get("classement_secondes", 5.0))
+	var automatique := phase == Phase.RESULTAT and _minuteur <= duree and not classement.is_empty()
+	var au_clic := _classement_au_clic > 0.0 and not classement.is_empty()
+	var budget := disponible - (minf(150.0, disponible * 0.46) if au_clic else 0.0)
+	var largeur := 0.0
+	var centre := point_rencontre()
 	match phase:
-		Phase.DUEL:
-			var cotes: Vector2 = _cotes_duel()
-			return Vector2(point_rencontre() - cotes.x, point_rencontre() + cotes.y)
-		Phase.RESULTAT:
-			var largeur: float = maxf(_largeur_resultat(), _largeur_classement() if not classement.is_empty() else 0.0)
-			return Vector2(point_rencontre() - largeur / 2.0, point_rencontre() + largeur / 2.0)
 		Phase.ARRIVEE, Phase.DEPART:
 			if not visuels.is_empty() and visuels[0].visible:
-				var demi: float = _largeur_texte(str(ami.get("nom", "")), 10) / 2.0 + 8.0
-				return Vector2(visuels[0].position.x - demi, visuels[0].position.x + demi)
-	return Vector2.ZERO
+				vue.nom = _nom_ajuste(str(ami.get("nom", "")), budget - 12.0)
+				largeur = _largeur_texte(vue.nom, 10) + 12.0
+				centre = visuels[0].position.x
+		Phase.DUEL:
+			var fixe := 24.0 + _largeur_texte(texte("CROISEMENT_TOI"), 10)
+			vue.nom = _nom_ajuste(str(ami.get("nom", "")), budget - fixe - 2.0 * BORD_MIN)
+			var noms := fixe + _largeur_texte(vue.nom, 10)
+			vue.bord = minf(BORD_BARRE, floorf((budget - noms) / 2.0))
+			largeur = noms + 2.0 * vue.bord
+		Phase.RESULTAT:
+			if not automatique:
+				largeur = _largeur_resultat()
+	var total := largeur
+	if automatique or au_clic:
+		var part := 1.0 - (_classement_au_clic / CLASSEMENT_AU_CLIC if au_clic else _minuteur / duree)
+		if largeur > 0.0:
+			total += MARGE
+		vue.lignes = _page_classement(disponible - total, part)
+		var taille := ENTETE_SCORE
+		for ligne: Dictionary in vue.lignes:
+			taille += ligne.largeur + ECART_SCORE
+		vue.scores = Rect2(total, 2.0, taille, 15.0)
+		total += taille
+	if total <= 0.0:
+		return vue
+	var libre: Vector2 = _jeu.call("espace_croisement")
+	if total > libre.y - libre.x:
+		# Même sur deux lignes, préserver la cloche entière tant que le texte tient à sa gauche.
+		libre = Vector2(MARGE, maxf(libre.y, MARGE + total))
+		vue.deux_lignes = true
+	var x := clampf(roundf(centre - total * 0.5), libre.x, libre.y - total)
+	if largeur > 0.0:
+		vue.passage = Rect2(x, 2.0, largeur, 15.0)
+	if vue.scores.has_area():
+		vue.scores.position.x += x
+	return vue
 
 
 func _zone_coupe() -> Vector2:
 	# Les 52 derniers pixels appartiennent au bouton patte de l'interface.
 	var x: float = _largeur - 94.0
 	return Vector2(x - 14.0, x + 14.0)
-
-
-func _zone_classement_au_clic() -> Vector2:
-	var droite: float = minf(_fin_village, _zone_coupe().x - 4.0)
-	return Vector2(droite - _largeur_classement(), droite)
 
 
 func _largeur_texte(chaine: String, taille: int) -> float:
@@ -476,34 +577,28 @@ func _ecrire(position_texte: Vector2, chaine: String, taille: int, couleur: Colo
 	_dessus.draw_string(ThemeDB.fallback_font, position_texte, chaine, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
 
 
-## Le nom de l'ami au-dessus de son équipe, dans une petite pastille bleutée.
-func _peindre_nom(x: float, nom: String) -> void:
-	var largeur: float = _largeur_texte(nom, 10) + 12.0
-	_pastille(Rect2(x - largeur / 2.0, 2.0, largeur, 14.0), Color("e4f0ff"))
-	_ecrire(Vector2(x - largeur / 2.0 + 6.0, 13.0), nom, 10, CONTOUR)
-
-
-## Largeurs des deux côtés du bandeau du duel : [gauche, droite] depuis le point de rencontre.
-func _cotes_duel() -> Vector2:
-	return Vector2(BORD_BARRE + _largeur_texte(texte("CROISEMENT_TOI"), 10) + 12.0,
-		BORD_BARRE + _largeur_texte(str(ami.get("nom", "")), 10) + 12.0)
+func _nom_ajuste(nom: String, place: float) -> String:
+	if _largeur_texte(nom, 10) <= place:
+		return nom
+	while not nom.is_empty() and _largeur_texte(nom + "…", 10) > place:
+		nom = nom.left(-1)
+	return nom + "…"
 
 
 ## Bandeau du duel : « Toi » et sa barre de vie, VS, la barre de vie de l'ami et son nom.
-func _peindre_duel() -> void:
-	var p: float = point_rencontre()
-	var cotes: Vector2 = _cotes_duel()
-	_pastille(Rect2(p - cotes.x, 2.0, cotes.x + cotes.y, 15.0), CREME)
+func _peindre_duel(vue: Bandeau) -> void:
+	var p := vue.passage.position.x + 12.0 + _largeur_texte(texte("CROISEMENT_TOI"), 10) + vue.bord
+	_pastille(vue.passage, CREME)
 	var manches: Array = resultat.get("manches", [])
 	var pv_joueur: float = float(resultat.get("pv_max_joueur", 1))
 	var pv_fantome: float = float(resultat.get("pv_max_fantome", 1))
 	if _manches_montrees > 0:
 		pv_joueur = float(manches[_manches_montrees - 1]["pv_joueur"])
 		pv_fantome = float(manches[_manches_montrees - 1]["pv_fantome"])
-	_ecrire(Vector2(p - cotes.x + 6.0, 13.5), texte("CROISEMENT_TOI"), 10, CONTOUR)
-	_barre(Rect2(p - BORD_BARRE, 7.0, BORD_BARRE - 16.0, 5.0), pv_joueur / maxf(1.0, float(resultat.get("pv_max_joueur", 1))), COULEUR_JOUEUR, true)
-	_barre(Rect2(p + 16.0, 7.0, BORD_BARRE - 16.0, 5.0), pv_fantome / maxf(1.0, float(resultat.get("pv_max_fantome", 1))), COULEUR_FANTOME, false)
-	_ecrire(Vector2(p + BORD_BARRE + 6.0, 13.5), str(ami.get("nom", "")), 10, CONTOUR)
+	_ecrire(Vector2(vue.passage.position.x + 6.0, 13.5), texte("CROISEMENT_TOI"), 10, CONTOUR)
+	_barre(Rect2(p - vue.bord, 7.0, vue.bord - 16.0, 5.0), pv_joueur / maxf(1.0, float(resultat.get("pv_max_joueur", 1))), COULEUR_JOUEUR, true)
+	_barre(Rect2(p + 16.0, 7.0, vue.bord - 16.0, 5.0), pv_fantome / maxf(1.0, float(resultat.get("pv_max_fantome", 1))), COULEUR_FANTOME, false)
+	_ecrire(Vector2(p + vue.bord + 6.0, 13.5), vue.nom, 10, CONTOUR)
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 9.0, CONTOUR)
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 7.8, OR)
 	Lisse.cercle(_dessus, Vector2(p - 2.5, 6.5), 2.2, Color(1, 1, 1, 0.6))
@@ -538,11 +633,10 @@ func _largeur_resultat() -> float:
 
 
 ## Résultat : couronne (victoire), titre, puis la récompense, ressource par ressource.
-func _peindre_resultat() -> void:
-	var largeur: float = _largeur_resultat()
-	var x: float = point_rencontre() - largeur / 2.0
+func _peindre_resultat(cadre: Rect2) -> void:
+	var x := cadre.position.x
 	var victoire: bool = resultat.get("vainqueur", "") == Duel.VAINQUEUR_JOUEUR
-	_pastille(Rect2(x, 2.0, largeur, 15.0), Color("fff2c2") if victoire else CREME)
+	_pastille(cadre, Color("fff2c2") if victoire else CREME)
 	if victoire:
 		_peindre_couronne(Vector2(x + 13.0, 10.0))
 	else:
@@ -560,34 +654,40 @@ func _peindre_resultat() -> void:
 		curseur += _largeur_texte(gain, 10) + 16.0
 
 
-func _ligne_classement(ligne: Dictionary) -> String:
-	var nom: String = texte("CROISEMENT_TOI") if bool(ligne.get("moi", false)) else str(ligne.get("nom", ""))
-	return "%d. %s %d" % [int(ligne.get("rang", 0)), nom, int(ligne.get("score", 0))]
-
-
-func _largeur_classement() -> float:
-	var largeur: float = 24.0
+## Les rangs et scores restent entiers. Si les cinq entrées ne tiennent pas ensemble,
+## répartir les pages sur la durée d'affichage, sans nécessiter un autre clic.
+func _page_classement(place: float, part: float) -> Array[Dictionary]:
+	var pages: Array[Array] = []
+	var page: Array[Dictionary] = []
+	var reste := place - ENTETE_SCORE
 	for ligne: Dictionary in classement.slice(0, LIGNES_CLASSEMENT):
-		largeur += _largeur_texte(_ligne_classement(ligne), 10) + 10.0
-	return largeur + 2.0
+		var moi := bool(ligne.get("moi", false))
+		var nom := texte("CROISEMENT_TOI") if moi else str(ligne.get("nom", ""))
+		var rang := "%d. " % int(ligne.rang)
+		var score := " %d" % int(ligne.score)
+		var budget := place - ENTETE_SCORE - ECART_SCORE - _largeur_texte(rang + score, 10)
+		var chaine := rang + _nom_ajuste(nom, budget) + score
+		var largeur := _largeur_texte(chaine, 10)
+		if largeur + ECART_SCORE > reste and not page.is_empty():
+			pages.append(page)
+			page = []
+			reste = place - ENTETE_SCORE
+		page.append({"texte": chaine, "largeur": largeur, "moi": moi})
+		reste -= largeur + ECART_SCORE
+	pages.append(page)
+	return pages[clampi(floori(part * pages.size()), 0, pages.size() - 1)]
 
 
-## Classement des amis (score d'équipe), joueur compris et mis en valeur : centré en x, ou finissant en x.
-func _peindre_classement(x: float, centre: bool) -> void:
-	if classement.is_empty():
-		return
-	var largeur: float = _largeur_classement()
-	var gauche: float = x - largeur / 2.0 if centre else x - largeur
-	_pastille(Rect2(gauche, 2.0, largeur, 15.0), CREME)
+func _peindre_classement(vue: Bandeau) -> void:
+	var gauche := vue.scores.position.x
+	_pastille(vue.scores, CREME)
 	_peindre_petite_coupe(Vector2(gauche + 11.0, 9.5))
-	var curseur: float = gauche + 22.0
-	for ligne: Dictionary in classement.slice(0, LIGNES_CLASSEMENT):
-		var chaine: String = _ligne_classement(ligne)
-		var largeur_ligne: float = _largeur_texte(chaine, 10)
-		if bool(ligne.get("moi", false)):
-			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, largeur_ligne + 6.0, 11.0), Color("ffe08a"), 4.0)
-		_ecrire(Vector2(curseur, 13.5), chaine, 10, CONTOUR)
-		curseur += largeur_ligne + 10.0
+	var curseur := gauche + ENTETE_SCORE - 2.0
+	for ligne: Dictionary in vue.lignes:
+		if ligne.moi:
+			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffe08a"), 4.0)
+		_ecrire(Vector2(curseur, 13.5), ligne.texte, 10, CONTOUR)
+		curseur += ligne.largeur + ECART_SCORE
 
 
 ## La coupe dorée posée au bout droit de la bande (un clic montre le classement des amis).
@@ -636,5 +736,6 @@ func _peindre_etoile(c: Vector2, r: float, couleur: Color) -> void:
 
 ## Éclat d'un coup du duel : une étoile qui grandit et s'efface.
 func _peindre_choc(c: Vector2, t: float) -> void:
-	_peindre_etoile(c, 5.0 + 7.0 * t, Color(1.0, 0.93, 0.45, 1.0 - t))
+	var rayon := 5.0 + (4.0 if bandeau.deux_lignes else 7.0) * t
+	_peindre_etoile(c, rayon, Color(1.0, 0.93, 0.45, 1.0 - t))
 	_peindre_etoile(c, 2.5 + 3.0 * t, Color(1.0, 1.0, 1.0, 1.0 - t))

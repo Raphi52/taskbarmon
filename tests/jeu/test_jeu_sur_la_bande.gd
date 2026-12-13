@@ -5,6 +5,7 @@ extends "res://tests/cas_de_test.gd"
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Croisement := preload("res://scripts/croisement/croisement.gd")
 const IMAGE := 1.0 / 15.0
 
 var _bande: Node2D = null
@@ -74,6 +75,118 @@ func test_une_rare_recue_du_service_apparait_sur_la_bande() -> void:
 		verifier(absf(rares[0].position.x - jeu.centre_couveuse()) < 1.0, "elle naît à la couveuse")
 		var normale: Color = CreatureJeu.Apparence.de("capioche", "mine")["couleur"]
 		verifier(not rares[0].couleur.is_equal_approx(normale), "teinte de la variante, pas la normale")
+	_demonter()
+
+
+func test_les_quatre_stocks_restent_lisibles_pendant_le_croisement() -> void:
+	var jeu := _monter()
+	var croisement := jeu.croisement
+	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 2})
+	verifier(croisement.commencer_passage(), "départ du premier ami")
+	var langue := TranslationServer.get_locale()
+	for code: String in Croisement.Langues.CODES:
+		Croisement.Langues.choisir(code)
+		for largeur: int in [640, 800, 1280, 1920]:
+			_bande._rect_bande = Rect2i(0, 0, largeur, Bande.HAUTEUR)
+			_bande.place_changee.emit(_bande._rect_bande.size)
+			jeu._sauvage.position.x = jeu.centre_du_poste("mine") - 12.0
+			croisement.visuels[0].position.x = jeu.centre_du_poste("cuisine")
+			for ressource: String in jeu.partie.ressources:
+				jeu.partie.ressources[ressource] = 128.0
+			croisement.phase = Croisement.Phase.ARRIVEE
+			croisement.avancer(0.0)
+			verifier(not croisement.bandeau.nom.is_empty(), "nom visible à l'arrivée")
+			_verifier_village(jeu, "%s %d ami" % [code, largeur])
+			croisement._commencer_duel()
+			croisement.avancer(0.0)
+			_verifier_village(jeu, "%s %d duel" % [code, largeur])
+			croisement.montrer_classement()
+			verifier(croisement.bandeau.scores.has_area() and croisement.bandeau.passage.has_area(),
+				"le clic sur la coupe laisse les deux jauges du duel")
+			_verifier_village(jeu, "%s %d coupe" % [code, largeur])
+			croisement._conclure()
+			croisement.avancer(0.0)
+			_verifier_village(jeu, "%s %d récompense et classement" % [code, largeur])
+			croisement.avancer(Croisement.CLASSEMENT_AU_CLIC)
+			verifier_egal(croisement.bandeau.lignes.size(), 4, "les quatre rangs locaux ensemble")
+			_verifier_village(jeu, "%s %d classement automatique" % [code, largeur])
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
+func _verifier_village(jeu: Jeu, cas: String) -> void:
+	var cadres := jeu.cadres_stocks()
+	verifier_egal(cadres.size(), 4, "%s : quatre stocks" % cas)
+	var vue := jeu.croisement.bandeau
+	var alerte := jeu.cadre_alerte(cadres)
+	verifier(alerte.has_area(), "%s : bulle de la sauvage" % cas)
+	verifier(vue.passage.has_area() or vue.scores.has_area(), "%s : bandeau affiché" % cas)
+	var zones: Array[Rect2] = [jeu.cadre_couveuse(), alerte]
+	for cadre: Rect2 in cadres:
+		verifier(cadre.size.x >= 35.0, "%s : place pour les trois chiffres et la pastille" % cas)
+		zones.append(cadre.grow(1.0))
+	for zone: Rect2 in [vue.passage, vue.scores]:
+		if zone.has_area():
+			zones.append(zone.grow(1.0))
+	_bande._mettre_a_jour_clics()
+	var polygone: PackedVector2Array = _bande.get_window().mouse_passthrough_polygon
+	for i: int in zones.size():
+		var zone := zones[i]
+		verifier(zone.position.x >= 0 and zone.end.x < jeu.affichage.position.x, "%s : avant l'aventure" % cas)
+		for x: float in [zone.position.x + 0.5, zone.end.x - 0.5]:
+			verifier(Geometry2D.is_point_in_polygon(Vector2(x, zone.get_center().y), polygone), "%s : visible à %f" % [cas, x])
+		for j: int in i:
+			verifier(not zone.intersects(zones[j]), "%s : recouvrement %s / %s" % [cas, zone, zones[j]])
+
+
+func test_sur_640_le_clic_suit_le_compteur_deplace_et_respecte_le_classement() -> void:
+	var jeu := _monter()
+	_bande.place_changee.emit(Vector2i(640, Bande.HAUTEUR))
+	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 2})
+	jeu._sauvage.position.x = 0.0
+	jeu.partie.ressources.minerai = 128.0
+	jeu.croisement.montrer_classement()
+	var mine := jeu.cadres_stocks()[0]
+	var mineur := jeu.visuel(1)
+	var xp: float = jeu.partie.trouver(1).xp
+	var stocks := jeu.partie.ressources.duplicate()
+	var clic := InputEventMouseButton.new()
+	clic.button_index = MOUSE_BUTTON_LEFT
+	clic.pressed = true
+	clic.position = Vector2(mineur.position.x, jeu.croisement.bandeau.scores.get_center().y)
+	verifier(jeu.croisement.bandeau.scores.has_point(clic.position), "classement au-dessus du mineur")
+	_bande.get_viewport().push_input(clic, true)
+	verifier_egal(jeu.partie.ressources, stocks, "pas de récolte à travers le classement")
+	verifier_egal(jeu.partie.trouver(1).xp, xp, "pas de caresse à travers le classement")
+	clic.position = Vector2(mine.end.x - 3.0, mine.get_center().y)
+	verifier(clic.position.x > jeu.centre_du_poste("mine") + jeu._demi_poste(), "le compteur déborde du poste")
+	_bande.get_viewport().push_input(clic, true)
+	verifier(jeu.partie.ressources.minerai > stocks.minerai, "le compteur décalé donne du minerai")
+	verifier_egal(jeu.partie.ressources.recolte, stocks.recolte, "aucun gain de la ferme voisine")
+	verifier_egal(jeu.partie.trouver(1).xp, xp, "seule la caresse donne de l'XP")
+	clic.position = mineur.position - Vector2(0, 6)
+	_bande.get_viewport().push_input(clic, true)
+	verifier(jeu.partie.trouver(1).xp > xp, "la caresse reste possible sous le compteur")
+	_demonter()
+
+
+func test_classement_avec_cinq_noms_longs_sur_640() -> void:
+	var jeu := _monter()
+	jeu._sur_place_changee(Vector2i(640, Bande.HAUTEUR))
+	var croisement := jeu.croisement
+	croisement.montrer_classement()
+	croisement.classement = []
+	for rang: int in range(1, 6):
+		croisement.classement.append({"rang": rang, "nom": "WWWWWWWWWWWWWWWW", "score": 12345})
+	var lus := {}
+	for image: int in 60:
+		croisement.avancer(0.1)
+		var vue := croisement.bandeau
+		verifier(vue.scores.end.x < jeu.affichage.position.x, "aucun débordement sur le niveau")
+		for ligne: Dictionary in vue.lignes:
+			lus[ligne.texte] = true
+	for rang: int in range(1, 6):
+		verifier(lus.has("%d. WWWWWWWWWWWWWWWW 12345" % rang), "rang et score %d accessibles sans autre clic" % rang)
 	_demonter()
 
 

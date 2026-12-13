@@ -383,7 +383,7 @@ func _actualiser_carte(cible: int) -> void:
 		if g.defaite:
 			_textes.gain.text = Langues.texte("EXP_REVERS", [g.restant]) if g.has("restant") else Langues.texte("VILLAGE_REPLI")
 		else:
-			_textes.gain.text = Langues.gain(partie.ressource_du_poste(g.poste), g.quantite) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
+			_textes.gain.text = Langues.recu(partie.ressource_du_poste(g.poste), g) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
 func _nom(c: Dictionary) -> String:

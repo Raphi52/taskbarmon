@@ -205,7 +205,7 @@ func titre() -> String:
 
 ## Le gain reste prioritaire si le libellé complet ne tient pas dans la langue du joueur.
 func _texte_gain(gain: Dictionary, place: float) -> String:
-	var quantite := Langues.gain(partie.ressource_du_poste(gain.poste), gain.quantite)
+	var quantite := Langues.recu(partie.ressource_du_poste(gain.poste), gain)
 	var complet := quantite + " · " + Langues.texte("AVENTURE_XP", [gain.xp])
 	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= place else quantite
 

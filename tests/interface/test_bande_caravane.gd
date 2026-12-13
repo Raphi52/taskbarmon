@@ -61,7 +61,7 @@ func test_impact_mesure_dernier_gain_et_rejeu_sans_chiffre_fantome() -> void:
 		for code: String in Langues.CODES:
 			Langues.choisir(code)
 			var xp := Langues.texte("AVENTURE_XP", [gain.xp])
-			var credit := Langues.gain(jeu.partie.ressource_du_poste(gain.poste), gain.quantite)
+			var credit := Langues.gain(jeu.partie.ressource_du_poste(gain.poste), gain.credite)
 			for place: int in [106, 170]:
 				var ligne := vue._texte_gain(gain, place)
 				var seconde_ligne := vue._xp_a_part(gain, ligne)
@@ -82,6 +82,41 @@ func test_impact_mesure_dernier_gain_et_rejeu_sans_chiffre_fantome() -> void:
 	essai._clic(vue.position + vue._bouton().get_center())
 	verifier_egal(a.niveau, niveau - 1, "l'alerte laisse le rejeu accessible")
 	verifier_egal(vue._degats, 0, "pas de coup au changement de carte")
+	essai._demonter()
+	echecs.append_array(essai.echecs)
+
+
+func test_recu_du_stock_presque_plein_identique_au_direct() -> void:
+	var essai := Essai.new()
+	essai._monter()
+	var langue := TranslationServer.get_locale()
+	var p := essai.jeu.partie
+	p.nouvelle()
+	p.ressources.minerai = p.reglages.plafond_stock - 1.25
+	p.avancer(12.0, true)
+	var gain := p.aventure.dernier_gain
+	verifier_egal([gain.credite, gain.quantite], [0.25, 1], "le compteur franchit une unité pour un quart reçu")
+	var vue := essai.jeu.affichage
+	var recus := {"fr": "Reçu +0.25 Minerai", "en": "Got +0.25 Ore", "zh_CN": "已得 +0.25 矿石"}
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		var xp := Langues.texte("AVENTURE_XP", [gain.xp])
+		var attendu: String = recus[code] + " · " + xp
+		for largeur: int in [320, 365]:
+			essai._vue("aventure", largeur)
+			var ligne := vue._texte_gain(gain, vue.largeur - vue._terrain - 6)
+			var suite := vue._xp_a_part(gain, ligne)
+			var recu := ligne if suite.is_empty() else ligne + " · " + suite
+			verifier_egal(recu, attendu, "%s bande %d px" % [code, largeur])
+		essai._clic(essai.ui.centre_du_bouton())
+		var panneau := essai.ui.panneau()
+		var direct := panneau.aventure.gain
+		verifier_egal(direct, Langues.texte("AVENTURE_BUTIN", ["0.25", Langues.ressource("minerai")]) + " · " + xp,
+			code + " crédit exact en direct")
+		panneau._boutons_onglets[panneau.Onglet.EXPEDITION].pressed.emit()
+		verifier_egal(panneau.expedition._textes.gain.text, attendu, code + " reçu dans Expédition")
+		essai.ui.fermer_panneau()
+	TranslationServer.set_locale(langue)
 	essai._demonter()
 	echecs.append_array(essai.echecs)
 

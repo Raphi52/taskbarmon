@@ -97,6 +97,36 @@ func test_le_lecteur_d_ecran_suit_le_mon_et_le_rang_montres() -> void:
 	cas._demonter()
 
 
+func test_rang_zero_et_effet_du_prochain_rang_lus_et_affiches() -> void:
+	var locale := TranslationServer.get_locale()
+	var cas := Souris.new()
+	var mon := _ouvrir(cas, 2)
+	var arbre := cas.panneau.fiche_mon.arbre
+	var fiches := cas.p.competences.arbre(mon.espece)
+	var prochain := {"en": "Next rank", "fr": "Au prochain rang", "zh_CN": "下一级效果"}
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas._disposer(cas.panneau)
+		cas._cliquer(arbre.reinitialiser)
+		verifier(arbre.boutons[1].verrou and not arbre.boutons[2].disabled, "attaque verrouillée, passif disponible")
+		for i: int in [1, 2]:
+			var b := arbre.boutons[i]
+			var f: Dictionary = fiches[i]
+			var effet: String = f.descriptions[Langues.cle_des_noms()].format({
+				"valeur": int(f.valeurs[0]), "periode": int(f.get("periode", 0))})
+			var lu := b.accessibility_name
+			verifier(lu == b.get_tooltip() and lu.contains(Langues.texte("COMP_RANG", [0]))
+				and not lu.contains(Langues.texte("COMP_RANG", [1]))
+				and lu.contains(prochain[code]) and lu.ends_with(effet), "%s %s à zéro : %s" % [code, b.id, lu])
+		var passif := arbre.boutons[2]
+		cas._cliquer(passif)
+		verifier(passif.accessibility_name == passif.get_tooltip() and passif.accessibility_name.contains(
+			Langues.texte("COMP_RANG", [1])) and not passif.accessibility_name.contains(prochain[code]),
+			code + " effet actif dès le premier point")
+	cas._demonter()
+	TranslationServer.set_locale(locale)
+
+
 ## Nœud que le lecteur d'écran ne lit pas : décor visible, sans enfant ni nom.
 func _muet(c: Control) -> bool:
 	return c.is_visible_in_tree() and c.get_child_count(true) == 0 and c.accessibility_name.is_empty() \

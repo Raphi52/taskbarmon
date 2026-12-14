@@ -177,6 +177,34 @@ func test_sauvages_captures_et_sauvegarde_au_plafond_des_29_points() -> void:
 	verifier_egal([p.trouver(2).niveau, p.trouver(2).xp], [29, 12.5], "XP utile conservée")
 
 
+func test_stade_et_seconde_attaque_relus_selon_le_niveau_meme_sur_un_rare_echange() -> void:
+	var marche := Marche.new()
+	marche._ouvrir()
+	marche._vaincre()
+	marche.faux.inventaire = [marche._item(101)]
+	marche._lecture()
+	var sauvegarde := marche.jeu.partie.vers_dict()
+	var rare: Dictionary = sauvegarde.steam.suivi[0]
+	for niveau: int in [2, 9, 10, 12]:
+		for fiche: Dictionary in [sauvegarde.creatures[0], rare]:
+			fiche.merge({"niveau": niveau, "stade": 2, "auto_competences": false,
+				"rangs": {fiche.espece + "_a2": 1}}, true)
+		var p := Partie.new()
+		p.depuis_dict(sauvegarde)
+		p.steam.synchroniser(p, marche.service)
+		for mon: Dictionary in [p.trouver(1), p.trouver(rare.uid)]:
+			var id: String = mon.espece + "_a2"
+			var contexte := "%s niveau %d" % [id, niveau]
+			var evolue := niveau >= 10
+			verifier_egal([mon.niveau, mon.stade, p.competences.rang(mon, id)],
+				[niveau, 2 if evolue else 1, 1 if evolue else 0], contexte + " à la relecture")
+			p.competences.reinitialiser(mon)
+			verifier_egal(p.competences.peut_placer(mon, id), evolue, contexte + " avec points libres")
+			verifier_egal(p.competences.placer(mon, id), evolue, contexte + " placement")
+	marche._fermer()
+	echecs.append_array(marche.echecs)
+
+
 func test_points_exterieurs_ignores_y_compris_sur_un_rare() -> void:
 	var p := _neuve()
 	var d := p.vers_dict()

@@ -986,6 +986,15 @@ func vers_dict() -> Dictionary:
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
 
 
+## Le stade conditionne les rangs autorisés, y compris pour un rare échangé.
+func relire_progression(creature: Dictionary, fiche: Dictionary) -> void:
+	var niveau := clampi(int(fiche.get("niveau", 1)), 1, _niveau_max())
+	var stade_max := 2 if niveau >= _niveau_evolution() else 1
+	creature.niveau = niveau
+	creature.stade = clampi(int(fiche.get("stade", 1)), 1, stade_max)
+	competences.restaurer(creature, fiche)
+
+
 func depuis_dict(donnees: Dictionary) -> void:
 	aventuriers.clear()
 	if donnees.has("etat_hasard"):
@@ -1025,12 +1034,12 @@ func depuis_dict(donnees: Dictionary) -> void:
 			reserves[consigne] = int(reserves.get(consigne, 0)) + 1
 		elif consigne != Village.RESERVE:
 			consigne = Village.AUTO
-		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": clampi(int(f.get("niveau", 1)), 1, _niveau_max()),
+		creatures.append({"uid": uid, "espece": str(f["espece"]),
 			"consigne": consigne, "equipement": piece, "priorite": _priorite(f.espece, f.get("priorite")),
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
-			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
+			"xp": maxf(0.0, float(f.get("xp", 0.0))),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
-		competences.restaurer(creatures[-1], f)
+		relire_progression(creatures[-1], f)
 		if f.has("ascendance"):
 			var parents := Reproduction.relire(f.ascendance, especes)
 			if not parents.is_empty():

@@ -69,11 +69,13 @@ class Competence extends Button:
 			rang.text += " · " + Langues.texte("COMP_STADE")
 		elif possible:
 			rang.text += "   +1"
-		var n := maxi(1, actuel)
+		var rang_effet := maxi(1, actuel)
 		var description: String = f.descriptions[langue].format({
-			"valeur": int(f.valeurs[n - 1]), "periode": int(f.get("periode", 0))})
+			"valeur": int(f.valeurs[rang_effet - 1]), "periode": int(f.get("periode", 0))})
+		if actuel == 0:
+			description = Langues.texte("COMP_PROCHAIN_RANG", [description])
 		var type := Langues.texte("COMP_ATTAQUE" if f.has("periode") else "COMP_PASSIF")
-		tooltip_text = "%s · %s · %s\n%s" % [nom.text, type, Langues.texte("COMP_RANG", [n]), description]
+		tooltip_text = "%s · %s · %s\n%s" % [nom.text, type, Langues.texte("COMP_RANG", [actuel]), description]
 		# fix-ok: le lecteur d'écran lit l'infobulle comme nom du bouton, mais Godot 4.7.2 ne la relit pas quand elle
 		# change seule (mesuré sur l'export, lot 5 conv-2550 : 2e attaque du Mon précédent après un changement de Mon).
 		# Poser le même texte comme nom demande la relecture à chaque changement de Mon ou de rang.

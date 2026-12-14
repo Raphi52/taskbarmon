@@ -178,6 +178,13 @@ func rafraichir(reprise := false) -> void:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
 
 
+## Le thème du panneau est en place avant le premier dessin. Sous Windows, rattacher
+## le bouton avec « 简体中文 » déjà renseigné provoquait une allocation persistante.
+func _ready() -> void:
+	for code: String in _boutons_langues:
+		(_boutons_langues[code] as Button).text = Langues.NOMS_NATIFS[code]
+
+
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_TRANSLATION_CHANGED:
 		rafraichir()
@@ -485,7 +492,6 @@ func _page_reglages() -> Control:
 	for code: String in Langues.CODES:
 		var bouton := Button.new()
 		bouton.button_group = groupe
-		bouton.text = Langues.NOMS_NATIFS[code]
 		bouton.custom_minimum_size.x = 116
 		Style.onglet(bouton)
 		bouton.size_flags_horizontal = SIZE_SHRINK_CENTER

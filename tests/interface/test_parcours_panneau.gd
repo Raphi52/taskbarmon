@@ -7,6 +7,27 @@ const Bande := preload("res://scripts/bande.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
 
 
+func test_noms_des_langues_avec_le_theme_du_panneau_des_son_premier_affichage() -> void:
+	var partie := Panneau.Partie.new()
+	partie.nouvelle()
+	var collection := Panneau.Collection.new()
+	collection.suivre(partie)
+	var panneau := Panneau.new()
+	panneau.preparer(partie, collection, Panneau.Reglages.new(), null)
+	var chinois := panneau._boutons_langues["zh_CN"] as Button
+	verifier_egal(chinois.text, "", "pas de mesure de 简体中文 avant le rattachement au thème")
+	var vue := SubViewport.new()
+	vue.size = Panneau.TAILLE
+	(Engine.get_main_loop() as SceneTree).root.add_child(vue)
+	vue.add_child(panneau)
+	for code: String in Panneau.Langues.CODES:
+		var bouton := panneau._boutons_langues[code] as Button
+		verifier_egal(bouton.text, Panneau.Langues.NOMS_NATIFS[code], "libellé natif dès le premier dessin " + code)
+	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	verifier(chinois.is_visible_in_tree() and not chinois.disabled, "sélecteur de chinois accessible")
+	vue.free()
+
+
 func test_sept_lignes_au_depart_et_a_la_fin_par_la_molette() -> void:
 	var locale := TranslationServer.get_locale()
 	Panneau.Langues.charger_traductions()

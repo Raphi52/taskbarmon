@@ -297,27 +297,105 @@ func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> D
 	return forces
 
 
-## Le carnet ne mémorise pas le trio du record. Inclure les anciens porteurs rares
-## de la sauvegarde locale, sans compter deux fois ceux qui sont encore présents.
+## Un Mon peut avoir changé de priorité, de pièce et de rangs depuis son record.
+## Une seule pièce par porteur : le panier ne se cumule pas avec l'outil du poste.
+func _forces_max_recolte(mon: Dictionary, outils: Dictionary) -> Dictionary:
+	var porteur := mon.duplicate()
+	porteur.equipement = 0
+	if not porteur.has("potentiel"):
+		porteur.boss = true
+		porteur.potentiel = Caracteristiques.shiny(mon.espece, mon.variante, metier(mon), reglages.rares.garanties)
+	var passif := 0
+	for fiche: Dictionary in competences.arbre(mon.espece):
+		var rang := mini(competences.points(mon), int(fiche.rangs))
+		if fiche.effet == "recolte" and rang > 0:
+			passif = int(fiche.valeurs[rang - 1])
+	var forces := _forces_avec_bonus(porteur, Aventure.RECOLTE, {"force": 0, "recolte": passif})
+	for poste: String in forces:
+		forces[poste] *= 1.0 + maxf(outils.get(poste, 0.0), outils.get(Aventure.RECOLTE, 0.0))
+	return forces
+
+
+## Une vente confirmée laisse un numéro vacant. Seules les variantes des
+## boss déjà battus sur un compte ont pu jouer avant de quitter le suivi.
+func _anciens_porteurs(victoires: Dictionary) -> Array[Dictionary]:
+	var possibles := {}
+	for liste: Array in victoires.values():
+		for espece: String in liste:
+			possibles[espece] = true
+	var porteurs: Array[Dictionary] = []
+	for espece: String in possibles:
+		for variante: int in range(1, reglages.rares.garanties.size() + 1):
+			porteurs.append({"espece": espece, "variante": variante, "niveau": _niveau_max(), "stade": 2})
+	return porteurs
+
+
+## Le carnet ne mémorise pas le trio du record. Un rare suspendu figure déjà
+## dans le suivi. Ne pas compter deux fois ceux qui sont encore présents.
 func _attaques_gisement() -> Dictionary:
 	var attaques: Array[Dictionary] = []
 	var stade := 2
-	var candidats: Array[Dictionary] = steam.vers_dict(aventuriers).suivi
+	var historique := steam.vers_dict(aventuriers)
+	var candidats: Array[Dictionary] = historique.suivi
 	for mon: Dictionary in creatures:
 		if not steam.liee(mon.uid):
 			candidats.append(mon)
+	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size())
+	if vendus > 0:
+		candidats.append_array(_anciens_porteurs(historique.victoires))
+	var outils := {}
+	for recette: Dictionary in atelier.recettes.values():
+		outils[recette.effet] = maxf(outils.get(recette.effet, 0.0), recette.bonus)
+	var libre := {"valeur": 0}
+	var avec_attaque := {}
+	var profils := {"libre": libre}
+	var vendue := {}
 	for mon: Dictionary in candidats:
+		var forces := _forces_max_recolte(mon, outils)
 		var attaque := competences.gisement_possible(mon)
+		# Avec un coup sur chaque filon, seuls les auteurs d'une attaque
+		# de période deux doivent occuper la même place sur les deux coups.
+		var profil := {}
+		if not attaque.is_empty() and attaque.periode == 2:
+			profil = profils.get(mon.espece, {"valeur": 0})
+			profil.valeur = maxi(profil.valeur, attaque.valeur)
+			profils[mon.espece] = profil
+		for poste: String in forces:
+			libre[poste] = maxf(libre.get(poste, 0.0), forces[poste])
+			if not attaque.is_empty():
+				avec_attaque[poste] = maxf(avec_attaque.get(poste, 0.0), forces[poste])
+			if not profil.is_empty():
+				profil[poste] = maxf(profil.get(poste, 0.0), forces[poste])
 		if not attaque.is_empty():
-			attaques.append(attaque)
 			stade = mini(stade, attaque.stade)
+			if mon.has("uid"):
+				attaques.append(attaque)
+			elif vendue.is_empty() or attaque.periode < vendue.periode \
+					or (attaque.periode == vendue.periode and attaque.valeur > vendue.valeur):
+				vendue = attaque
+	# Les variantes possibles sont des alternatives, pas des participants supplémentaires.
+	if not vendue.is_empty():
+		for i: int in vendus:
+			attaques.append(vendue)
+	# À cadence identique, la quatrième valeur ne peut améliorer aucun trio.
+	# Limiter le calcul par carte, même avec des centaines de doublons.
+	attaques.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.valeur > b.valeur)
+	var effectifs := {}
+	var meilleures: Array[Dictionary] = []
+	for attaque: Dictionary in attaques:
+		var nombre: int = effectifs.get(attaque.periode, 0)
+		if nombre < Aventure.MAX_AVENTURIERS:
+			effectifs[attaque.periode] = nombre + 1
+			meilleures.append(attaque)
 	# fix-ok: en prêtant la force du niveau 1 à une attaque du stade 2, le carnet
 	# acceptait 156 sur la Mine. Reprendre les stats au déblocage, sans aucun bonus.
 	var debut := {"niveau": _niveau_evolution() if stade == 2 else 2, "stade": stade, "potentiel": {}}
 	for cle: String in Caracteristiques.APTITUDES:
 		debut.potentiel[cle] = 0
 	var base := Caracteristiques.stats(debut, "", reglages.get("travail", {}), 0.0)
-	return {"attaques": attaques, "force_min": base.mine}
+	var minimum := maxi(1, floori(base.mine * aventure.priorites.recolte_combattant))
+	return {"attaques": meilleures, "minimum": minimum, "forces_max": libre,
+		"avec_attaque": avec_attaque, "profils": profils.values()}
 
 
 func _xp_aventure(membre: Dictionary, xp: int) -> float:

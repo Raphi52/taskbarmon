@@ -279,22 +279,21 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 	var p := _neuve()
 	verifier_egal(_tour(p, 1), [36, 26], "victoire réelle avant relecture")
 	var d := p.vers_dict()
-	# Sans stade 2, aucune attaque de gisement. Les deux prises de base plafonnent à 45 + 40.
+	# Sans stade 2, aucune attaque de gisement. 45 + 40 suppose une force inaccessible.
 	for prise: int in [26, 85, 86, 400]:
 		d.aventure.carnet.tricopaga.recolte = prise
 		var suite := Partie.new()
 		suite.depuis_dict(d)
-		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, prise if prise <= 85 else 0,
+		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 26 if prise == 26 else 0,
 			"carte 1 sans seconde attaque, récolte de %d" % prise)
-	# Au niveau 10, Bouloche a 9 points. Avec au moins 7 dégâts par coup,
-	# 30 et 37 PV laissent au plus 5 + 6 coups, donc 3 attaques tous les 3 coups.
+	# Déclencher Bouloche tous les trois coups oblige à réduire le rendement.
 	d.creatures[0].merge({"niveau": 10, "stade": 2}, true)
-	for prise: int in [112, 113]:
+	for prise: int in [26, 112, 113]:
 		d.aventure.carnet.tricopaga.recolte = prise
 		var suite := Partie.new()
 		suite.depuis_dict(d)
-		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 112 if prise == 112 else 0,
-			"un seul Bouloche, au plus 85 + 3 × 9")
+		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 26 if prise == 26 else 0,
+			"un seul Bouloche ne peut pas cumuler 85 et 3 × 9")
 	var mineurs: Array[int] = []
 	for i: int in 3:
 		var mineur := p.ajouter_creature("escarwagon", 30, 0, "capture")
@@ -314,15 +313,125 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 	d.aventure.carnet.tricopaga.recolte = 400
 	p.depuis_dict(d)
 	verifier_egal(p.aventure.carnet.carte(1).record_recolte, 0, "400 impossibles même avec trois mineurs")
-	# 4 + 5 coups partagés puis 2 coups finaux par participant : 15 coups
-	# pour le trio, soit au plus 7 attaques de 10, même avec un remplaçant.
+	# Un remplaçant ne suffit pas pour ajouter les sept attaques au meilleur butin.
 	p.ajouter_creature("escarwagon", 30, 0, "capture")
 	d = p.vers_dict()
-	for prise: int in [155, 156]:
+	for prise: int in [mesure[1], 109, 115, 155, 156]:
 		d.aventure.carnet.tricopaga = {"secondes": 36, "recolte": prise}
 		p.depuis_dict(d)
-		verifier_egal(p.aventure.carnet.carte(1).record_recolte, 155 if prise == 155 else 0,
-			"quatre mineurs disponibles, trois places et des périodes entières")
+		verifier_egal(p.aventure.carnet.carte(1).record_recolte, prise if prise == mesure[1] else 0,
+			"quatre mineurs disponibles, trois places, récolte de %d" % prise)
+
+
+## Relire d'abord la sauvegarde de la victoire telle quelle. Seule la deuxième
+## lecture ajoute une unité, à temps, collection et équipement identiques.
+func _verifier_limite(p: Partie, numero: int, maximum: int) -> void:
+	var d := p.vers_dict()
+	var boss: String = p.aventure.niveaux[numero - 1].boss
+	var joue: int = p.aventure.dernier_gain.recolte_parcours
+	verifier_egal([joue, d.aventure.carnet[boss].recolte], [maximum, maximum],
+		"récolte versée et enregistrée carte %d" % numero)
+	for prise: int in [maximum, maximum + 1]:
+		if prise > maximum:
+			d.aventure.carnet[boss].recolte = prise
+		var suite := Partie.new()
+		suite.depuis_dict(d)
+		var relu: int = suite.aventure.carnet.carte(numero).record_recolte
+		verifier_egal(relu, maximum if prise == maximum else 0, "carte %d, récolte de %d" % [numero, prise])
+		print("CARNET carte %d, joué %d, sauvegarde %d, relu %d" % [numero, joue, d.aventure.carnet[boss].recolte, relu])
+
+
+func test_records_atteints_avec_trois_paniers_et_refus_de_l_unite_suivante() -> void:
+	var p := _neuve()
+	for numero: int in range(1, 11):
+		_tour(p, numero)
+	# Deux Escarwagon III et deux Poelpe III, chacun avec son propre panier.
+	var cas := Marche.new()
+	for id: int in range(1, 5):
+		cas.faux.inventaire.append(cas._item(id, "escarwagon" if id <= 2 else "poelpe", 3))
+		verifier(p.fabriquer("panier"), "panier payé avec les gains de la campagne")
+	p.avancer(60, false)
+	verifier(cas.service.brancher_steam(cas.faux, Marche.Faux.APP_DU_JEU), "inventaire simulé")
+	cas.faux.run_callbacks()
+	verifier(p.steam.synchroniser(p, cas.service), "quatre rares après la victoire sur leur boss")
+	var equipe: Array[int] = [0, 0, 0, 0]
+	verifier_egal(p.steam.fiches().size(), 4, "quatre instances distinctes")
+	for mon: Dictionary in p.steam.fiches():
+		p.gagner_xp(mon, 1000000)
+		var id := int(mon.objet_steam)
+		verifier(p.choisir_priorite(mon.uid, "recolte") and p.equiper(mon.uid, id), "panier équipé")
+		equipe[id - 1] = mon.uid
+	for numero: int in [1, 3]:
+		# 42 + 36 à la Mine, 33 + 63 à la Baie, puis trois attaques de 10 au deuxième coup.
+		var maximum := 108 if numero == 1 else 126
+		verifier(p.choisir_aventuriers(equipe.slice(0, 3) if numero == 1 else equipe.slice(1)), "trio de récolte")
+		verifier(p.aventure.choisir_carte(numero), "retour à la carte %d" % numero)
+		var a := p.aventure
+		p.avancer(a.repos + 6, true)
+		var premier: int = a.dernier_gain.obtenu
+		verifier_egal([a.etape, premier], [2, 42 if numero == 1 else 33], "premier filon en un coup")
+		var mesure := _terminer(p, numero, 6, premier)
+		verifier_egal(mesure[1] - premier, 36 + 30 if numero == 1 else 63 + 30, "second filon et trois attaques")
+		_verifier_limite(p, numero, maximum)
+	# La seconde lecture vide confirme les ventes. Aucun des quatre auteurs n'est encore suivi.
+	cas.faux.inventaire.clear()
+	cas._lecture()
+	p.steam.synchroniser(p, cas.service)
+	cas.service._process(4.0)
+	cas.faux.run_callbacks()
+	p.steam.synchroniser(p, cas.service)
+	cas.service.free()
+	echecs.append_array(cas.echecs)
+	verifier(p.steam.fiches().is_empty(), "vente confirmée")
+	var apres := _reprise(p).aventure.carnet
+	verifier_egal([apres.carte(1).record_recolte, apres.carte(3).record_recolte], [108, 126],
+		"les records restent après la vente des quatre rares")
+	var faux := p.vers_dict()
+	faux.aventure.carnet.tricopaga.recolte = 109
+	faux.aventure.carnet.ornisoc.recolte = 127
+	p.depuis_dict(faux)
+	verifier_egal([p.aventure.carnet.carte(1).record_recolte, p.aventure.carnet.carte(3).record_recolte],
+		[0, 0], "une vente ne relève pas les deux bornes")
+
+
+func test_record_de_la_forge_avec_releve_au_dernier_coup() -> void:
+	var p := _neuve()
+	for numero: int in range(1, 11):
+		_tour(p, numero)
+	# Bricolin peut battre le rendement des mineurs à l'atelier mais ne charge aucune attaque.
+	p.gagner_xp(p.trouver(p.aventure.boss_vaincus.bricolin), 1000000)
+	var titulaires: Array[int] = []
+	var releve: Array[int] = []
+	for i: int in 3:
+		verifier(p.fabriquer("panier"), "fabrication du panier")
+	p.avancer(45, false)
+	for i: int in 3:
+		var fort := p.ajouter_creature("escarwagon", 30, 0, "capture")
+		fort.potentiel.atelier = 100
+		titulaires.append(fort.uid)
+		verifier(p.choisir_priorite(fort.uid, "recolte") and p.equiper(fort.uid, i + 1), "spécialiste équipé")
+		var faible := p.ajouter_creature("escarwagon", 10, 0, "capture")
+		faible.potentiel.mine = 0
+		releve.append(faible.uid)
+		verifier(p.choisir_priorite(faible.uid, "combat"), "priorité combat")
+		p.competences.reinitialiser(faible)
+		for rang: int in 9:
+			verifier(p.competences.placer(faible, "escarwagon_a2"), "rang de la relève")
+	var a := p.aventure
+	verifier(p.choisir_aventuriers(titulaires) and a.choisir_carte(2), "départ à la Forge")
+	p.avancer(a.repos + 9, true)
+	verifier_egal([a.etape, a.vers_dict().recolte_parcours], [3, 67], "premier filon en un coup")
+	verifier(p.choisir_aventuriers(releve), "changement de trio")
+	p.avancer(3, true)
+	for uid: int in releve:
+		var mon := p.trouver(uid)
+		p.gagner_xp(mon, p.xp_pour_niveau(10))
+		verifier(p.competences.placer(mon, "escarwagon_a2"), "dixième rang au niveau 11")
+	p.avancer(3, true)
+	verifier_egal([a.restant, a.vers_dict().bonus_gisement], [1, 30], "21 puis 23 dégâts sur 45 PV")
+	verifier(p.choisir_aventuriers(titulaires), "retour des trois attaques chargées au premier filon")
+	p.avancer(6, true)
+	_verifier_limite(p, 2, 134) # 67 + 7 et six attaques de 10.
 
 
 func test_refus_des_chronos_tronques_des_gisements_impossibles_et_des_faux_bilans() -> void:

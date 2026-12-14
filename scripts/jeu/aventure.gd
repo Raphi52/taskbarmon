@@ -198,11 +198,13 @@ func butin(index: int, force: float) -> int:
 	var regle: Dictionary = etapes[index]
 	if regle.type != "ressource":
 		return int(regle.butin)
-	var bonus := float(recolte.bonus_max) * force / (force + float(recolte.force_demi_bonus))
-	return _prise(niveaux[niveau - 1], index, bonus)
+	return _prise(niveaux[niveau - 1], index, force)
 
 
-func _prise(fiche: Dictionary, index: int, bonus: float) -> int:
+func _prise(fiche: Dictionary, index: int, force: float = INF) -> int:
+	var bonus := float(recolte.bonus_max)
+	if is_finite(force):
+		bonus = bonus * force / (force + float(recolte.force_demi_bonus))
 	var richesse: float = fiche.get("richesse", {}).get(_poste(fiche, index), 1.0)
 	return roundi(float(etapes[index].butin) * richesse * (1.0 + bonus))
 
@@ -216,14 +218,17 @@ func _bonus_possible(fiche: Dictionary, fin: int, degats: int = 0) -> int:
 	var equipe: Dictionary = _attaques_gisement.call()
 	if equipe.attaques.is_empty():
 		return 0
-	# Arrondir par défaut chaque contribution reste une borne basse de la somme arrondie.
-	var minimum := maxi(1, floori(equipe.force_min * priorites.recolte_combattant))
+	var minimum: int = equipe.minimum
 	var coups := floori(float(degats) / minimum)
 	var finaux := 0
 	for i: int in fin:
 		if etapes[i].type == "ressource":
 			coups += floori(float(_resistance(fiche, etapes[i]) - 1) / minimum)
 			finaux += 1
+	return _bonus_par_coups(equipe.attaques, finaux, coups)[coups]
+
+
+func _bonus_par_coups(attaques: Array, finaux: int, coups: int) -> PackedInt32Array:
 	# Meilleur bonus pour n aventuriers et c coups partagés. Parcourir les
 	# effectifs à rebours pour ne jamais sélectionner deux fois le même Mon.
 	var maximum: Array[PackedInt32Array] = []
@@ -231,7 +236,7 @@ func _bonus_possible(fiche: Dictionary, fin: int, degats: int = 0) -> int:
 		var ligne := PackedInt32Array()
 		ligne.resize(coups + 1)
 		maximum.append(ligne)
-	for attaque: Dictionary in equipe.attaques:
+	for attaque: Dictionary in attaques:
 		for n: int in range(MAX_AVENTURIERS, 0, -1):
 			for c: int in range(coups + 1):
 				var gain := 0
@@ -239,12 +244,82 @@ func _bonus_possible(fiche: Dictionary, fin: int, degats: int = 0) -> int:
 					gain += attaque.valeur
 					var reste := c - maxi(0, charges - finaux)
 					maximum[n][c] = maxi(maximum[n][c], maximum[n - 1][reste] + gain)
-	return maximum[MAX_AVENTURIERS][coups]
+	return maximum[MAX_AVENTURIERS]
+
+
+## Un seul coup par filon : pour déclencher son attaque, le même Mon doit
+## participer aux deux. Les places sans attaque peuvent changer de titulaire.
+func _deux_coups(fiche: Dictionary, filons: Array[int], equipe: Dictionary, bonus_max: int) -> int:
+	var a := _poste(fiche, filons[0])
+	var b := _poste(fiche, filons[1])
+	var maximum := 0
+	var profils: Array = equipe.profils
+	for i: int in profils.size():
+		var x: Dictionary = profils[i]
+		for j: int in range(i, profils.size()):
+			var y: Dictionary = profils[j]
+			for k: int in range(j, profils.size()):
+				var z: Dictionary = profils[k]
+				var prise := _prise(fiche, filons[0], x[a] + y[a] + z[a])
+				prise += _prise(fiche, filons[1], x[b] + y[b] + z[b])
+				maximum = maxi(maximum, prise + mini(bonus_max, x.valeur + y.valeur + z.valeur))
+	return maximum
+
+
+## Chaque case donne le rendement maximal pour un nombre de charges. Au
+## dernier coup, chaque place qui charge exige un Mon capable de le faire.
+func _prises_par_charges(fiche: Dictionary, index: int, equipe: Dictionary, places: int) -> PackedInt32Array:
+	var pv := _resistance(fiche, etapes[index]) - 1
+	var poste := _poste(fiche, index)
+	var libre: float = equipe.forces_max[poste]
+	var prises := PackedInt32Array([_prise(fiche, index, MAX_AVENTURIERS * libre)])
+	if places == 0:
+		return prises
+	for n: int in range(1, places + 1):
+		var force: float = n * equipe.avec_attaque[poste] + (MAX_AVENTURIERS - n) * libre
+		prises.append(_prise(fiche, index, force))
+	# Avant le dernier coup, c participations exigent au moins ceil(c / places)
+	# coups de dégâts cumulés <= PV - 1. Le plus faible fixe le rendement.
+	for c: int in range(1, floori(float(pv) / equipe.minimum) + 1):
+		var coups := ceili(float(c) / places)
+		# Les dégâts sont arrondis à l'entier le plus proche, le butin utilise la force brute.
+		var force := floorf(float(pv) / coups) + 0.5
+		prises.append(_prise(fiche, index, minf(MAX_AVENTURIERS * libre, force)))
+	return prises
+
+
+func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary) -> int:
+	if filons.is_empty():
+		return 0
+	if equipe.is_empty():
+		# Une aventure autonome n'a ni collection ni attaques de gisement.
+		var plafond := 0
+		for index: int in filons:
+			plafond += _prise(fiche, index)
+		return plafond
+	if not equipe.forces_max.has(_poste(fiche, filons[0])):
+		return 0
+	var places := mini(MAX_AVENTURIERS, equipe.attaques.size())
+	var premier := _prises_par_charges(fiche, filons[0], equipe, places)
+	var second := _prises_par_charges(fiche, filons[1], equipe, places) if filons.size() == 2 else PackedInt32Array([0])
+	var total := premier.size() + second.size() - 2
+	# Respecter à la fois le nombre total de charges et la limite d'une charge
+	# par Mon sur chaque coup final. Le meilleur trio peut changer entre les deux.
+	var par_total := _bonus_par_coups(equipe.attaques, 0, total)
+	var par_mon := _bonus_par_coups(equipe.attaques, filons.size(), total - places * filons.size())
+	var maximum := _deux_coups(fiche, filons, equipe, par_mon[0]) if filons.size() == 2 else premier[0]
+	for i: int in premier.size():
+		for j: int in second.size():
+			var avant := maxi(0, i - places) + maxi(0, j - places)
+			if avant > 0:
+				var bonus := mini(par_total[i + j], par_mon[avant])
+				maximum = maxi(maximum, premier[i] + second[j] + bonus)
+	return maximum
 
 
 ## Valide aussi bien les records terminés que la fraction déjà jouée d'une carte.
 ## Chaque étape terminée exige au moins un coup. Seuls ses gisements peuvent avoir payé.
-func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -1) -> bool:
+func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -1, equipe: Dictionary = {}) -> bool:
 	if not _entier(temps) or not _entier(brut):
 		return false
 	var fiche: Dictionary = niveaux[numero - 1]
@@ -252,7 +327,7 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 	var coups_min := fin
 	var coups_max := 0
 	var prise_min := 0
-	var prise_max := 0
+	var filons: Array[int] = []
 	# Les soins et étourdissements empêchent de déduire la durée de la seule vie.
 	# Le plus faible Mon a 10 points de base dans Caracteristiques.stats, avant priorité.
 	var minimum_combat := maxi(1, roundi(10.0 * float(priorites.attaque_recolteur)))
@@ -262,12 +337,13 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 		if etapes[i].type == "ressource":
 			coups_max += ceili(float(resistance) / minimum_recolte)
 			prise_min += _prise(fiche, i, 0.0)
-			prise_max += _prise(fiche, i, recolte.bonus_max)
+			filons.append(i)
 		else:
 			coups_max += ceili(float(resistance) / minimum_combat)
 	# Le meilleur temps et la meilleure prise peuvent venir de tours distincts.
-	if brut > prise_max:
-		prise_max += _bonus_possible(fiche, fin)
+	if equipe.is_empty() and _attaques_gisement.is_valid():
+		equipe = _attaques_gisement.call()
+	var prise_max := _recolte_max(fiche, filons, equipe)
 	var duree := int(temps)
 	if index >= 0:
 		duree -= secondes
@@ -282,7 +358,8 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 			coups_min += int(degats > 0)
 			coups_max += floori(float(degats) / minimum_recolte)
 		if cible.type == "ressource" and (secondes > 0 or restant < cible.total):
-			if _plafond_gisement < _prise(fiche, index, 0.0) or _plafond_gisement > _prise(fiche, index, recolte.bonus_max):
+			var force_max := INF if equipe.is_empty() else MAX_AVENTURIERS * float(equipe.forces_max.get(_poste(fiche, index), 0.0))
+			if _plafond_gisement < _prise(fiche, index, 0.0) or _plafond_gisement > _prise(fiche, index, force_max):
 				return false
 	return duree % secondes_par_coup == 0 and duree >= coups_min * secondes_par_coup \
 		and duree <= coups_max * secondes_par_coup and brut >= prise_min and brut <= prise_max
@@ -427,7 +504,11 @@ func relire_parcours(d: Dictionary) -> void:
 					if _entier(pauses[cle].get(champ)):
 						position[champ] = int(pauses[cle][champ])
 				_suspensions[cle] = position
-	carnet.depuis_dict(d.get("carnet"), _mesure_possible)
+	# Les dix records relus ensemble disposent de la même collection.
+	var verifier := _mesure_possible
+	if avec_carnet and not d.carnet.is_empty() and _attaques_gisement.is_valid():
+		verifier = verifier.bind(-1, _attaques_gisement.call())
+	carnet.depuis_dict(d.get("carnet"), verifier)
 	dernier_gain = d.get("dernier_gain", {}).duplicate(true)
 	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "xp", "quantite", "obtenu",
 			"temps_parcours", "recolte_parcours"]:

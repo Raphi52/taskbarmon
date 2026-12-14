@@ -143,7 +143,25 @@ func _ready() -> void:
 		# fix-ok: la sonde Steam pose aussi ce réglage ; son journal disait « banc de tests » (mesuré le 2026-12-02).
 		_rester_local("Steam laissé au banc de tests ou à la sonde (%s)" % REGLAGE_SANS_STEAM)
 	else:
-		brancher_steam(Engine.get_singleton("Steam") if Engine.has_singleton("Steam") else null, lire_app_id())
+		var scene := get_tree().current_scene
+		_demarrage_automatique(OS.get_cmdline_args(), DisplayServer.get_name(), scene.scene_file_path if scene else "")
+
+
+func _demarrage_automatique(moteur: PackedStringArray, affichage: String, scene: String) -> void:
+	# Godot garde -s et --script dans les arguments moteur, mais consomme --headless.
+	# Une scène d'aperçu charge aussi le service. Seul le jeu ouvre une session automatiquement.
+	if moteur.has("-s") or moteur.has("--script"):
+		_rester_local("script Godot")
+	elif affichage == "headless":
+		_rester_local("lancement sans écran")
+	elif scene.is_empty() or scene != ProjectSettings.get_setting("application/run/main_scene"):
+		_rester_local("hors de la scène principale")
+	else:
+		_brancher_steam_du_jeu()
+
+
+func _brancher_steam_du_jeu() -> void:
+	brancher_steam(Engine.get_singleton("Steam") if Engine.has_singleton("Steam") else null, lire_app_id())
 
 
 func _process(delta: float) -> void:

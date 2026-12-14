@@ -70,6 +70,41 @@ func test_le_banc_de_tests_tourne_sans_le_vrai_steam() -> void:
 		verifier(str(service.get("raison_local")).contains("banc de tests"), "raison : %s" % service.get("raison_local"))
 
 
+## Intercepter avant même la recherche du client et la lecture de l'AppID de démarrage.
+class Demarrage extends Service:
+	var faux := FauxSteam.new()
+
+	func _brancher_steam_du_jeu() -> void:
+		brancher_steam(faux, APP_DU_JEU)
+
+
+func test_lancements_techniques_sans_aucun_appel_steam() -> void:
+	var jeu: String = ProjectSettings.get_setting("application/run/main_scene")
+	# Isoler chaque motif de refus, même si le script a déjà installé la scène du jeu.
+	for cas: Array in [
+		[["-s", "res://pixels.gd"], "Windows", jeu],
+		[["--script", "pixels.gd"], "Windows", jeu],
+		[[], "headless", jeu],
+		[[], "Windows", ""],
+		[[], "Windows", "res://scenes/interface/apercu_panneau.tscn"],
+	]:
+		var service := Demarrage.new({"appid": APP_DU_JEU})
+		service._demarrage_automatique(PackedStringArray(cas[0]), cas[1], cas[2])
+		verifier_egal(service.faux.appels, [], "aucune tentative pour %s" % [cas])
+		verifier_egal(service.etat_steam, "local", "local dès le départ pour %s" % [cas])
+		service.free()
+
+
+func test_demarrage_normal_branche_steam_une_seule_fois() -> void:
+	var service := Demarrage.new({"appid": APP_DU_JEU})
+	service._demarrage_automatique([], "Windows", ProjectSettings.get_setting("application/run/main_scene"))
+	verifier_egal(service.mode, "steam", "jeu normal connecté au faux client")
+	verifier_egal(service.faux.nombre_appels("steamInitEx"), 1, "une seule connexion")
+	verifier_egal(service.faux.nombre_appels("getAllItems"), 1, "inventaire demandé")
+	verifier_egal(service.faux.nombre_appels("findLeaderboard"), 1, "classement demandé")
+	service.free()
+
+
 func test_tirage_par_le_generateur_de_steam() -> void:
 	var faux := FauxSteam.new()
 	var service: Service = _service_steam(faux)

@@ -95,7 +95,8 @@ Ouvrir la patte, puis **Village** (ou **Crafting**), choisir le Mon dans la list
   l’équipe, étourdissement sans riposte ou butin en plus sur un gisement. Le Mon fait alors un geste avec son
   outil, avec une traînée jaune (première attaque) ou cyan (seconde). Aucun clic n’est demandé, rien n’est payant.
 - **Vérifier** — `tests/jeu/test_competences.gd` vérifie les règles et la campagne : 10 boss en 573 s sans clic.
-  `tests/interface/test_arbre_competences.gd` vérifie la branche peinte, les trois langues et le lecteur d’écran.
+  `tests/interface/test_arbre_competences.gd` vérifie la branche peinte, les trois langues et le lecteur d’écran,
+  y compris après un changement de langue panneau ouvert.
 
 ## Amis, variantes et Steam
 
@@ -128,3 +129,15 @@ rechargement et le banc doit sortir avec le code 0.
 
 Le [contrôle du panneau](tests/interface/test_parcours_panneau.gd) couvre les clics, les deux extrémités de
 la liste et les trois langues. Les règles de travail se trouvent dans [AGENTS.md](AGENTS.md).
+
+Pour la mémoire et le processeur d’une version exportée, lancer `TaskbarMon.exe -- --sans-steam` avec un
+`APPDATA` neuf (partie neuve), puis `mesurer-legerete.ps1 -Processus <pid> -Secondes 383 -Rapport <fichier.json>`.
+Dans un bureau caché, sans barre des tâches, le script sort en code 2 (« bande introuvable ») mais garde ses
+relevés par processus dans le rapport : les recalculer avec sa formule. Comparer deux versions sur au moins trois
+passages chacune, en les alternant.
+
+À l’arrêt, `ERROR: BUG: Unreferenced static string to 0` (16 lignes), deux fuites de RID et une de
+`PagedAllocator` (19 erreurs en tout) ne viennent pas du jeu. Elles apparaissent seulement quand le jeu est
+arrêté depuis la console, par exemple avec `timeout` de Git Bash. Godot quitte alors sans se fermer, et les
+destructeurs de fin de programme trouvent ses chaînes statiques encore vivantes (`core/string/string_name.cpp`).
+Fermer la fenêtre, ou `--quit-after`, n’en laisse aucune. La version de 7 h 24 donne les mêmes lignes.

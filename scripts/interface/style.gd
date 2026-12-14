@@ -95,15 +95,23 @@ static func onglet(bouton: Button) -> void:
 		bouton.add_theme_stylebox_override(etat, dore())
 
 
-## Le verger est plus large que le cadre. On recoupe les deux côtés à parts égales.
+## Le verger est plus large que le cadre. On recoupe les deux côtés à parts égales (même calcul que
+## TextureRect.STRETCH_KEEP_ASPECT_COVERED). Le parent le peint lui-même, sans nœud à lui : un décor vide et visible
+## en premier enfant du conteneur des pages faisait perdre au lecteur d'écran tout le contenu du panneau après un
+## changement de langue (Godot 4.7.2, AccessKit ; mesuré au lot 7, conv-2552, tests/interface/test_arbre_competences.gd).
 static func verger(parent: Control) -> void:
-	var decor := TextureRect.new()
-	decor.texture = VERGER
-	decor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	decor.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	decor.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	decor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	parent.add_child(decor)
+	parent.draw.connect(_peindre_verger.bind(parent))
+	parent.resized.connect(parent.queue_redraw)
+
+
+static func _peindre_verger(parent: Control) -> void:
+	var cadre := parent.size
+	if cadre.x <= 0.0 or cadre.y <= 0.0:
+		return
+	var image := VERGER.get_size()
+	var echelle := maxf(cadre.x / image.x, cadre.y / image.y)
+	var source := Rect2((image * echelle - cadre).abs() / echelle / 2.0, cadre / echelle)
+	parent.draw_texture_rect_region(VERGER, Rect2(Vector2.ZERO, cadre), source)
 
 
 static func _interrupteur(t: Theme) -> void:

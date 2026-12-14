@@ -97,6 +97,39 @@ func test_le_lecteur_d_ecran_suit_le_mon_et_le_rang_montres() -> void:
 	cas._demonter()
 
 
+## Nœud que le lecteur d'écran ne lit pas : décor visible, sans enfant ni nom.
+func _muet(c: Control) -> bool:
+	return c.is_visible_in_tree() and c.get_child_count(true) == 0 and c.accessibility_name.is_empty() \
+		and c.get_class() in ["Control", "TextureRect", "ColorRect"]
+
+
+## Lecteur d'écran : une langue changée panneau ouvert faisait disparaître tout le contenu des pages, fiche et arbre
+## compris, jusqu'à la réouverture du panneau (relu par AccessKit sur l'export du lot 5, conv-2550). Mesuré au lot 7
+## (conv-2552, Godot 4.7.2, bureau caché) : le déclencheur est le fond « verger », un nœud vide et visible posé en
+## premier enfant du conteneur des pages. Retiré, masqué ou placé en dernier, le contenu reste lu ; un rectangle de
+## couleur à sa place le fait disparaître aussi. Aucun conteneur entre l'arbre et le panneau ne commence donc par un
+## décor muet, et chaque compétence garde son nom lu dans la nouvelle langue.
+func test_le_lecteur_d_ecran_garde_la_fiche_apres_un_changement_de_langue() -> void:
+	var locale := TranslationServer.get_locale()
+	var cas := Souris.new()
+	_ouvrir(cas, 12)
+	var fiche := cas.panneau.fiche_mon
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas._disposer(cas.panneau)
+		var noeud: Node = fiche.arbre
+		while noeud != cas.panneau and noeud.get_parent() != null:
+			var parent := noeud.get_parent()
+			var tete := parent.get_child(0, true) as Control
+			verifier(tete == null or not _muet(tete), "%s : décor muet %s en tête de %s" % [code, tete, parent])
+			noeud = parent
+		for b: Panneau.FicheMon.Arbre.Competence in fiche.arbre.boutons:
+			verifier(b.accessibility_name == b.tooltip_text and b.tooltip_text.begins_with(b.nom.text + " · "),
+				"%s : nom lu de %s : %s" % [code, b.id, b.accessibility_name])
+	cas._demonter()
+	TranslationServer.set_locale(locale)
+
+
 func test_deuxieme_attaque_du_stade_1_au_stade_2_et_plafond_du_passif() -> void:
 	var cas := Souris.new()
 	var mon := _ouvrir(cas, 9)

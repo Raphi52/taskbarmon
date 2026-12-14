@@ -46,6 +46,13 @@ var _hauteur := 0.0
 var _verger := Polygon2D.new()
 var _temps := 0.0
 var _impact := 0.0
+var _annonces: Array[Dictionary] = []
+var _speciales: Dictionary[int, Array] = {}
+var _vie_avant := 0
+var _etourdi := false
+var _decalage_outil := 0.0
+var _etoile := PackedVector2Array([Vector2(0, -3), Vector2(0.9, -0.9), Vector2(3, 0), Vector2(0.9, 0.9),
+	Vector2(0, 3), Vector2(-0.9, 0.9), Vector2(-3, 0), Vector2(-0.9, -0.9)])
 var _sortant: Texture2D
 var _gisement: Texture2D
 var _poste_gisement := ""
@@ -77,6 +84,7 @@ var _police := Bande.police()
 
 func _ready() -> void:
 	add_to_group(Bande.GROUPE_ZONES)
+	partie.speciale_declenchee.connect(_annoncer_speciale)
 	visibility_changed.connect(_visibilite_changee)
 	add_child(_verger)
 	adversaire.material = Bande.encrage()
@@ -160,6 +168,8 @@ func clic(point: Vector2) -> bool:
 
 func _effacer_coup() -> void:
 	_impact = 0.0
+	_speciales.clear()
+	_etourdi = false
 	_accueil = 0.0
 	_degats = 0
 	_sortant = null
@@ -167,6 +177,7 @@ func _effacer_coup() -> void:
 
 
 func _visibilite_changee() -> void:
+	_annonces.clear()
 	_effacer_coup()
 	_oublier_gisement()
 	_age_tampons = -1.0
@@ -177,6 +188,31 @@ func _visibilite_changee() -> void:
 
 func _a_l_ecran() -> bool:
 	return is_visible_in_tree() and get_window().position != Bande.POSITION_MASQUEE
+
+
+## Le signal précède la mesure du coup, parfois même le remplacement de la cible.
+func _annoncer_speciale(attaque: Dictionary) -> void:
+	if heros.has(attaque.uid) and _a_l_ecran() and not revelation.visible:
+		_annonces.append(attaque)
+
+
+func _lancer_speciales() -> void:
+	_speciales.clear()
+	var manque := partie.aventure.vie_max - _vie_avant
+	for attaque: Dictionary in _annonces:
+		# La riposte vient après les soins. Ne pas annoncer de PV au-delà du maximum.
+		var effet := attaque.duplicate()
+		if effet.effet == "soin":
+			effet.valeur = mini(manque, effet.valeur)
+			manque -= effet.valeur
+		_speciales.get_or_add(effet.uid, []).append(effet)
+
+
+## Les membres frappent ensemble. Deux gestes du même Mon se partagent
+## l'impact (0,85 s), ou seulement la sortie de l'ancienne cible avant la marche.
+func _instant_special(uid: int) -> float:
+	var duree := 1.0 if _sortant == null else 1.0 - FIN_SORTIE
+	return (1.0 - _impact) / duree * _speciales[uid].size()
 
 
 ## Mesurer le coup dans la rencontre qui l'a reçu, y compris les derniers PV
@@ -200,6 +236,8 @@ func suivre_coup(delta: float) -> void:
 	if perte > 0:
 		_degats = perte
 		_impact = 1.0
+		_sortant = null
+		_lancer_speciales()
 		if changement and fin.type != "boss" and not fin.defaite:
 			# Le reçu et les PV sont déjà ceux du nouvel écran. Seul l'ancien
 			# dessin encaisse le dernier coup, puis laisse entrer le suivant.
@@ -209,6 +247,10 @@ func suivre_coup(delta: float) -> void:
 	elif _impact == 0:
 		_degats = 0
 		_sortant = null
+	if not _speciales.is_empty() and _impact <= (FIN_SORTIE if _sortant != null else 0.0):
+		_speciales.clear()
+	_annonces.clear()
+	_vie_avant = a.vie
 	_rencontre = a.id_rencontre
 	_precedent = a.restant
 
@@ -330,6 +372,7 @@ func animer(delta: float) -> void:
 	_recolte = (a.dernier_gain if _sortant != null else a.cible).type == "ressource"
 	var espace := clampf((_terrain - 100) * 0.45, 10, 52)
 	var pas := (_terrain - espace - 4.0) / (heros.size() + 1)
+	_decalage_outil = clampf(pas * 0.5 - (10 if compacte else 18), 0, 27)
 	var sol := _hauteur - 5.5
 	var plafond := 18.5 if bandeau or not compacte else 15.5
 	var hauteur := minf(sol - plafond - 1.6, pas - 1.0)
@@ -350,6 +393,7 @@ func animer(delta: float) -> void:
 	var accueil := DUREE_ACCUEIL - _accueil
 	var approche := smoothstep(0.50, 1.02, accueil) * smoothstep(0, 0.45, _accueil)
 	var membres := heros.values()
+	_etourdi = false
 	for i: int in membres.size():
 		var v: CreatureJeu = membres[i]
 		var x := 3 + pas * (membres.size() - i - 0.5)
@@ -366,6 +410,12 @@ func animer(delta: float) -> void:
 		v._joie = maxf(0, v._joie - delta)
 		var bond := 4.8 if i == 1 else 2.8 - i
 		var saut := bond * (_elan if _recolte else _frappe)
+		if _speciales.has(v.uid):
+			var instant := _instant_special(v.uid)
+			var attaque: Dictionary = _speciales[v.uid][floori(instant)]
+			_etourdi = _etourdi or attaque.effet == "etourdissement"
+			var envol := sin(PI * sqrt(fmod(instant, 1.0)))
+			saut = maxf(saut, envol * (10.5 if attaque.id.ends_with("_a2") else 8.5))
 		saut += 4.5 * sin(PI * clampf((accueil - 0.8 - i * 0.14) / 0.5, 0, 1))
 		saut += _marche * 2.6 * absf(foulee)
 		saut = maxf(saut, sin(PI * v._joie / 0.6) * 0.7) + absf(sin(_temps * 4.8 + i)) * 0.9
@@ -400,11 +450,14 @@ func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, mar
 	pied.x = lerpf(pied.x, x + minf(pas, 28), approche)
 	pied.y -= absf(sin(_temps * 4.0)) * 1.2 + sin(approche * PI) * 5 + recul * (4 if _recolte else 2)
 	cote = minf(cote - 3.6 * marge, pied.y - plafond)
+	if _etourdi and _sortant == null:
+		cote = minf(cote, pied.y - plafond - 6)
 	# La nouvelle cible attend sur le chemin et glisse avec le paysage. Pendant
 	# ce temps, l'ancienne finit de sortir à sa place, au pied du trio.
 	var bord := _terrain - 1.0
 	var entree := pied + Vector2.RIGHT * _trajet * (1.0 - _arrivee)
-	_poser(portrait, entree, cote, choc * 0.22, approche < 0.6)
+	var vertige := sin((1 - _impact) * TAU * 2) * 0.25 if _etourdi and _sortant == null else 0.0
+	_poser(portrait, entree, cote, choc * 0.22 + vertige, approche < 0.6)
 	portrait.modulate = Color.WHITE.lerp(ORANGE, choc * 0.38)
 	adversaire.coupe_droite = bord if _arrivee < 1.0 and portrait == adversaire else INF
 	var objet := 0.0
@@ -517,11 +570,54 @@ func _maillet(v: CreatureJeu) -> Transform2D:
 	return t
 
 
+func _eclat(centre: Vector2, rayon: float, teinte: Color) -> void:
+	# fix-ok: 80 contours ajoutés sur une a2 à 320 px, les positions mobiles servaient de clés à Lisse.
+	draw_set_transform(centre, 0, Vector2.ONE * (rayon / 3.0))
+	Lisse.polyligne(self, _etoile, ENCRE, 2, true)
+	Lisse.polygone(self, _etoile, teinte)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+func _dessiner_speciale(v: CreatureJeu) -> void:
+	var instant := _instant_special(v.uid)
+	var attaque: Dictionary = _speciales[v.uid][floori(instant)]
+	var t := fmod(instant, 1.0)
+	var seconde: bool = attaque.id.ends_with("_a2")
+	var teinte := Color("78f5ff") if seconde else Color("ffdb47")
+	var corps := v.transform * Vector2(0, -CreatureJeu.HAUTEUR_IMAGE / 2) - position
+	var centre := Vector2(corps.x - _decalage_outil, _centre_coup.y + (2 if compacte else 0))
+	var echelle := (0.82 if compacte else 1.5) * (1.0 - smoothstep(0.38, 0.72, t))
+	if echelle > 0:
+		var course := smoothstep(0, 0.48, t)
+		var angle := lerpf(-0.45, -1.95, 1.0 - course if seconde else course)
+		draw_set_transform(centre, angle, Vector2.ONE * echelle)
+		Lisse.arc(self, Vector2.ZERO, 10, -3.4, -1.35, ENCRE, 4)
+		Lisse.arc(self, Vector2.ZERO, 10, -3.4, -1.35, teinte, 2)
+		v.dessiner_outil_special(self, teinte)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	var rayon := 2.0 + 2.0 * sin(t * PI)
+	_eclat(centre + Vector2(-5, -8), rayon, teinte)
+	if seconde:
+		_eclat(centre + Vector2(5, 6), rayon, CREME)
+	if attaque.effet in ["soin", "gisement"] and t >= 0.4:
+		var cadre := Rect2(corps.x - 10, _point.y - 12 - 3 * t, 20, 12)
+		var couleur := VERT if attaque.effet == "soin" else OR
+		draw_set_transform(cadre.position)
+		Lisse.rect(self, Rect2(Vector2.ZERO, cadre.size), NUIT, 4)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		_texte("+%d" % attaque.valeur, cadre, 12, couleur)
+
+
 func _dessiner_gestes() -> void:
 	var intensite := _elan + _frappe
-	if intensite <= 0:
+	if intensite <= 0 and _speciales.is_empty():
 		return
 	for v: CreatureJeu in heros.values():
+		if _speciales.has(v.uid):
+			_dessiner_speciale(v)
+			continue
+		if intensite <= 0:
+			continue
 		var p := v.position - position
 		if _recolte:
 			# Maillet tenu au flanc, du lever à la frappe.
@@ -570,6 +666,11 @@ func _dessiner_action() -> void:
 			draw_texture_rect(image, Rect2(Vector2.ONE * (-cote / 2), Vector2.ONE * cote), false)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
 	_dessiner_gestes()
+	if _etourdi:
+		var haut := 2 * _centre_coup.y - _point.y + 5
+		for i: int in 3:
+			var angle := (1 - _impact) * TAU + i * TAU / 3
+			_eclat(Vector2(_point.x + 7 * cos(angle), haut + 1.5 * sin(angle)), 3, OR)
 	if _cadre_coup.has_area():
 		var couleur := VERT if _recolte else ORANGE
 		Lisse.rect(self, _cadre_coup, ENCRE, 5)

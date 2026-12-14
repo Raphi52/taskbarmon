@@ -20,6 +20,7 @@ jour ; on ne retarde pas le reste pour lui.
 | Combat | Automatique, jamais de clic exigé |
 | Capture | Automatique par l'équipe, **sans objet lancé** (pas de « boule » : mécanique visée par les brevets de Nintendo) |
 | Évolution | Niveaux gagnés en travaillant ; une évolution (2 stades). Pas d'élevage au lancement |
+| Compétences | **Arbre par espèce, façon TBH** (Raphaël, 2026-12-14) : 2 attaques spéciales qui partent seules en combat (la 2e au stade 2) + 3 passifs à 3 rangs ; 1 point par niveau gagné ; points placés seuls par défaut, réinitialisation gratuite ; branche peinte dans la fiche du Mon. Duels inchangés (niveau et stade) |
 | Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
 | Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
 | Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA |

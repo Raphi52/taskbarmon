@@ -9,7 +9,8 @@ AppID du jeu.
 
 Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lancer
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
-isolée sans sauvegarde. Sur l'export Windows, `TaskbarMon.exe -- --sans-steam` force le mode local.
+isolée sans sauvegarde. Sur Windows, garder les cinq fichiers de l’export ensemble et lancer
+`.\TaskbarMon.exe -- --sans-steam` depuis ce dossier dans PowerShell. Le mode local conserve la partie.
 
 ### Premiers gestes
 
@@ -24,10 +25,31 @@ Le jeu démarre en anglais. Pour changer de langue, ouvrir la patte **Team → S
    Le village reçoit leur butin même sans résident.
 3. **Cibler une carte** — Dans **Expedition**, choisir le bâtiment, comparer les cartes avec les flèches,
    puis **Repeat map → Apply changes**. Le rendement par minute inclut le repos et dépend des aptitudes
-   de l’équipe et de la richesse de la carte. Pour repartir, **Resume map → Apply changes**.
+   de l’équipe et de la richesse de la carte. Pour repartir, choisir **Resume map** avec le numéro
+   proposé, puis **Apply changes**.
    **Replay** sur la bande ne rejoue la carte qu’une fois.
 4. **Améliorer le village** — Quand la mine affiche **Ready**, ouvrir **Expedition → Upgrade · Mine → Pay 12 Ore**.
    **Mine → 3** indique le prochain niveau visé. **Got** indique le dernier gain reçu, pas le stock.
+
+### Les 30 tampons du carnet
+
+1. Ouvrir **Team → Adventure → Travel journal** en bas à droite, ou le marque-page **Open journal →**
+   dans **Expedition**. **Next stamp** indique le prochain boss à capturer, puis un défi manquant.
+   Feuilleter les dix cartes laisse l’équipe en route. **← Back** ou Échap ramène à la préparation.
+2. Comparer **Target** (objectif), **Best** (record) et **Run forecast** (prévision du trio). Chaque carte
+   rapporte trois tampons permanents, indépendants des étoiles des rares. Capturer le **Boss**, finir dans
+   le temps indiqué (**Time**, hors repos et absence) et récolter au moins la quantité indiquée (**Haul**,
+   les deux gisements même à stock plein). Seuls les tours gagnés comptent. Les deux records peuvent
+   venir de tours différents.
+3. Pour retenter la première carte, choisir **Set up a repeat · Map 1**. Si un autre choix est en attente,
+   confirmer avec **Switch to map 1**. Régler **Fight** ou **Gather** pour chaque Mon, puis cliquer sur
+   **Apply changes** dans **Expedition**. Seules les cartes débloquées peuvent être lancées.
+
+**Vérifier en jeu.** Sur une partie neuve, laisser le trio de départ capturer Knitpaca sans intervenir.
+Le carnet passe à **1/30** et propose **Firefly Forge**. Sélectionner **Honey Mine** pour lire
+**Caught**, **36 s** et **26** dans la colonne **Best**. Les records restent visibles après avoir
+quitté puis relancé le jeu. Une fois les dix boss capturés, le carnet propose de refaire Honey Mine
+en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ramène le trio à **Star Peak**.
 
 ### Progression
 
@@ -46,6 +68,8 @@ Le jeu démarre en anglais. Pour changer de langue, ouvrir la patte **Team → S
 - **Retour** — Sauvegarde locale toutes les 30 s, lors des actions du panneau, des victoires de boss,
   des naissances de la nurserie et à la fermeture. Le village, les œufs et la fabrication avancent pendant
   huit heures d'absence au maximum. Le combat attend le retour. Aucune sauvage ni tirage de rare pendant l'absence.
+  Après une absence, **Resources → While you were away** conserve pendant la session le temps crédité,
+  les éclosions et les variations de stock après les dépenses de la couveuse.
 
 ## Amis, variantes et Steam
 
@@ -69,5 +93,12 @@ Voir le [catalogue](steam/CATALOGUE.md) et les [contrôles Steam](steam/A-FAIRE-
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1` joue le banc sans écran.
 Le [parcours complet](tests/jeu/test_parcours_complet.gd) monte `scenes/bande.tscn` avec une sauvegarde de
 test neuve puis une v1. Les lignes `PARCOURS`, `BOSS`, `TEMPS`, `HERITAGE` et `REJEU` donnent les relevés.
+
+Pour vérifier le [carnet](tests/interface/test_parcours_carnet.gd), chercher les lignes `VOYAGE` dans
+la sortie du même banc. Sur une partie de test neuve sans Steam, le trio atteint **10/30** sans clic
+en 573 s de jeu. Il rejoue les dix cartes avec un panier et deux brassards (**20/30**), puis trois
+paniers et trois priorités **Gather**. La ligne `VOYAGE complet` doit confirmer **30/30** après
+rechargement et le banc doit sortir avec le code 0.
+
 Le [contrôle du panneau](tests/interface/test_parcours_panneau.gd) couvre les clics, les deux extrémités de
 la liste et les trois langues. Les règles de travail se trouvent dans [AGENTS.md](AGENTS.md).

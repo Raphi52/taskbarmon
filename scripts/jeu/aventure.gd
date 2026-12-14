@@ -24,7 +24,7 @@ var niveau_progression := 1
 var _suspensions: Dictionary = {}
 var _plafond_gisement := -1
 var _bonus_gisement := 0
-var _bonus_max_par_coup: float
+var _attaques_gisement: Callable
 var _coups_combat := 0
 ## Chaque Mon charge ses attaques sur les cibles compatibles, sur un tour de carte.
 var _charges: Dictionary = {}
@@ -44,8 +44,8 @@ var repos := 0
 var specialites: Dictionary = {}
 
 
-func _init(regles: Dictionary, depart: int = 1, bonus_gisement_par_coup: float = 0.0) -> void:
-	_bonus_max_par_coup = MAX_AVENTURIERS * bonus_gisement_par_coup
+func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Callable()) -> void:
+	_attaques_gisement = attaques_gisement
 	niveaux = regles.niveaux
 	carnet = Carnet.new(niveaux, boss_vaincus)
 	etapes = regles.etapes
@@ -155,7 +155,8 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 	if cible.type == "ressource":
 		_plafond_gisement = maxi(-1, int(position.get("plafond_gisement", -1)))
 		var bonus: Variant = position.get("bonus_gisement")
-		if _entier(bonus) and bonus > 0 and bonus <= (cible.total - restant) * _bonus_max_par_coup:
+		var degats := int(cible.total) - restant
+		if _entier(bonus) and bonus > 0 and degats > 0 and bonus <= _bonus_possible(niveaux[numero - 1], etape, degats):
 			_bonus_gisement = int(bonus)
 	else:
 		# Avant les compétences, chaque coup non décisif recevait exactement une riposte.
@@ -206,6 +207,41 @@ func _prise(fiche: Dictionary, index: int, bonus: float) -> int:
 	return roundi(float(etapes[index].butin) * richesse * (1.0 + bonus))
 
 
+## Avant le dernier coup, les Mons se partagent les PV du gisement. Au dernier,
+## chacun peut frapper une fois, même s'il ne reste qu'un PV. Les charges se
+## cumulent entre filons mais jamais entre deux Mons.
+func _bonus_possible(fiche: Dictionary, fin: int, degats: int = 0) -> int:
+	if not _attaques_gisement.is_valid():
+		return 0
+	var equipe: Dictionary = _attaques_gisement.call()
+	if equipe.attaques.is_empty():
+		return 0
+	# Arrondir par défaut chaque contribution reste une borne basse de la somme arrondie.
+	var minimum := maxi(1, floori(equipe.force_min * priorites.recolte_combattant))
+	var coups := floori(float(degats) / minimum)
+	var finaux := 0
+	for i: int in fin:
+		if etapes[i].type == "ressource":
+			coups += floori(float(_resistance(fiche, etapes[i]) - 1) / minimum)
+			finaux += 1
+	# Meilleur bonus pour n aventuriers et c coups partagés. Parcourir les
+	# effectifs à rebours pour ne jamais sélectionner deux fois le même Mon.
+	var maximum: Array[PackedInt32Array] = []
+	for n: int in range(MAX_AVENTURIERS + 1):
+		var ligne := PackedInt32Array()
+		ligne.resize(coups + 1)
+		maximum.append(ligne)
+	for attaque: Dictionary in equipe.attaques:
+		for n: int in range(MAX_AVENTURIERS, 0, -1):
+			for c: int in range(coups + 1):
+				var gain := 0
+				for charges: int in range(attaque.periode, c + finaux + 1, attaque.periode):
+					gain += attaque.valeur
+					var reste := c - maxi(0, charges - finaux)
+					maximum[n][c] = maxi(maximum[n][c], maximum[n - 1][reste] + gain)
+	return maximum[MAX_AVENTURIERS][coups]
+
+
 ## Valide aussi bien les records terminés que la fraction déjà jouée d'une carte.
 ## Chaque étape terminée exige au moins un coup. Seuls ses gisements peuvent avoir payé.
 func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -1) -> bool:
@@ -221,18 +257,17 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 	# Le plus faible Mon a 10 points de base dans Caracteristiques.stats, avant priorité.
 	var minimum_combat := maxi(1, roundi(10.0 * float(priorites.attaque_recolteur)))
 	var minimum_recolte := maxi(1, roundi(10.0 * float(priorites.recolte_combattant)))
-	var coups_gisements := 0
 	for i: int in fin:
 		var resistance := _resistance(fiche, etapes[i])
 		if etapes[i].type == "ressource":
-			coups_gisements += ceili(float(resistance) / minimum_recolte)
+			coups_max += ceili(float(resistance) / minimum_recolte)
 			prise_min += _prise(fiche, i, 0.0)
 			prise_max += _prise(fiche, i, recolte.bonus_max)
 		else:
 			coups_max += ceili(float(resistance) / minimum_combat)
-	# Les charges suivent les Mons d'un filon au suivant. Les deux records peuvent venir de tours distincts.
-	coups_max += coups_gisements
-	prise_max += ceili(coups_gisements * _bonus_max_par_coup)
+	# Le meilleur temps et la meilleure prise peuvent venir de tours distincts.
+	if brut > prise_max:
+		prise_max += _bonus_possible(fiche, fin)
 	var duree := int(temps)
 	if index >= 0:
 		duree -= secondes
@@ -345,6 +380,25 @@ func vers_dict() -> Dictionary:
 
 
 func depuis_dict(d: Dictionary, trouver: Callable = Callable()) -> void:
+	relire_boss(d, trouver)
+	relire_parcours(d)
+
+
+func relire_boss(d: Dictionary, trouver: Callable) -> void:
+	boss_vaincus.clear()
+	if d.get("boss_vaincus") is Dictionary:
+		for espece: String in specialites:
+			var uid: Variant = d.boss_vaincus.get(espece)
+			if not _entier(uid) or uid <= 0:
+				continue
+			if trouver.is_valid():
+				var capture: Dictionary = trouver.call(int(uid))
+				if capture.is_empty() or not capture.boss or capture.espece != espece or capture.variante != 0:
+					continue
+			boss_vaincus[espece] = int(uid)
+
+
+func relire_parcours(d: Dictionary) -> void:
 	niveau_debloque = clampi(int(d.get("niveau_debloque", 1)), 1, niveaux.size())
 	id_rencontre = maxi(0, int(d.get("id_rencontre", 1)) - 1)
 	var avec_carnet := d.get("carnet") is Dictionary
@@ -373,17 +427,6 @@ func depuis_dict(d: Dictionary, trouver: Callable = Callable()) -> void:
 					if _entier(pauses[cle].get(champ)):
 						position[champ] = int(pauses[cle][champ])
 				_suspensions[cle] = position
-	boss_vaincus.clear()
-	if d.get("boss_vaincus") is Dictionary:
-		for espece: String in specialites:
-			var uid: Variant = d.boss_vaincus.get(espece)
-			if not _entier(uid) or uid <= 0:
-				continue
-			if trouver.is_valid():
-				var capture: Dictionary = trouver.call(int(uid))
-				if capture.is_empty() or not capture.boss or capture.espece != espece or capture.variante != 0:
-					continue
-			boss_vaincus[espece] = int(uid)
 	carnet.depuis_dict(d.get("carnet"), _mesure_possible)
 	dernier_gain = d.get("dernier_gain", {}).duplicate(true)
 	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "xp", "quantite", "obtenu",

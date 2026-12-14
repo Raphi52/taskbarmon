@@ -145,6 +145,38 @@ func test_migration_du_pic_52c2b0a_sans_perdre_le_chronometre() -> void:
 	verifier_egal(p.aventure.carnet.carte(10).record_secondes, 69, "le dernier coup termine le record")
 
 
+func test_sauvages_captures_et_sauvegarde_au_plafond_des_29_points() -> void:
+	var p := _neuve()
+	var c := p.competences
+	for mon: Dictionary in p.creatures:
+		p.gagner_xp(mon, 1.0e9)
+		verifier_egal(mon.niveau, 30, "équipe au plafond")
+	# Rejouer chaque tirage pour prouver que les cinq écarts ont bien été exercés.
+	var temoin := RandomNumberGenerator.new()
+	temoin.state = p.hasard.state
+	var tirages := {}
+	for i: int in 64:
+		var ecart := temoin.randi_range(-2, 2)
+		tirages[ecart] = p._niveau_sauvage()
+	verifier_egal(tirages, {-2: 28, -1: 29, 0: 30, 1: 30, 2: 30}, "niveaux avant capture")
+	p.reglages.capture.chance_min = 1.0
+	for niveau: int in tirages.values():
+		verifier(p.tenter_capture({"espece": "bouloche", "niveau": niveau}), "capture garantie")
+		var capture: Dictionary = p.creatures[-1]
+		verifier_egal([capture.niveau, c.points(capture), c.disponibles(capture)],
+			[niveau, mini(niveau - 1, 29), 0], "points de la capture de niveau %d" % niveau)
+	var ajoute := p.ajouter_creature("bouloche", 32, 0, "capture")
+	verifier_egal([ajoute.niveau, c.points(ajoute), c.disponibles(ajoute)], [30, 29, 0], "ajout direct")
+	var d := p.vers_dict()
+	d.creatures[0].merge({"niveau": 32, "auto_competences": false, "rangs": {"bouloche_a2": 10}}, true)
+	d.creatures[1].merge({"niveau": 29, "xp": 12.5}, true)
+	p.depuis_dict(JSON.parse_string(JSON.stringify(d)))
+	var relu := p.trouver(1)
+	verifier_egal([relu.niveau, relu.auto_competences, relu.rangs, c.points(relu), c.disponibles(relu)],
+		[30, false, {"bouloche_a2": 10}, 29, 19], "rang manuel conservé sur une ancienne capture")
+	verifier_egal([p.trouver(2).niveau, p.trouver(2).xp], [29, 12.5], "XP utile conservée")
+
+
 func test_points_exterieurs_ignores_y_compris_sur_un_rare() -> void:
 	var p := _neuve()
 	var d := p.vers_dict()

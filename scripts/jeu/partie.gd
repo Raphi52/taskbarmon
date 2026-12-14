@@ -71,7 +71,7 @@ var demonstration := false
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
 	_regles_aventure = lire_json(CHEMIN_AVENTURE)
-	aventure = Aventure.new(_regles_aventure, 1, competences.bonus_gisement_par_coup)
+	aventure = Aventure.new(_regles_aventure, 1, _attaques_gisement)
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
 	var fiches: Dictionary = p_especes if not p_especes.is_empty() else lire_json(CHEMIN_ESPECES)
 	for fiche: Variant in fiches.get("especes", []):
@@ -297,6 +297,29 @@ func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> D
 	return forces
 
 
+## Le carnet ne mémorise pas le trio du record. Inclure les anciens porteurs rares
+## de la sauvegarde locale, sans compter deux fois ceux qui sont encore présents.
+func _attaques_gisement() -> Dictionary:
+	var attaques: Array[Dictionary] = []
+	var stade := 2
+	var candidats: Array[Dictionary] = steam.vers_dict(aventuriers).suivi
+	for mon: Dictionary in creatures:
+		if not steam.liee(mon.uid):
+			candidats.append(mon)
+	for mon: Dictionary in candidats:
+		var attaque := competences.gisement_possible(mon)
+		if not attaque.is_empty():
+			attaques.append(attaque)
+			stade = mini(stade, attaque.stade)
+	# fix-ok: en prêtant la force du niveau 1 à une attaque du stade 2, le carnet
+	# acceptait 156 sur la Mine. Reprendre les stats au déblocage, sans aucun bonus.
+	var debut := {"niveau": _niveau_evolution() if stade == 2 else 2, "stade": stade, "potentiel": {}}
+	for cle: String in Caracteristiques.APTITUDES:
+		debut.potentiel[cle] = 0
+	var base := Caracteristiques.stats(debut, "", reglages.get("travail", {}), 0.0)
+	return {"attaques": attaques, "force_min": base.mine}
+
+
 func _xp_aventure(membre: Dictionary, xp: int) -> float:
 	return xp * (1.0 + competences.bonus(membre).xp / 100.0)
 
@@ -356,7 +379,7 @@ func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: 
 ## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
 ## En défaite : les prises acquises restent visibles, le temps va jusqu'au repli inclus.
 func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictionary:
-	var essai := Aventure.new(_regles_aventure, numero, competences.bonus_gisement_par_coup)
+	var essai := Aventure.new(_regles_aventure, numero)
 	essai.secondes_par_coup = aventure.secondes_par_coup
 	var membres: Array[Dictionary] = []
 	for uid: int in projet.equipe:
@@ -461,6 +484,14 @@ func revenus(repartition: Dictionary = {}) -> Dictionary:
 	return taux
 
 
+func _niveau_max() -> int:
+	return maxi(1, int(_regle("niveaux", "niveau_max", 30)))
+
+
+func _niveau_evolution() -> int:
+	return int(_regle("niveaux", "niveau_evolution", 10))
+
+
 ## XP pour passer du niveau `niveau` au suivant.
 func xp_pour_niveau(niveau: int) -> float:
 	var regles: Dictionary = reglages.get("niveaux", {})
@@ -473,8 +504,7 @@ func gagner_xp(creature: Dictionary, xp: float) -> void:
 
 
 func _ajouter_xp(creature: Dictionary, xp: float, notifier: bool) -> bool:
-	var regles: Dictionary = reglages.get("niveaux", {})
-	var niveau_max: int = int(regles.get("niveau_max", 30))
+	var niveau_max := _niveau_max()
 	creature["xp"] = _quantite(float(creature["xp"]) + xp)
 	var monte: bool = false
 	while int(creature["niveau"]) < niveau_max and float(creature["xp"]) >= xp_pour_niveau(int(creature["niveau"])):
@@ -492,7 +522,7 @@ func _ajouter_xp(creature: Dictionary, xp: float, notifier: bool) -> bool:
 
 
 func _verifier_evolution(creature: Dictionary) -> bool:
-	var evolue := int(creature.stade) == 1 and int(creature.niveau) >= int(_regle("niveaux", "niveau_evolution", 10))
+	var evolue := int(creature.stade) == 1 and int(creature.niveau) >= _niveau_evolution()
 	if evolue:
 		creature["stade"] = 2
 	if creature.get("auto_competences", true):
@@ -670,7 +700,7 @@ func _niveau_sauvage() -> int:
 			nombre += 1
 	var moyenne: int = roundi(float(total) / nombre) if nombre > 0 else 1
 	var ecart: int = int(_regle("sauvages", "ecart_niveau", 2))
-	return maxi(1, moyenne + hasard.randi_range(-ecart, ecart))
+	return clampi(moyenne + hasard.randi_range(-ecart, ecart), 1, _niveau_max())
 
 
 # --- Équipe ------------------------------------------------------------------------------------------------
@@ -683,7 +713,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 	if not especes.has(espece):
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
-	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": maxi(1, niveau), "xp": 0.0,
+	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": clampi(niveau, 1, _niveau_max()), "xp": 0.0,
 		"consigne": Village.AUTO, "equipement": 0, "priorite": _priorite(espece),
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
@@ -995,7 +1025,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 			reserves[consigne] = int(reserves.get(consigne, 0)) + 1
 		elif consigne != Village.RESERVE:
 			consigne = Village.AUTO
-		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": maxi(1, int(f.get("niveau", 1))),
+		creatures.append({"uid": uid, "espece": str(f["espece"]), "niveau": clampi(int(f.get("niveau", 1)), 1, _niveau_max()),
 			"consigne": consigne, "equipement": piece, "priorite": _priorite(f.espece, f.get("priorite")),
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
@@ -1006,7 +1036,12 @@ func depuis_dict(donnees: Dictionary) -> void:
 			if not parents.is_empty():
 				creatures[-1].ascendance = parents
 	# Vérifier chaque ancienne victoire dans la collection locale, avant de relire Steam.
-	aventure.depuis_dict(donnees.get("aventure", {}), trouver)
+	var parcours: Dictionary = donnees.get("aventure", {})
+	aventure.relire_boss(parcours, trouver)
+	steam = ProprieteSteam.new()
+	if donnees.get("steam") is Dictionary:
+		steam.depuis_dict(self, donnees.steam)
+	aventure.relire_parcours(parcours)
 	var o: Dictionary = donnees.get("oeuf", {})
 	oeuf = {} if o.is_empty() or not especes.has(str(o.get("espece", ""))) else {"espece": str(o["espece"]),
 		"avancement": float(o.get("avancement", 0.0)), "duree": float(o.get("duree", 3600.0))}
@@ -1021,9 +1056,6 @@ func depuis_dict(donnees: Dictionary) -> void:
 		prochain_sauvage = _quantite(prochain_sauvage)
 	if prochain_sauvage <= 0.0:
 		programmer_sauvage()
-	steam = ProprieteSteam.new()
-	if donnees.get("steam") is Dictionary:
-		steam.depuis_dict(self, donnees.steam)
 	var equipe: Array = donnees.aventuriers if donnees.get("aventuriers") is Array else []
 	# Une place libre est un choix. Garder l'ordre des membres disponibles
 	# et laisser les places Steam en attente jusqu'à la véritable lecture.

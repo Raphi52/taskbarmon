@@ -275,6 +275,56 @@ func test_migration_seules_les_prises_prouvees_puis_attente_d_un_tour_entier() -
 	verifier_egal([c.total(), c.carte(2).record_secondes, c.prochain().numero], [0, 0, 1], "nouvelle partie sans résidus")
 
 
+func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
+	var p := _neuve()
+	verifier_egal(_tour(p, 1), [36, 26], "victoire réelle avant relecture")
+	var d := p.vers_dict()
+	# Sans stade 2, aucune attaque de gisement. Les deux prises de base plafonnent à 45 + 40.
+	for prise: int in [26, 85, 86, 400]:
+		d.aventure.carnet.tricopaga.recolte = prise
+		var suite := Partie.new()
+		suite.depuis_dict(d)
+		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, prise if prise <= 85 else 0,
+			"carte 1 sans seconde attaque, récolte de %d" % prise)
+	# Au niveau 10, Bouloche a 9 points. Avec au moins 7 dégâts par coup,
+	# 30 et 37 PV laissent au plus 5 + 6 coups, donc 3 attaques tous les 3 coups.
+	d.creatures[0].merge({"niveau": 10, "stade": 2}, true)
+	for prise: int in [112, 113]:
+		d.aventure.carnet.tricopaga.recolte = prise
+		var suite := Partie.new()
+		suite.depuis_dict(d)
+		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 112 if prise == 112 else 0,
+			"un seul Bouloche, au plus 85 + 3 × 9")
+	var mineurs: Array[int] = []
+	for i: int in 3:
+		var mineur := p.ajouter_creature("escarwagon", 30, 0, "capture")
+		# fix-ok: en priorité combat le trio rapportait 81, sous le plafond de base de 85.
+		verifier(p.choisir_priorite(mineur.uid, "recolte"), "priorité aux gisements")
+		mineurs.append(mineur.uid)
+	verifier(p.choisir_aventuriers(mineurs), "trois secondes attaques au rang 10")
+	verifier(p.aventure.choisir_carte(1), "retour à la Mine")
+	var mesure := _tour(p, 1)
+	verifier(mesure[1] > 85, "record au-delà des prises de base")
+	for uid: int in mineurs:
+		p.competences.reinitialiser(p.trouver(uid))
+	verifier(p.choisir_aventuriers([1, 2, 3]), "le record survit au changement de trio")
+	d = p.vers_dict()
+	p.depuis_dict(d)
+	verifier_egal(p.aventure.carnet.carte(1).record_recolte, mesure[1], "les attaques réellement payées comptent")
+	d.aventure.carnet.tricopaga.recolte = 400
+	p.depuis_dict(d)
+	verifier_egal(p.aventure.carnet.carte(1).record_recolte, 0, "400 impossibles même avec trois mineurs")
+	# 4 + 5 coups partagés puis 2 coups finaux par participant : 15 coups
+	# pour le trio, soit au plus 7 attaques de 10, même avec un remplaçant.
+	p.ajouter_creature("escarwagon", 30, 0, "capture")
+	d = p.vers_dict()
+	for prise: int in [155, 156]:
+		d.aventure.carnet.tricopaga = {"secondes": 36, "recolte": prise}
+		p.depuis_dict(d)
+		verifier_egal(p.aventure.carnet.carte(1).record_recolte, 155 if prise == 155 else 0,
+			"quatre mineurs disponibles, trois places et des périodes entières")
+
+
 func test_refus_des_chronos_tronques_des_gisements_impossibles_et_des_faux_bilans() -> void:
 	var p := _neuve()
 	p.avancer(35.0, true)

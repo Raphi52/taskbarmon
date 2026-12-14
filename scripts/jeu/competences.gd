@@ -5,7 +5,6 @@ const CHEMIN := "res://donnees/competences.json"
 
 var _especes: Dictionary
 var _fiches: Dictionary = {}
-var bonus_gisement_par_coup := 0.0
 
 
 func _init(donnees: Dictionary) -> void:
@@ -13,9 +12,6 @@ func _init(donnees: Dictionary) -> void:
 	for espece: String in _especes:
 		for fiche: Dictionary in arbre(espece):
 			_fiches[fiche.id] = fiche
-			if fiche.effet == "gisement":
-				# fix-ok: attribuer le rang maximal à chaque coup validait 1 000 unités sur la première carte.
-				bonus_gisement_par_coup = maxf(bonus_gisement_par_coup, float(fiche.valeurs.back()) / fiche.periode)
 
 
 func arbre(espece: String) -> Array:
@@ -37,12 +33,29 @@ func rang(mon: Dictionary, id: String) -> int:
 	return mon.rangs.get(id, 0)
 
 
+func _stade_requis(id: String) -> int:
+	return 2 if id.ends_with("_a2") else 1
+
+
 func _plafond(mon: Dictionary, id: String) -> int:
 	if not id.begins_with(mon.espece + "_") or not _fiches.has(id):
 		return 0
-	if id.ends_with("_a2") and int(mon.stade) < 2:
+	if int(mon.stade) < _stade_requis(id):
 		return 0
 	return int(_fiches[id].rangs)
+
+
+## Le record peut précéder une réinitialisation gratuite. Seuls le niveau et le stade
+## bornent les rangs que ce Mon a pu investir dans son attaque de gisement.
+func gisement_possible(mon: Dictionary) -> Dictionary:
+	for fiche: Dictionary in arbre(mon.espece):
+		if fiche.effet != "gisement":
+			continue
+		var maximum := mini(points(mon), _plafond(mon, fiche.id))
+		if maximum > 0:
+			return {"stade": _stade_requis(fiche.id), "periode": int(fiche.periode),
+				"valeur": int(fiche.valeurs[maximum - 1])}
+	return {}
 
 
 func peut_placer(mon: Dictionary, id: String) -> bool:

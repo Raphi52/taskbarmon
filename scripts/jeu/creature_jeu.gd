@@ -237,6 +237,39 @@ func _dessiner_outil() -> void:
 	Lisse.cercle(self, centre + Vector2(0.0, -1.0), 2.4, Color("ffd34d"))
 
 
+## Dans le repère du coup, le manche tourne avec la tête de l'outil.
+## Le métier est celui du portrait, même quand son image cache l'outil du village.
+func dessiner_outil_special(toile: CanvasItem, teinte: Color) -> void:
+	var haut := Vector2(0, -5)
+	var bas := Vector2(0, 9)
+	Lisse.ligne(toile, bas, haut, CONTOUR, 5)
+	Lisse.ligne(toile, bas, haut, Color("ffc263"), 2.4)
+	if poele:
+		Lisse.cercle(toile, haut, 6.5, CONTOUR)
+		Lisse.cercle(toile, haut, 5.2, teinte)
+		Lisse.cercle(toile, haut, 3.9, Color("475074"))
+		Lisse.cercle(toile, haut, 2.8, Color.WHITE)
+		Lisse.cercle(toile, haut, 1.6, Color("ff9c36"))
+		return
+	match outil:
+		Outil.PIOCHE:
+			var centre := Vector2(0, 2)
+			Lisse.arc(toile, centre, 9, -2.65, -0.49, CONTOUR, 5)
+			Lisse.arc(toile, centre, 9, -2.65, -0.49, teinte, 2.6)
+			Lisse.rect(toile, Rect2(-2, -10, 4, 6), Color("ffb849"), 1)
+		Outil.MARTEAU:
+			Lisse.rect(toile, Rect2(-8, -10, 16, 10), CONTOUR, 2)
+			Lisse.rect(toile, Rect2(-6.5, -8.5, 13, 7), teinte, 1.5)
+			Lisse.rect(toile, Rect2(-2, -9, 4, 8), Color("ff9c36"), 1)
+		Outil.ARROSOIR:
+			Lisse.arc(toile, Vector2(-4, -5), 4, PI / 2, 1.5 * PI, CONTOUR, 3)
+			Lisse.ligne(toile, Vector2(2, -3), Vector2(8, -9), CONTOUR, 5)
+			Lisse.ligne(toile, Vector2(2, -3), Vector2(8, -9), teinte, 2.4)
+			Lisse.rect(toile, Rect2(-6, -10, 11, 11), CONTOUR, 3)
+			Lisse.rect(toile, Rect2(-4.5, -8.5, 8, 8), teinte, 2)
+	Lisse.ligne(toile, Vector2(-4, -7), Vector2(-1, -7), Color.WHITE, 1.6)
+
+
 func _dessiner_casque() -> void:
 	# Casque de chantier aux couleurs de l'espèce, avec sa lampe : le stade 2 se reconnaît de loin.
 	var haut := Vector2(0.0, -TAILLE * 2.0 + 3.0)

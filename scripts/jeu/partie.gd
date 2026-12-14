@@ -12,6 +12,8 @@ extends RefCounted
 signal creature_ajoutee(creature: Dictionary, origine: String)
 ## Une fois par boss vaincu, même en rejeu. La capture est alors vide. Jamais pendant le rattrapage.
 signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
+## Une émission par attaque jouée, y compris au milieu d'une rencontre, jamais pendant un aperçu.
+signal speciale_declenchee(attaque: Dictionary)
 signal niveau_gagne(creature: Dictionary)
 signal evolution(creature: Dictionary)
 signal oeuf_commence(oeuf: Dictionary)
@@ -31,6 +33,7 @@ const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Village := preload("res://scripts/jeu/village.gd")
 const Atelier := preload("res://scripts/jeu/atelier.gd")
 const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
+const Competences := preload("res://scripts/jeu/competences.gd")
 const Reproduction := preload("res://scripts/jeu/reproduction.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
@@ -38,6 +41,7 @@ const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 const PRECISION := float(Atelier.UNITES_PAR_SECONDE)
 
 var aventure: Aventure
+var competences := Competences.new(lire_json(Competences.CHEMIN))
 var _regles_aventure: Dictionary
 var village: Village
 var atelier: Atelier
@@ -67,7 +71,7 @@ var demonstration := false
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
 	_regles_aventure = lire_json(CHEMIN_AVENTURE)
-	aventure = Aventure.new(_regles_aventure)
+	aventure = Aventure.new(_regles_aventure, 1, competences.bonus_gisement_par_coup)
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
 	var fiches: Dictionary = p_especes if not p_especes.is_empty() else lire_json(CHEMIN_ESPECES)
 	for fiche: Variant in fiches.get("especes", []):
@@ -120,13 +124,14 @@ static func _quantite(valeur: float) -> float:
 
 
 ## Fait avancer la partie de `secondes`. `ouvert` : jeu ouvert (sauvages, rares, couveuse accélérée) ou hors ligne.
-func avancer(secondes: float, ouvert: bool) -> void:
+func avancer(secondes: float, ouvert: bool) -> Dictionary:
+	var resultat := {"speciales": []}
 	if secondes <= 0.0:
-		return
+		return resultat
 	if not ouvert:
 		# La rencontre reste exactement en place. Pendant l'absence, tous rentrent au village.
 		simuler_hors_ligne(secondes)
-		return
+		return resultat
 	atelier.avancer(secondes)
 	# Le village et les récompenses avancent dans le même ordre quel que soit le découpage des images.
 	var total: float = _quantite(fraction_seconde + secondes)
@@ -142,10 +147,11 @@ func avancer(secondes: float, ouvert: bool) -> void:
 			if not especes.is_empty():
 				sauvage_apparue.emit({"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()})
 		# La victoire sauvegarde immédiatement, après toutes les horloges de cette seconde.
-		_explorer()
+		_explorer(resultat.speciales)
+	return resultat
 
 
-func _explorer() -> void:
+func _explorer(speciales: Array) -> void:
 	var equipe: Array[Dictionary] = []
 	for uid: int in aventuriers:
 		var membre: Dictionary = trouver(uid)
@@ -153,13 +159,19 @@ func _explorer() -> void:
 			equipe.append(membre)
 	if equipe.is_empty():
 		return
-	var gain := aventure.avancer(_forces_equipe(equipe)[aventure.aptitude()])
+	var forces := _forces_equipe(equipe)
+	var seconde := aventure.avancer(forces[aventure.aptitude()], forces)
+	# fix-ok: Jeu._process ne lit pas le retour d'avancer. La bande reçoit aussi les coups simultanés.
+	for attaque: Dictionary in seconde.speciales:
+		speciales.append(attaque)
+		speciale_declenchee.emit(attaque)
+	var gain: Dictionary = seconde.gain
 	if gain.is_empty() or gain.defaite:
 		return
 	var ressource := ressource_du_poste(gain.poste)
 	ressources[ressource] = _appliquer_gain(gain, ressources[ressource])
 	for membre: Dictionary in equipe:
-		gagner_xp(membre, float(gain.xp))
+		gagner_xp(membre, _xp_aventure(membre, gain.xp))
 	if gain.type == "boss":
 		aventure.carnet.enregistrer(gain)
 		var capture := {}
@@ -256,8 +268,13 @@ func stats(creature: Dictionary) -> Dictionary:
 ## Le panier ne s'applique qu'aux récoltes du parcours. Les outils de métier, eux,
 ## renforcent l'aptitude correspondante au village comme en aventure.
 func forces_aventure(creature: Dictionary, priorite: String = creature.priorite) -> Dictionary:
+	return _forces_avec_bonus(creature, priorite, competences.bonus(creature))
+
+
+func _forces_avec_bonus(creature: Dictionary, priorite: String, bonus: Dictionary) -> Dictionary:
 	var valeurs := stats(creature)
-	var facteur := 1.0 + atelier.bonus(creature, Aventure.RECOLTE)
+	valeurs.combat *= 1.0 + bonus.force / 100.0
+	var facteur: float = (1.0 + atelier.bonus(creature, Aventure.RECOLTE)) * (1.0 + bonus.recolte / 100.0)
 	if priorite == Aventure.COMBAT:
 		facteur *= float(aventure.priorites.recolte_combattant)
 	else:
@@ -269,12 +286,19 @@ func forces_aventure(creature: Dictionary, priorite: String = creature.priorite)
 
 
 func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> Dictionary:
-	var forces := {}
+	var forces := {"attaques": [], "riposte": 0}
 	for membre: Dictionary in membres:
-		var valeurs := forces_aventure(membre, priorites.get(membre.uid, membre.priorite))
+		var bonus := competences.bonus(membre)
+		forces.attaques.append_array(bonus.attaques)
+		forces.riposte += bonus.riposte
+		var valeurs := _forces_avec_bonus(membre, priorites.get(membre.uid, membre.priorite), bonus)
 		for cle: String in valeurs:
 			forces[cle] = float(forces.get(cle, 0.0)) + float(valeurs[cle])
 	return forces
+
+
+func _xp_aventure(membre: Dictionary, xp: int) -> float:
+	return xp * (1.0 + competences.bonus(membre).xp / 100.0)
 
 
 func duree_parcours(equipe: Array = aventuriers) -> int:
@@ -332,7 +356,7 @@ func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: 
 ## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
 ## En défaite : les prises acquises restent visibles, le temps va jusqu'au repli inclus.
 func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictionary:
-	var essai := Aventure.new(_regles_aventure, numero)
+	var essai := Aventure.new(_regles_aventure, numero, competences.bonus_gisement_par_coup)
 	essai.secondes_par_coup = aventure.secondes_par_coup
 	var membres: Array[Dictionary] = []
 	for uid: int in projet.equipe:
@@ -354,7 +378,7 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	var duree := 0
 	var vie_min := essai.vie_max
 	while essai.repos == 0:
-		var gain := essai.avancer(forces[essai.aptitude()])
+		var gain: Dictionary = essai.avancer(forces[essai.aptitude()], forces).gain
 		duree += 1
 		if gain.is_empty():
 			continue
@@ -370,7 +394,7 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 		if essai.repos == 0:
 			var monte := false
 			for membre: Dictionary in membres:
-				if _ajouter_xp(membre, gain.xp, false):
+				if _ajouter_xp(membre, _xp_aventure(membre, gain.xp), false):
 					monte = true
 			if monte:
 				forces = _forces_equipe(membres, priorites)
@@ -421,6 +445,8 @@ func _production(creature: Dictionary, poste: String) -> float:
 	taux *= 1.0 + village.bonus(poste)
 	if poste != metier(creature):
 		taux *= float(travail.get("efficacite_hors_metier", 0.5))
+	else:
+		taux *= 1.0 + competences.bonus(creature).metier / 100.0
 	return _quantite(taux)
 
 
@@ -455,19 +481,23 @@ func _ajouter_xp(creature: Dictionary, xp: float, notifier: bool) -> bool:
 		creature["xp"] = _quantite(float(creature["xp"]) - xp_pour_niveau(int(creature["niveau"])))
 		creature["niveau"] = int(creature["niveau"]) + 1
 		monte = true
+		var evolue := _verifier_evolution(creature)
 		if notifier:
 			niveau_gagne.emit(creature)
-		_verifier_evolution(creature, notifier)
+			if evolue:
+				evolution.emit(creature)
 	if int(creature["niveau"]) >= niveau_max:
 		creature["xp"] = 0.0
 	return monte
 
 
-func _verifier_evolution(creature: Dictionary, notifier: bool = true) -> void:
-	if int(creature["stade"]) == 1 and int(creature["niveau"]) >= int(_regle("niveaux", "niveau_evolution", 10)):
+func _verifier_evolution(creature: Dictionary) -> bool:
+	var evolue := int(creature.stade) == 1 and int(creature.niveau) >= int(_regle("niveaux", "niveau_evolution", 10))
+	if evolue:
 		creature["stade"] = 2
-		if notifier:
-			evolution.emit(creature)
+	if creature.get("auto_competences", true):
+		competences.automatique(creature)
+	return evolue
 
 
 # --- Couveuse ------------------------------------------------------------------------------------------------
@@ -665,7 +695,8 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		creature.potentiel = Caracteristiques.shiny(espece, variante, metier(creature), reglages.rares.garanties)
 	prochain_uid += 1
 	creatures.append(creature)
-	_verifier_evolution(creature)
+	if _verifier_evolution(creature):
+		evolution.emit(creature)
 	# Un départ pendant l'incubation peut ne laisser qu'un travailleur à la
 	# reprise. Reformer l'équipe dès la libération des parents, avant le signal.
 	if not ascendance.is_empty() and aventuriers.is_empty():
@@ -912,6 +943,7 @@ func vers_dict() -> Dictionary:
 		if steam.liee(creature.uid):
 			continue
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
+			"auto_competences": creature.auto_competences, "rangs": creature.rangs.duplicate(),
 			"consigne": creature.consigne, "equipement": creature.equipement, "priorite": creature.priorite,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
@@ -968,6 +1000,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))), "stade": clampi(int(f.get("stade", 1)), 1, 2),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
+		competences.restaurer(creatures[-1], f)
 		if f.has("ascendance"):
 			var parents := Reproduction.relire(f.ascendance, especes)
 			if not parents.is_empty():

@@ -1,10 +1,19 @@
 ﻿# Banc de tests de Taskbar Mon, sans écran (Godot --headless).
 # Joue tests\**\test_*.gd (voir tests\lanceur_tests.gd et tests\cas_de_test.gd).
 # Code de sortie : 0 = vert ; 1 = un test raté ou une erreur de script ; 2 = Godot introuvable.
-# Usage : powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1 [-Godot <Godot_..._console.exe>]
-param(
-  [string]$Godot = (Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe')
-)
+# Usage : powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1 [-Godot <Godot_..._console.exe>] [-- --sans-steam]
+# « -- --sans-steam » est accepté et sans effet : le banc joue toujours sans le vrai Steam, de lui-même
+# (tests\lanceur_tests.gd ; tests\steam\test_service_steam.gd le vérifie, d'où l'argument non transmis au jeu).
+# Arguments lus à la main : avec un param() « --sans-steam » devenait le chemin de Godot (code 2), et un script
+# avancé refuse « -- » sous powershell -File (mesuré le 2026-12-14).
+$Godot = Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe'
+for ($i = 0; $i -lt $args.Count; $i++) {
+  if ($args[$i] -eq '-Godot' -and $i + 1 -lt $args.Count) { $i++; $Godot = [string]$args[$i] }
+  elseif ($args[$i] -notin @('--', '--sans-steam')) {
+    [Console]::Error.WriteLine("Argument inconnu : $($args[$i]) (attendus : -Godot <exe>, -- --sans-steam).")
+    exit 2
+  }
+}
 if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {
   [Console]::Error.WriteLine("Godot introuvable : $Godot (Godot 4.7.2 portable attendu dans .outils\godot\, voir AGENTS.md).")
   exit 2

@@ -23,6 +23,11 @@ var niveau_progression := 1
 ## Une seule rencontre en suspens par carte. Les récompenses et le repos restent globaux.
 var _suspensions: Dictionary = {}
 var _plafond_gisement := -1
+var _bonus_gisement := 0
+var _bonus_max_par_coup: float
+var _coups_combat := 0
+## Chaque Mon charge ses attaques sur les cibles compatibles, sur un tour de carte.
+var _charges: Dictionary = {}
 var etape := 0
 var id_rencontre := 0
 var boss_vaincus: Dictionary = {}
@@ -39,7 +44,8 @@ var repos := 0
 var specialites: Dictionary = {}
 
 
-func _init(regles: Dictionary, depart: int = 1) -> void:
+func _init(regles: Dictionary, depart: int = 1, bonus_gisement_par_coup: float = 0.0) -> void:
+	_bonus_max_par_coup = MAX_AVENTURIERS * bonus_gisement_par_coup
 	niveaux = regles.niveaux
 	carnet = Carnet.new(niveaux, boss_vaincus)
 	etapes = regles.etapes
@@ -62,6 +68,8 @@ func _commencer(numero: int, index: int) -> void:
 	id_rencontre += 1
 	secondes = 0
 	_plafond_gisement = -1
+	_bonus_gisement = 0
+	_coups_combat = 0
 	vie = vie_max
 	var fiche: Dictionary = niveaux[niveau - 1]
 	var regle: Dictionary = etapes[etape]
@@ -127,7 +135,8 @@ func _au_depart() -> bool:
 func _position() -> Dictionary:
 	return {"etape": etape, "restant": restant, "vie": vie, "secondes": secondes,
 		"temps_parcours": _temps_parcours, "recolte_parcours": _recolte_parcours,
-		"plafond_gisement": _plafond_gisement}
+		"plafond_gisement": _plafond_gisement, "bonus_gisement": _bonus_gisement,
+		"coups_combat": _coups_combat, "charges": _charges.duplicate()}
 
 
 func _entrer(numero: int) -> void:
@@ -142,8 +151,21 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 	restant = clampi(int(position.get("restant", restant)), 1, restant)
 	vie = clampi(int(position.get("vie", vie_max)), 1, vie_max)
 	secondes = clampi(int(position.get("secondes", 0)), 0, secondes_par_coup - 1)
+	_charges = _relire_charges(position)
 	if cible.type == "ressource":
 		_plafond_gisement = maxi(-1, int(position.get("plafond_gisement", -1)))
+		var bonus: Variant = position.get("bonus_gisement")
+		if _entier(bonus) and bonus > 0 and bonus <= (cible.total - restant) * _bonus_max_par_coup:
+			_bonus_gisement = int(bonus)
+	else:
+		# Avant les compétences, chaque coup non décisif recevait exactement une riposte.
+		var coups: Variant = position.get("coups_combat")
+		if _entier(coups):
+			_coups_combat = int(coups)
+		elif cible.riposte > 0:
+			# fix-ok: à 570 s dans 52c2b0a, les 70 PV perdus au Pic font cinq coups de 14, pas deux de 26.
+			var ancienne := int(niveaux[numero - 1].get("riposte_avant_competences", cible.riposte))
+			_coups_combat = floori(float(vie_max - vie) / ancienne) if (vie_max - vie) % ancienne == 0 else -1
 	_temps_parcours = 0
 	_recolte_parcours = 0
 	if _au_depart():
@@ -157,6 +179,16 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 
 func aptitude() -> String:
 	return str(cible.poste) if cible.type == "ressource" else COMBAT
+
+
+static func _relire_charges(position: Dictionary) -> Dictionary:
+	var charges := {}
+	if position.get("charges") is Dictionary:
+		for cle: Variant in position.charges:
+			var n: Variant = position.charges[cle]
+			if cle is String and _entier(n) and n > 0:
+				charges[cle] = int(n)
+	return charges
 
 
 ## Les prises de combat restent distinctes des gisements. La richesse d'une carte
@@ -185,30 +217,35 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 	var coups_max := 0
 	var prise_min := 0
 	var prise_max := 0
-	var riposte := int(fiche.riposte)
+	# Les soins et étourdissements empêchent de déduire la durée de la seule vie.
+	# Le plus faible Mon a 10 points de base dans Caracteristiques.stats, avant priorité.
+	var minimum_combat := maxi(1, roundi(10.0 * float(priorites.attaque_recolteur)))
+	var minimum_recolte := maxi(1, roundi(10.0 * float(priorites.recolte_combattant)))
+	var coups_gisements := 0
 	for i: int in fin:
-		var limite := _resistance(fiche, etapes[i])
+		var resistance := _resistance(fiche, etapes[i])
 		if etapes[i].type == "ressource":
+			coups_gisements += ceili(float(resistance) / minimum_recolte)
 			prise_min += _prise(fiche, i, 0.0)
 			prise_max += _prise(fiche, i, recolte.bonus_max)
-		elif riposte > 0:
-			# Le coup victorieux est le seul auquel l'adversaire ne répond pas.
-			limite = mini(limite, ceili(float(vie_max) / riposte))
-		coups_max += limite
+		else:
+			coups_max += ceili(float(resistance) / minimum_combat)
+	# Les charges suivent les Mons d'un filon au suivant. Les deux records peuvent venir de tours distincts.
+	coups_max += coups_gisements
+	prise_max += ceili(coups_gisements * _bonus_max_par_coup)
 	var duree := int(temps)
 	if index >= 0:
 		duree -= secondes
 		var degats := int(cible.total) - restant
-		if cible.type != "ressource" and riposte > 0:
-			# En combat la vie restante donne le nombre exact de coups déjà portés.
-			var coups := floori(float(vie_max - vie) / riposte)
-			if coups * riposte != vie_max - vie or coups > degats or (coups == 0 and degats > 0):
+		if cible.type != "ressource" and cible.riposte > 0:
+			if _coups_combat < 0 or _coups_combat > floori(float(degats) / minimum_combat) \
+					or (_coups_combat == 0 and degats > 0) or _coups_combat * cible.riposte < vie_max - vie:
 				return false
-			coups_min += coups
-			coups_max += coups
+			coups_min += _coups_combat
+			coups_max += _coups_combat
 		else:
 			coups_min += int(degats > 0)
-			coups_max += degats
+			coups_max += floori(float(degats) / minimum_recolte)
 		if cible.type == "ressource" and (secondes > 0 or restant < cible.total):
 			if _plafond_gisement < _prise(fiche, index, 0.0) or _plafond_gisement > _prise(fiche, index, recolte.bonus_max):
 				return false
@@ -222,10 +259,11 @@ static func _entier(valeur: Variant) -> bool:
 
 ## Appel à chaque seconde. Le dernier coup décide avant la riposte. Après un revers, l'équipe
 ## s'entraîne sur le palier précédent, puis retente naturellement le niveau perdu.
-func avancer(force_equipe: float) -> Dictionary:
+func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
+	var resultat := {"gain": {}, "speciales": []}
 	if repos > 0:
 		repos -= 1
-		return {}
+		return resultat
 	if _temps_parcours >= 0:
 		_temps_parcours += 1
 	# Un bonus (équipe, priorité, outil) doit être assuré sur tout le gisement.
@@ -235,15 +273,38 @@ func avancer(force_equipe: float) -> Dictionary:
 		_plafond_gisement = prise if _plafond_gisement < 0 else mini(prise, _plafond_gisement)
 	secondes += 1
 	if secondes < secondes_par_coup:
-		return {}
+		return resultat
 	secondes = 0
-	restant = maxi(0, restant - maxi(1, roundi(force_equipe)))
-	if restant > 0 and cible.type != "ressource":
-		vie = maxi(0, vie - int(cible.riposte))
+	var degats := maxi(1, roundi(force_equipe))
+	var riposte := roundi(float(cible.riposte) * (1.0 - float(effets.get("riposte", 0)) / 100.0))
+	var gisement: bool = cible.type == "ressource"
+	for attaque: Dictionary in effets.get("attaques", []):
+		if (attaque.effet == "gisement") != gisement:
+			continue
+		var cle := "%d:%s" % [attaque.uid, attaque.id]
+		_charges[cle] = int(_charges.get(cle, 0)) + 1
+		if _charges[cle] < attaque.periode:
+			continue
+		_charges.erase(cle)
+		resultat.speciales.append(attaque.duplicate())
+		match attaque.effet:
+			"degats":
+				degats += attaque.valeur
+			"soin":
+				vie = mini(vie_max, vie + attaque.valeur)
+			"etourdissement":
+				degats += attaque.valeur
+				riposte = 0
+			"gisement":
+				_bonus_gisement += attaque.valeur
+	restant = maxi(0, restant - degats)
+	if restant > 0 and not gisement:
+		_coups_combat += 1
+		vie = maxi(0, vie - riposte)
 	if restant > 0 and vie > 0:
-		return {}
+		return resultat
 	var regle: Dictionary = etapes[etape]
-	var obtenu := _plafond_gisement if cible.type == "ressource" else butin(etape, force_equipe)
+	var obtenu := _plafond_gisement + _bonus_gisement if gisement else butin(etape, force_equipe)
 	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
 		"niveau": niveau, "etape": etape, "vie": vie, "restant": restant,
 		"poste": cible.poste, "xp": int(regle.xp), "obtenu": obtenu if vie > 0 else 0,
@@ -270,7 +331,8 @@ func avancer(force_equipe: float) -> Dictionary:
 		_commencer(niveau, etape + 1)
 	if dernier_gain.defaite or dernier_gain.type == "boss":
 		repos = secondes_par_coup * 3
-	return dernier_gain
+	resultat.gain = dernier_gain
+	return resultat
 
 
 func vers_dict() -> Dictionary:
@@ -305,6 +367,8 @@ func depuis_dict(d: Dictionary, trouver: Callable = Callable()) -> void:
 			if numero != niveau and pauses.get(cle) is Dictionary:
 				# JSON relit les entiers comme des flottants, même pour les cartes en attente.
 				var position := {}
+				if pauses[cle].has("charges"):
+					position.charges = _relire_charges(pauses[cle])
 				for champ: String in champs:
 					if _entier(pauses[cle].get(champ)):
 						position[champ] = int(pauses[cle][champ])

@@ -54,6 +54,7 @@ func _inscrire(p: Partie, compte_id: String, item: Dictionary, uid: int) -> Dict
 		"priorite": p._priorite(item.espece),
 		"consigne": Partie.Village.AUTO, "poste": "", "equipement": 0, "en_nurserie": false}
 	c.potentiel = Caracteristiques.shiny(c.espece, c.variante, p.metier(c), p.reglages.rares.garanties)
+	p.competences.automatique(c)
 	_instances[compte_id + "/" + item.objet] = c
 	_par_uid[uid] = c
 	return c
@@ -65,6 +66,7 @@ func vers_dict(equipe: Array[int]) -> Dictionary:
 	var suivi: Array[Dictionary] = []
 	for c: Dictionary in _instances.values():
 		suivi.append({"compte": c.compte, "objet": c.objet_steam, "uid": c.uid, "espece": c.espece,
+			"auto_competences": c.auto_competences, "rangs": c.rangs.duplicate(),
 			"variante": c.variante, "niveau": c.niveau, "xp": c.xp, "stade": c.stade, "consigne": c.consigne,
 			"priorite": c.priorite,
 			"piece": c.get("piece", c.equipement), "rang": c.get("rang", equipe.find(c.uid))})
@@ -94,6 +96,7 @@ func depuis_dict(p: Partie, donnees: Dictionary) -> void:
 		c.priorite = p._priorite(c.espece, f.get("priorite"))
 		c.niveau = clampi(int(f.get("niveau", 1)), 1, int(p.reglages.niveaux.niveau_max))
 		c.stade = clampi(int(f.get("stade", 1)), 1, 2)
+		p.competences.restaurer(c, f)
 		c.xp = clampf(float(f.get("xp", 0.0)), 0.0, p.xp_pour_niveau(c.niveau))
 		c.piece = int(f.get("piece", 0))
 		c.rang = clampi(int(f.get("rang", -1)), -1, Partie.Aventure.MAX_AVENTURIERS - 1)

@@ -48,6 +48,6 @@
       "boss": "patatou",    "ennemis": ["poelpe", "bricolin"],       "postes": ["cuisine", "atelier"], "pv": 189, "riposte": 12, "bonus_metier": 0.80 },
     { "nom": "CARTE_PIC_ETOILES", "richesse": { "ferme": 1.65, "mine": 3.90 },
       "seuil_secondes": 42, "seuil_recolte": 180,
-      "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 14, "bonus_metier": 0.85 }
+      "boss": "bouloche",   "ennemis": ["ratelou", "tricopaga"],    "postes": ["ferme", "mine"],      "pv": 236, "riposte": 26, "riposte_avant_competences": 14, "bonus_metier": 0.85 }
   ]
 }

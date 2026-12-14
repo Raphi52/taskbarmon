@@ -772,6 +772,7 @@ func _preparer_demo() -> void:
 		if creature["espece"] == presque:
 			var evolution_a: int = int(_regle("niveaux", "niveau_evolution", 10))
 			creature["niveau"] = evolution_a - 1
+			partie.competences.automatique(creature)
 			creature["xp"] = partie.xp_pour_niveau(evolution_a - 1) - 2.0
 			break
 	partie._equipe_initiale()

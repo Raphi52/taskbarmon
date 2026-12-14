@@ -1,0 +1,290 @@
+extends "res://tests/cas_de_test.gd"
+
+const Partie := preload("res://scripts/jeu/partie.gd")
+const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
+
+
+func _neuve() -> Partie:
+	var p := Partie.new()
+	p.hasard.seed = 13
+	p.nouvelle()
+	return p
+
+
+func _relire(p: Partie) -> Partie:
+	var suite := Partie.new()
+	suite.depuis_dict(JSON.parse_string(JSON.stringify(p.vers_dict(), "", true, true)))
+	return suite
+
+
+func test_cinquante_fiches_et_placement_des_29_points() -> void:
+	var p := _neuve()
+	var c := p.competences
+	var ids := {}
+	verifier_egal(p.especes.size(), 10, "les dix espèces du jeu")
+	for espece: String in p.especes:
+		var arbre := c.arbre(espece)
+		var metiers := 0
+		verifier_egal(arbre.size(), 5, espece)
+		for i: int in arbre.size():
+			var f: Dictionary = arbre[i]
+			var id: String = espece + "_" + ["a1", "a2", "p1", "p2", "p3"][i]
+			verifier_egal(f.id, id, "identifiant stable")
+			ids[id] = true
+			var rangs := 10 if i < 2 else 3
+			verifier_egal([int(f.rangs), f.valeurs.size()], [rangs, rangs], id)
+			var precedent := 0
+			for valeur: float in f.valeurs:
+				verifier(valeur > precedent, "chaque rang améliore " + id)
+				precedent = int(valeur)
+			for langue: String in ["en", "fr", "zh"]:
+				verifier(not f.noms[langue].strip_edges().is_empty() and f.descriptions[langue].contains("{valeur}"),
+					id + " en " + langue)
+			if i < 2:
+				verifier(f.periode > 0 and f.effet in ["degats", "soin", "etourdissement", "gisement"], id)
+			else:
+				verifier(not f.has("periode") and f.effet in ["force", "recolte", "riposte", "xp", "metier"], id)
+			if f.effet == "metier":
+				metiers += 1
+				verifier(f.valeurs.back() <= 20, "plafond au village")
+		verifier(metiers <= 1, "au plus un métier renforcé")
+		var mon := p.ajouter_creature(espece, 1, 0, "capture")
+		for n: int in range(1, 31):
+			if n > 1:
+				p.gagner_xp(mon, p.xp_pour_niveau(n - 1))
+			verifier_egal([mon.niveau, c.points(mon), c.disponibles(mon), mon.auto_competences],
+				[n, n - 1, 0, true], "budget automatique " + espece)
+			verifier_egal([c.rang(mon, espece + "_a1") > 0, c.rang(mon, espece + "_a2") > 0],
+				[n >= 2, n >= 10], "attaques à leur niveau")
+		for f: Dictionary in arbre:
+			verifier_egal(c.rang(mon, f.id), int(f.rangs), f.id + " au maximum")
+	verifier_egal(ids.size(), 50, "50 identifiants distincts")
+	print("COMPÉTENCES ", ids.size(), " fiches en/fr/zh, 10 espèces × 30 niveaux")
+
+
+func test_placement_manuel_controle_reset_gratuit_et_retour_auto() -> void:
+	var p := _neuve()
+	var c := p.competences
+	var mon := p.trouver(1)
+	verifier(not c.placer(mon, "bouloche_a1") and mon.auto_competences, "aucun point au départ")
+	p.gagner_xp(mon, p.xp_pour_niveau(1))
+	c.reinitialiser(mon)
+	verifier(not c.placer(mon, "bouloche_a2") and not c.placer(mon, "patatou_a1"), "stade et espèce")
+	verifier(c.placer(mon, "bouloche_a1") and not c.placer(mon, "bouloche_a1"), "le dernier point une seule fois")
+	p.gagner_xp(mon, p.xp_pour_niveau(2))
+	verifier_egal([mon.auto_competences, c.disponibles(mon)], [false, 1], "les points suivants restent libres")
+	var grand := p.ajouter_creature("bouloche", 30, 0, "capture")
+	var auto: Dictionary = grand.rangs.duplicate()
+	var stock := p.ressources.duplicate()
+	c.reinitialiser(grand)
+	for i: int in 10:
+		verifier(c.placer(grand, "bouloche_a2"), "seconde attaque au stade 2")
+	for i: int in 3:
+		verifier(c.placer(grand, "bouloche_p1"), "passif")
+	verifier(not c.placer(grand, "bouloche_a2") and not c.placer(grand, "bouloche_p1"), "plafonds avec points libres")
+	var relu := _relire(p).trouver(grand.uid)
+	verifier_egal([relu.auto_competences, relu.rangs, c.disponibles(relu)], [false, grand.rangs, 16], "choix relus")
+	c.reinitialiser(grand)
+	verifier_egal([c.disponibles(grand), p.ressources], [29, stock], "tous les points rendus gratuitement")
+	c.automatique(grand)
+	verifier_egal([grand.auto_competences, grand.rangs], [true, auto], "ordre conseillé retrouvé")
+
+
+func test_la_fiche_recoit_le_point_auto_des_le_changement_de_niveau() -> void:
+	var p := _neuve()
+	var mon := p.ajouter_creature("baobo", 9, 0, "capture")
+	var c := p.competences
+	var avis := []
+	p.niveau_gagne.connect(func(m: Dictionary) -> void:
+		avis.append([m.stade, c.rang(m, "baobo_a2"), c.disponibles(m)]))
+	p.gagner_xp(mon, p.xp_pour_niveau(9))
+	verifier_egal(avis, [[2, 1, 0]], "la fiche reçoit l’évolution et le point déjà placé")
+
+
+func test_migration_du_pic_52c2b0a_sans_perdre_le_chronometre() -> void:
+	var p := _neuve()
+	p.avancer(504, true)
+	var ancien := p.vers_dict()
+	for mon: Dictionary in ancien.creatures:
+		mon.erase("auto_competences")
+		mon.erase("rangs")
+	# Position lue à 570 s dans la sauvegarde de 52c2b0a, cinq ripostes de 14.
+	var a: Dictionary = ancien.aventure
+	a.merge({"etape": 4, "restant": 21, "vie": 30, "secondes": 0, "temps_parcours": 66,
+		"recolte_parcours": 100}, true)
+	for cle: String in ["coups_combat", "charges", "bonus_gisement"]:
+		a.erase(cle)
+	p.depuis_dict(ancien)
+	var migree := p.vers_dict()
+	for mon: Dictionary in migree.creatures:
+		verifier(mon.auto_competences and p.competences.disponibles(mon) == 0, "points placés selon le niveau")
+		mon.erase("auto_competences")
+		mon.erase("rangs")
+	verifier_egal(migree.aventure.coups_combat, 5, "la cadence passée est relue avec la riposte de l’époque")
+	for cle: String in ["coups_combat", "charges", "bonus_gisement"]:
+		migree.aventure.erase(cle)
+	verifier_egal(migree, ancien, "tous les champs d’origine sont conservés")
+	p.avancer(3, true)
+	verifier_egal(p.aventure.carnet.carte(10).record_secondes, 69, "le dernier coup termine le record")
+
+
+func test_points_exterieurs_ignores_y_compris_sur_un_rare() -> void:
+	var p := _neuve()
+	var d := p.vers_dict()
+	d.creatures[0].merge({"niveau": 3, "points": 100, "auto_competences": false,
+		"rangs": {"bouloche_a1": 2, "bouloche_p1": 1, "bouloche_a2": 1, "bricolin_a1": 1}}, true)
+	p.depuis_dict(d)
+	verifier_egal(p.trouver(1).rangs, {"bouloche_a1": 2}, "ni dépassement, ni autre espèce, ni stade 2")
+	var marche := Marche.new()
+	marche._ouvrir()
+	marche._vaincre()
+	var item := marche._item(101)
+	item.merge({"niveau": 30, "points": 29, "rangs": {"tricopaga_a1": 10}})
+	marche.faux.inventaire = [item]
+	marche._lecture()
+	var rare := marche._instance(101)
+	p = marche.jeu.partie
+	verifier_egal([rare.niveau, rare.rangs, p.competences.points(rare)], [1, {}, 0], "aucune progression achetée")
+	p.gagner_xp(rare, p.xp_pour_niveau(1))
+	p.competences.reinitialiser(rare)
+	verifier(p.competences.placer(rare, "tricopaga_p1"), "un seul point local")
+	var suivi: Dictionary = _relire(p).vers_dict().steam.suivi[0]
+	verifier_egal([suivi.auto_competences, suivi.rangs], [false, {"tricopaga_p1": 1}], "choix local de la rare")
+	marche._fermer()
+	echecs.append_array(marche.echecs)
+
+
+func test_coups_de_la_seconde_et_reprise_deterministe() -> void:
+	var p := _neuve()
+	var vues: Array[Dictionary] = []
+	p.speciale_declenchee.connect(func(f: Dictionary) -> void: vues.append(f))
+	for mon: Dictionary in p.creatures:
+		p.gagner_xp(mon, p.xp_pour_niveau(1))
+	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10})
+	var a := p.aventure
+	var force := roundi(p.prevoir_aventure().forces.combat)
+	verifier_egal(p.avancer(8, true).speciales, [], "deux coups puis deux secondes")
+	var avant := [a.restant, a.vie]
+	var suite := _relire(p)
+	var speciales: Array = p.avancer(1, true).speciales
+	verifier_egal(speciales, [{"uid": 1, "id": "bouloche_a1", "effet": "etourdissement", "valeur": 1, "periode": 3}],
+		"troisième coup, même sans fin de rencontre")
+	verifier_egal([a.restant, a.vie], [avant[0] - force - 1, avant[1]], "dégâts et riposte annulée")
+	avant = [a.restant, a.vie]
+	var simultanees: Array = p.avancer(3, true).speciales
+	verifier_egal(simultanees.map(func(f: Dictionary) -> String: return f.id), ["patatou_a1", "bricolin_a1"],
+		"les deux attaques du quatrième coup")
+	verifier_egal([a.restant, a.vie], [avant[0] - force - 1, avant[1] + 2 - a.cible.riposte], "soin et dégâts réels")
+	verifier_egal(suite.avancer(4, true).speciales, speciales + simultanees, "aucune attaque perdue dans un bloc")
+	verifier_egal(vues, speciales + simultanees, "aucun doublon de l’aperçu ni perte sur la bande")
+	verifier_egal(_relire(p).vers_dict(), suite.vers_dict(), "le soin et l’étourdissement n’invalident pas le chrono")
+
+
+func test_passifs_de_combat_recolte_et_experience() -> void:
+	var p := _neuve()
+	var c := p.competences
+	for mon: Dictionary in p.creatures:
+		p.gagner_xp(mon, p.xp_pour_niveau(1) + p.xp_pour_niveau(2))
+		c.reinitialiser(mon)
+	var mineur := p.trouver(1)
+	var fermier := p.trouver(2)
+	var artisan := p.trouver(3)
+	var mine: float = p.forces_aventure(mineur).mine
+	var combat: float = p.forces_aventure(fermier).combat
+	verifier(c.placer(mineur, "bouloche_p3") and c.placer(fermier, "patatou_p3"), "force et récolte")
+	verifier(is_equal_approx(p.forces_aventure(mineur).mine, mine * 1.05), "récolte personnelle")
+	verifier(is_equal_approx(p.forces_aventure(fermier).combat, combat * 1.04), "force personnelle")
+	verifier(c.placer(mineur, "bouloche_p2") and c.placer(fermier, "patatou_p1"), "deux protections")
+	verifier(c.placer(artisan, "bricolin_p2"), "XP personnelle")
+	p.avancer(3, true)
+	verifier_egal(p.aventure.vie, 93, "8 % de réduction sur une riposte de 8")
+	p.avancer(3, true)
+	verifier_egal([fermier.xp, artisan.xp], [4.0, 4.12], "le bonus ne profite qu’à son porteur")
+
+
+func test_gisement_suspendu_meme_charge_et_meme_gain_apres_relecture() -> void:
+	var p := _neuve()
+	var mon := p.ajouter_creature("escarwagon", 10, 0, "capture")
+	verifier(p.choisir_aventuriers([mon.uid]), "un mineur seul")
+	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10, "etape": 1})
+	var speciales: Array = p.avancer(9, true).speciales
+	var position := p.aventure.vers_dict()
+	verifier_egal([speciales.size(), position.bonus_gisement, position.charges.size()], [1, 1, 1],
+		"un bonus en attente de paiement et un nouveau coup compté")
+	var suite := _relire(p)
+	verifier(suite.aventure.choisir_carte(1), "détour")
+	suite = _relire(suite)
+	suite.aventure.reprendre_progression()
+	var controle := suite.aventure.vers_dict()
+	for cle: String in ["bonus_gisement", "charges", "restant", "plafond_gisement"]:
+		verifier_egal(controle[cle], position[cle], cle)
+	for i: int in 60:
+		verifier_egal(suite.avancer(1, true), p.avancer(1, true), "mêmes déclenchements après suspension")
+		if p.aventure.etape == 2:
+			break
+	verifier_egal(suite.aventure.etape, 2, "gisement terminé")
+	verifier_egal(suite.ressources, p.ressources, "un seul paiement, incluant la prise avant le détour")
+
+
+func test_bonus_sur_gisement_prevu_paye_et_accepte_au_carnet() -> void:
+	var p := _neuve()
+	for i: int in 3:
+		p.ajouter_creature("escarwagon", 30, 0, "capture")
+	verifier(p.choisir_aventuriers([4, 5, 6]), "trois mineurs de même espèce")
+	for uid: int in p.aventuriers:
+		verifier(p.choisir_priorite(uid, "recolte"), "priorité aux gisements")
+	var avant := p.vers_dict()
+	var prevu := p.prevoir_aventure()
+	verifier_egal(p.prevoir_cartes().cartes[1].gains, prevu.gains, "les deux aperçus concordent")
+	verifier_egal(p.vers_dict(), avant, "aucun point ou coup joué par l’aperçu")
+	var a := p.aventure
+	var base := a.butin(3, prevu.forces.ferme)
+	var resultat := p.avancer(prevu.duree, true)
+	var bonus := 0
+	for attaque: Dictionary in resultat.speciales:
+		if attaque.effet == "gisement":
+			bonus += attaque.valeur
+	verifier_egal([bonus, prevu.gains[3].obtenu], [30, base + 30], "un bonus par mineur")
+	verifier_egal(a.dernier_gain.recolte_parcours, prevu.recolte_parcours, "prise totale prévue")
+	# fix-ok: les résidents ajoutaient 0,335 unité de récolte pendant les 15 s du tour.
+	var village := Partie._quantite(prevu.revenus.ferme * prevu.duree / 3600.0)
+	verifier_egal(p.ressources.recolte, prevu.credite.recolte + village, "stock réellement crédité")
+	verifier(prevu.recolte_parcours > 85, "record au-delà des deux gisements sans compétence")
+	verifier_egal(_relire(p).aventure.carnet.carte(1).record_recolte, prevu.recolte_parcours, "record relu")
+	var impossible := p.vers_dict()
+	# Les gisements de 30 et 37 PV ne permettent pas 100 déclenchements à 10 unités.
+	impossible.aventure.carnet.tricopaga.recolte = 1000
+	p.depuis_dict(impossible)
+	verifier_egal(p.aventure.carnet.carte(1).record_recolte, 0, "la cadence borne le record")
+
+
+func test_metier_hors_ligne_et_rencontre_suspendue() -> void:
+	var p := _neuve()
+	p.gagner_xp(p.trouver(1), p.xp_pour_niveau(1) + p.xp_pour_niveau(2))
+	p.avancer(3, true)
+	var temoin := _relire(p)
+	temoin.competences.reinitialiser(temoin.trouver(1))
+	var avant := p.aventure.vers_dict()
+	var normal := temoin.simuler_hors_ligne(60)
+	var enrichi := p.simuler_hors_ligne(60)
+	verifier(enrichi.gains.minerai > normal.gains.minerai, "le passif de métier produit pendant l’absence")
+	verifier_egal(enrichi.gains.outils, normal.gains.outils, "aucun effet sur un autre poste")
+	verifier_egal(p.aventure.vers_dict(), avant, "ni attaque, ni perte de charge hors ligne")
+
+
+func test_dix_boss_sans_clic_et_revers_au_pic() -> void:
+	var p := _neuve()
+	var t := 0
+	var attaques := 0
+	while t < 600 and p.aventure.boss_vaincus.size() < 10:
+		attaques += p.avancer(1, true).speciales.size()
+		t += 1
+	verifier_egal(p.aventure.boss_vaincus.size(), 10, "dix boss sans clic")
+	verifier(t >= 545 and t <= 600 and attaques > 0, "rythme avec attaques automatiques")
+	for uid: int in p.aventuriers:
+		p.choisir_priorite(uid, "recolte")
+	var risque := p.prevoir_aventure()
+	verifier(risque.defaite and risque.etape_echec == 2, "le Pic reste risqué")
+	p.avancer(p.aventure.repos + risque.gains[-1].seconde, true)
+	verifier(p.aventure.dernier_gain.defaite and p.aventure.niveau == 9, "repli réel")
+	print("COMPÉTENCES 10 boss en ", t, " s sans clic, ", attaques, " attaques, repli au niveau ", p.aventure.niveau)

@@ -22,6 +22,10 @@ const DUREE_TAMPON := 2.15
 ## À mi-impact, le chiffre et la cible sortante ont libéré la place.
 const FIN_SORTIE := 0.56
 const TETE_MAILLET := Rect2(-4, -8.5, 8, 5)
+## Marche vers la cible suivante, en part du premier coup de la rencontre :
+## l'ancienne cible a fini de sortir, la nouvelle est en place avant l'élan (0,73).
+const DEBUT_MARCHE := 0.15
+const FIN_MARCHE := 0.62
 
 var partie: Partie
 var heros: Dictionary = {}
@@ -54,6 +58,15 @@ var _frappe := 0.0
 var _recolte := false
 var _cadre_coup := Rect2()
 var _cadre_objet := Rect2()
+## Part du gisement déjà sortie de derrière les cartels, depuis sa gauche.
+var _part_objet := 1.0
+## 0 : la cible attend hors champ à droite. 1 : l'équipe est face à elle.
+var _arrivee := 1.0
+## Allure du trio, nulle à l'arrêt.
+var _marche := 0.0
+## Chemin parcouru d'une cible à la suivante, en pixels de bande.
+var _trajet := 0.0
+var _parcours := NAN
 var _degats := 0
 var _rencontre := -1
 var _precedent := 0
@@ -104,6 +117,7 @@ func placer(ecran: float, reduite := false, y := 0.0) -> void:
 		largeur = clampf(roundf(ecran * 0.39), 240.0, 720.0)
 		position = Vector2(maxf(0.0, ecran - MARGE_DROITE - largeur), y)
 	Bande.placer_verger(_verger, Rect2(0, 0, largeur, _hauteur))
+	_parcours = NAN
 	# Deux cartels dès que la place suffit. Sinon, le reçu rejoint la troisième
 	# ligne sous les PV, avec sa propre colonne d'XP pour les langues longues.
 	_separe = largeur >= 408
@@ -273,6 +287,17 @@ func _tampon_visible() -> String:
 	return nouveaux[_rang_tampon] if _rang_tampon < nouveaux.size() else ""
 
 
+## Avancée de l'équipe vers la cible du moment, de 0 (cible hors champ, à droite)
+## à 1 (face à face). Seul le premier coup d'une rencontre la porte. L'horloge de
+## la partie décide : une réouverture retrouve le même instant, rien n'est simulé ici.
+func _progres_marche() -> float:
+	var a := partie.aventure
+	if a.repos > 0 or revelation.visible or a.restant < int(a.cible.total):
+		return 1.0
+	var phase := (a.secondes + partie.fraction_seconde) / a.secondes_par_coup
+	return clampf((phase - DEBUT_MARCHE) / (FIN_MARCHE - DEBUT_MARCHE), 0.0, 1.0)
+
+
 ## Rotation autour du centre du dessin. Même à l'oblique le carré entier
 ## tient dans sa place et conserve ses proportions.
 static func _poser(v: CreatureJeu, pied: Vector2, place: float, angle: float, miroir := false) -> void:
@@ -310,6 +335,16 @@ func animer(delta: float) -> void:
 	var hauteur := minf(sol - plafond - 1.6, pas - 1.0)
 	_centre_coup = Vector2(_terrain - pas - 2 - espace * 0.5, (sol + plafond) * 0.5)
 	_point = Vector2(_terrain - 2 - pas * 0.5, sol)
+	# Le chemin défile sous le trio : la cible suivante attend plus loin, cachée
+	# par les cartels, et entre au rythme du paysage.
+	var progres := _progres_marche()
+	_arrivee = smoothstep(0.0, 1.0, progres)
+	_marche = clampf(7.2 * progres * (1.0 - progres), 0.0, 1.0)
+	_trajet = maxf(_terrain * 0.5, _terrain - _point.x + pas)
+	var parcours := (a.id_rencontre + _arrivee) * _trajet
+	if parcours != _parcours:
+		_parcours = parcours
+		Bande.defiler_verger(_verger, Rect2(0, 0, largeur, _hauteur), parcours)
 	var etroit := 1.0 - smoothstep(10, 25, espace)
 	var appui := maxf(smoothstep(0, 0.25, _impact), smoothstep(0.78, 0.98, phase))
 	var accueil := DUREE_ACCUEIL - _accueil
@@ -320,6 +355,9 @@ func animer(delta: float) -> void:
 		var x := 3 + pas * (membres.size() - i - 0.5)
 		# Combat en avant, récolte à la verticale. Le chef mène, le
 		# deuxième bondit et le dernier prend appui au ras du sol.
+		# En marche, chacun trottine à son pas, sans pencher : une rotation
+		# déplacerait les pieds et rapprocherait les silhouettes à 320 px.
+		var foulee := sin(_temps * 7.0 + i * 2.1)
 		var angle := (_frappe * (0.20 - 0.06 * i) - _elan * 0.17) * (-1 if _recolte else 1)
 		x -= _elan * (1.0 if _recolte else 2.4)
 		if not _recolte:
@@ -329,6 +367,7 @@ func animer(delta: float) -> void:
 		var bond := 4.8 if i == 1 else 2.8 - i
 		var saut := bond * (_elan if _recolte else _frappe)
 		saut += 4.5 * sin(PI * clampf((accueil - 0.8 - i * 0.14) / 0.5, 0, 1))
+		saut += _marche * 2.6 * absf(foulee)
 		saut = maxf(saut, sin(PI * v._joie / 0.6) * 0.7) + absf(sin(_temps * 4.8 + i)) * 0.9
 		taille = minf(taille, sol - plafond - saut)
 		var retrait := 3.4 * appui if i == 0 else 0.0
@@ -356,20 +395,30 @@ func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, mar
 	var pied := _point
 	var chef: CreatureJeu = heros.values()[0]
 	var x := chef.position.x - position.x
-	var entree := 1.0 if _sortant == null else 1.0 - smoothstep(0.24, FIN_SORTIE, _impact)
 	var choc := recul if _sortant == null else 0.0
 	pied.x += 3 * marge + (1 - marge) * recul * 2.5
 	pied.x = lerpf(pied.x, x + minf(pas, 28), approche)
 	pied.y -= absf(sin(_temps * 4.0)) * 1.2 + sin(approche * PI) * 5 + recul * (4 if _recolte else 2)
 	cote = minf(cote - 3.6 * marge, pied.y - plafond)
-	_poser(portrait, pied, cote * entree, choc * 0.22, approche < 0.6)
+	# La nouvelle cible attend sur le chemin et glisse avec le paysage. Pendant
+	# ce temps, l'ancienne finit de sortir à sa place, au pied du trio.
+	var bord := _terrain - 1.0
+	var entree := pied + Vector2.RIGHT * _trajet * (1.0 - _arrivee)
+	_poser(portrait, entree, cote, choc * 0.22, approche < 0.6)
 	portrait.modulate = Color.WHITE.lerp(ORANGE, choc * 0.38)
+	adversaire.coupe_droite = bord if _arrivee < 1.0 and portrait == adversaire else INF
 	var objet := 0.0
+	var centre := pied
 	if _sortant != null and _impact > FIN_SORTIE:
 		objet = cote * smoothstep(FIN_SORTIE, 0.94, _impact)
 	elif not adversaire.visible and not revelation.visible:
-		objet = cote * entree * (0.8 + 0.2 * a.restant / float(a.cible.total))
-	_cadre_objet = Rect2(pied - Vector2(objet * 0.5, objet), Vector2.ONE * objet)
+		objet = cote * (0.8 + 0.2 * a.restant / float(a.cible.total))
+		centre = entree
+	_cadre_objet = Rect2(centre - Vector2(objet * 0.5, objet), Vector2.ONE * objet)
+	_part_objet = 1.0
+	if objet > 0.0 and _cadre_objet.end.x > bord:
+		_part_objet = clampf((bord - _cadre_objet.position.x) / objet, 0.0, 1.0)
+		_cadre_objet.size.x = objet * _part_objet
 	_cadre_coup = Rect2()
 	if _impact > (FIN_SORTIE if _sortant != null or _accueil > 0 else 0.25):
 		var h := CreatureJeu.HAUTEUR_IMAGE
@@ -511,10 +560,15 @@ func _dessiner_action() -> void:
 		var image: Texture2D = _sortant if sortie else _image_poste(partie.aventure.cible.poste)
 		var sens := -1.0 if sortie and not _recolte else 1.0
 		var angle := _frappe * 0.22 * sens if sortie or (_sortant == null and _impact > 0) else 0.0
-		var cote := _cadre_objet.size.x / (cos(angle) + absf(sin(angle)))
-		draw_set_transform(_cadre_objet.get_center(), angle, Vector2(sens, 1))
-		draw_texture_rect(image, Rect2(Vector2.ONE * (-cote / 2), Vector2.ONE * cote), false)
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+		if _part_objet < 1.0:
+			# Gisement qui arrive, droit : seule sa part sortie des cartels.
+			var taille := image.get_size()
+			draw_texture_rect_region(image, _cadre_objet, Rect2(0, 0, taille.x * _part_objet, taille.y))
+		else:
+			var cote := _cadre_objet.size.x / (cos(angle) + absf(sin(angle)))
+			draw_set_transform(_cadre_objet.get_center(), angle, Vector2(sens, 1))
+			draw_texture_rect(image, Rect2(Vector2.ONE * (-cote / 2), Vector2.ONE * cote), false)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
 	_dessiner_gestes()
 	if _cadre_coup.has_area():
 		var couleur := VERT if _recolte else ORANGE

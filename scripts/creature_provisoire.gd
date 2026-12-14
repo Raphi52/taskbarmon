@@ -42,6 +42,14 @@ var _hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 var _saut: float = 0.0
 var _etirement: Vector2 = Vector2.ONE
 var _angle_outil: float = 0.0
+## Bord droit, dans le repère du parent, au-delà duquel rien n'est dessiné :
+## une cible qui arrive sort de derrière les cartels. INF = créature entière.
+## Le dessin découpé dépend de la position : il se refait tant que la coupe dure.
+var coupe_droite: float = INF:
+	set(valeur):
+		if valeur != coupe_droite or valeur != INF:
+			queue_redraw()
+		coupe_droite = valeur
 
 
 func _ready() -> void:
@@ -130,8 +138,10 @@ func _choisir_cible() -> void:
 
 func _draw() -> void:
 	# Ombre au sol : ne suit pas le saut, rétrécit quand la créature monte.
+	# Une créature encore à demi cachée n'a pas d'ombre : elle déborderait sur les cartels.
 	var ombre: float = 1.0 - _saut / 24.0
-	Lisse.ellipse(self, Vector2(0.0, -1.0), Vector2(TAILLE * ombre, TAILLE * 0.28), Color(0.0, 0.0, 0.0, 0.25))
+	if coupe_droite == INF:
+		Lisse.ellipse(self, Vector2(0.0, -1.0), Vector2(TAILLE * ombre, TAILLE * 0.28), Color(0.0, 0.0, 0.0, 0.25))
 	# Corps : étirement autour des pieds, regard dans le sens de la marche.
 	draw_set_transform(Vector2(0.0, -_saut), 0.0, Vector2(_etirement.x * _direction, _etirement.y))
 	_dessiner_corps()

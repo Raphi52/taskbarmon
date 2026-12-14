@@ -231,18 +231,27 @@ void fragment() {
 
 ## Le cadrage du verger suit le format de la rangée. Les coins restent réellement
 ## transparents, y compris dans le masque de clics que Windows déduit des pixels.
-static func placer_verger(fond: Polygon2D, cadre: Rect2) -> void:
+static func placer_verger(fond: Polygon2D, cadre: Rect2, parcours := 0.0) -> void:
 	fond.texture = VERGER
 	fond.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	# Au-delà du tableau, la prairie se poursuit en miroir, sans coupure.
+	fond.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	fond.antialiased = true
 	fond.z_index = -1
 	fond.z_as_relative = false
 	fond.polygon = Lisse.points_rect(cadre, 9.0)
+	defiler_verger(fond, cadre, parcours)
+
+
+## Le paysage glisse vers la gauche quand l'équipe avance : `parcours` en pixels
+## de bande. Seuls les UV changent, ni la forme ni la texture.
+static func defiler_verger(fond: Polygon2D, cadre: Rect2, parcours: float) -> void:
 	var taille := VERGER.get_size()
 	# Cadrer la clairière sous les pieds même à 320 px : en réduisant tout
 	# le paysage à cette largeur, les feuillages recouvrent les silhouettes.
 	var zoom := maxf(cadre.size.x / taille.x, 0.66)
 	var origine := (taille - cadre.size / zoom) * Vector2(0.35, 0.73)
+	origine.x += fposmod(parcours / zoom, taille.x * 2.0)
 	var uv := PackedVector2Array()
 	for point: Vector2 in fond.polygon:
 		uv.append(origine + (point - cadre.position) / zoom)

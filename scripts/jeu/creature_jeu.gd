@@ -174,17 +174,43 @@ func _draw() -> void:
 
 func _dessiner_corps() -> void:
 	if texture == null:
-		super._dessiner_corps()
+		# Le dessin du code ne se découpe pas : il attend d'être sorti en entier.
+		if coupe_droite == INF:
+			super._dessiner_corps()
 		return
 	var taille: Vector2 = texture.get_size()
 	var largeur: float = HAUTEUR_IMAGE * taille.x / maxf(1.0, taille.y)
-	draw_texture_rect(texture, Rect2(-largeur / 2.0, -HAUTEUR_IMAGE, largeur, HAUTEUR_IMAGE), false)
+	var cadre := Rect2(-largeur / 2.0, -HAUTEUR_IMAGE, largeur, HAUTEUR_IMAGE)
+	if coupe_droite != INF:
+		_dessiner_coupe(cadre, taille)
+		return
+	draw_texture_rect(texture, cadre, false)
 	if _chevrons:
 		# La bande compacte plafonne l'échelle. Le grade reste visible même à taille égale.
 		for y: float in [-8.0, -4.0]:
 			var points := PackedVector2Array([Vector2(-18, y), Vector2(-14, y - 2.5), Vector2(-10, y)])
 			Lisse.polyligne(self, points, CONTOUR, 4.0)
 			Lisse.polyligne(self, points, Color("ffdc89"), 2.0)
+
+
+## Seule la part de l'image à gauche de coupe_droite est dessinée. Le bord se
+## calcule dans le repère du parent, saut et étirement du dessin compris.
+func _dessiner_coupe(cadre: Rect2, taille: Vector2) -> void:
+	var t := transform * Transform2D(0.0, Vector2(_etirement.x * _direction, _etirement.y), 0.0, Vector2(0.0, -_saut))
+	if is_zero_approx(t.x.x):
+		return
+	var borne := (coupe_droite - t.origin.x - t.y.x * cadre.get_center().y) / t.x.x
+	var debut := cadre.position.x
+	var fin := cadre.end.x
+	if t.x.x > 0.0:
+		fin = minf(fin, borne)
+	else:
+		debut = maxf(debut, borne)
+	if fin <= debut:
+		return
+	var source := Rect2(taille.x * (debut - cadre.position.x) / cadre.size.x, 0.0,
+		taille.x * (fin - debut) / cadre.size.x, taille.y)
+	draw_texture_rect_region(texture, Rect2(debut, cadre.position.y, fin - debut, cadre.size.y), source)
 
 
 func _dessiner_visage() -> void:

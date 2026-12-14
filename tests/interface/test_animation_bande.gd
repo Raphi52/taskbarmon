@@ -22,6 +22,23 @@ func _corps(v: Mon) -> Rect2:
 	return v.global_transform * Rect2(-h / 2, -h, h, h)
 
 
+## Part dessinée d'une cible : à l'arrivée, ce qui dépasse coupe_droite n'est pas tracé.
+func _visible(vue: Vue, corps: Rect2) -> Rect2:
+	if vue.adversaire.coupe_droite != INF:
+		corps.size.x = minf(corps.end.x, vue.position.x + vue.adversaire.coupe_droite) - corps.position.x
+	return corps
+
+
+## Bord gauche de la nouvelle cible à l'écran, INF tant qu'elle est entièrement cachée.
+func _bord_gauche(vue: Vue) -> float:
+	if vue.adversaire.visible:
+		var cible := _visible(vue, _corps(vue.adversaire))
+		return cible.position.x if cible.size.x > 0 else INF
+	if (vue._sortant != null and vue._impact > Vue.FIN_SORTIE) or not vue._cadre_objet.has_area():
+		return INF
+	return vue.position.x + vue._cadre_objet.position.x
+
+
 func _geometrie(vue: Vue, cas: String) -> void:
 	var haut := 18 if vue.bandeau else 15
 	var scene := Rect2(vue.position + Vector2(0, haut), Vector2(vue._terrain, 43 - haut))
@@ -35,10 +52,13 @@ func _geometrie(vue: Vue, cas: String) -> void:
 		verifier(scene.encloses(objet) and not objet.intersects(chiffre), cas + " gisement ou cible sortante")
 	var droite := scene.end.x
 	if vue.adversaire.visible:
-		var cible := _corps(vue.adversaire)
-		verifier(scene.encloses(cible) and not cible.intersects(chiffre), cas + " cible hors des textes " + str(cible))
+		var coupe := vue.adversaire.coupe_droite
+		verifier(coupe == INF or vue.position.x + coupe < scene.end.x, cas + " la cible qui arrive reste derrière les cartels")
+		var cible := _visible(vue, _corps(vue.adversaire))
+		if cible.size.x > 0:
+			verifier(scene.encloses(cible) and not cible.intersects(chiffre), cas + " cible hors des textes " + str(cible))
+			droite = cible.position.x
 		verifier(is_equal_approx(absf(vue.adversaire.scale.x), vue.adversaire.scale.y), cas + " cible sans écrasement")
-		droite = cible.position.x
 	for v: Mon in vue.heros.values():
 		var corps := _corps(v)
 		verifier(not corps.intersects(chiffre), cas + " corps hors du chiffre")
@@ -101,6 +121,59 @@ func test_coups_et_recoltes_jusqu_a_la_capture_sans_changer_la_partie() -> void:
 				verifier(vue.adversaire.position.x < origine - 7 and vue.adversaire.scale.x > 0,
 					"le boss rejoint le trio et regarde dans le même sens")
 		verifier(is_equal_approx(vue.adversaire.position.x, origine) and vue.adversaire.scale.x < 0, "retour au repos")
+		essai._demonter()
+		echecs.append_array(essai.echecs)
+
+
+## Comme dans un jeu de barre des tâches : le trio avance, le paysage défile,
+## la cible suivante entre par la droite. Seul l'affichage bouge, jamais la partie.
+func test_le_trio_avance_et_la_cible_entre_par_la_droite() -> void:
+	for w: int in [320, 365]:
+		var essai := _carte_deux(w)
+		var jeu := essai.jeu
+		var p := jeu.partie
+		var a := p.aventure
+		var vue := jeu.affichage
+		var temoin := Vue.Partie.new()
+		temoin.depuis_dict(p.vers_dict())
+		temoin.hasard.state = p.hasard.state
+		var arrivees := {}
+		for image: int in 2400:
+			var id := a.id_rencontre
+			jeu._process(0.05)
+			temoin.avancer(0.05, true)
+			if id == a.id_rencontre or a.repos > 0:
+				continue
+			var type: String = a.cible.type
+			var cas := "%d px, %s, rencontre %d" % [w, type, a.id_rencontre]
+			verifier(_bord_gauche(vue) == INF and vue._arrivee == 0.0, cas + " la cible attend hors champ")
+			var parcours := vue._parcours
+			var fond := vue._verger.uv
+			var gauche := INF
+			var marche := false
+			while a.secondes + p.fraction_seconde < a.secondes_par_coup * Vue.FIN_MARCHE:
+				jeu._process(0.05)
+				temoin.avancer(0.05, true)
+				_geometrie(vue, cas)
+				verifier(vue._parcours >= parcours, cas + " le chemin avance toujours vers la droite")
+				parcours = vue._parcours
+				marche = marche or vue._marche > 0.5
+				var bord := _bord_gauche(vue)
+				verifier(bord <= gauche, cas + " la cible vient de la droite")
+				gauche = bord
+			verifier(vue._verger.uv != fond and marche, cas + " paysage défilé et trio en marche")
+			verifier(vue._arrivee == 1.0 and vue.adversaire.coupe_droite == INF and vue._part_objet == 1.0
+				and gauche < INF, cas + " face à face, cible entière")
+			verifier_egal(a.restant, int(a.cible.total), cas + " aucun coup pendant la marche")
+			fond = vue._verger.uv
+			jeu._process(0.25)
+			temoin.avancer(0.25, true)
+			verifier(vue._verger.uv == fond and vue._marche == 0.0, cas + " arrêt pendant le combat")
+			verifier_egal(p.vers_dict(), temoin.vers_dict(), cas + " même partie qu'à l'arrêt")
+			arrivees[type] = true
+			if arrivees.size() == 2:
+				break
+		verifier_egal(arrivees.size(), 2, "%d px : un ennemi et un gisement arrivent" % w)
 		essai._demonter()
 		echecs.append_array(essai.echecs)
 

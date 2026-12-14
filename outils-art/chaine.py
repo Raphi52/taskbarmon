@@ -7,6 +7,14 @@ Commandes (depuis la racine du dépôt) :
   python outils-art/chaine.py planche            écrit art/planche.png (toutes les créatures et leurs variantes)
   python outils-art/chaine.py verifier           contrôle especes.json, ses images et art/ressemblance.md (0 = bon)
 
+Icônes des compétences (donnees/competences.json, 5 par espèce) :
+  python outils-art/chaine.py generer-icones [clé...]       planche de chaque espèce (ou icône seule <id>) demandée à
+                                                           ChatGPT -> art/sources/competences/<clé>.png
+  python outils-art/chaine.py nettoyer-icones [espèce|id...] découpe, détoure, cadre -> assets/competences/<id>.png 128²
+  python outils-art/chaine.py planche-icones <png> [espèce...] les icônes à 128 et 40 px, pour les relire
+  python outils-art/chaine.py verifier-icones               une icône par id, 128² RGBA, fond transparent, même
+                                                           cadrage, disque rond sous chaque passif (0 = bon)
+
 Une image source montre DEUX créatures de la même espèce : à gauche le stade 1, à droite le stade 2 (texte commun de
 art/fiche-de-style.md). Zéro pixel art : les couleurs et les bords lissés du dessin sont gardés ; le script ne fait que
 détourer, cadrer à 512 × 512 et changer la teinte du corps pour les variantes rares. La génération passe par ChatGPT
@@ -27,7 +35,7 @@ from scipy import ndimage
 
 RACINE = Path(__file__).resolve().parent.parent
 SCRIPT_IMAGE = Path(os.environ.get("IMAGE_CHATGPT", r"D:\AutoWinOS\scripts\image-chatgpt.mjs"))
-NOMS_INTERDITS = re.compile(r"pok[eé]mon|palworld|digimon|pikachu|\bpals?\b", re.IGNORECASE)
+NOMS_INTERDITS = re.compile(r"pok[eé]mon|pok[eé][ -]?balls?|palworld|digimon|pikachu|\bpals?\b", re.IGNORECASE)
 METIERS = ["mine", "ferme", "atelier", "cuisine"]
 
 # --- Cadrage (art/fiche-de-style.md, « Rendu final ») -------------------------------------------------------------
@@ -91,13 +99,14 @@ def nom_teinte(h: float) -> str:
 
 
 # --- Détourage et découpe -------------------------------------------------------------------------------------
-def detourer(image: Image.Image, tolerance: float = 40.0) -> tuple[np.ndarray, np.ndarray]:
+def detourer(image: Image.Image, tolerance: float = 40.0, poussieres: float = 0.005) -> tuple[np.ndarray, np.ndarray]:
     """(rgba, masque) : la transparence de l'image si elle en a (bords lissés gardés), sinon le fond touché par les
-    bords (uni ou damier) retiré ; les poussières tombent. `masque` = la partie franchement opaque."""
+    bords (uni ou damier) retiré ; les taches de moins de `poussieres` de la surface dessinée tombent. `masque` = la
+    partie franchement opaque."""
     rgba = np.asarray(image.convert("RGBA")).copy()
     rgb, alpha = rgba[..., :3], rgba[..., 3]
     if (alpha < 128).mean() > 0.02:
-        masque = sans_poussieres(alpha >= 128)
+        masque = sans_poussieres(alpha >= 128, poussieres)
         # Le bord lissé est juste à l'extérieur du masque : il reste s'il touche une partie gardée.
         proche = ndimage.binary_dilation(masque, np.ones((3, 3), bool), iterations=3)
         rgba[..., 3] = np.where(proche & (alpha >= SEUIL_ALPHA), alpha, 0)
@@ -112,7 +121,7 @@ def detourer(image: Image.Image, tolerance: float = 40.0) -> tuple[np.ndarray, n
         proche |= np.sqrt(((rgb.astype(np.float32) - f) ** 2).sum(-1)) < tolerance
     etiquettes, _ = ndimage.label(proche)
     au_bord = np.unique(np.concatenate([etiquettes[0], etiquettes[-1], etiquettes[:, 0], etiquettes[:, -1]]))
-    masque = sans_poussieres(~np.isin(etiquettes, au_bord[au_bord > 0]))
+    masque = sans_poussieres(~np.isin(etiquettes, au_bord[au_bord > 0]), poussieres)
     # Bord adouci vers l'intérieur seulement : aucun pixel du fond (clair) ne revient en liseré.
     doux = ndimage.gaussian_filter(masque.astype(np.float32), 0.7) * masque
     rgba[..., 3] = np.rint(doux * 255).astype(np.uint8)
@@ -444,12 +453,19 @@ def verifier(racine: Path = RACINE) -> list[str]:
 
 
 # --- Génération par ChatGPT --------------------------------------------------------------------------------------
-def texte_commun(fiche: Path = RACINE / "art" / "fiche-de-style.md") -> str:
-    """Le texte commun des demandes, pris dans la fiche de style entre ses deux balises."""
-    m = re.search(r"<!-- debut-texte-commun -->\s*(.*?)\s*<!-- fin-texte-commun -->", fiche.read_text("utf-8"), re.S)
+def texte_commun(fiche: Path = RACINE / "art" / "fiche-de-style.md", balise: str = "texte-commun") -> str:
+    """Un texte commun des demandes, pris dans la fiche de style entre ses deux balises (`texte-commun` pour les
+    créatures, `texte-icones` pour les icônes des compétences)."""
+    m = re.search(rf"<!-- debut-{balise} -->\s*(.*?)\s*<!-- fin-{balise} -->", fiche.read_text("utf-8"), re.S)
     if not m:
-        raise ValueError(f"texte commun introuvable dans {fiche}")
+        raise ValueError(f"texte commun « {balise} » introuvable dans {fiche}")
     return m.group(1).strip()
+
+
+def demandes_especes(demandes: dict) -> dict[str, str]:
+    """Les demandes des créatures dans art/demandes.json : une chaîne par espèce (ni `_lisez_moi`, ni la clé
+    `competences` des icônes)."""
+    return {k: v for k, v in demandes.items() if not k.startswith("_") and isinstance(v, str)}
 
 
 def demande_complete(espece: str, demandes: dict, commun: str) -> str:
@@ -461,22 +477,253 @@ def demande_complete(espece: str, demandes: dict, commun: str) -> str:
 
 
 def generer(ids: list[str], racine: Path = RACINE) -> int:
-    demandes = json.loads((racine / "art" / "demandes.json").read_text("utf-8"))
-    demandes = {k: v for k, v in demandes.items() if not k.startswith("_")}
+    demandes = demandes_especes(json.loads((racine / "art" / "demandes.json").read_text("utf-8")))
     commun = texte_commun(racine / "art" / "fiche-de-style.md")
     (racine / "art" / "sources").mkdir(parents=True, exist_ok=True)
     echecs = 0
     for espece in ids or list(demandes):
         sortie = racine / "art" / "sources" / f"{espece}.png"
-        cmd = ["node", str(SCRIPT_IMAGE), "--prompt", demande_complete(espece, demandes, commun),
-               "--sortie", str(sortie), "--fond", "transparent", "--ratio", "3:2"]
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        etat = "ok" if r.returncode == 0 and sortie.exists() else f"échec {r.returncode}"
-        print(f"{espece}: {etat} {r.stdout.strip()[:300]} {r.stderr.strip()[:300]}", flush=True)
-        if r.returncode == 6:  # limite d'usage du compte ChatGPT : inutile d'insister
+        code = demander_image(espece, demande_complete(espece, demandes, commun), sortie, "3:2")
+        if code == 6:  # limite d'usage du compte ChatGPT : inutile d'insister
             return 6
-        echecs += etat != "ok"
+        echecs += code != 0
     return 1 if echecs else 0
+
+
+def demander_image(nom: str, texte: str, sortie: Path, ratio: str) -> int:
+    """Une image à fond transparent demandée à ChatGPT (scripts/image-chatgpt.mjs, gratuit) ; rend son code."""
+    cmd = ["node", str(SCRIPT_IMAGE), "--prompt", texte, "--sortie", str(sortie), "--fond", "transparent",
+           "--ratio", ratio]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    code = r.returncode if r.returncode or sortie.exists() else 4
+    print(f"{nom}: {'ok' if code == 0 else f'échec {code}'} {r.stdout.strip()[:300]} {r.stderr.strip()[:300]}",
+          flush=True)
+    return code
+
+
+# --- Icônes des compétences (art/fiche-de-style.md, « Icônes des compétences ») ---------------------------------
+TAILLE_ICONE = 128  # côté de chaque icône du jeu, assets/competences/<id>.png
+MARGE_ICONE = 3  # vide tout autour : le dessin tient dans le carré du milieu, son plus grand côté le touche
+ORDRE_ICONES = ("a1", "a2", "p1", "p2", "p3")  # ordre de lecture d'une planche : attaques en haut, passifs en bas
+GROUPE_ICONE = 0.006  # part du petit côté de la planche : deux taches plus proches font partie de la même icône
+MINI_ICONE = 0.2  # part de la plus grande icône : une tache plus petite est un éclat ou une poussière, pas une icône
+ATTACHE = 0.06  # part du petit côté : un éclat plus proche d'une icône lui est rattaché, sinon il tombe
+DISQUE_COUVERT = 0.85  # part minimale du cercle inscrit couverte par un passif : son disque rond
+RANGEE_SEULE = "Layout: exactly ONE icon, centered on a square transparent canvas, filling about 80% of it, not " \
+               "touching the edge.\nNothing else in the picture."
+
+
+def lire_competences(racine: Path = RACINE) -> dict[str, dict[str, str]]:
+    """{espèce: {suffixe: id}} de donnees/competences.json (suffixes a1, a2, p1, p2, p3)."""
+    donnees = json.loads((racine / "donnees" / "competences.json").read_text("utf-8"))
+    return {espece: {f["id"].removeprefix(f"{espece}_"): f["id"] for f in fiche["competences"]}
+            for espece, fiche in donnees["especes"].items()}
+
+
+def demande_icones(cle: str, icones: dict, commun: str) -> str:
+    """Texte commun des icônes + description d'une espèce (planche de 5) ou d'une seule icône (clé <espèce>_<suffixe>,
+    dessinée seule au centre) ; refuse un nom de franchise."""
+    if "_" in cle:
+        commun = commun.split("\nLayout:")[0] + "\n" + RANGEE_SEULE
+    texte = f"{commun}\n\n{icones[cle]}"
+    if NOMS_INTERDITS.search(texte):
+        raise ValueError(f"{cle} : la demande cite une franchise interdite")
+    return texte
+
+
+def generer_icones(cles: list[str], racine: Path = RACINE) -> int:
+    """Planche de chaque espèce (ou icône seule) -> art/sources/competences/<clé>.png."""
+    icones = {k: v for k, v in json.loads((racine / "art" / "demandes.json").read_text("utf-8"))["competences"].items()
+              if not k.startswith("_")}
+    commun = texte_commun(racine / "art" / "fiche-de-style.md", "texte-icones")
+    dossier = racine / "art" / "sources" / "competences"
+    dossier.mkdir(parents=True, exist_ok=True)
+    echecs = 0
+    for cle in cles or [k for k in icones if "_" not in k]:
+        code = demander_image(cle, demande_icones(cle, icones, commun), dossier / f"{cle}.png",
+                              "1:1" if "_" in cle else "3:2")
+        if code == 6:
+            return 6
+        echecs += code != 0
+    return 1 if echecs else 0
+
+
+def boite(masque: np.ndarray) -> tuple[int, int, int, int]:
+    """(haut, bas, gauche, droite) du dessin, bornes de fin exclues."""
+    lignes, colonnes = np.flatnonzero(masque.any(1)), np.flatnonzero(masque.any(0))
+    return int(lignes[0]), int(lignes[-1]) + 1, int(colonnes[0]), int(colonnes[-1]) + 1
+
+
+def decouper_icones(rgba: np.ndarray, masque: np.ndarray, nombre: int) -> list[np.ndarray]:
+    """Les `nombre` icônes d'une planche détourée, chacune seule sur une copie de l'image, dans l'ordre de lecture
+    (rangée par rangée, de gauche à droite). Un éclat ou une étoile proche de son objet reste avec lui ; une
+    poussière isolée tombe ; un autre compte que `nombre`, ou un dessin qui touche le bord, est refusé."""
+    if masque[[0, -1]].any() or masque[:, [0, -1]].any():
+        raise ValueError("une icône touche le bord de l'image : elle est peut-être coupée")
+    rayon = max(2, round(GROUPE_ICONE * min(masque.shape)))
+    proches = ndimage.distance_transform_edt(~masque) <= rayon
+    # Une ligne ou une colonne vide de bout en bout sépare toujours deux icônes, même si leurs zones se frôlent.
+    proches[~masque.any(1)] = False
+    proches[:, ~masque.any(0)] = False
+    etiquettes, n = ndimage.label(proches, structure=np.ones((3, 3)))  # zones élargies : bords lissés compris
+    surfaces = ndimage.sum(masque, etiquettes, range(1, n + 1)) if n else np.zeros(0)
+    gardees = [k + 1 for k in range(n) if surfaces[k] >= MINI_ICONE * surfaces.max()]
+    if len(gardees) != nombre:
+        raise ValueError(f"{len(gardees)} icônes trouvées au lieu de {nombre}")
+    # Une étoile ou un élan détaché de son objet rejoint l'icône la plus proche ; plus loin, c'est une poussière.
+    distances = np.stack([ndimage.distance_transform_edt(etiquettes != k) for k in gardees])
+    for k in (k + 1 for k in range(n) if k + 1 not in gardees):
+        tache = etiquettes == k
+        loin = distances[:, tache].min(1)
+        etiquettes[tache] = gardees[int(loin.argmin())] if loin.min() <= ATTACHE * min(masque.shape) else 0
+    boites = {k: boite(etiquettes == k) for k in gardees}
+    hauteur = float(np.median([b[1] - b[0] for b in boites.values()]))
+    rangees: list[list[int]] = []
+    for k in sorted(gardees, key=lambda k: (boites[k][0] + boites[k][1]) / 2):
+        milieu = (boites[k][0] + boites[k][1]) / 2
+        if rangees and milieu - (boites[rangees[-1][0]][0] + boites[rangees[-1][0]][1]) / 2 < hauteur / 2:
+            rangees[-1].append(k)
+        else:
+            rangees.append([k])
+    parts = []
+    for rangee in rangees:
+        for k in sorted(rangee, key=lambda k: boites[k][2]):
+            part = rgba.copy()
+            part[etiquettes != k] = 0
+            parts.append(part)
+    return parts
+
+
+def cadrer_icone(rgba: np.ndarray, taille: int = TAILLE_ICONE, marge: int = MARGE_ICONE) -> np.ndarray:
+    """Une icône détourée -> carré taille² RGBA : réduite en douceur pour que son plus grand côté remplisse le carré
+    du milieu (même marge, même taille pour toutes), centrée ; aucune couleur sous la transparence."""
+    plein = rgba[..., 3] > 0
+    if not plein.any():
+        raise ValueError("icône vide")
+    haut, bas, gauche, droite = boite(plein)
+    morceau = rgba[haut:bas, gauche:droite]
+    h, w = morceau.shape[:2]
+    echelle = (taille - 2 * marge) / max(w, h)
+    wc, hc = max(1, round(w * echelle)), max(1, round(h * echelle))
+    reduit = Image.fromarray(morceau, "RGBA").resize((wc, hc), Image.LANCZOS)
+    toile = Image.new("RGBA", (taille, taille), (0, 0, 0, 0))
+    toile.paste(reduit, ((taille - wc) // 2, (taille - hc) // 2))
+    sortie = np.asarray(toile).copy()
+    sortie[sortie[..., 3] == 0] = 0
+    return sortie
+
+
+def detourer_source(chemin: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Une source d'icônes détourée ; les petites taches restent : un éclat d'action n'est pas une poussière."""
+    with Image.open(chemin) as image:
+        return detourer(image, poussieres=0.0)
+
+
+def nettoyer_icones(filtre: list[str], racine: Path = RACINE) -> int:
+    """art/sources/competences/<espèce>.png (planche de 5) ou <id>.png (icône refaite seule, prioritaire) ->
+    assets/competences/<id>.png, 128² RGBA. `filtre` : espèces ou ids (vide = toutes)."""
+    sources, sortie = racine / "art" / "sources" / "competences", racine / "assets" / "competences"
+    sortie.mkdir(parents=True, exist_ok=True)
+    echecs = 0
+    for espece, ids in lire_competences(racine).items():
+        voulus = [i for i in ids.values() if not filtre or espece in filtre or i in filtre]
+        icones: dict[str, np.ndarray] = {}
+        planche_espece = sources / f"{espece}.png"
+        if any(not (sources / f"{i}.png").exists() for i in voulus) and planche_espece.exists():
+            try:
+                parts = decouper_icones(*detourer_source(planche_espece), len(ORDRE_ICONES))
+                icones = {ids[s]: p for s, p in zip(ORDRE_ICONES, parts)}
+            except (OSError, ValueError) as e:
+                print(f"{espece}: planche refusée — {e}")
+        for i in voulus:
+            try:
+                if (sources / f"{i}.png").exists():
+                    icones[i] = decouper_icones(*detourer_source(sources / f"{i}.png"), 1)[0]
+                if i not in icones:
+                    raise ValueError("ni planche découpée ni source seule")
+                Image.fromarray(cadrer_icone(icones[i]), "RGBA").save(sortie / f"{i}.png")
+                print(f"{i}: ok")
+            except (OSError, ValueError) as e:
+                echecs += 1
+                print(f"{i}: échec — {e}")
+    return 1 if echecs else 0
+
+
+def disque_couvert(alpha: np.ndarray) -> float:
+    """Part du cercle inscrit dans la boîte du dessin qui est opaque : ~1 pour un passif posé sur son disque rond."""
+    haut, bas, gauche, droite = boite(alpha >= 128)
+    cy, cx, r = (haut + bas - 1) / 2, (gauche + droite - 1) / 2, min(bas - haut, droite - gauche) / 2
+    yy, xx = np.mgrid[:alpha.shape[0], :alpha.shape[1]]
+    cercle = (yy - cy) ** 2 + (xx - cx) ** 2 <= (r * 0.95) ** 2
+    return float((alpha[cercle] >= 128).mean())
+
+
+def verifier_icones(racine: Path = RACINE) -> list[str]:
+    """Ce qui manque ou cloche dans assets/competences : une icône par id, 128² RGBA, fond transparent, même cadrage,
+    disque rond sous chaque passif ; liste vide = bon."""
+    problemes = []
+    utile = TAILLE_ICONE - 2 * MARGE_ICONE
+    for ids in lire_competences(racine).values():
+        for suffixe, i in ids.items():
+            chemin = racine / "assets" / "competences" / f"{i}.png"
+            if not chemin.exists():
+                problemes.append(f"{i} : icône absente")
+                continue
+            with Image.open(chemin) as image:
+                if image.size != (TAILLE_ICONE, TAILLE_ICONE) or image.mode != "RGBA":
+                    problemes.append(f"{i} : {image.size} {image.mode} au lieu de {TAILLE_ICONE}² RGBA")
+                    continue
+                alpha = np.asarray(image)[..., 3]
+            m = MARGE_ICONE
+            if alpha[:m].any() or alpha[-m:].any() or alpha[:, :m].any() or alpha[:, -m:].any():
+                problemes.append(f"{i} : dessin dans la marge (fond non transparent ou mauvais cadrage)")
+                continue
+            haut, bas, gauche, droite = boite(alpha > 0)
+            if max(bas - haut, droite - gauche) < utile - 1:
+                problemes.append(f"{i} : dessin de {max(bas - haut, droite - gauche)} px au lieu de {utile}")
+            if suffixe.startswith("p") and disque_couvert(alpha) < DISQUE_COUVERT:
+                problemes.append(f"{i} : passif sans disque rond ({disque_couvert(alpha):.0%} du cercle couvert)")
+    return problemes
+
+
+PLANCHE_ICONE_NOMS, PLANCHE_ICONE_CASE, PLANCHE_ICONE_HAUT, PLANCHE_ICONE_PETITE = 150, 236, 168, 40
+
+
+def planche_icones(sortie: Path, filtre: list[str] | None = None, racine: Path = RACINE) -> Path:
+    """Les icônes de chaque espèce (une ligne par espèce) : en grand à 128 px sur gris, et à 40 px (la taille de la
+    fiche du Mon) sur fond sombre et sur fond clair, même réduction lissée que le jeu."""
+    competences = {e: ids for e, ids in lire_competences(racine).items() if not filtre or e in filtre}
+    noms = json.loads((racine / "donnees" / "competences.json").read_text("utf-8"))["especes"]
+    case, haut = PLANCHE_ICONE_CASE, PLANCHE_ICONE_HAUT
+    image = Image.new("RGB", (PLANCHE_ICONE_NOMS + len(ORDRE_ICONES) * case, len(competences) * haut),
+                      (0x7a, 0x80, 0x96))
+    dessin = ImageDraw.Draw(image)
+    police = ImageFont.load_default(size=13)
+    petite = PLANCHE_ICONE_PETITE
+    for ligne, (espece, ids) in enumerate(competences.items()):
+        y = ligne * haut
+        dessin.line((0, y, image.width, y), fill=(0x5a, 0x60, 0x76))
+        dessin.text((8, y + 8), espece, fill=(255, 255, 255), font=police)
+        fiches = {f["id"]: f for f in noms[espece]["competences"]}
+        for k, suffixe in enumerate(ORDRE_ICONES):
+            i, x = ids[suffixe], PLANCHE_ICONE_NOMS + k * case
+            dessin.text((x + 4, y + 4), f"{suffixe} {fiches[i]['noms']['en']}"[:30], fill=(255, 255, 255),
+                        font=police)
+            chemin = racine / "assets" / "competences" / f"{i}.png"
+            if not chemin.exists():
+                dessin.text((x + 4, y + 60), "ABSENTE", fill=(255, 80, 80), font=police)
+                continue
+            with Image.open(chemin) as source:
+                icone = source.convert("RGBA")
+            image.paste(icone, (x + 4, y + 26), icone)
+            mini = icone.resize((petite, petite), Image.LANCZOS)
+            for j, fond in enumerate(((0x20, 0x20, 0x2a), (0xec, 0xea, 0xf2))):
+                bx, by = x + 140, y + 30 + j * (petite + 14)
+                dessin.rectangle((bx - 6, by - 6, bx + petite + 6, by + petite + 6), fill=fond)
+                image.paste(mini, (bx, by), mini)
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    image.save(sortie)
+    return sortie
 
 
 def principal(argv: list[str]) -> int:
@@ -491,6 +738,17 @@ def principal(argv: list[str]) -> int:
     if commande == "verifier":
         problemes = verifier()
         print("\n".join(problemes) or "tout est en ordre")
+        return 1 if problemes else 0
+    if commande == "generer-icones":
+        return generer_icones(ids)
+    if commande == "nettoyer-icones":
+        return nettoyer_icones(ids)
+    if commande == "planche-icones" and ids:
+        print(planche_icones(Path(ids[0]), ids[1:]))
+        return 0
+    if commande == "verifier-icones":
+        problemes = verifier_icones()
+        print("\n".join(problemes) or "les icônes sont en ordre")
         return 1 if problemes else 0
     print(__doc__)
     return 2

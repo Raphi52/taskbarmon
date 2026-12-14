@@ -66,3 +66,20 @@ Le stade 2 et les variantes réutilisent ces dix silhouettes.
 [Pokédex 224](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/224.png) et [Octomon](https://digimon.net/reference_en/detail.php?directory_name=octmon)
 
 **Avis** — Les tentacules recourbés sont le point commun. La toque, la poêle avec l’œuf en l’air et la face rose souriante distinguent la cuisinière.
+
+# Icônes des compétences — contrôle du 14 décembre 2026
+
+Les 50 icônes de `assets/competences/` (sources dans `art/sources/competences/`), relues une à une sur la planche de
+contrôle à 128 et à 40 px. Ce sont des objets : l’outil ou le geste du métier pour les attaques, un objet sur un disque
+de couleur pour les passifs.
+
+- **Aucune créature entière.** Les deux icônes qui dessinaient l’espèce elle-même (ornisoc_a1, poelpe_a1) ont été
+  refaites en objet seul. Restent des morceaux des espèces du jeu : oreilles de chat du moteur (bouloche_p1), museau
+  de capybara (capioche_p3), pattes (ratelou_p1, bricolin_p3), pied palmé (ornisoc_p2), tentacules (poelpe_a2,
+  poelpe_p1), queue annelée (ratelou_p3).
+- **Aucun objet de capture**, ni balle ni capsule. Aucun nom de franchise dans les demandes :
+  `outils-art/chaine.py` refuse Pokémon, Poké Ball, Palworld et Digimon.
+- **Disques des passifs** : un aplat de couleur cerné de prune, qui porte un objet illustré en couleurs. Aucun ne porte
+  de symbole blanc plat.
+
+**Avis** — Aucune ressemblance relevée. La comparaison ne couvre pas les catalogues d’icônes des autres jeux.

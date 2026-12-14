@@ -101,13 +101,13 @@ class Demandes(unittest.TestCase):
     def test_demandes_du_depot_propres(self):
         demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
         commun = chaine.texte_commun()
-        for espece in (k for k in demandes if not k.startswith("_")):
+        for espece in chaine.demandes_especes(demandes):
             chaine.demande_complete(espece, demandes, commun)
 
     def test_une_demande_par_espece(self):
         demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
         ids = [e["id"] for e in chaine.lire_especes()["especes"]]
-        self.assertEqual(sorted(k for k in demandes if not k.startswith("_")), sorted(ids))
+        self.assertEqual(sorted(chaine.demandes_especes(demandes)), sorted(ids))
 
 
 class Detourage(unittest.TestCase):
@@ -389,6 +389,188 @@ class ChaineComplete(unittest.TestCase):
     def test_source_absente_signalee(self):
         (self.racine / "art" / "sources" / "essai5.png").unlink()
         self.assertEqual(chaine.nettoyer([], self.racine), 1)
+
+
+# --- Icônes des compétences ------------------------------------------------------------------------------------------
+ROUGE_IA, VERT_IA, BLEU_IA, JAUNE_IA = (226, 70, 70), (90, 190, 80), (90, 170, 235), (250, 205, 60)
+
+
+def planche_icones(nombre_bas: int = 3, etoile: bool = True) -> Image.Image:
+    """Planche comme celles de ChatGPT : deux attaques (formes libres) en haut, `nombre_bas` passifs (disques) en bas ;
+    une petite étoile détachée tout près de la 1re attaque, comme un éclat d'action."""
+    image = Image.new("RGBA", (1536, 1024), (0, 0, 0, 0))
+    d = ImageDraw.Draw(image)
+    d.rectangle((260, 120, 640, 330), fill=ROUGE_IA, outline=CONTOUR_IA, width=10)  # a1 : large et bas
+    if etoile:
+        d.ellipse((650, 100, 680, 130), fill=JAUNE_IA, outline=CONTOUR_IA, width=4)
+        d.ellipse((1185, 150, 1215, 180), fill=JAUNE_IA, outline=CONTOUR_IA, width=4)  # à ~50 px du triangle
+        d.ellipse((760, 480, 770, 490), fill=JAUNE_IA)  # poussière loin de tout
+    d.polygon([(1080, 60), (1260, 420), (900, 420)], fill=VERT_IA, outline=CONTOUR_IA, width=10)  # a2 : triangle
+    for k, couleur in enumerate([BLEU_IA, JAUNE_IA, ROUGE_IA, VERT_IA][:nombre_bas]):
+        cx = 230 + k * 360
+        d.ellipse((cx - 150, 590, cx + 150, 890), fill=couleur, outline=CONTOUR_IA, width=10)
+    return image
+
+
+def icone_seule() -> Image.Image:
+    image = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
+    ImageDraw.Draw(image).ellipse((200, 200, 820, 820), fill=VERT_IA, outline=CONTOUR_IA, width=12)
+    return image
+
+
+class DemandesIcones(unittest.TestCase):
+    def test_texte_des_icones_lu_dans_la_fiche(self):
+        texte = chaine.texte_commun(balise="texte-icones")
+        for attendu in ("NOT pixel art", "40 pixels", "#2b2033", "ROUND colored disc", "FIVE", "transparent"):
+            self.assertIn(attendu, texte)
+
+    def test_une_demande_d_icones_par_espece_du_jeu(self):
+        icones = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))["competences"]
+        self.assertEqual(sorted(k for k in icones if not k.startswith("_") and "_" not in k),
+                         sorted(chaine.lire_competences()))
+        commun = chaine.texte_commun(balise="texte-icones")
+        for cle in (k for k in icones if not k.startswith("_")):
+            texte = chaine.demande_icones(cle, icones, commun)
+            self.assertTrue(texte.startswith(commun.split("\nLayout:")[0]), cle)
+
+    def test_icone_seule_dessinee_au_centre(self):
+        commun = chaine.texte_commun(balise="texte-icones")
+        texte = chaine.demande_icones("essai_p1", {"essai_p1": "PASSIVE: a hay bale"}, commun)
+        self.assertIn("exactly ONE icon", texte)
+        self.assertNotIn("FIVE", texte)
+        self.assertIn("ROUND colored disc", texte)
+
+    def test_refuse_un_nom_de_franchise(self):
+        with self.assertRaises(ValueError):
+            chaine.demande_icones("x", {"x": "a pokeball-like badge"}, "commun")
+
+
+class DecoupeIcones(unittest.TestCase):
+    def decoupe(self, **planche) -> list[np.ndarray]:
+        return chaine.decouper_icones(*chaine.detourer(planche_icones(**planche), poussieres=0.0), 5)
+
+    def test_cinq_icones_dans_l_ordre_de_lecture(self):
+        parts = self.decoupe()
+        for k, (part, couleur) in enumerate(zip(parts, [ROUGE_IA, VERT_IA, BLEU_IA, JAUNE_IA, ROUGE_IA])):
+            self.assertEqual(tuple(couleur_majoritaire(part)), couleur, f"icône {k + 1}")
+        haut = [chaine.boite(p[..., 3] > 0)[0] for p in parts]
+        self.assertLess(max(haut[:2]), min(haut[2:]), "attaques en haut, passifs en bas")
+
+    def test_l_eclat_reste_avec_son_outil(self):
+        parts = self.decoupe()
+        self.assertGreater(parts[0][115, 665, 3], 0, "l'étoile collée à la 1re attaque")
+        self.assertEqual(parts[0][700, 230, 3], 0, "rien du 1er passif")
+        self.assertGreater(parts[1][165, 1200, 3], 0, "l'étoile détachée rejoint l'attaque la plus proche")
+        self.assertFalse(any(p[485, 765, 3] for p in parts), "la poussière lointaine tombe")
+
+    def test_deux_rangees_qui_se_frolent_restent_separees(self):
+        image = planche_icones()
+        ImageDraw.Draw(image).rectangle((300, 330, 340, 586), fill=ROUGE_IA)  # la 1re attaque descend à 4 px du disque
+        parts = chaine.decouper_icones(*chaine.detourer(image, poussieres=0.0), 5)
+        self.assertEqual(tuple(couleur_majoritaire(parts[2])), BLEU_IA)
+        self.assertEqual(parts[0][700, 230, 3], 0, "le disque reste à part")
+
+    def test_refuse_une_icone_qui_touche_le_bord(self):
+        image = planche_icones()
+        ImageDraw.Draw(image).ellipse((-40, 590, 260, 890), fill=BLEU_IA, outline=CONTOUR_IA, width=10)
+        with self.assertRaisesRegex(ValueError, "bord"):
+            chaine.decouper_icones(*chaine.detourer(image, poussieres=0.0), 5)
+
+    def test_refuse_un_autre_nombre_d_icones(self):
+        for nombre_bas in (2, 4):
+            with self.assertRaises(ValueError):
+                self.decoupe(nombre_bas=nombre_bas)
+
+    def test_cadrage_meme_taille_centre_bords_lisses(self):
+        utile = chaine.TAILLE_ICONE - 2 * chaine.MARGE_ICONE
+        for part in self.decoupe():
+            icone = chaine.cadrer_icone(part)
+            self.assertEqual(icone.shape, (128, 128, 4))
+            alpha = icone[..., 3]
+            haut, bas, gauche, droite = chaine.boite(alpha > 0)
+            self.assertIn(max(bas - haut, droite - gauche), (utile, utile + 1), "plus grand côté au bord utile")
+            self.assertLessEqual(abs((haut + bas) - 128), 2, "centrée en hauteur")
+            self.assertLessEqual(abs((gauche + droite) - 128), 2, "centrée en largeur")
+            self.assertTrue(((alpha > 0) & (alpha < 255)).any(), "bords lissés, pas de pixel art")
+            self.assertFalse(icone[alpha == 0, :3].any(), "aucune couleur sous la transparence")
+
+    def test_disque_couvert(self):
+        couverts = [chaine.disque_couvert(chaine.cadrer_icone(p)[..., 3]) for p in self.decoupe()]
+        self.assertLess(couverts[1], chaine.DISQUE_COUVERT, "le triangle n'est pas un disque")
+        for c in couverts[2:]:
+            self.assertGreater(c, 0.97)
+
+
+class ChaineIcones(unittest.TestCase):
+    """Des planches au contrôle des icônes, dans un dépôt jetable."""
+
+    def setUp(self):
+        self.racine = Path(tempfile.mkdtemp()) / "depot"
+        (self.racine / "art" / "sources" / "competences").mkdir(parents=True)
+        (self.racine / "donnees").mkdir()
+        especes = {}
+        for espece in ("essaia", "essaib"):
+            especes[espece] = {"competences": [{"id": f"{espece}_{s}", "noms": {"en": f"Skill {s}"}}
+                                               for s in chaine.ORDRE_ICONES]}
+            planche_icones().save(self.racine / "art" / "sources" / "competences" / f"{espece}.png")
+        with open(self.racine / "donnees" / "competences.json", "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"especes": especes}, f)
+
+    def tearDown(self):
+        shutil.rmtree(self.racine.parent, ignore_errors=True)
+
+    def icone(self, ident: str) -> Path:
+        return self.racine / "assets" / "competences" / f"{ident}.png"
+
+    def couleur(self, ident: str) -> tuple:
+        with Image.open(self.icone(ident)) as image:
+            return tuple(couleur_majoritaire(np.asarray(image)))
+
+    def test_bout_en_bout(self):
+        self.assertEqual(chaine.nettoyer_icones([], self.racine), 0)
+        pngs = list((self.racine / "assets" / "competences").glob("*.png"))
+        self.assertEqual(len(pngs), 10)
+        for png in pngs:
+            with Image.open(png) as image:
+                self.assertEqual((image.size, image.mode), ((128, 128), "RGBA"), png.name)
+        self.assertEqual(chaine.verifier_icones(self.racine), [])
+        with Image.open(chaine.planche_icones(self.racine / "planche.png", racine=self.racine)) as planche:
+            taille = planche.size
+        self.assertEqual(taille, (chaine.PLANCHE_ICONE_NOMS + 5 * chaine.PLANCHE_ICONE_CASE,
+                                  2 * chaine.PLANCHE_ICONE_HAUT))
+
+    def test_icone_refaite_seule_passe_devant_la_planche(self):
+        icone_seule().save(self.racine / "art" / "sources" / "competences" / "essaib_p2.png")
+        self.assertEqual(chaine.nettoyer_icones(["essaib"], self.racine), 0)
+        self.assertEqual(self.couleur("essaib_p2"), VERT_IA)
+        self.assertEqual(self.couleur("essaib_p1"), BLEU_IA)
+        self.assertFalse(self.icone("essaia_a1").exists(), "le filtre ne touche que l'espèce demandée")
+
+    def test_planche_mal_decoupee_signalee(self):
+        planche_icones(nombre_bas=2).save(self.racine / "art" / "sources" / "competences" / "essaia.png")
+        self.assertEqual(chaine.nettoyer_icones([], self.racine), 1)
+        self.assertFalse(self.icone("essaia_a1").exists())
+        self.assertTrue(self.icone("essaib_a1").exists())
+
+    def test_controle_voit_absente_mauvaise_taille_et_passif_sans_disque(self):
+        chaine.nettoyer_icones([], self.racine)
+        self.icone("essaia_p3").unlink()
+        Image.new("RGBA", (64, 64)).save(self.icone("essaib_a1"))
+        shutil.copyfile(self.icone("essaia_a2"), self.icone("essaia_p1"))
+        problemes = chaine.verifier_icones(self.racine)
+        self.assertIn("essaia_p3 : icône absente", problemes)
+        self.assertTrue(any(p.startswith("essaib_a1 : (64, 64)") for p in problemes), problemes)
+        self.assertTrue(any(p.startswith("essaia_p1 : passif sans disque rond") for p in problemes), problemes)
+        self.assertEqual(len(problemes), 3, problemes)
+
+    def test_controle_voit_un_fond_opaque(self):
+        chaine.nettoyer_icones([], self.racine)
+        with Image.open(self.icone("essaia_a1")) as image:
+            opaque = Image.new("RGBA", image.size, (255, 255, 255, 255))
+            opaque.alpha_composite(image.convert("RGBA"))
+        opaque.save(self.icone("essaia_a1"))
+        problemes = chaine.verifier_icones(self.racine)
+        self.assertTrue(any(p.startswith("essaia_a1 : dessin dans la marge") for p in problemes), problemes)
 
 
 if __name__ == "__main__":

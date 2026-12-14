@@ -254,14 +254,17 @@ func _deux_coups(fiche: Dictionary, filons: Array[int], equipe: Dictionary, bonu
 	var b := _poste(fiche, filons[1])
 	var maximum := 0
 	var profils: Array = equipe.profils
+	# Un profil peut revenir trois fois : jamais au-delà du meilleur trio réel.
+	var trio_a: float = equipe.trio_max[a]
+	var trio_b: float = equipe.trio_max[b]
 	for i: int in profils.size():
 		var x: Dictionary = profils[i]
 		for j: int in range(i, profils.size()):
 			var y: Dictionary = profils[j]
 			for k: int in range(j, profils.size()):
 				var z: Dictionary = profils[k]
-				var prise := _prise(fiche, filons[0], x[a] + y[a] + z[a])
-				prise += _prise(fiche, filons[1], x[b] + y[b] + z[b])
+				var prise := _prise(fiche, filons[0], minf(trio_a, x[a] + y[a] + z[a]))
+				prise += _prise(fiche, filons[1], minf(trio_b, x[b] + y[b] + z[b]))
 				maximum = maxi(maximum, prise + mini(bonus_max, x.valeur + y.valeur + z.valeur))
 	return maximum
 
@@ -272,19 +275,21 @@ func _prises_par_charges(fiche: Dictionary, index: int, equipe: Dictionary, plac
 	var pv := _resistance(fiche, etapes[index]) - 1
 	var poste := _poste(fiche, index)
 	var libre: float = equipe.forces_max[poste]
-	var prises := PackedInt32Array([_prise(fiche, index, MAX_AVENTURIERS * libre)])
+	# Trois Mons distincts, chacun avec au plus une pièce déjà fabriquée.
+	var trio: float = equipe.trio_max[poste]
+	var prises := PackedInt32Array([_prise(fiche, index, trio)])
 	if places == 0:
 		return prises
 	for n: int in range(1, places + 1):
 		var force: float = n * equipe.avec_attaque[poste] + (MAX_AVENTURIERS - n) * libre
-		prises.append(_prise(fiche, index, force))
+		prises.append(_prise(fiche, index, minf(trio, force)))
 	# Avant le dernier coup, c participations exigent au moins ceil(c / places)
 	# coups de dégâts cumulés <= PV - 1. Le plus faible fixe le rendement.
 	for c: int in range(1, floori(float(pv) / equipe.minimum) + 1):
 		var coups := ceili(float(c) / places)
 		# Les dégâts sont arrondis à l'entier le plus proche, le butin utilise la force brute.
 		var force := floorf(float(pv) / coups) + 0.5
-		prises.append(_prise(fiche, index, minf(MAX_AVENTURIERS * libre, force)))
+		prises.append(_prise(fiche, index, minf(trio, force)))
 	return prises
 
 
@@ -358,7 +363,7 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 			coups_min += int(degats > 0)
 			coups_max += floori(float(degats) / minimum_recolte)
 		if cible.type == "ressource" and (secondes > 0 or restant < cible.total):
-			var force_max := INF if equipe.is_empty() else MAX_AVENTURIERS * float(equipe.forces_max.get(_poste(fiche, index), 0.0))
+			var force_max := INF if equipe.is_empty() else float(equipe.trio_max.get(_poste(fiche, index), 0.0))
 			if _plafond_gisement < _prise(fiche, index, 0.0) or _plafond_gisement > _prise(fiche, index, force_max):
 				return false
 	return duree % secondes_par_coup == 0 and duree >= coups_min * secondes_par_coup \
@@ -398,12 +403,15 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		if _charges[cle] < attaque.periode:
 			continue
 		_charges.erase(cle)
-		resultat.speciales.append(attaque.duplicate())
+		var jouee := attaque.duplicate()
+		resultat.speciales.append(jouee)
 		match attaque.effet:
 			"degats":
 				degats += attaque.valeur
 			"soin":
-				vie = mini(vie_max, vie + attaque.valeur)
+				# Le signal annonce les PV rendus, plafonnés par ceux qui manquent.
+				jouee.valeur = mini(vie_max - vie, attaque.valeur)
+				vie += jouee.valeur
 			"etourdissement":
 				degats += attaque.valeur
 				riposte = 0

@@ -298,8 +298,8 @@ func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> D
 
 
 ## Un Mon peut avoir changé de priorité, de pièce et de rangs depuis son record.
-## Une seule pièce par porteur : le panier ne se cumule pas avec l'outil du poste.
-func _forces_max_recolte(mon: Dictionary, outils: Dictionary) -> Dictionary:
+## Forces sans pièce : _attaques_gisement ajoute ensuite les pièces fabriquées.
+func _forces_max_recolte(mon: Dictionary) -> Dictionary:
 	var porteur := mon.duplicate()
 	porteur.equipement = 0
 	if not porteur.has("potentiel"):
@@ -310,10 +310,18 @@ func _forces_max_recolte(mon: Dictionary, outils: Dictionary) -> Dictionary:
 		var rang := mini(competences.points(mon), int(fiche.rangs))
 		if fiche.effet == "recolte" and rang > 0:
 			passif = int(fiche.valeurs[rang - 1])
-	var forces := _forces_avec_bonus(porteur, Aventure.RECOLTE, {"force": 0, "recolte": passif})
-	for poste: String in forces:
-		forces[poste] *= 1.0 + maxf(outils.get(poste, 0.0), outils.get(Aventure.RECOLTE, 0.0))
-	return forces
+	return _forces_avec_bonus(porteur, Aventure.RECOLTE, {"force": 0, "recolte": passif})
+
+
+## Bonus des pièces fabriquées qui servent à ce poste, du plus fort au plus faible.
+## Une seule pièce par porteur : le panier ne se cumule pas avec l'outil du poste.
+static func _bonus_des_pieces(outils: Dictionary, poste: String) -> Array[float]:
+	var bonus: Array[float] = []
+	bonus.append_array(outils.get(poste, []))
+	bonus.append_array(outils.get(Aventure.RECOLTE, []))
+	bonus.sort()
+	bonus.reverse()
+	return bonus
 
 
 ## Une vente confirmée laisse un numéro vacant. Seules les variantes des
@@ -343,15 +351,28 @@ func _attaques_gisement() -> Dictionary:
 	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size())
 	if vendus > 0:
 		candidats.append_array(_anciens_porteurs(historique.victoires))
+	# L'atelier ne retire aucune pièce : seules celles déjà fabriquées ont pu servir au record.
 	var outils := {}
-	for recette: Dictionary in atelier.recettes.values():
-		outils[recette.effet] = maxf(outils.get(recette.effet, 0.0), recette.bonus)
+	for id: int in atelier.pieces:
+		var recette: Dictionary = atelier.recettes[atelier.pieces[id]]
+		outils.get_or_add(recette.effet, []).append(float(recette.bonus))
 	var libre := {"valeur": 0}
 	var avec_attaque := {}
 	var profils := {"libre": libre}
 	var vendue := {}
+	# Par poste, les trois meilleures forces sans pièce : un trio compte trois Mons distincts.
+	var nues_max := {}
 	for mon: Dictionary in candidats:
-		var forces := _forces_max_recolte(mon, outils)
+		var nues := _forces_max_recolte(mon)
+		var forces := {}
+		for poste: String in nues:
+			var pieces := _bonus_des_pieces(outils, poste)
+			forces[poste] = nues[poste] * (1.0 + (pieces[0] if not pieces.is_empty() else 0.0))
+			var meilleures: Array = nues_max.get_or_add(poste, [])
+			meilleures.append(nues[poste])
+			meilleures.sort()
+			meilleures.reverse()
+			meilleures.resize(mini(meilleures.size(), Aventure.MAX_AVENTURIERS))
 		var attaque := competences.gisement_possible(mon)
 		# Avec un coup sur chaque filon, seuls les auteurs d'une attaque
 		# de période deux doivent occuper la même place sur les deux coups.
@@ -394,7 +415,15 @@ func _attaques_gisement() -> Dictionary:
 		debut.potentiel[cle] = 0
 	var base := Caracteristiques.stats(debut, "", reglages.get("travail", {}), 0.0)
 	var minimum := maxi(1, floori(base.mine * aventure.priorites.recolte_combattant))
-	return {"attaques": meilleures, "minimum": minimum, "forces_max": libre,
+	# Force du meilleur trio : une pièce par porteur, la plus forte au Mon le plus fort.
+	var trio_max := {}
+	for poste: String in nues_max:
+		var pieces := _bonus_des_pieces(outils, poste)
+		var force := 0.0
+		for k: int in nues_max[poste].size():
+			force += nues_max[poste][k] * (1.0 + (pieces[k] if k < pieces.size() else 0.0))
+		trio_max[poste] = force
+	return {"attaques": meilleures, "minimum": minimum, "forces_max": libre, "trio_max": trio_max,
 		"avec_attaque": avec_attaque, "profils": profils.values()}
 
 
@@ -1065,11 +1094,12 @@ func vers_dict() -> Dictionary:
 
 
 ## Le stade conditionne les rangs autorisés, y compris pour un rare échangé.
+## Il se déduit du niveau, comme en jeu : un stade 1 relu au niveau 30 ne
+## regagnerait jamais de niveau pour évoluer.
 func relire_progression(creature: Dictionary, fiche: Dictionary) -> void:
 	var niveau := clampi(int(fiche.get("niveau", 1)), 1, _niveau_max())
-	var stade_max := 2 if niveau >= _niveau_evolution() else 1
 	creature.niveau = niveau
-	creature.stade = clampi(int(fiche.get("stade", 1)), 1, stade_max)
+	creature.stade = 2 if niveau >= _niveau_evolution() else 1
 	competences.restaurer(creature, fiche)
 
 

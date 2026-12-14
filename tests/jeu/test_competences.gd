@@ -185,22 +185,24 @@ func test_stade_et_seconde_attaque_relus_selon_le_niveau_meme_sur_un_rare_echang
 	marche._lecture()
 	var sauvegarde := marche.jeu.partie.vers_dict()
 	var rare: Dictionary = sauvegarde.steam.suivi[0]
-	for niveau: int in [2, 9, 10, 12]:
-		for fiche: Dictionary in [sauvegarde.creatures[0], rare]:
-			fiche.merge({"niveau": niveau, "stade": 2, "auto_competences": false,
-				"rangs": {fiche.espece + "_a2": 1}}, true)
-		var p := Partie.new()
-		p.depuis_dict(sauvegarde)
-		p.steam.synchroniser(p, marche.service)
-		for mon: Dictionary in [p.trouver(1), p.trouver(rare.uid)]:
-			var id: String = mon.espece + "_a2"
-			var contexte := "%s niveau %d" % [id, niveau]
-			var evolue := niveau >= 10
-			verifier_egal([mon.niveau, mon.stade, p.competences.rang(mon, id)],
-				[niveau, 2 if evolue else 1, 1 if evolue else 0], contexte + " à la relecture")
-			p.competences.reinitialiser(mon)
-			verifier_egal(p.competences.peut_placer(mon, id), evolue, contexte + " avec points libres")
-			verifier_egal(p.competences.placer(mon, id), evolue, contexte + " placement")
+	# Un stade 1 au-delà du niveau d'évolution ne regagnerait jamais de niveau pour évoluer au niveau 30.
+	for niveau: int in [2, 9, 10, 12, 30]:
+		for stade: int in [1, 2]:
+			for fiche: Dictionary in [sauvegarde.creatures[0], rare]:
+				fiche.merge({"niveau": niveau, "stade": stade, "auto_competences": false,
+					"rangs": {fiche.espece + "_a2": 1}}, true)
+			var p := Partie.new()
+			p.depuis_dict(sauvegarde)
+			p.steam.synchroniser(p, marche.service)
+			for mon: Dictionary in [p.trouver(1), p.trouver(rare.uid)]:
+				var id: String = mon.espece + "_a2"
+				var contexte := "%s niveau %d stade %d" % [id, niveau, stade]
+				var evolue := niveau >= 10
+				verifier_egal([mon.niveau, mon.stade, p.competences.rang(mon, id)],
+					[niveau, 2 if evolue else 1, 1 if evolue else 0], contexte + " à la relecture")
+				p.competences.reinitialiser(mon)
+				verifier_egal(p.competences.peut_placer(mon, id), evolue, contexte + " avec points libres")
+				verifier_egal(p.competences.placer(mon, id), evolue, contexte + " placement")
 	marche._fermer()
 	echecs.append_array(marche.echecs)
 
@@ -255,6 +257,27 @@ func test_coups_de_la_seconde_et_reprise_deterministe() -> void:
 	verifier_egal(suite.avancer(4, true).speciales, speciales + simultanees, "aucune attaque perdue dans un bloc")
 	verifier_egal(vues, speciales + simultanees, "aucun doublon de l’aperçu ni perte sur la bande")
 	verifier_egal(_relire(p).vers_dict(), suite.vers_dict(), "le soin et l’étourdissement n’invalident pas le chrono")
+
+
+func test_le_soin_annonce_les_pv_vraiment_rendus() -> void:
+	var p := _neuve()
+	var baobo := p.ajouter_creature("baobo", 10, 0, "capture")
+	verifier(p.choisir_aventuriers([baobo.uid, 2, 3]), "Baobo dans le trio")
+	var soin: Dictionary = {}
+	for f: Dictionary in p.competences.bonus(baobo).attaques:
+		if f.effet == "soin":
+			soin = f
+	verifier(int(soin.get("valeur", 0)) > 1, "le rang de Baobo soigne plus d'un PV")
+	var a := p.aventure
+	a.depuis_dict({"niveau": 10, "niveau_debloque": 10, "vie": a.vie_max - 1,
+		"charges": {"%d:%s" % [baobo.uid, soin.id]: soin.periode - 1}})
+	var vues: Array[Dictionary] = []
+	p.speciale_declenchee.connect(func(f: Dictionary) -> void: vues.append(f))
+	var rendus := func(liste: Array) -> Array:
+		return liste.filter(func(f: Dictionary) -> bool: return f.effet == "soin").map(
+			func(f: Dictionary) -> int: return f.valeur)
+	verifier_egal(rendus.call(p.avancer(a.secondes_par_coup, true).speciales), [1], "un seul PV manquait")
+	verifier_egal(rendus.call(vues), [1], "le signal transmet le soin réel")
 
 
 func test_passifs_de_combat_recolte_et_experience() -> void:

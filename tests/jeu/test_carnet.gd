@@ -323,6 +323,66 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 			"quatre mineurs disponibles, trois places, récolte de %d" % prise)
 
 
+## Trois Mons distincts, chacun avec au plus une des pièces déjà fabriquées, la meilleure au plus fort.
+func _meilleur_trio(p: Partie, numero: int) -> int:
+	var a := p.aventure
+	var fiche: Dictionary = a.niveaux[numero - 1]
+	var total := 0
+	for i: int in a.etapes.size():
+		if a.etapes[i].type != "ressource":
+			continue
+		var poste: String = fiche.postes[mini(i >> 1, 1)]
+		var forces: Array[float] = []
+		for mon: Dictionary in p.creatures:
+			forces.append(float(p._forces_max_recolte(mon)[poste]))
+		var bonus: Array[float] = []
+		for id: int in p.atelier.pieces:
+			var recette: Dictionary = p.atelier.recettes[p.atelier.pieces[id]]
+			if recette.effet in [poste, "recolte"]:
+				bonus.append(float(recette.bonus))
+		forces.sort()
+		forces.reverse()
+		bonus.sort()
+		bonus.reverse()
+		var trio := 0.0
+		for k: int in 3:
+			trio += forces[k] * (1.0 + (bonus[k] if k < bonus.size() else 0.0))
+		total += a._prise(fiche, i, trio)
+	return total
+
+
+## Plus grande récolte que la relecture accepte pour ce record, à temps identique.
+func _plus_grand_record_relu(p: Partie, numero: int) -> int:
+	var d := p.vers_dict()
+	var boss: String = p.aventure.niveaux[numero - 1].boss
+	var bas: int = d.aventure.carnet[boss].recolte
+	var haut := 1000
+	while haut - bas > 1:
+		var milieu := (bas + haut) / 2
+		d.aventure.carnet[boss].recolte = milieu
+		var suite := Partie.new()
+		suite.depuis_dict(d)
+		if suite.aventure.carnet.carte(numero).record_recolte == milieu:
+			bas = milieu
+		else:
+			haut = milieu
+	return bas
+
+
+func test_record_borne_par_le_meilleur_trio_et_les_seules_pieces_fabriquees() -> void:
+	var p := _neuve()
+	verifier_egal(_tour(p, 1), [36, 26], "victoire réelle avant relecture")
+	verifier(p._attaques_gisement().attaques.is_empty(), "aucune attaque de gisement au départ")
+	var sans_piece := _meilleur_trio(p, 1)
+	verifier(sans_piece < int(p.aventure.niveaux[0].seuil_recolte), "pas de tampon de récolte sans renfort")
+	verifier_egal(_plus_grand_record_relu(p, 1), sans_piece, "aucun panier fabriqué, trois Mons distincts")
+	# Un seul panier sert à un seul Mon : les deux autres gardent leur force nue.
+	p.atelier.pieces[1] = "panier"
+	var un_panier := _meilleur_trio(p, 1)
+	verifier(un_panier > sans_piece, "le panier fabriqué compte")
+	verifier_egal(_plus_grand_record_relu(p, 1), un_panier, "un panier pour le meilleur des trois")
+
+
 ## Relire d'abord la sauvegarde de la victoire telle quelle. Seule la deuxième
 ## lecture ajoute une unité, à temps, collection et équipement identiques.
 func _verifier_limite(p: Partie, numero: int, maximum: int) -> void:

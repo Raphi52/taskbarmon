@@ -48,7 +48,6 @@ var _temps := 0.0
 var _impact := 0.0
 var _annonces: Array[Dictionary] = []
 var _speciales: Dictionary[int, Array] = {}
-var _vie_avant := 0
 var _etourdi := false
 var _decalage_outil := 0.0
 var _etoile := PackedVector2Array([Vector2(0, -3), Vector2(0.9, -0.9), Vector2(3, 0), Vector2(0.9, 0.9),
@@ -196,16 +195,11 @@ func _annoncer_speciale(attaque: Dictionary) -> void:
 		_annonces.append(attaque)
 
 
+## Un soin arrive déjà plafonné aux PV rendus (Aventure.avancer).
 func _lancer_speciales() -> void:
 	_speciales.clear()
-	var manque := partie.aventure.vie_max - _vie_avant
 	for attaque: Dictionary in _annonces:
-		# La riposte vient après les soins. Ne pas annoncer de PV au-delà du maximum.
-		var effet := attaque.duplicate()
-		if effet.effet == "soin":
-			effet.valeur = mini(manque, effet.valeur)
-			manque -= effet.valeur
-		_speciales.get_or_add(effet.uid, []).append(effet)
+		_speciales.get_or_add(attaque.uid, []).append(attaque)
 
 
 ## Les membres frappent ensemble. Deux gestes du même Mon se partagent
@@ -250,7 +244,6 @@ func suivre_coup(delta: float) -> void:
 	if not _speciales.is_empty() and _impact <= (FIN_SORTIE if _sortant != null else 0.0):
 		_speciales.clear()
 	_annonces.clear()
-	_vie_avant = a.vie
 	_rencontre = a.id_rencontre
 	_precedent = a.restant
 

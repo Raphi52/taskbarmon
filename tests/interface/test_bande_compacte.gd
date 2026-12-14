@@ -15,19 +15,27 @@ var fenetre_initiale: Rect2i
 var taille_logique: Vector2i
 
 
-func _monter() -> void:
+func _monter_neuve() -> void:
 	var racine := (Engine.get_main_loop() as SceneTree).root
 	fenetre_initiale = Rect2i(racine.position, racine.size)
 	taille_logique = racine.content_scale_size
 	original = ProjectSettings.get_setting(Jeu.REGLAGE_SAUVEGARDE)
 	chemin = "user://tests/bande-%d" % Time.get_ticks_usec()
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, chemin.path_join("partie.json"))
+	_charger_scene()
+	verifier_egal(ui.reglages.vue, "aventure", "vue initiale")
+	verifier_egal(ui.reglages.largeur, 365, "largeur initiale")
+
+
+func _charger_scene() -> void:
 	bande = load("res://scenes/bande.tscn").instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
 	jeu = bande.get_node("Jeu")
 	ui = bande.get_node("Interface")
-	verifier_egal(ui.reglages.vue, "aventure", "vue initiale")
-	verifier_egal(ui.reglages.largeur, 365, "largeur initiale")
+
+
+func _monter() -> void:
+	_monter_neuve()
 	# La première capture fournit un résident à échanger avec le trio.
 	for i: int in 600:
 		if not jeu.partie.aventure.boss_vaincus.is_empty():

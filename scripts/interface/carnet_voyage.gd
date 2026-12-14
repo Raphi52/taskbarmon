@@ -42,11 +42,12 @@ static func habiller_onglet(b: Button, p: Partie) -> void:
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var fond := Style.PECHE_SURVOL if etat != "normal" else PAPIER
 		var cadre := Style.boite(fond, Style.FAUVE, 3, 12, 3, 36)
-		cadre.content_margin_top = 62
+		# Cinq lignes de 20 px en chinois entre le livre et le bouton d'ouverture.
+		cadre.content_margin_top = 52
 		b.add_theme_stylebox_override(etat, cadre)
-	b.add_theme_constant_override("line_spacing", 2)
+	b.add_theme_constant_override("line_spacing", 0)
 	b.draw.connect(func() -> void:
-		_embleme(b, Vector2(75, 35), p.aventure.carnet.total() == 30)
+		_embleme(b, Vector2(75, 27), p.aventure.carnet.total() == 30, 0.76)
 		Lisse.rect(b, Rect2(9, b.size.y - 35, 132, 27), PETROLE, 8)
 		b.draw_string(b.get_theme_font("font"), Vector2(9, b.size.y - 17), Langues.texte("CARNET_OUVRIR"),
 			HORIZONTAL_ALIGNMENT_CENTER, 132, 14, PAPIER))
@@ -466,8 +467,8 @@ static func _patte(c: Control, couleur: Color) -> void:
 		Lisse.ellipse(c, Vector2(-7.5 + 5 * i, -3 if i == 0 or i == 3 else -6), Vector2(2, 3), couleur)
 
 
-static func _embleme(c: Control, centre: Vector2, trophee: bool) -> void:
-	c.draw_set_transform(centre, -0.10 if not trophee else 0)
+static func _embleme(c: Control, centre: Vector2, trophee: bool, echelle := 1.0) -> void:
+	c.draw_set_transform(centre, -0.10 if not trophee else 0, Vector2.ONE * echelle)
 	if trophee:
 		for sens: int in [-1, 1]:
 			var bout := Vector2(26 * sens, 18)
@@ -483,7 +484,7 @@ static func _embleme(c: Control, centre: Vector2, trophee: bool) -> void:
 		Lisse.rect(c, Rect2(-19, -22, 38, 9), Style.ORANGE, 3)
 		Lisse.rect(c, Rect2(-20, -23, 40, 4), Style.OR, 2)
 		Lisse.arc(c, Vector2(0, -8), 13, PI * 0.75, PI * 1.21, PAPIER, 2.5)
-		c.draw_set_transform(centre + Vector2(0, -7))
+		c.draw_set_transform(centre + Vector2(0, -7 * echelle), 0, Vector2.ONE * echelle)
 		_patte(c, Style.FAUVE)
 	else:
 		Lisse.rect(c, Rect2(-20, -22, 40, 48), Style.CONTOUR, 6)

@@ -42,6 +42,7 @@ func _disposer(c: Control) -> void:
 func _clic(b: BaseButton) -> void:
 	verifier(b.is_visible_in_tree() and not b.disabled, "bouton disponible " + b.name)
 	var point := b.get_global_rect().get_center()
+	verifier(souris.get_visible_rect().has_point(point), "clic dans la fenêtre " + b.name)
 	var mouvement := InputEventMouseMotion.new()
 	mouvement.position = point
 	souris.push_input(mouvement, true)
@@ -294,10 +295,7 @@ func test_revelation_masquage_et_rechargement_ne_rejouent_pas_le_tampon() -> voi
 	_clic(vue._boutons_langues.fr)
 	_clic(vue._fermer)
 	essai.bande.free()
-	essai.bande = load("res://scenes/bande.tscn").instantiate()
-	(Engine.get_main_loop() as SceneTree).root.add_child(essai.bande)
-	essai.jeu = essai.bande.get_node("Jeu")
-	essai.ui = essai.bande.get_node("Interface")
+	essai._charger_scene()
 	essai._vue("aventure", 365)
 	_ouvrir()
 	_avancer(0.5)
@@ -308,26 +306,192 @@ func test_revelation_masquage_et_rechargement_ne_rejouent_pas_le_tampon() -> voi
 	_fin()
 
 
-func test_a_trente_le_trophee_remplace_la_cible_et_le_carnet_reste_accessible() -> void:
-	essai._monter()
+## Mesurer le tour joué indépendamment de la prévision. Le repos précédent
+## compte pour le temps total de jeu mais pas pour le tampon du chrono.
+func _tour(numero: int, tampons: Array) -> int:
+	var a := essai.jeu.partie.aventure
+	var repos := a.repos
+	if repos > 0:
+		_avancer(repos)
+	var secondes := 0
+	while a.repos == 0 and secondes < 180:
+		_avancer(1)
+		secondes += 1
+	var g := a.dernier_gain
+	verifier_egal([g.get("niveau"), g.get("type"), g.get("defaite"), g.get("temps_parcours"),
+		g.get("nouveaux_tampons")], [numero, "boss", false, secondes, tampons], "tour %d" % numero)
+	print("VOYAGE carte %02d · %d s + %d repos · récolte %s · %s · %d/30" % [
+		numero, secondes, repos, g.get("recolte_parcours"), tampons, a.carnet.total()])
+	return repos + secondes
+
+
+func _equiper(uid: int, recette: String) -> void:
+	var fiche := vue.fiche_mon
+	var atelier := fiche.atelier
+	_clic(fiche._boutons[uid])
+	verifier_egal(fiche.uid, uid, "porteur choisi")
+	if not atelier.retirer.disabled:
+		_clic(atelier.retirer)
+	_clic(atelier.boutons[recette])
+	_clic(atelier.equiper)
+	var p := essai.jeu.partie
+	verifier_egal(p.atelier.pieces.get(p.trouver(uid).equipement), recette, "outil porté")
+
+
+func _preparer_carte(numero: int) -> void:
+	_clic(vue.aventure.carnet)
+	var livre := vue.expedition.carnet
+	_clic(livre._cartes[numero - 1])
+	_clic(livre._preparer)
+	verifier_egal(vue.expedition.numero, numero, "destination proposée")
+
+
+func test_les_actions_du_village_gardent_leur_place_en_trois_langues() -> void:
+	essai._monter_neuve()
+	_ouvrir()
+	_clic(vue._boutons_onglets[Onglet.EXPEDITION])
+	var e := vue.expedition
+	var cadre: Rect2 = e._boutons.village.get_rect()
+	_clic(vue._direct)
+	_avancer(573)
+	for code: String in Langues.CODES:
+		_clic(vue._boutons_onglets[Onglet.REGLAGES])
+		_clic(vue._boutons_langues[code])
+		_clic(vue._boutons_onglets[Onglet.EXPEDITION])
+		for id: String in essai.jeu.partie.village.niveaux:
+			_clic(e._boutons[id])
+			var b: Button = e._boutons.village
+			verifier_egal(e.poste, id, "bâtiment choisi")
+			verifier_egal(b.get_rect(), cadre, "bouton stable · " + b.text)
+			verifier(b.get_minimum_size().x <= cadre.size.x, "libellé entier · " + b.text)
+			verifier(not cadre.intersects(e._textes.stock.get_rect()), "stock indépendant · " + code)
+	_fin()
+
+
+func test_la_prevision_suit_la_carte_et_les_priorites_avant_de_lancer() -> void:
+	essai._monter_neuve()
+	_avancer(573)
+	_ouvrir()
+	_preparer_carte(10)
+	var boutons := vue.expedition._boutons
+	var entree: Button = boutons.carnet
+	var a := essai.jeu.partie.aventure
+	for code: String in Langues.CODES:
+		_clic(vue._boutons_onglets[Onglet.REGLAGES])
+		_clic(vue._boutons_langues[code])
+		_clic(vue._boutons_onglets[Onglet.EXPEDITION])
+		var titre := Langues.texte("CARNET_PREVISION")
+		verifier(entree.text.ends_with(titre + " · " + Langues.texte("VILLAGE_TEMPS", [69])),
+			"temps actif sur la 10, hors des 9 s de repos · " + code)
+		_clic(boutons.recolte1)
+		_clic(boutons.recolte2)
+		verifier(entree.text.ends_with(Langues.texte("EXP_ECHEC", [3])),
+			"repli à la troisième étape au lieu d'un chrono · " + code)
+		var taille := entree.get_minimum_size()
+		verifier(taille.x <= 150 and taille.y <= 190, "marque-page entier · " + code)
+		verifier_egal([a.carte_ciblee, a.carnet.total()], [0, 10], "aucune récompense à la préparation")
+		if code != Langues.CODES[-1]:
+			_clic(boutons.combat1)
+			_clic(boutons.combat2)
+	_clic(boutons.lancer)
+	_clic(vue._direct)
+	_avancer(a.repos + 51)
+	verifier_egal([a.dernier_gain.get("defaite"), a.niveau, a.carnet.total()], [true, 9, 10],
+		"trois récolteurs au pic, repli réel sans tampon")
+	_fin()
+
+
+func test_abandon_par_rejouer_puis_reprise_du_gisement_apres_fermeture() -> void:
+	essai._monter_neuve()
+	essai._vue("aventure", 320)
+	_avancer(66)
+	var a := essai.jeu.partie.aventure
+	var avant := a.vers_dict()
+	verifier(avant.niveau == 2 and avant.recolte_parcours > 0, "premier gisement déjà payé")
+	var bande := essai.jeu.affichage
+	essai._clic(bande.position + bande._bouton().get_center())
+	verifier_egal([a.niveau, a.etape, a.carnet.total()], [1, 0, 1], "Rejouer au clic sans tampon offert")
+	_avancer(4)
+	_ouvrir()
+	_preparer_carte(2)
+	var boutons := vue.expedition._boutons
+	_clic(boutons.annuler)
+	verifier_egal([a.niveau, a.carte_ciblee], [1, 0], "annulation sans changer le voyage")
+	_clic(vue._direct)
+	_preparer_carte(2)
+	_clic(boutons.lancer)
+	_clic(vue._fermer)
+	essai.bande.free()
+	essai._charger_scene()
+	a = essai.jeu.partie.aventure
+	var apres := a.vers_dict()
+	for cle: String in ["niveau", "etape", "restant", "secondes", "temps_parcours", "recolte_parcours", "carnet"]:
+		verifier_egal(apres[cle], avant[cle], "reprise exacte · " + cle)
+	_avancer(18)
+	var g := a.dernier_gain
+	verifier_egal([g.get("temps_parcours"), g.get("recolte_parcours"), a.carnet.total()],
+		[39, 32, 2], "la carte 2 garde son premier gisement et ses secondes, sans doublon")
+	_fin()
+
+
+func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> void:
+	essai._monter_neuve()
 	var p := essai.jeu.partie
 	var a := p.aventure
-	_avancer(573 - 36)
-	for id: String in ["panier", "brassard", "brassard", "panier", "panier"]:
-		verifier(p.fabriquer(id), "commande payée")
-	_avancer(a.repos + p.prevoir_aventure().duree)
-	for uid: int in p.aventuriers:
-		verifier(p.equiper(uid, uid), "équipement")
-	for phase: int in 2:
-		if phase == 1:
-			for uid: int in [2, 3]:
-				verifier(p.retirer(uid) and p.equiper(uid, uid + 2), "paniers")
-				verifier(p.choisir_priorite(uid, "recolte"), "récolte")
-		for n: int in range(1, 11):
-			verifier(a.choisir_carte(n), "carte ouverte")
-			_avancer(a.repos + p.prevoir_aventure().duree)
-	verifier_egal(a.carnet.total(), 30, "les trente vrais tampons")
+	var trio := p.aventuriers.duplicate()
+	verifier(not essai.jeu.demo and essai.jeu._service.mode == "local", "partie locale")
+	verifier_egal([p.creatures.size(), a.carnet.total(), p.atelier.pieces.size()], [3, 0, 0], "départ neuf")
+	var temps := 0
+	for numero: int in range(1, 11):
+		temps += _tour(numero, ["boss"])
+	verifier_egal([temps, a.carnet.total(), a.boss_vaincus.size(), a.carte_ciblee], [573, 10, 10, 0],
+		"campagne sans un clic, vingt objectifs restants")
 	_ouvrir()
+	_clic(vue._boutons_onglets[Onglet.ATELIER])
+	var atelier := vue.fiche_mon.atelier
+	for id: String in ["panier", "brassard", "brassard", "panier", "panier"]:
+		_clic(atelier.boutons[id])
+		_clic(atelier.fabriquer)
+	verifier_egal(p.atelier.file.size(), 5, "cinq commandes payées avec les gains")
+	temps += _tour(10, [])
+	verifier_egal(p.atelier.pieces.size(), 5, "fabrication pendant la boucle")
+	_equiper(trio[0], "panier")
+	for defi: String in ["vitesse", "recolte"]:
+		for uid: int in trio.slice(1):
+			_equiper(uid, "brassard" if defi == "vitesse" else "panier")
+		_clic(vue._direct)
+		for n: int in range(1, 11):
+			_preparer_carte(n)
+			var boutons := vue.expedition._boutons
+			if defi == "recolte" and n == 1:
+				for i: int in trio.size():
+					_clic(boutons["recolte%d" % i])
+			var annonce: String = boutons.carnet.text
+			var taille: Vector2 = boutons.carnet.get_minimum_size()
+			verifier(taille.x <= 150 and taille.y <= 190, "marque-page entier au-dessus du reçu")
+			_clic(boutons.lancer)
+			verifier_egal([a.carte_ciblee, p.aventuriers], [n, trio], "même trio, boucle choisie")
+			_clic(vue._direct)
+			temps += _tour(n, [defi])
+			var g := a.dernier_gain
+			var valeur := Panneau.Expedition.Village.temps(g.temps_parcours) if defi == "vitesse" else str(g.recolte_parcours)
+			verifier(annonce.ends_with(Langues.texte("CARNET_PREVISION") + " · " + valeur),
+				"valeur du tampon avant de lancer la carte %d · %s" % [n, valeur])
+		verifier_egal(a.carnet.total(), 20 if defi == "vitesse" else 30, "dix nouveaux tampons")
+		if defi == "vitesse":
+			_clic(vue._boutons_onglets[Onglet.ATELIER])
+	# Une sauvage peut rejoindre le village à partir de la vingtième minute.
+	var prises := p.creatures.filter(func(c: Dictionary) -> bool: return c.boss)
+	verifier_egal([a.boss_vaincus.size(), prises.size(), essai.jeu._service.tirages_demandes,
+		p.steam.fiches().size()], [10, 10, 0, 0], "dix prises uniques sans Steam")
+	var records := a.carnet.vers_dict()
+	_clic(vue._fermer)
+	essai.bande.free()
+	essai._charger_scene()
+	_ouvrir()
+	var relu := essai.jeu.partie.aventure.carnet
+	verifier_egal([relu.total(), relu.vers_dict()], [30, records], "les trente tampons et les records relus")
+	print("VOYAGE complet · %d s repos compris · %d/30 après rechargement" % [temps, relu.total()])
 	for code: String in Langues.CODES:
 		_clic(vue._boutons_onglets[Onglet.REGLAGES])
 		_clic(vue._boutons_langues[code])

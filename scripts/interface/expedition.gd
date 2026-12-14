@@ -110,6 +110,20 @@ func _marque_page() -> Dictionary:
 	return c.prochain()
 
 
+## Le bas de la préparation compare les cycles avec repos et les débits par minute.
+## Sous le seuil du tampon, comparer le temps actif ou les deux gisements du tour.
+func _resume_carnet() -> String:
+	var fiche := _marque_page()
+	var texte := CarnetVoyage.resume(partie, fiche)
+	if _projet.refus != "" or fiche.get("numero") != numero or fiche.objectif == "boss":
+		return texte
+	var carte: Dictionary = _projet.cartes[numero]
+	if carte.defaite:
+		return texte + "\n" + _issue(carte)
+	var valeur := Village.temps(carte.duree) if fiche.objectif == "vitesse" else str(carte.recolte_parcours)
+	return texte + "\n%s · %s" % [Langues.texte("CARNET_PREVISION"), valeur]
+
+
 func _retour_carnet(n: int) -> void:
 	carnet.hide()
 	_preparation.show()
@@ -237,7 +251,7 @@ func _construire() -> void:
 	_barre.add_theme_stylebox_override("background", Style.boite(Color("6f576a"), ENCRE, 0, 6, 0, 0))
 	_barre.add_theme_stylebox_override("fill", Style.boite(MENTHE, ENCRE, 0, 6, 0, 0))
 	_preparation.add_child(_barre)
-	_bouton("village", Rect2(668, 14, 158, 51), func() -> void: voir_batiment.emit(poste), 15, Style.OR)
+	_bouton("village", Rect2(656, 14, 170, 51), func() -> void: voir_batiment.emit(poste), 15, Style.OR)
 
 	_paysage.position = Vector2(2, 94)
 	_paysage.size = Vector2(311, 120)
@@ -319,7 +333,7 @@ func actualiser() -> void:
 	if carnet != null and carnet.visible:
 		carnet.actualiser(_projet, priorites, _destination)
 		return
-	_boutons.carnet.text = CarnetVoyage.resume(partie, _marque_page())
+	_boutons.carnet.text = _resume_carnet()
 	var nouveaux := Affichage.details_tampons(a)
 	_textes.tampons.visible = not nouveaux.is_empty()
 	if not nouveaux.is_empty():

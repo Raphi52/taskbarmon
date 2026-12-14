@@ -28,6 +28,33 @@ func test_noms_des_langues_avec_le_theme_du_panneau_des_son_premier_affichage() 
 	vue.free()
 
 
+func test_le_carnet_prepare_les_lettres_avant_son_premier_dessin() -> void:
+	var partie := Panneau.Partie.new()
+	partie.nouvelle()
+	var carnet := Panneau.Expedition.CarnetVoyage.new(partie)
+	var vue := SubViewport.new()
+	vue.size = Panneau.TAILLE
+	(Engine.get_main_loop() as SceneTree).root.add_child(vue)
+	vue.add_child(carnet)
+	# Une police neuve empêche les autres tests de fournir les lettres du titre.
+	var police := (load(Panneau.Langues.CHEMIN_POLICE) as FontFile).duplicate() as FontFile
+	var titre := carnet._textes["titre"]
+	titre.add_theme_font_override("font", police)
+	var taille := titre.get_theme_font_size("font_size")
+	var serveur := TextServerManager.get_primary_interface()
+	var fonte := police.get_rids()[0]
+	var cle := Vector2i(taille, 0)
+	var attendu := Panneau.Langues.texte("CARNET_TITRE")
+	var lettre := serveur.font_get_glyph_index(fonte, taille, attendu.unicode_at(0), 0)
+	verifier(lettre > 0 and lettre not in serveur.font_get_glyph_list(fonte, cle),
+		"première lettre du titre absente avant la mise à jour")
+	carnet.actualiser(partie.prevoir_cartes(), {}, -1)
+	verifier_egal(titre.text, attendu, "titre inchangé")
+	verifier(lettre > 0 and lettre in serveur.font_get_glyph_list(fonte, cle),
+		"première lettre du carnet prête avant le dessin")
+	vue.free()
+
+
 func test_sept_lignes_au_depart_et_a_la_fin_par_la_molette() -> void:
 	var locale := TranslationServer.get_locale()
 	Panneau.Langues.charger_traductions()

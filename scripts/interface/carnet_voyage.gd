@@ -23,6 +23,7 @@ var _projet: Dictionary
 var _priorites: Dictionary
 var _destination := -1
 var _confirmer := false
+var _lettres_pretes := false
 var _cartes: Array[Button] = []
 var _textes: Dictionary[String, Label] = {}
 var _preparer := Button.new()
@@ -274,8 +275,34 @@ func _afficher() -> void:
 	_tableau(f, essai)
 	_conseils(f, essai, niveau)
 	_commandes(essai)
+	if not _lettres_pretes and is_visible_in_tree():
+		_preparer_lettres()
+		_lettres_pretes = true
 	queue_redraw()
 
+
+## Préparer chaque lettre une fois par police et par taille, avant le premier
+## dessin groupé des libellés. Le moteur garde la main sur le tracé du texte.
+func _preparer_lettres() -> void:
+	var serveur := TextServerManager.get_primary_interface()
+	var prepares := {}
+	for libelle: Label in _textes.values():
+		var police := libelle.get_theme_font("font")
+		var taille := libelle.get_theme_font_size("font_size")
+		var par_taille: Dictionary = prepares.get_or_add(police, {})
+		var lettres: Dictionary = par_taille.get_or_add(taille, {})
+		var fontes := police.get_rids()
+		var texte := libelle.text
+		for i: int in texte.length():
+			var code := texte.unicode_at(i)
+			if code <= 32 or lettres.has(code):
+				continue
+			lettres[code] = true
+			for fonte: RID in fontes:
+				if serveur.font_has_char(fonte, code):
+					var glyphe := serveur.font_get_glyph_index(fonte, taille, code, 0)
+					serveur.font_render_glyph(fonte, Vector2i(taille, 0), glyphe)
+					break
 
 
 func _tableau(f: Dictionary, essai: Dictionary) -> void:

@@ -196,6 +196,17 @@ FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100
 FICHE_COMPARER,Compare,Comparer,对比
 FICHE_FIN,Comparing with #%d ×,Écarts avec #%d ×,对比 #%d ×
 FICHE_AIDE,"Pin this Mon, then select another to compare stats.",Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
+COMP_OUVRIR,Skills,Compétences,技能
+COMP_TITRE,Skills · Available points: %d,Compétences · Points libres : %d,技能 · 可用点数：%d
+COMP_DEBUT,Your Mon earns one skill point each time it levels up.,Ton Mon gagne un point de compétence à chaque niveau gagné.,伙伴每升一级就能获得1个技能点。
+COMP_STADE,at stage 2,au stade 2,第2阶段解锁
+COMP_ATTAQUE,Special attack,Attaque spéciale,特殊攻击
+COMP_PASSIF,Passive,Passif,被动技能
+COMP_RANG,Rank %d,Rang %d,%d级
+COMP_RESET,Reset,Réinitialiser,重置
+COMP_GRATUIT,Get all points back for free.,Récupère tous les points gratuitement.,免费返还所有技能点。
+COMP_AIDE_AUTO,Auto · Reset for free to spend points yourself.,Auto · Réinitialise gratuitement pour choisir tes rangs.,自动分配 · 免费重置后可手动加点。
+COMP_AIDE_MANUEL,Manual · Click a skill to spend a point.,Manuel · Clique sur une compétence pour ajouter un rang.,手动分配 · 点击技能消耗1点并提升一级。
 ROLE_AVENTURE,Team,Aventure,冒险
 ROLE_RESERVE,Reserve,Réserve,待命
 ROLE_AUTO,Auto,Auto,自动

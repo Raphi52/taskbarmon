@@ -13,6 +13,7 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
+const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const LIGNES := 7
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
@@ -23,6 +24,8 @@ var temoin := 0
 var village: Village
 var atelier: Atelier
 var nurserie: Nurserie
+var competences := Button.new()
+var arbre: Arbre
 var service: Service
 var propriete := Button.new()
 var inventaire := Button.new()
@@ -85,6 +88,7 @@ func _init(p: Partie) -> void:
 	nurserie = Nurserie.new(p)
 	_construire_bandeau()
 	droite.add_child(_bandeau)
+	visibility_changed.connect(_sur_visibilite)
 	for page: Control in [village, atelier, nurserie]:
 		page.size_flags_vertical = SIZE_EXPAND_FILL
 		droite.add_child(page)
@@ -152,7 +156,15 @@ func _construire_bandeau() -> void:
 	_page.add_theme_color_override("font_color", Style.CREME)
 	_page.size_flags_horizontal = SIZE_EXPAND_FILL
 	ligne.add_child(_page)
-	for info: Control in [village.tout_auto, atelier.file, nurserie.parents]:
+	competences.name = "Competences"
+	competences.pressed.connect(_basculer_arbre)
+	# Le libellé change sous la souris. Godot calcule alors la largeur avec les marges du survol.
+	for etat: String in ["hover", "pressed"]:
+		var survol := Style.theme().get_stylebox(etat, "Button").duplicate() as StyleBox
+		survol.content_margin_left = 18
+		survol.content_margin_right = 18
+		competences.add_theme_stylebox_override(etat, survol)
+	for info: Control in [village.tout_auto, atelier.file, nurserie.parents, competences]:
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
 		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
@@ -167,22 +179,53 @@ func _construire_bandeau() -> void:
 
 
 func montrer(fabrication: bool, elevage: bool = false) -> void:
+	_fermer_arbre()
 	_fabrication = fabrication
 	_elevage = elevage
 	_details = false
 	_pages()
 
 
+func _sur_visibilite() -> void:
+	if not is_visible_in_tree():
+		_fermer_arbre()
+
+
+func _fermer_arbre() -> void:
+	if arbre != null:
+		arbre.free()
+		arbre = null
+
+
+func _basculer_arbre() -> void:
+	if arbre != null:
+		_fermer_arbre()
+	elif not partie.trouver(uid).is_empty():
+		arbre = Arbre.new(partie)
+		arbre.modification.connect(_apres_action)
+		_bandeau.add_sibling(arbre)
+	rafraichir()
+
+
 func _pages() -> void:
-	var bloque := partie.trouver(uid).is_empty()
+	var mon := partie.trouver(uid)
+	var bloque := mon.is_empty()
 	_commerce.visible = _details or bloque
+	if _commerce.visible:
+		_fermer_arbre()
 	nurserie.visible = _elevage and not _commerce.visible
 	_entete.visible = not nurserie.visible
 	_comparer.visible = not nurserie.visible and not _commerce.visible
-	atelier.visible = _fabrication and not _commerce.visible
-	village.visible = not _fabrication and not _elevage and not _commerce.visible
+	atelier.visible = _fabrication and not _commerce.visible and arbre == null
+	village.visible = not _fabrication and not _elevage and not _commerce.visible and arbre == null
 	_bandeau.visible = not _commerce.visible
-	_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else ("ONGLET_ATELIER" if _fabrication else "ONGLET_VILLAGE"))
+	competences.visible = not _elevage and not _commerce.visible
+	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_OUVRIR")
+	if arbre != null:
+		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
+		arbre.actualiser(uid)
+	else:
+		_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else ("ONGLET_ATELIER" if _fabrication else "ONGLET_VILLAGE"))
 	village.tout_auto.visible = village.visible
 	atelier.file.visible = atelier.visible
 	nurserie.parents.visible = nurserie.visible

@@ -37,6 +37,8 @@ enum PhaseSauvage { AUCUNE, APPROCHE, SUSPENSE, FUITE }
 @export var chemin_creatures: NodePath = ^"../Creatures"
 
 var partie: Partie = null
+## Reçu de cette session uniquement. Les stocks continueront à évoluer après le chargement.
+var bilan_retour := {}
 @onready var affichage := AffichageAventure.new()
 var demo: bool = OS.get_cmdline_user_args().has("--demo")
 ## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
@@ -776,8 +778,17 @@ func _preparer_demo() -> void:
 	print("Taskbar Mon — mode démo : temps x%d, rien n'est enregistré." % int(facteur_temps))
 
 
-## Retour après une absence : les gains du temps hors ligne s'affichent au-dessus des postes.
+## Le seul calcul est celui de Partie.charger. Conserver aussi les plafonds atteints au retour,
+## avant qu'un achat ou une récolte en jeu ne modifie les stocks.
 func _montrer_bilan(bilan: Dictionary) -> void:
+	if bilan.secondes <= 0.0:
+		return
+	bilan_retour = bilan
+	var pleins: Array[String] = []
+	for ressource: String in partie.ressources:
+		if partie.ressources[ressource] >= partie.reglages.get("plafond_stock", INF):
+			pleins.append(ressource)
+	bilan_retour["pleins"] = pleins
 	print("Taskbar Mon — absence rattrapée : %d min, %d naissance(s)." % [int(float(bilan["secondes"]) / 60.0), int(bilan["naissances"])])
 	var gains: Dictionary = bilan.get("gains", {})
 	for poste: Dictionary in partie.postes():

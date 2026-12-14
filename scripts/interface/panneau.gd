@@ -6,11 +6,13 @@
 extends PanelContainer
 
 signal fermeture_demandee
+signal retour_consulte
 ## "son", "demarrage", "bande_masquee" ou "langue".
 signal reglage_change(cle: String)
 
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
+const BilanRetour := preload("res://scripts/interface/bilan_retour.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -44,6 +46,8 @@ var onglet: Onglet = Onglet.EXPEDITION
 var expedition: Expedition
 var aventure: Aventure
 var fiche_mon: FicheMon
+var bilan_retour: BilanRetour
+var _repere_retour: Panel
 
 var _direct := Button.new()
 var _titres: Dictionary = {}
@@ -74,7 +78,8 @@ var _boutons_langues: Dictionary = {}
 var _attente: float = 0.0
 
 
-func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, p_demarrage: DemarrageWindows) -> void:
+func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, p_demarrage: DemarrageWindows,
+		bilan: Dictionary = {}) -> void:
 	partie = p_partie
 	collection = p_collection
 	reglages = p_reglages
@@ -86,6 +91,9 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	custom_minimum_size = TAILLE
 	size = TAILLE
+	if not bilan.is_empty():
+		bilan_retour = BilanRetour.new(partie, bilan)
+		bilan_retour.action.pressed.connect(_suivre_bilan)
 	_construire()
 	collection.changee.connect(_remplir_collection)
 	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
@@ -102,6 +110,9 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
 	_feuille.visible = expedition.visible
+	if onglet == Onglet.RESSOURCES and _repere_retour != null and _repere_retour.visible:
+		_repere_retour.hide()
+		retour_consulte.emit()
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
 	if onglet in [Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE]:
@@ -136,6 +147,10 @@ func rafraichir(reprise := false) -> void:
 		if _titres.has(i):
 			_titres[i].text = _boutons_onglets[i].text
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
+	if bilan_retour != null:
+		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
+		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
+		bilan_retour.traduire()
 	_remplir_collection()
 	_remplir_ressources()
 	if aventure.visible:
@@ -346,37 +361,61 @@ func _page_collection() -> Control:
 	return page
 
 
+## Le point est dans le bouton existant. Il ne prend ni place ni clic.
+func signaler_retour() -> void:
+	_repere_retour = Panel.new()
+	_repere_retour.mouse_filter = MOUSE_FILTER_IGNORE
+	_repere_retour.add_theme_stylebox_override("panel", Style.boite(Style.VERT, Style.CONTOUR, 1, 5, 0, 0))
+	_boutons_onglets[Onglet.RESSOURCES].add_child(_repere_retour)
+	_repere_retour.set_anchors_preset(PRESET_TOP_RIGHT)
+	_repere_retour.offset_left = -14
+	_repere_retour.offset_right = -4
+	_repere_retour.offset_top = 4
+	_repere_retour.offset_bottom = 14
+
+
+func _suivre_bilan() -> void:
+	if bilan_retour.poste.is_empty():
+		_ouvrir_carnet(0)
+	else:
+		_voir_batiment(bilan_retour.poste)
+
+
 func _page_ressources() -> Control:
 	_oeuf = _pastille(22)
 	var page := _page(Onglet.RESSOURCES, [_oeuf])
-	var x := 27
+	var avec_recu := bilan_retour != null
+	if avec_recu:
+		page.add_child(bilan_retour)
+	var x := BilanRetour.MARGE
 	for poste: Dictionary in partie.postes():
 		var cadre := Panel.new()
-		cadre.position = Vector2(x, 171 if _lignes_ressources.size() % 2 == 0 else 156)
-		cadre.size = Vector2(273, 310)
+		var y := 171 if _lignes_ressources.size() % 2 == 0 else 156
+		cadre.position = Vector2(x, 106 if avec_recu else y)
+		cadre.size = Vector2(BilanRetour.LARGEUR, 218 if avec_recu else 310)
 		cadre.add_theme_stylebox_override("panel", Style.cuir())
 		page.add_child(cadre)
 		var colonne := VBoxContainer.new()
-		colonne.position = Vector2(10, 13)
-		colonne.size = Vector2(253, 284)
-		colonne.add_theme_constant_override("separation", 7)
+		colonne.position = Vector2(10, 9 if avec_recu else 13)
+		colonne.size = cadre.size - Vector2(20, 26)
+		colonne.add_theme_constant_override("separation", 2 if avec_recu else 7)
 		cadre.add_child(colonne)
 		var illustration := TextureRect.new()
 		illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		illustration.texture = Style.POSTES[poste.id]
-		illustration.custom_minimum_size.y = 150
+		illustration.custom_minimum_size.y = 90 if avec_recu else 150
 		colonne.add_child(illustration)
 		var nom := Label.new()
-		_texte_clair(nom, 29)
+		_texte_clair(nom, 24 if avec_recu else 29)
 		colonne.add_child(nom)
 		var quantite := _pastille(26)
 		colonne.add_child(quantite)
 		var rythme := Label.new()
-		_texte_clair(rythme, 22)
+		_texte_clair(rythme, 18 if avec_recu else 22)
 		colonne.add_child(rythme)
 		_lignes_ressources[poste.ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme, "poste": poste.id}
-		x += 283
+		x += BilanRetour.PAS
 	return page
 
 
@@ -581,6 +620,8 @@ func _clic_carte(evenement: InputEvent, id: String) -> void:
 func _remplir_ressources() -> void:
 	if partie == null:
 		return
+	if bilan_retour != null:
+		bilan_retour.actualiser_conseil(reglages.objectif)
 	var gains := partie.revenus()
 	for ressource: String in _lignes_ressources:
 		var ligne: Dictionary = _lignes_ressources[ressource]

@@ -117,6 +117,16 @@ RESSOURCE_PLATS,Dishes,Plats,菜肴
 RESSOURCES_PAR_HEURE,+%.2f/h,+%.2f/h,+%.2f/小时
 RESSOURCES_OEUF,Egg: %d%%,Œuf : %d %%,蛋：%d%%
 RESSOURCES_COUVEUSE_VIDE,No egg incubating,Couveuse vide,孵化器空着
+RETOUR_STOCK,Current stock,Stocks actuels,当前库存
+RETOUR_TITRE,While you were away,En ton absence,离线收获
+RETOUR_TEMPS,Time credited · %s (%s max),Temps crédité · %s (%s max),计入时长 · %s（上限 %s）
+RETOUR_PLAFOND,Time credited · %s (limit reached),Temps crédité · %s (plafond atteint),计入时长 · %s（已达上限）
+RETOUR_HEURES,%d h,%d h,%d小时
+RETOUR_MINUTES,%d min,%d min,%d分钟
+RETOUR_NAISSANCES,Eggs hatched · %d,Naissances · %d,孵化数量 · %d
+RETOUR_NET,Net change after incubator costs,Variation nette après les frais de couveuse,库存净变化（已扣除孵化消耗）
+RETOUR_PRET,Upgrade available · %s %s,Amélioration disponible · %s %s,可升级 · %s %s
+RETOUR_TAMPONS,Review your travel stamps,Consulte tes tampons de voyage,查看旅行印章
 METIER_MINE,Miner,Mineur,矿工
 METIER_FERME,Farmer,Fermier,农夫
 METIER_ATELIER,Crafter,Artisan,工匠

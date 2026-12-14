@@ -47,6 +47,7 @@ var _souris := 0
 var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
+var _retour_a_lire := false
 var _fenetre_infobulle: Window = null
 var _infobulle: Infobulle = null
 ## Créature sous la souris (null : aucune).
@@ -76,6 +77,7 @@ func _ready() -> void:
 	reglages.charger(_chemin_reglages)
 	reglages.appliquer()
 	if _jeu != null and _jeu.partie != null:
+		_retour_a_lire = not _jeu.bilan_retour.is_empty()
 		collection.relire("" if demo else dossier.path_join(Collection.FICHIER))
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
@@ -267,6 +269,10 @@ func _draw() -> void:
 	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Bande.IVOIRE)
 	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
 		Lisse.cercle(self, p + doigt, 2.3, Bande.IVOIRE)
+	if _retour_a_lire:
+		var point := c + Vector2(9, -9)
+		Lisse.cercle(self, point, 4.5, Bande.ENCRE)
+		Lisse.cercle(self, point, 3.2, Panneau.Style.VERT)
 	if not reglages.bande_masquee:
 		var etiquette := Langues.texte("BANDE_EQUIPE")
 		var cadre := _cadre_equipe()
@@ -321,7 +327,10 @@ func ouvrir_panneau() -> void:
 	_fenetre_panneau.content_scale_size = Panneau.TAILLE
 	_fenetre_panneau.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_panneau = Panneau.new()
-	_panneau.preparer(_jeu.partie, collection, reglages, demarrage)
+	_panneau.preparer(_jeu.partie, collection, reglages, demarrage, _jeu.bilan_retour)
+	if _retour_a_lire:
+		_panneau.signaler_retour()
+		_panneau.retour_consulte.connect(_sur_retour_consulte)
 	_panneau.fiche_mon.service = _jeu.service_inventaire()
 	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
 	_panneau.fiche_mon.modification.connect(_actualiser_objectif)
@@ -352,6 +361,11 @@ func _contour_panneau() -> void:
 	var image := _fenetre_panneau.get_texture().get_image()
 	if image != null and image.get_size() == _fenetre_panneau.size:
 		_fenetre_panneau.mouse_passthrough_polygon = Bande.contour_image(image)
+
+
+func _sur_retour_consulte() -> void:
+	_retour_a_lire = false
+	queue_redraw()
 
 
 func fermer_panneau() -> void:

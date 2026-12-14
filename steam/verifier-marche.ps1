@@ -82,7 +82,7 @@ function Assert-Distribution {
     $prevus += '.godot/imported/NotoSansSC-Regular.otf-*.fontdata'
     # Les dix portraits ont tous le même nom. Exiger le chemin exact de chaque
     # texture déclaré par Godot, jamais un joker commun à tous les stade1.png.
-    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/creatures/*/stade1.png'
+    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/creatures/*/stade1.png'
     if ($LASTEXITCODE -ne 0 -or !$images) { throw 'Illustrations du jeu introuvables.' }
     foreach ($image in $images) {
         $import = Get-Content -LiteralPath "$racine\$image.import" -Encoding UTF8
@@ -99,7 +99,7 @@ function Assert-Distribution {
         $prevus += "$image.import", $texture
     }
     $bruts = @{ 'steam/itemdefs.json' = $catalogue }
-    foreach ($nom in 'aventure','croisement','equilibrage','especes','recettes') {
+    foreach ($nom in 'aventure','competences','croisement','equilibrage','especes','recettes') {
         $bruts["donnees/$nom.json"] = "$racine\donnees\$nom.json"
     }
     foreach ($nom in $bruts.Keys) {
@@ -122,7 +122,7 @@ function Assert-Distribution {
         if ($f.LastWriteTimeUtc -le $derniere.LastWriteTimeUtc) { throw "$nom périmé par rapport à $($derniere.Name)." }
         Write-Output "$nom $($f.LastWriteTime.ToString('s')) SHA256 $((Get-FileHash -LiteralPath $f.FullName).Hash)"
     }
-    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, six JSON identiques. DLL et sonde conformes."
+    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, sept JSON identiques. DLL et sonde conformes."
 }
 
 if ($reel -and (!$AppId -or $AppId -eq '480' -or !$BaseHttps)) {

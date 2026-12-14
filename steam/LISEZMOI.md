@@ -95,8 +95,9 @@ Pour jouer hors ligne, lancer soi-même `& "$dist\TaskbarMon.exe" -- --sans-stea
 utilise la sauvegarde du joueur. Ajouter `--demo` pour la démonstration sans enregistrement.
 
 Le contrôle monte le PCK seul depuis un dossier vide. Il vérifie la liste des ressources du moteur,
-les scènes, scripts, traductions, police et extension, et compare par SHA-256 les cinq JSON
-(`aventure`, `croisement`, `equilibrage`, `especes`, `recettes`) et `steam/itemdefs.json`.
+les scènes, scripts, traductions, police et extension, et compare par SHA-256 les six JSON
+(`aventure`, `competences`, `croisement`, `equilibrage`, `especes`, `recettes`) et `steam/itemdefs.json`.
+Les 50 icônes de `assets/competences/` font partie des illustrations attendues.
 À côté du jeu, seules les deux DLL de distribution et `sonde_plein_ecran.exe` sont admises en plus
 de l’EXE et du PCK. Le contrôle compare ces trois fichiers à ceux du projet. Les tests, sauvegardes,
 `steam_appid.txt`, réglages privés, outils de rendu et scène d’aperçu restent exclus.

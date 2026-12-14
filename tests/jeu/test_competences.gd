@@ -62,6 +62,23 @@ func test_cinquante_fiches_et_placement_des_29_points() -> void:
 	print("COMPÉTENCES ", ids.size(), " fiches en/fr/zh, 10 espèces × 30 niveaux")
 
 
+## Lu dans la fiche à chaque rang, comme arbre_competences.gd le formate : jamais « 1 extra resources » ni
+## « 1 ressources » (décision du chef, plan-413bdafb, lot 5).
+func test_descriptions_justes_au_singulier_a_chaque_rang() -> void:
+	var p := _neuve()
+	var pluriel := RegEx.create_from_string("(^|[^0-9])1 (extra )?(resources|ressources)")
+	var lues := 0
+	for espece: String in p.especes:
+		for f: Dictionary in p.competences.arbre(espece):
+			for rang: int in range(1, int(f.rangs) + 1):
+				for langue: String in ["en", "fr", "zh"]:
+					var texte: String = f.descriptions[langue].format(
+						{"valeur": int(f.valeurs[rang - 1]), "periode": int(f.get("periode", 0))})
+					lues += 1
+					verifier(pluriel.search(texte) == null and not texte.contains("{"), "%s rang %d en %s : %s" % [f.id, rang, langue, texte])
+	verifier_egal(lues, 10 * (2 * 10 + 3 * 3) * 3, "toutes les descriptions lues")
+
+
 func test_placement_manuel_controle_reset_gratuit_et_retour_auto() -> void:
 	var p := _neuve()
 	var c := p.competences

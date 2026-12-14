@@ -70,6 +70,33 @@ func test_points_auto_placement_manuel_et_reinitialisation_gratuite() -> void:
 	cas._demonter()
 
 
+## Lecteur d'écran : Godot ne relit pas l'infobulle seule. Mesuré sur l'export du lot 5 (conv-2550) : après un
+## changement de Mon ou un point placé seul, le bouton verrouillé de la 2e attaque se lisait encore « Scoop of
+## Seconds … Fuzzdozer » sur la fiche de Spudbud. Le nom lu reste l'infobulle, tenue à jour.
+func test_le_lecteur_d_ecran_suit_le_mon_et_le_rang_montres() -> void:
+	var cas := Souris.new()
+	_ouvrir(cas, 7)
+	var fiche := cas.panneau.fiche_mon
+	var c := cas.p.competences
+	for i: int in 5:
+		var b: Button = fiche.arbre.boutons[i]
+		verifier(not b.tooltip_text.is_empty() and b.accessibility_name == b.tooltip_text, "bouloche, compétence %d" % i)
+	var autre := cas.p.ajouter_creature("patatou", 7, 0, "capture")
+	cas.panneau.ouvrir_fiche(autre.uid)
+	cas._disposer(cas.panneau)
+	if fiche.arbre == null or not fiche.arbre.is_visible_in_tree():
+		cas._cliquer(fiche.competences)
+	var a2: Button = fiche.arbre.boutons[1]
+	var nom_a2: String = c.arbre("patatou")[1].noms[Langues.cle_des_noms()]
+	verifier(a2.accessibility_name.begins_with(nom_a2 + " · ") and a2.accessibility_name == a2.tooltip_text,
+		"2e attaque verrouillée du Mon suivant : " + a2.accessibility_name)
+	var a1: Button = fiche.arbre.boutons[0]
+	cas.p.gagner_xp(autre, cas.p.xp_pour_niveau(7))
+	verifier(a1.accessibility_name == a1.tooltip_text and a1.tooltip_text.contains(Langues.texte("COMP_RANG", [c.rang(autre, "patatou_a1")])),
+		"point placé seul : rang relu " + a1.accessibility_name)
+	cas._demonter()
+
+
 func test_deuxieme_attaque_du_stade_1_au_stade_2_et_plafond_du_passif() -> void:
 	var cas := Souris.new()
 	var mon := _ouvrir(cas, 9)

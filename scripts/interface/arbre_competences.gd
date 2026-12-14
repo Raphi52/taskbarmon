@@ -74,6 +74,10 @@ class Competence extends Button:
 			"valeur": int(f.valeurs[n - 1]), "periode": int(f.get("periode", 0))})
 		var type := Langues.texte("COMP_ATTAQUE" if f.has("periode") else "COMP_PASSIF")
 		tooltip_text = "%s · %s · %s\n%s" % [nom.text, type, Langues.texte("COMP_RANG", [n]), description]
+		# fix-ok: le lecteur d'écran lit l'infobulle comme nom du bouton, mais Godot 4.7.2 ne la relit pas quand elle
+		# change seule (mesuré sur l'export, lot 5 conv-2550 : 2e attaque du Mon précédent après un changement de Mon).
+		# Poser le même texte comme nom demande la relecture à chaque changement de Mon ou de rang.
+		accessibility_name = tooltip_text
 		queue_redraw()
 
 	func _draw() -> void:

@@ -86,7 +86,7 @@ New-Item -ItemType Directory -Path "$copie\steam" | Out-Null
     -Dossier $DossierCatalogue -Godot $Godot -SortieJeu "$copie\steam\itemdefs.json"
 # Ne pas importer de fichiers personnels ou d'essais placés à côté des sources.
 # Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
-$entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
+$entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
 if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
 foreach ($entree in $entrees) {
     if ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$') { continue }

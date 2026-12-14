@@ -9,8 +9,14 @@ AppID du jeu.
 
 Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lancer
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
-isolée sans sauvegarde. Sur Windows, garder les cinq fichiers de l’export ensemble et lancer
-`.\TaskbarMon.exe -- --sans-steam` depuis ce dossier dans PowerShell. Le mode local conserve la partie.
+isolée sans sauvegarde.
+
+Pour la version Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1` crée un dossier
+neuf `build\windows-<date>\` (cinq fichiers, à garder ensemble). Le lancer depuis ce dossier dans PowerShell :
+`.\TaskbarMon.exe -- --sans-steam`. Le mode local conserve la partie.
+`powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Distribution <dossier>`
+contrôle ensuite le paquet : contenu, sept JSON, 50 icônes de compétences, et une date plus récente que
+toute source. Exporter depuis le dossier où les changements sont réunis, sinon le contrôle de date refuse.
 
 ### Premiers gestes
 
@@ -70,6 +76,26 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   huit heures d'absence au maximum. Le combat attend le retour. Aucune sauvage ni tirage de rare pendant l'absence.
   Après une absence, **Resources → While you were away** conserve pendant la session le temps crédité,
   les éclosions et les variations de stock après les dépenses de la couveuse.
+
+### Arbre de compétences
+
+Ouvrir la patte, puis **Village** (ou **Crafting**), choisir le Mon dans la liste et cliquer sur **Skills**.
+**← Back** ramène à la fiche. Chaque espèce a sa propre branche, décrite dans `donnees/competences.json`.
+
+- **Cinq compétences** — Deux attaques spéciales à 10 rangs : la première dès le niveau 2, la seconde au stade 2
+  (niveau 10, « at stage 2 » avant). Trois passifs à 3 rangs : force, récolte, riposte réduite ou XP. Au plus un
+  passif par espèce renforce son métier au village, avec un plafond de +20 % au rang maximal.
+- **Points** — Un point par niveau gagné, soit 29 au niveau 30 : de quoi remplir les 29 rangs. Les points sont
+  toujours recalculés depuis le niveau, jamais lus ailleurs, y compris pour un rare échangé. Un rare a le même arbre.
+- **Auto, manuel, Reset** — Par défaut, les points se placent seuls dans l’ordre conseillé de l’espèce (**Auto**).
+  Cliquer sur une compétence y place un point et passe ce Mon en manuel. Ses niveaux suivants laissent alors
+  leurs points libres. **Auto** reprend la répartition conseillée, et **Reset** rend tous les points gratuitement.
+  Ces choix sont sauvegardés et retrouvés à la relance.
+- **Attaques sur la bande** — Une attaque part seule tous les N coups de l’aventure : dégâts en plus, soin de
+  l’équipe, étourdissement sans riposte ou butin en plus sur un gisement. Le Mon fait alors un geste avec son
+  outil, avec une traînée jaune (première attaque) ou cyan (seconde). Aucun clic n’est demandé, rien n’est payant.
+- **Vérifier** — `tests/jeu/test_competences.gd` vérifie les règles et la campagne : 10 boss en 573 s sans clic.
+  `tests/interface/test_arbre_competences.gd` vérifie la branche peinte, les trois langues et le lecteur d’écran.
 
 ## Amis, variantes et Steam
 

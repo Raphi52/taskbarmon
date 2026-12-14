@@ -18,17 +18,17 @@ const NUIT := Color("0a132a")
 const TAILLE_TEXTE := 14
 const TAILLE_PETIT := 12
 const VERGER := preload("res://assets/caravane/verger.png")
-const POSTES := {
-	"mine": preload("res://assets/caravane/mine.png"),
-	"ferme": preload("res://assets/caravane/ferme.png"),
-	"atelier": preload("res://assets/caravane/atelier.png"),
-	"cuisine": preload("res://assets/caravane/cuisine.png")
-}
 
-static var _theme: Theme
+static var _theme: WeakRef
 static var _cuir: StyleBoxTexture
 static var _or: StyleBoxTexture
 static var _capsule: StyleBoxTexture
+
+
+## Le moteur partage chaque image tant qu’une vue la garde. Les pages fermées et les
+## bâtiments hors champ ne réservent donc rien au démarrage de la bande.
+static func illustration(id: String) -> Texture2D:
+	return load("res://assets/caravane/%s.png" % id) as Texture2D
 
 
 static func police(famille := "Georgia", poids := 700, italique := false) -> Font:
@@ -127,9 +127,11 @@ static func _interrupteur(t: Theme) -> void:
 
 
 static func theme() -> Theme:
-	if _theme != null:
-		return _theme
-	var t := Theme.new()
+	# Partager les polices entre fenêtres sans les retenir après la dernière fermeture.
+	var t := _theme.get_ref() as Theme if _theme != null else null
+	if t != null:
+		return t
+	t = Theme.new()
 	t.default_font = police("Georgia", 400)
 	t.default_font_size = TAILLE_TEXTE
 	t.set_color("font_color", "Label", CONTOUR)
@@ -157,7 +159,7 @@ static func theme() -> Theme:
 	var curseur := boite(FAUVE, Color.TRANSPARENT, 0, 4, 0, 0)
 	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(etat, "VScrollBar", curseur)
-	_theme = t
+	_theme = weakref(t)
 	return t
 
 

@@ -10,10 +10,7 @@ const Village := preload("res://scripts/interface/village.gd")
 const NOMS := {"brassard": "OBJET_BRASSARD", "panier": "OBJET_PANIER", "casque": "OBJET_CASQUE",
 	"gants": "OBJET_GANTS", "tablier": "OBJET_TABLIER", "toque": "OBJET_TOQUE"}
 
-const IMAGES := {
-	"brassard": preload("res://assets/caravane/brassard.png"),
-	"casque": preload("res://assets/caravane/casque.png")
-}
+const IMAGES := ["brassard", "casque"]
 
 var partie: Partie
 var uid := 0
@@ -98,7 +95,7 @@ func _carte(duo: HBoxContainer, id: String, bouton: Button) -> void:
 	duo.add_child(cadre)
 	var contenu := VBoxContainer.new()
 	cadre.add_child(contenu)
-	bouton.icon = IMAGES[id]
+	bouton.icon = Style.illustration(id)
 	bouton.expand_icon = true
 	bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bouton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP

@@ -149,7 +149,8 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 		trio.append(p.ajouter_creature(id, 5, 0, "capture").uid)
 	verifier(p.choisir_aventuriers(trio), "trio du verger")
 	cas._cliquer(cas.panneau._direct)
-	verifier(v.gisement.visible and not v.adversaire.visible and v.gisement.texture == Panneau.Style.POSTES[a.cible.poste], "bon poste")
+	verifier(v.gisement.visible and not v.adversaire.visible and v.gisement.texture == load(
+		"res://assets/caravane/%s.png" % a.cible.poste), "bon poste")
 	verifier_egal(v.gain, Panneau.Langues.texte("AVENTURE_SANS_GAIN"), "première étape sans butin")
 	var x := v.equipe[0].position.x
 	p.avancer(a.secondes_par_coup - 0.15, true)

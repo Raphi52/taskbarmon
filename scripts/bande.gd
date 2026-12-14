@@ -8,14 +8,6 @@ signal place_changee(taille: Vector2i)
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const VERGER := preload("res://assets/caravane/verger.png")
-const ILLUSTRATIONS := {
-	"mine": preload("res://assets/caravane/mine.png"),
-	"ferme": preload("res://assets/caravane/ferme.png"),
-	"atelier": preload("res://assets/caravane/atelier.png"),
-	"cuisine": preload("res://assets/caravane/cuisine.png"),
-	"oeuf": preload("res://assets/caravane/oeuf.png"),
-	"socle": preload("res://assets/caravane/socle.png"),
-}
 const ENCRE := Color("39221c")
 const FAUVE := Color("8a4224")
 const OR := Color("ffdc89")

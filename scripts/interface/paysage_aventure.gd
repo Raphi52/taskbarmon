@@ -5,13 +5,14 @@ extends Control
 
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Style := preload("res://scripts/interface/style.gd")
-const ILOT := preload("res://assets/caravane/socle.png")
 const CADRE := Vector2(1000, 460)
 const OR := Color("ffcd55")
 const LUMIERE := Color("fff7bc")
 const BRONZE := Color("874323")
 const MOYEU := Vector2(535, 61)
 
+var ilot := Style.illustration("socle")
+var _batiment: Texture2D
 var lieu := ""
 var _t := 0.0
 var _mobile := Node2D.new()
@@ -105,8 +106,9 @@ func _halo(plan: CanvasItem, centre: Vector2, rayon: float, couleur: Color) -> v
 
 func _ile(poste: String) -> void:
 	_halo(self, MOYEU, 143, Color("fff194ec"))
-	draw_texture_rect(ILOT, Rect2(448, 79, 174, 45), false)
-	draw_texture_rect(Style.POSTES[poste], Rect2(478, 0, 114, 114), false)
+	draw_texture_rect(ilot, Rect2(448, 79, 174, 45), false)
+	_batiment = Style.illustration(poste)
+	draw_texture_rect(_batiment, Rect2(478, 0, 114, 114), false)
 
 
 func _alveoles() -> void:
@@ -175,12 +177,12 @@ func _baie() -> void:
 	Lisse.polygone(self, PackedVector2Array([Vector2(596, 26), Vector2(619, 8), Vector2(642, 26)]), Color("bd4535"))
 	Lisse.ligne(self, Vector2(595, 48), Vector2(642, 48), Color("553548"), 5)
 	Lisse.cercle(self, Vector2(619, 9), 4, OR)
-	draw_texture_rect(ILOT, Rect2(570, 116, 95, 29), false)
+	draw_texture_rect(ilot, Rect2(570, 116, 95, 29), false)
 
 
 func _pres() -> void:
 	# Petites collines de mochi, oreilles de lapin en pâte de riz.
-	draw_texture_rect(ILOT, Rect2(398, 84, 276, 60), false)
+	draw_texture_rect(ilot, Rect2(398, 84, 276, 60), false)
 	for i: int in 3:
 		var c := MOYEU + Vector2((i - 1) * 62, 31 if i != 1 else 9)
 		var pate: Color = [Color("cbe27e"), Color("fff8e6"), Color("ffbfc2")][i]

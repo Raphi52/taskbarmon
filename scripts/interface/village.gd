@@ -111,7 +111,7 @@ func _batiment(rangee: HBoxContainer, id: String) -> void:
 	rangee.add_child(colonne)
 	# Le bâtiment entier reçoit le dépôt, ouvriers et enseigne compris.
 	var bouton := _cible(id)
-	bouton.icon = Style.POSTES[id]
+	bouton.icon = Style.illustration(id)
 	bouton.expand_icon = true
 	bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bouton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP

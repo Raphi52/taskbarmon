@@ -403,7 +403,7 @@ func _page_ressources() -> Control:
 		var illustration := TextureRect.new()
 		illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		illustration.texture = Style.POSTES[poste.id]
+		illustration.texture = Style.illustration(poste.id)
 		illustration.custom_minimum_size.y = 90 if avec_recu else 150
 		colonne.add_child(illustration)
 		var nom := Label.new()

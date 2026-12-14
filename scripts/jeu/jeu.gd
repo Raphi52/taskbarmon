@@ -9,6 +9,7 @@
 ## Mode démo (« -- --demo », lancer.ps1 -Demo) : temps accéléré, état de démonstration, rien n'est enregistré.
 extends Node2D
 
+const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -51,6 +52,7 @@ var _occupants: Dictionary = {}
 var _largeur: float = 0.0
 var compacte := false
 var village_visible := true
+var _illustrations: Dictionary[String, Texture2D] = {}
 @onready var _verger := Polygon2D.new()
 var _attente_sauvegarde: float = 0.0
 var _sauvage: CreatureJeu = null
@@ -190,6 +192,8 @@ func _sur_place_changee(taille: Vector2i) -> void:
 	compacte = taille.y != Bande.HAUTEUR
 	var vue: String = get_parent().get_node("Interface").reglages.vue if compacte else "grand"
 	village_visible = vue != "aventure"
+	if not village_visible:
+		_illustrations.clear()
 	_verger.visible = compacte and village_visible
 	if _verger.visible:
 		Bande.placer_verger(_verger, Bande.cadre_jeu(_largeur))
@@ -808,6 +812,13 @@ func _couleur_ressource(ressource: String) -> Color:
 	return COULEURS_RESSOURCES.get(ressource, Color.WHITE)
 
 
+## Garder ces textures entre deux dessins, uniquement tant que le village est affiché.
+func _illustration(id: String) -> Texture2D:
+	if not _illustrations.has(id):
+		_illustrations[id] = Style.illustration(id)
+	return _illustrations[id]
+
+
 func _draw() -> void:
 	if partie == null or not village_visible or _largeur <= 0.0:
 		return
@@ -819,7 +830,7 @@ func _draw() -> void:
 		var cote := _place_batiment(nombre)
 		if nombre:
 			centre -= demi - cote * 0.5
-		draw_texture_rect(Bande.ILLUSTRATIONS[poste.id], Rect2(centre - cote * 0.5, _sol() - cote, cote, cote), false)
+		draw_texture_rect(_illustration(poste.id), Rect2(centre - cote * 0.5, _sol() - cote, cote, cote), false)
 	_peindre_couveuse(centre_couveuse())
 
 
@@ -882,7 +893,7 @@ func _peindre_couveuse(c: float) -> void:
 	var avancement := partie.avancement_oeuf()
 	var largeur := cadre.size.x
 	var pied := Vector2(c, _sol())
-	draw_texture_rect(Bande.ILLUSTRATIONS.socle, Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
+	draw_texture_rect(_illustration("socle"), Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
 		Vector2(largeur, largeur * 0.36)), false)
 	if avancement < 0:
 		return
@@ -890,7 +901,7 @@ func _peindre_couveuse(c: float) -> void:
 	var tremble := sin(_temps * 18.0) * maxf(0.0, avancement - 0.75)
 	var cote := largeur * 0.79
 	draw_set_transform(pied - Vector2(0, largeur * 0.11), tremble)
-	draw_texture_rect(Bande.ILLUSTRATIONS.oeuf, Rect2(-cote * 0.5, -cote, cote, cote), false)
+	draw_texture_rect(_illustration("oeuf"), Rect2(-cote * 0.5, -cote, cote, cote), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var jauge := Rect2(cadre.position.x + 2, pied.y - 3, largeur - 4, 5)
 	Lisse.rect(self, jauge, CONTOUR, 2.5)

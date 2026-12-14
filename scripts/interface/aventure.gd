@@ -13,7 +13,6 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
-const SOCLE := Paysage.ILOT
 const MENTHE := Color("54eaa4")
 const ORANGE := Color("ff864f")
 const DUREE_IMPACT := 0.52
@@ -53,7 +52,7 @@ var _tampons := PackedStringArray()
 var etat := Etat.VIDE
 var nom_carte := ""
 var specialite := ""
-var _metier := ""
+var _batiment: Texture2D
 var _boss := ""
 var _parcours: Array[Texture2D] = []
 var _paysage := Paysage.new()
@@ -98,7 +97,7 @@ func _init(p: Partie) -> void:
 	add_child(_coeurs)
 	for i: int in PLACES.size():
 		var socle := TextureRect.new()
-		socle.texture = SOCLE
+		socle.texture = _paysage.ilot
 		socle.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		socle.mouse_filter = MOUSE_FILTER_IGNORE
 		socle.draw.connect(_ombre.bind(socle))
@@ -276,7 +275,7 @@ func actualiser(reprise := false) -> void:
 	if nombre != 1:
 		_nom_equipe = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), nombre, equipe.size()]
 	specialite = ""
-	_metier = ""
+	_batiment = null
 	if nombre == 0:
 		etat = Etat.VIDE
 		titre = Langues.texte("AVENTURE_VIDE")
@@ -284,7 +283,7 @@ func actualiser(reprise := false) -> void:
 		etape = a.etape
 	elif cible.type == "ressource":
 		etat = Etat.GISEMENT
-		gisement.texture = Style.POSTES[cible.poste]
+		gisement.texture = Style.illustration(cible.poste)
 		titre = Langues.ressource(partie.ressource_du_poste(cible.poste))
 	else:
 		_presenter_mon(cible, bilan)
@@ -331,8 +330,9 @@ func _presenter_mon(cible: Dictionary, bilan: bool) -> void:
 		etat = Etat.CAPTURE
 		titre = Langues.texte("AVENTURE_CAPTURE", [nom])
 		var exemplaire := partie.trouver(a.boss_vaincus.get(cible.espece, 0))
-		_metier = partie.metier(cible)
-		specialite = Langues.metier(_metier)
+		var metier := partie.metier(cible)
+		_batiment = Style.illustration(metier)
+		specialite = Langues.metier(metier)
 		if exemplaire.get("boss", false):
 			specialite += " +%d%%" % roundi(100 * float(a.specialites[cible.espece]))
 		_habiller(compagnon, cible.espece, exemplaire)
@@ -353,7 +353,7 @@ func _itineraire(carte: Dictionary) -> void:
 	for i: int in partie.aventure.etapes.size():
 		var type: String = partie.aventure.etapes[i].type
 		if type == "ressource":
-			_parcours.append(Style.POSTES[Partie.Aventure._poste(carte, i)])
+			_parcours.append(Style.illustration(Partie.Aventure._poste(carte, i)))
 		else:
 			var id: String = carte.boss if type == "boss" else carte.ennemis[i >> 1]
 			_parcours.append(Creature.charger_image(partie.especes[id], 1, 0))
@@ -563,7 +563,7 @@ func _souvenir() -> void:
 	Lisse.cercle(_indications, ici, 78, Style.CONTOUR)
 	Lisse.cercle(_indications, ici, 74, Style.OR)
 	Lisse.cercle(_indications, ici, 70, Color("ffeec6"))
-	_indications.draw_texture_rect(Style.POSTES[_metier], Rect2(-72, -111, 144, 144), false)
+	_indications.draw_texture_rect(_batiment, Rect2(-72, -111, 144, 144), false)
 	_indications.draw_style_box(Style.cuir(), Rect2(-142, 10, 284, 97))
 	_texte(titre, Rect2(-126, 20, 252, 37), 25, Style.CREME, true)
 	_texte(specialite, Rect2(-118, 56, 236, 36), 23, MENTHE, true)

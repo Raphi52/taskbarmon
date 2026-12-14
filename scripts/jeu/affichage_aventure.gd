@@ -1,6 +1,7 @@
 ## À droite du village, entre la couveuse et les boutons de la bande. La simulation reste dans Partie.
 extends Node2D
 
+const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -42,6 +43,8 @@ var _verger := Polygon2D.new()
 var _temps := 0.0
 var _impact := 0.0
 var _sortant: Texture2D
+var _gisement: Texture2D
+var _poste_gisement := ""
 var _accueil := 0.0
 var _age_tampons := -1.0
 var _rang_tampon := 0
@@ -151,6 +154,7 @@ func _effacer_coup() -> void:
 
 func _visibilite_changee() -> void:
 	_effacer_coup()
+	_oublier_gisement()
 	_age_tampons = -1.0
 	if is_visible_in_tree() and partie != null:
 		suivre_coup(0.0)
@@ -185,7 +189,7 @@ func suivre_coup(delta: float) -> void:
 		if changement and fin.type != "boss" and not fin.defaite:
 			# Le reçu et les PV sont déjà ceux du nouvel écran. Seul l'ancien
 			# dessin encaisse le dernier coup, puis laisse entrer le suivant.
-			_sortant = Bande.ILLUSTRATIONS[fin.poste] if fin.type == "ressource" else adversaire.texture
+			_sortant = _image_poste(fin.poste) if fin.type == "ressource" else adversaire.texture
 		elif changement and fin.capture and a.repos > 0:
 			_accueil = DUREE_ACCUEIL
 	elif _impact == 0:
@@ -342,6 +346,8 @@ func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, mar
 	var bilan := a.repos > 0
 	var espece: String = a.dernier_gain.espece if bilan else a.cible.espece
 	adversaire.visible = espece != "" and not revelation.visible
+	if _gisement != null and espece != "":
+		_oublier_gisement()
 	if espece != "" and adversaire.espece_id != espece:
 		adversaire.configurer(partie.especes[espece], {"uid": 0, "stade": 1}, 0.0)
 	var portrait := revelation if revelation.visible else adversaire
@@ -485,10 +491,24 @@ func _dessiner_gestes() -> void:
 				Lisse.ligne(self, debut, fin, CREME, 1.5 * _frappe)
 
 
+func _oublier_gisement() -> void:
+	_gisement = null
+	_poste_gisement = ""
+
+
+## Ne garder que le gisement courant. Le dernier coup garde sa propre image
+## jusqu’à la fin du mouvement, même si la cible a déjà changé.
+func _image_poste(id: String) -> Texture2D:
+	if _poste_gisement != id:
+		_poste_gisement = id
+		_gisement = Style.illustration(id)
+	return _gisement
+
+
 func _dessiner_action() -> void:
 	if _cadre_objet.has_area():
 		var sortie := _sortant != null and _impact > FIN_SORTIE
-		var image: Texture2D = _sortant if sortie else Bande.ILLUSTRATIONS[partie.aventure.cible.poste]
+		var image: Texture2D = _sortant if sortie else _image_poste(partie.aventure.cible.poste)
 		var sens := -1.0 if sortie and not _recolte else 1.0
 		var angle := _frappe * 0.22 * sens if sortie or (_sortant == null and _impact > 0) else 0.0
 		var cote := _cadre_objet.size.x / (cos(angle) + absf(sin(angle)))

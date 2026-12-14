@@ -9,6 +9,26 @@ const UTILE := Rect2i(0, 0, 1920, 1032)
 const BARRE := {"hauteur": 48, "dpi": 96, "occupes": [[550, 1600], [0, 150], [1610, 1920]]}
 
 
+func test_illustrations_limitees_a_la_vue_et_rechargees_au_retour() -> void:
+	var cas := preload("res://tests/interface/test_bande_compacte.gd").new()
+	cas._monter_neuve()
+	cas._vue("aventure")
+	verifier(cas.jeu._illustrations.is_empty(), "pas de village chargé en aventure")
+	for tour: int in 2:
+		cas._vue("village")
+		for id: String in ["mine", "ferme", "atelier", "cuisine", "oeuf", "socle"]:
+			var image := cas.jeu._illustration(id)
+			verifier(image != null and image == load("res://assets/caravane/%s.png" % id), "dessin du village " + id)
+		cas._vue("aventure")
+		verifier(cas.jeu._illustrations.is_empty(), "images du village relâchées au retour %d" % tour)
+		var vue := cas.jeu.affichage
+		verifier(vue._image_poste("mine") == load("res://assets/caravane/mine.png"), "image du gisement")
+		verifier(vue._image_poste("ferme") == load("res://assets/caravane/ferme.png"), "gisement suivant")
+		cas._vue("village")
+		verifier(vue._gisement == null, "gisement relâché quand la bande change de vue")
+	cas._demonter()
+
+
 func test_compacte_dans_le_vide_mesure_ou_au_dessus() -> void:
 	var r := Reglages.new()
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, BARRE, r, 96), Rect2i(154, 1032, 365, 48), "entre widgets et Démarrer")

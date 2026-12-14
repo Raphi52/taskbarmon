@@ -49,7 +49,7 @@ func _init(p: Partie) -> void:
 	nid.size_flags_horizontal = SIZE_SHRINK_CENTER
 	nid.size_flags_vertical = SIZE_EXPAND_FILL
 	add_child(nid)
-	_oeuf.texture = preload("res://assets/caravane/oeuf.png")
+	_oeuf.texture = Style.illustration("oeuf")
 	_oeuf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_oeuf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_oeuf.size = Vector2(202, 202)

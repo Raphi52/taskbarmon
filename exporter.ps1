@@ -1,4 +1,4 @@
-﻿# Fabrique Taskbar Mon dans un dossier neuf (-Sortie), sans toucher aux versions précédentes.
+﻿# Met à jour build\windows après préparation et contrôle du nouvel export.
 #   TaskbarMon.exe + TaskbarMon.pck : le jeu exporté par Godot 4.7.2 (préréglage « Windows » d'export_presets.cfg,
 #     modèle d'export officiel « release ») ;
 #   sonde_plein_ecran.exe : la sonde du plein écran (natif\), que scripts\plein_ecran.gd cherche à côté de l'exe ;
@@ -9,10 +9,11 @@
 # l'archive officielle de la page des versions de Godot (https://github.com/godotengine/godot/releases/tag/4.7.2-stable),
 # vérifiée par le SHA-512 publié au même endroit (SHA512-SUMS.txt), puis l'archive (1,3 Go) est effacée.
 # Usage : powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1 [-Godot <Godot_..._console.exe>]
+# -Sortie hors build : dossier neuf sous %TEMP% pour un essai, ou destination séparée en mode Reel.
 # Code de sortie : 0 = dossier complet ; 1 = échec (message sur la sortie d'erreur) ; 2 = Godot introuvable.
 param(
   [string]$Godot = (Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
-  [string]$Sortie = (Join-Path $PSScriptRoot ('build\windows-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))),
+  [string]$Sortie = (Join-Path $PSScriptRoot 'build\windows'),
   [ValidateSet('Apercu','Reel')][string]$Mode = 'Apercu',
   [string]$AppId,
   [string]$BaseHttps,
@@ -35,9 +36,30 @@ $Modeles = Join-Path $PSScriptRoot ".outils\export_templates\$Version"
 $portables = Join-Path (Split-Path (Split-Path $Godot)) "export_templates\$Version"
 if (Test-Path -LiteralPath "$portables\windows_release_x86_64.exe" -PathType Leaf) { $Modeles = $portables }
 $Modele = Join-Path $Modeles 'windows_release_x86_64.exe'
-$Sortie = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie)
-if (Test-Path -LiteralPath $Sortie) { throw "Dossier déjà présent, rien de remplacé. Choisir une autre -Sortie ($Sortie)." }
-$Exe = Join-Path $Sortie 'TaskbarMon.exe'
+$Sortie = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie).TrimEnd('\')
+$build = Join-Path $PSScriptRoot 'build'
+$local = $Sortie -eq (Join-Path $build 'windows')
+if (!$local -and ($Sortie -eq $build -or $Sortie.StartsWith("$build\", 'OrdinalIgnoreCase'))) {
+    throw 'Seul build\windows est réservé au jeu. Relancer sans -Sortie.'
+}
+if ($Mode -eq 'Reel' -and $local) { throw 'Préciser une -Sortie distincte pour le catalogue réel.' }
+if (!$local -and $Mode -eq 'Apercu' -and !$Sortie.StartsWith([IO.Path]::GetTempPath(), 'OrdinalIgnoreCase')) {
+    throw 'Relancer sans -Sortie pour mettre à jour build\windows. Réserver les essais séparés à %TEMP%.'
+}
+if (!$local -and (Test-Path -LiteralPath $Sortie)) { throw "Sortie séparée déjà présente : $Sortie." }
+
+$attendus = 'TaskbarMon.exe','TaskbarMon.pck','sonde_plein_ecran.exe','libgodotsteam.windows.template_release.x86_64.dll','steam_api64.dll'
+function Assert-DossierWindows([string]$Dossier) {
+    $rep = Get-Item -LiteralPath $Dossier -Force
+    if (!$rep.PSIsContainer -or ($rep.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Dossier Windows attendu sans redirection : $Dossier."
+    }
+    $contenu = Get-ChildItem -LiteralPath $Dossier -Force
+    if (!$contenu -or (Compare-Object $attendus $contenu.Name -CaseSensitive) -or
+        ($contenu | Where-Object { $_.PSIsContainer -or !$_.Length -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })) {
+        throw "Contenu inattendu dans $Dossier. Seuls les cinq fichiers du jeu sont admis."
+    }
+}
 
 # 1. Modèle d'export officiel.
 if (-not (Test-Path -LiteralPath $Modele -PathType Leaf)) {
@@ -78,45 +100,76 @@ if (-not (Test-Path -LiteralPath $Modele -PathType Leaf)) {
   Write-Output "Modèle d'export prêt : $Modele"
 }
 
-# 2. Le projet de préparation n'a ni sauvegarde, ni réglage privé, ni fichier AppID.
-# Le catalogue choisi y porte le nom exact attendu par ServiceEnLigne. Aucun remplacement dans le dépôt.
-$copie = Join-Path ([IO.Path]::GetTempPath()) ('Mon-export-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path "$copie\steam" | Out-Null
-& "$PSScriptRoot\steam\preparer-catalogue.ps1" -Mode $Mode -AppId $AppId -BaseHttps $BaseHttps `
-    -Dossier $DossierCatalogue -Godot $Godot -SortieJeu "$copie\steam\itemdefs.json"
-# Ne pas importer de fichiers personnels ou d'essais placés à côté des sources.
-# Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
-$entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
-if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
-foreach ($entree in $entrees) {
-    if ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$') { continue }
-    $source = Join-Path $PSScriptRoot $entree
-    $parent = Split-Path (Join-Path $copie $entree)
-    [void][IO.Directory]::CreateDirectory($parent)
-    Copy-Item -LiteralPath $source -Destination $parent
+# 2. Préparer sur le même volume pour installer le dossier complet par renommage.
+# Le dossier de travail exclusif empêche deux exports de se remplacer en cours de route.
+$parentSortie = Split-Path -Parent $Sortie
+[void][IO.Directory]::CreateDirectory($parentSortie)
+if ($local -and ((Get-Item -LiteralPath $parentSortie -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Le dossier build ne doit pas être redirigé.'
 }
-$modelesCopie = New-Item -ItemType Directory -Path "$copie\.outils\export_templates\$Version"
-Copy-Item -LiteralPath $Modele -Destination $modelesCopie
+$travail = Join-Path $parentSortie ('.' + (Split-Path -Leaf $Sortie) + '.en-cours')
+$copie = Join-Path $travail 'projet'
+$nouveau = Join-Path $travail 'nouveau'
+$ancien = Join-Path $travail 'precedent'
+$installe = $false
+$cree = New-Item -ItemType Directory -Path $travail
+try {
+    New-Item -ItemType Directory -Path "$copie\steam" | Out-Null
+    & "$PSScriptRoot\steam\preparer-catalogue.ps1" -Mode $Mode -AppId $AppId -BaseHttps $BaseHttps `
+        -Dossier $DossierCatalogue -Godot $Godot -SortieJeu "$copie\steam\itemdefs.json"
+    # Ne pas importer de fichiers personnels ou d'essais placés à côté des sources.
+    # Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
+    $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
+    if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
+    foreach ($entree in $entrees) {
+        if ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$') { continue }
+        $source = Join-Path $PSScriptRoot $entree
+        $parent = Split-Path (Join-Path $copie $entree)
+        [void][IO.Directory]::CreateDirectory($parent)
+        Copy-Item -LiteralPath $source -Destination $parent
+    }
+    $modelesCopie = New-Item -ItemType Directory -Path "$copie\.outils\export_templates\$Version"
+    Copy-Item -LiteralPath $Modele -Destination $modelesCopie
 
-function Invoke-GodotExport([string[]]$Options) {
-    $ErrorActionPreference = 'Continue'
-    $journal = & $Godot --headless --path $copie @Options 2>&1 | ForEach-Object { "$_" }
-    $code = $LASTEXITCODE
-    if ($code -ne 0 -or ($journal -match '^\s*(SCRIPT ERROR|ERROR):')) {
-        $journal | Write-Output
-        throw "Échec de Godot $($Options[0]) (code $code)."
+    function Invoke-GodotExport([string[]]$Options) {
+        $ErrorActionPreference = 'Continue'
+        $journal = & $Godot --headless --path $copie @Options 2>&1 | ForEach-Object { "$_" }
+        $code = $LASTEXITCODE
+        if ($code -ne 0 -or ($journal -match '^\s*(SCRIPT ERROR|ERROR):')) {
+            $journal | Write-Output
+            throw "Échec de Godot $($Options[0]) (code $code)."
+        }
+    }
+
+    Invoke-GodotExport @('--import')
+    New-Item -ItemType Directory -Path $nouveau | Out-Null
+    Invoke-GodotExport @('--export-release', 'Windows', (Join-Path $nouveau 'TaskbarMon.exe'))
+    Copy-Item -LiteralPath "$PSScriptRoot\natif\sonde_plein_ecran.exe" -Destination $nouveau
+    Assert-DossierWindows $nouveau
+
+    # 3. Ne retirer que la version locale reconnue, jamais une sortie externe ou un jeu ouvert.
+    if ($local -and (Test-Path -LiteralPath $Sortie)) {
+        Assert-DossierWindows $Sortie
+        $exe = Join-Path $Sortie 'TaskbarMon.exe'
+        if ([Diagnostics.Process]::GetProcessesByName('TaskbarMon') | Where-Object { $_.Path -eq $exe }) {
+            throw 'Fermer Taskbar Mon avant de le mettre à jour. La version en cours est intacte.'
+        }
+        [IO.Directory]::Move($Sortie, $ancien)
+    }
+    try {
+        [IO.Directory]::Move($nouveau, $Sortie)
+    } catch {
+        if (Test-Path -LiteralPath $ancien) { [IO.Directory]::Move($ancien, $Sortie) }
+        throw
+    }
+    $installe = $true
+} finally {
+    # Si la restauration elle-même échoue, conserver l'ancienne version à son emplacement de secours.
+    if (!$installe -and (Test-Path -LiteralPath $ancien)) {
+        Write-Warning "Version précédente conservée dans $ancien."
+    } elseif ($cree.FullName -eq $travail -and (Split-Path -Parent $travail) -eq $parentSortie) {
+        Remove-Item -LiteralPath $travail -Recurse -Force
     }
 }
-
-# 3. Créer sans -Force : même une deuxième commande lancée simultanément ne remplace rien.
-Invoke-GodotExport @('--import')
-New-Item -ItemType Directory -Path $Sortie | Out-Null
-Invoke-GodotExport @('--export-release', 'Windows', $Exe)
-Copy-Item -LiteralPath "$PSScriptRoot\natif\sonde_plein_ecran.exe" -Destination $Sortie
-$attendus = 'TaskbarMon.exe','TaskbarMon.pck','sonde_plein_ecran.exe','libgodotsteam.windows.template_release.x86_64.dll','steam_api64.dll'
-$contenu = Get-ChildItem -LiteralPath $Sortie -Force
-if ((Compare-Object $attendus $contenu.Name -CaseSensitive) -or ($contenu | Where-Object { $_.PSIsContainer -or !$_.Length })) {
-    throw "Dossier Windows inattendu ($Sortie) : $($contenu.Name -join ', ')"
-}
-Write-Output "Export Windows local ($Mode) : $Exe"
+Write-Output "Export Windows local ($Mode) : $Sortie\TaskbarMon.exe"
 exit 0

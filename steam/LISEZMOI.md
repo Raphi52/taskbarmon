@@ -1,13 +1,12 @@
 # Steam — inventaire des boss et réglages avant activation
 
-**Version Windows à utiliser après intégration du 13 décembre 2026**
+**Version Windows jouable** — `build\windows\TaskbarMon.exe`. Utiliser [la procédure de mise à jour](#refaire-le-contrôle-local).
 
-`D:\TaskbarMon-Windows\20261213-ba3524b\TaskbarMon.exe`
+## Relevé historique du 13 décembre 2026 après intégration
 
-Les chemins et mesures associés à `20261213-L8-final` et à `Mon-L8-2499` plus bas
-documentent le premier essai. Cet export est périmé depuis l’intégration des sources et
-le changement de fins de ligne de `donnees/especes.json`. Pour vérifier la version reconstruite
-depuis `main`, exécuter ce bloc à la racine du jeu. Le relevé temporaire est propre au poste de test.
+Les chemins datés des deux relevés du 13 décembre désignent les anciens essais.
+Le premier essai (`20261213-L8-final`) a précédé l’intégration des sources et le changement
+de fins de ligne de `donnees/especes.json`. Les commandes suivantes documentent le second.
 
 ```powershell
 $dist = 'D:\TaskbarMon-Windows\20261213-ba3524b'
@@ -67,8 +66,6 @@ L’exécutable et le paquet datent de 15 h 20 min 54 s et 55 s, après la derni
   a été exercée hors ligne avec un identifiant synthétique et une base simulée. Associer ce catalogue à
   l’export 480 donne un refus. Aucun test sur l’AppID du jeu, aucune écriture Steam.
 
-## Refaire le contrôle local
-
 ```powershell
 $dist = 'D:\TaskbarMon-Windows\20261213-L8-final'
 powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution $dist -Tests
@@ -80,14 +77,18 @@ Le premier contrôle a donné **216 tests Godot** réussis, les contrôles des i
 permutation et 33 contrôles de mesure. Le deuxième a donné 51 contrôles réussis, tous deux en code 0.
 Le troisième refuse la publication en code 2. Ces commandes n’ouvrent pas le jeu sur le bureau du joueur.
 
-Pour refaire une version après un changement, utiliser un dossier **inexistant**. Le script prend les
-fichiers suivis dans leur état de travail, prépare une copie sans fichier AppID dans le dossier temporaire
-puis utilise le modèle Windows de Godot. Il refuse un dossier existant, même vide. Un fichier de jeu plus
-récent que les binaires, même après réintégration ou recopie, impose de refaire l’export pour le revalider.
+## Refaire le contrôle local
+
+Fermer la version jouable avant la mise à jour. Depuis la racine du dépôt, utiliser le même
+dossier `build\windows` à chaque export. Le script prépare les fichiers suivis sans fichier AppID,
+contrôle les cinq fichiers de la nouvelle version, puis remplace l’ancienne. Un fichier étranger
+dans la destination bloque le remplacement. Réserver `-Sortie` aux essais isolés sous `%TEMP%`
+et aux paquets Steam réels, qui exigent un dossier neuf distinct.
 
 ```powershell
-$dist = Join-Path 'D:\TaskbarMon-Windows' ('local-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1 -Sortie $dist
+$dist = '.\build\windows'
+powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1
+if ($LASTEXITCODE) { throw 'Export refusé' }
 powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution $dist -Tests
 ```
 
@@ -137,7 +138,7 @@ La seconde est exclusivement un diagnostic de développement avec l’export loc
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Sonde -Distribution $dist -DossierCatalogue $lot @jeu
-powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Sonde480 -Distribution 'D:\TaskbarMon-Windows\20261213-L8-final'
+powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Sonde480 -Distribution '.\build\windows'
 ```
 
 La [sonde](../tests/steam/sonde_steam.gd) charge le paquet vérifié avec le moteur console sans fenêtre et

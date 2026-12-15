@@ -11,12 +11,14 @@ Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lanc
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
 isolée sans sauvegarde.
 
-Pour la version Windows, `powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1` crée un dossier
-neuf `build\windows-<date>\` (cinq fichiers, à garder ensemble). Le lancer depuis ce dossier dans PowerShell :
-`.\TaskbarMon.exe -- --sans-steam`. Le mode local conserve la partie.
-`powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Distribution <dossier>`
+La version Windows se lance toujours avec `.\build\windows\TaskbarMon.exe -- --sans-steam`.
+Le mode local conserve la partie. Pour la mettre à jour, fermer le jeu puis lancer
+`powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1` sans `-Sortie`.
+Le script prépare les cinq fichiers ensemble et garde la version précédente si la préparation échoue.
+`powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Distribution .\build\windows`
 contrôle ensuite le paquet : contenu, sept JSON, 50 icônes de compétences, et une date plus récente que
 toute source. Exporter depuis le dossier où les changements sont réunis, sinon le contrôle de date refuse.
+Le test sans écran `tests\verifier-export.ps1` rejoue deux mises à jour et vérifie deux refus.
 
 ### Premiers gestes
 

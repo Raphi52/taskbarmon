@@ -128,17 +128,20 @@ function Assert-Distribution {
 if ($reel -and (!$AppId -or $AppId -eq '480' -or !$BaseHttps)) {
     Refuser-Publication 'Fournir le vrai -AppId autorisé (480 est Spacewar), -BaseHttps publique et le catalogue Reel du même export.'
 }
-if (!$Distribution) { throw 'Préciser -Distribution avec le dossier neuf créé par exporter.ps1.' }
+if (!$Distribution) { throw 'Préciser -Distribution avec le dossier à vérifier (en local : .\build\windows).' }
 $Distribution = (Resolve-Path -LiteralPath $Distribution).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
 $DossierCatalogue = (Resolve-Path -LiteralPath $DossierCatalogue).Path
 $catalogue = Join-Path $DossierCatalogue $(if ($reel) { 'itemdefs.json' } else { 'apercu.hors-ligne.json' })
 $version = if ($reel) { 'Reel' } else { 'Apercu' }
-& "$PSScriptRoot\preparer-catalogue.ps1" -Mode $version -Dossier $DossierCatalogue -Godot $Godot -Verifier -AppId $AppId -BaseHttps $BaseHttps
+# Le banc importe les polices et les images dont dépend le contrôle du catalogue.
 if ($Tests) {
     $env:TASKBARMON_EXPORT = $Distribution
     & "$racine\lancer-tests.ps1" -Godot $Godot
     if ($LASTEXITCODE -ne 0) { throw 'Banc Godot en échec.' }
+}
+& "$PSScriptRoot\preparer-catalogue.ps1" -Mode $version -Dossier $DossierCatalogue -Godot $Godot -Verifier -AppId $AppId -BaseHttps $BaseHttps
+if ($Tests) {
     & "$racine\tests\steam\verifier-catalogue.ps1" -Dossier $DossierCatalogue -Godot $Godot
     & "$racine\tests\verifier-legerete.ps1"
 }

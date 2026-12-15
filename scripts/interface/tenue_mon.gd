@@ -40,6 +40,7 @@ var _uid := 0
 var _role := ""
 var _porte := 0
 var _selection := {}
+var _apres_fabrication := 0
 var _page := 0
 
 
@@ -147,6 +148,7 @@ func _ouvrir(cle: String) -> void:
 		return
 	place = cle
 	_selection = {}
+	_apres_fabrication = 0
 	choix.show()
 	actualiser(_uid, _role)
 	cibler_selection()
@@ -172,6 +174,7 @@ func cibler_selection() -> void:
 func actualiser(uid: int, role: String) -> void:
 	if _uid != uid:
 		_selection = {}
+		_apres_fabrication = 0
 	_uid = uid
 	_role = role
 	var mon := partie.trouver(uid)
@@ -234,6 +237,7 @@ func _options() -> Array[Dictionary]:
 
 
 func _choisir(i: int) -> void:
+	_apres_fabrication = 0
 	_selection = lignes[i].get_meta("piece")
 	actualiser(_uid, _role)
 
@@ -242,6 +246,7 @@ func _feuilleter(pas: int) -> void:
 	var options := _options()
 	var index := (_page + pas) * PAR_PAGE
 	if index >= 0 and index < options.size():
+		_apres_fabrication = 0
 		_selection = options[index]
 	actualiser(_uid, _role)
 	cibler_selection()
@@ -265,16 +270,21 @@ func _actualiser_choix(mon: Dictionary) -> void:
 	if not _selection.is_empty():
 		for i: int in options.size():
 			var o := options[i]
+			if _apres_fabrication > 0 and o.id > _apres_fabrication and o.recette == _selection.recette and o.porteur in [0, _uid]:
+				index = i
+				_apres_fabrication = 0
+				break
 			if o.recette == _selection.recette and (_selection.id == 0 or o.id == _selection.id):
 				index = i
-				break
+				if _apres_fabrication == 0:
+					break
 	_selection = options[index]
 	_page = floori(float(index) / PAR_PAGE)
 	var pages := ceili(float(options.size()) / PAR_PAGE)
 	avant.visible = pages > 1
 	apres.visible = pages > 1
-	avant.disabled = _page == 0
-	apres.disabled = _page == pages - 1
+	Style.desactiver(avant, _page == 0)
+	Style.desactiver(apres, _page == pages - 1)
 	if pages > 1:
 		_pages.text = "%d / %d" % [_page + 1, pages]
 	else:
@@ -308,7 +318,7 @@ func _actualiser_effet(mon: Dictionary) -> void:
 	var retire: bool = _selection.porteur == _uid
 	var cle := "ATELIER_REMPLACER" if _porte != 0 else "ATELIER_EQUIPER"
 	action.text = Langues.texte("ATELIER_RETIRER" if retire else cle)
-	action.disabled = _selection.id == 0 or (_selection.porteur != 0 and not retire)
+	Style.desactiver(action, _selection.id == 0 or (_selection.porteur != 0 and not retire))
 	fabriquer.text = Langues.texte("ATELIER_CREER") + " →"
 	var modele: Dictionary = partie.atelier.recettes[_selection.recette]
 	_effet.text = Objets.bonus(modele)
@@ -355,4 +365,10 @@ func _appliquer() -> void:
 
 func _fabriquer() -> void:
 	if not partie.trouver(_uid).is_empty():
+		# La pièce consultée peut appartenir à un autre Mon. Attendre la
+		# nouvelle commande sans changer de sélection si le joueur revient sans achat.
+		if _selection.porteur not in [0, _uid]:
+			_apres_fabrication = partie.atelier.pieces.keys().max()
+			for commande: Dictionary in partie.atelier.file:
+				_apres_fabrication = maxi(_apres_fabrication, commande.id)
 		fabrication.emit(_uid, _selection.recette)

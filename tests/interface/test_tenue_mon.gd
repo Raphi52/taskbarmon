@@ -7,6 +7,7 @@ const Langues := Panneau.Langues
 
 func test_trois_places_illustrees_des_la_partie_neuve() -> void:
 	var langue := TranslationServer.get_locale()
+	Langues.charger_traductions()
 	var cas := Souris.new()
 	cas._monter()
 	cas.p.nouvelle()
@@ -189,6 +190,37 @@ func _touche(fenetre: Viewport, code: Key, ctrl := false) -> void:
 		evt.ctrl_pressed = ctrl
 		evt.pressed = appui
 		fenetre.push_input(evt, true)
+
+
+func test_fabriquer_un_second_exemplaire_depuis_la_tenue() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	for r: String in p.ressources:
+		p.ressources[r] = 100.0
+	verifier(p.fabriquer("brassard"), "premier exemplaire")
+	p.atelier.avancer(30)
+	verifier(p.equiper(2, 1), "premier exemplaire déjà porté")
+	var vue := cas.panneau
+	var t := vue.mon_equipe.tenue
+	_clic(cas, vue._boutons_onglets[Panneau.Onglet.EQUIPE])
+	_clic(cas, t.emplacements.corps)
+	_piece(cas, 1)
+	verifier(t.action.disabled, "pièce indisponible")
+	t.lignes.back().grab_focus()
+	_touche(cas.vue, KEY_TAB)
+	verifier(t.fabriquer.has_focus(), "Tab saute l'action indisponible")
+	_clic(cas, t.fabriquer)
+	_clic(cas, vue.fiche_mon.atelier.fabriquer)
+	_clic(cas, vue.fiche_mon.retour_equipe)
+	verifier(t.action.disabled, "la commande en cours n'est pas encore disponible")
+	p.atelier.avancer(30)
+	vue.rafraichir()
+	verifier(t.lignes[0].button_pressed and t.lignes[0].get_meta("piece").id == 2 and not t.action.disabled,
+		"le nouvel exemplaire libre prend le relais de la pièce occupée")
+	_clic(cas, t.action)
+	verifier_egal([p.porteur(1), p.porteur(2)], [2, 1], "les deux porteurs ont leur propre exemplaire")
+	cas._demonter()
 
 
 func test_pagination_acces_clavier_et_clic_perime() -> void:

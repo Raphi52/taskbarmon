@@ -92,6 +92,12 @@ func _choisir_carte(n: int) -> void:
 	actualiser()
 
 
+## Le raccourci de Mon équipe revient à la validation, même après un détour par le carnet.
+func montrer_preparation() -> void:
+	if carnet != null and carnet.visible:
+		_retour_carnet(0)
+
+
 ## Depuis Adventure, afficher d'abord l'onglet Expedition puis ouvrir_carnet(n).
 ## Sans numéro, montrer le prochain exploit. Feuilleter ne choisit aucune destination.
 func ouvrir_carnet(n: int = 0) -> void:
@@ -299,7 +305,7 @@ func actualiser() -> void:
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
-	_boutons.annuler.disabled = _destination == -1 and not groupe.en_attente()
+	Style.desactiver(_boutons.annuler, _destination == -1 and not groupe.en_attente())
 	var disponible: bool = _projet.refus == ""
 	for id: String in ["precedente", "suivante", "rester", "avancer"]:
 		_boutons[id].visible = disponible
@@ -308,7 +314,7 @@ func actualiser() -> void:
 	_paysage.visible = disponible
 	if _projet.refus != "":
 		_textes.prevision.text = Langues.texte("NUR_TRAVAIL" if _projet.refus == "travail" else "EXP_AJOUTER")
-		_boutons.lancer.disabled = true
+		Style.desactiver(_boutons.lancer, true)
 		_boutons.lancer.text = Langues.texte("EXP_VIDE")
 		return
 	_actualiser_carte(route.cible)
@@ -352,7 +358,7 @@ func _actualiser_besoin() -> void:
 				if not carte.accessible:
 					_conseil = carte.numero
 				break
-	_boutons.conseil.disabled = _conseil == 0
+	Style.desactiver(_boutons.conseil, _conseil == 0)
 	if _conseil > 0:
 		var destination: Dictionary = _projet.cartes[_conseil]
 		_boutons.conseil.text = Langues.texte("EXP_CONSEIL" if destination.accessible else "EXP_DEBLOQUER",
@@ -370,8 +376,8 @@ static func _quantite(valeur: float, manque := false) -> String:
 func _actualiser_carte(cible: int) -> void:
 	var a := partie.aventure
 	var carte: Dictionary = _projet.cartes[numero]
-	_boutons.precedente.disabled = numero <= 1
-	_boutons.suivante.disabled = numero == a.niveaux.size()
+	Style.desactiver(_boutons.precedente, numero <= 1)
+	Style.desactiver(_boutons.suivante, numero == a.niveaux.size())
 	_textes.carte.text = "%d · %s" % [numero, Langues.texte(carte.nom)]
 	var boss := Langues.nom_espece(partie.especes[carte.boss])
 	var acces := Langues.texte("EXP_OUVERTE") if carte.accessible else Langues.texte("EXP_FERMEE", [numero - 1])
@@ -386,13 +392,13 @@ func _actualiser_carte(cible: int) -> void:
 		richesses.append("%s ×%.2f" % [Langues.ressource(res), carte.richesse.get(id, 1)])
 	_textes.richesse.text = "  ·  ".join(richesses)
 	_boutons.rester.text = Langues.texte("EXP_RESTER" if carte.accessible else "EXP_VERROU")
-	_boutons.rester.disabled = not carte.accessible
+	Style.desactiver(_boutons.rester, not carte.accessible)
 	_boutons.avancer.text = Langues.texte("EXP_AVANCER" if a.carte_ciblee == 0 else "EXP_REPRENDRE", [a.niveau_progression])
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
 	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
 	var en_route: bool = _boutons.annuler.disabled
-	_boutons.lancer.disabled = not carte.accessible or en_route
+	Style.desactiver(_boutons.lancer, not carte.accessible or en_route)
 	var verbe := "EXP_EN_ROUTE" if en_route else "EXP_LANCER"
 	_boutons.lancer.text = "%s\n%s" % [Langues.texte(verbe if carte.accessible else "EXP_VERROU"),
 		_boutons.rester.text + " · " + str(numero) if cible > 0 and carte.accessible else
@@ -417,7 +423,7 @@ func _actualiser_equipe() -> void:
 		var id := "place%d" % i
 		var b: Button = _boutons[id]
 		b.set_pressed_no_signal(i == place)
-		b.disabled = i > equipe.size()
+		Style.desactiver(b, i > equipe.size())
 		var libre := i >= equipe.size()
 		b.text = Langues.texte("EXP_VIDE") if libre else ""
 		_portraits[id].visible = not libre

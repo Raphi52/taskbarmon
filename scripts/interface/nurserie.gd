@@ -181,12 +181,12 @@ func _nouveau() -> void:
 
 
 func _derniere_naissance() -> Dictionary:
+	# Une vérification Steam peut remettre un ancien Mon en fin de liste.
+	# Lui seul a changé de position, pas l'ordre des naissances locales.
 	for i: int in range(partie.creatures.size() - 1, -1, -1):
 		var c: Dictionary = partie.creatures[i]
-		if c.uid <= _dernier_vu:
-			break
 		if c.has("ascendance"):
-			return c
+			return c if c.uid > _dernier_vu else {}
 	return {}
 
 
@@ -284,7 +284,7 @@ func actualiser(selection: int) -> void:
 func _afficher_offre(offre: Dictionary) -> void:
 	cout.text = Langues.texte("NUR_COUT", [offre.cout.plats, offre.duree, Village.stock(partie.ressources.plats)])
 	lancer.text = Langues.texte("NUR_LANCER")
-	lancer.disabled = offre.refus != ""
+	Style.desactiver(lancer, offre.refus != "")
 	aide.text = Langues.texte(REFUS[offre.refus] if lancer.disabled else "NUR_OCCUPE")
 	var erreur: bool = lancer.disabled and offre.refus != "choix"
 	aide.add_theme_color_override("font_color", Style.ROSE.lightened(0.55) if erreur else Style.CREME)

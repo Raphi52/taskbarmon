@@ -171,7 +171,13 @@ func _placer_socles() -> void:
 
 func _placer() -> void:
 	carnet.position = (size * Vector2(687, 392) / REPERE).round()
-	carnet.size = (size * Vector2(297, 53) / REPERE).round()
+	# Le minimum dépend de la langue et du tampon. Réduire ensemble le
+	# bouton et son emblème si ce minimum dépasse le coin réservé au carnet.
+	var cadre := (size * Vector2(297, 53) / REPERE).round()
+	carnet.size = cadre.max(carnet.get_combined_minimum_size())
+	var rapport := cadre / carnet.size
+	carnet.scale = Vector2.ONE * minf(rapport.x, rapport.y)
+	carnet.position += (cadre - carnet.size * carnet.scale) * 0.5
 	_embleme.position = Vector2(30, carnet.size.y / 2)
 	_placer_socles()
 	_animer()

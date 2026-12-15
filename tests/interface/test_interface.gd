@@ -124,6 +124,26 @@ func test_le_panneau_se_pose_au_dessus_de_la_bande() -> void:
 	verifier(utile.encloses(panneau) and not panneau.intersects(droite), "panneau dans l’écran à droite des deux rangées")
 
 
+func test_le_panneau_et_l_infobulle_restent_hors_des_grandes_barres_windows() -> void:
+	var ecran := Rect2i(1920, 0, 1280, 720)
+	var reglages := Reglages.new()
+	for dpi: int in [144, 192]:
+		var hauteur := dpi >> 1
+		var utile_haut := ecran.grow_side(SIDE_TOP, -hauteur)
+		var en_haut := Rect2i(ecran.position, Vector2i(365, Bande.LIGNE))
+		verifier_egal(Interface.position_hors_bande(en_haut, utile_haut, 0, Panneau.TAILLE).y,
+			utile_haut.position.y, "panneau au bord de la grande barre du haut")
+		var utile := Rect2i(ecran.position, ecran.size - Vector2i(0, hauteur))
+		var barre := {"dpi": dpi, "hauteur": hauteur, "occupes": [[0, 150], [720, 1280]]}
+		var bande := Bande.position_compacte(utile, ecran, barre, reglages, dpi)
+		verifier_egal(bande.end.y, ecran.end.y, "la bande tient sur la barre")
+		for taille: Vector2i in [Panneau.TAILLE, Vector2i(125, 68)]:
+			var coin := Interface.position_hors_bande(bande, utile, -600, taille)
+			var fenetre := Rect2i(coin, taille)
+			verifier(utile.encloses(fenetre) and not bande.intersects(fenetre),
+				"%d ppp, fenêtre de %s hors de la barre des tâches" % [dpi, taille])
+
+
 func test_masquer_la_bande_cache_les_creatures_et_rend_leurs_clics() -> void:
 	var interface: Interface = _monter()
 	var creature: CreatureJeu = _bande.get_node("Creatures").get_child(0) as CreatureJeu

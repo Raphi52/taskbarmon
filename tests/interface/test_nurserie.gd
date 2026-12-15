@@ -66,6 +66,40 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	Langues.choisir(langue)
 
 
+func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() -> void:
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	var service := Souris.Inventaire.new()
+	service.objets[0].espece = "tricopaga"
+	p.steam.synchroniser(p, service)
+	var ancien: int = p.steam.fiches().front().uid
+	verifier(not p.trouver(ancien).is_empty(), "ancien Mon en jeu")
+	p.choisir_aventuriers([3])
+	p.crediter("plats", 10)
+	jeu.panneau.ouvrir_fiche(1, Panneau.Onglet.NURSERIE)
+	var n := jeu.panneau.fiche_mon.nurserie
+	for i: int in 2:
+		verifier(p.reproduire(1, 2), "incubation")
+		p.avancer(p.reglages.nurserie.duree_secondes, true)
+		jeu.panneau.rafraichir()
+		jeu._disposer(jeu.panneau)
+		verifier(n.fiche.is_visible_in_tree(), "naissance affichée")
+		if i == 0:
+			jeu._cliquer(n.nouveau)
+	var bebe := n._bebe
+	service.fiable = false
+	p.steam.synchroniser(p, service)
+	service.fiable = true
+	p.steam.synchroniser(p, service)
+	verifier_egal(p.creatures.back().uid, ancien, "réinsertion du Mon confirmé en fin de liste")
+	verifier(n.fiche.is_visible_in_tree() and n._bebe == bebe, "la dernière naissance reste consultable")
+	jeu._cliquer(n.fiche)
+	verifier_egal(jeu.panneau.fiche_mon.uid, bebe, "fiche du nouveau-né")
+	jeu._demonter()
+	service.free()
+
+
 func test_paiement_immediat_dans_la_fenetre_et_reprise_sur_la_vraie_bande() -> void:
 	var jeu := Bande.new()
 	var ui := jeu._monter()

@@ -223,7 +223,7 @@ func _fleches(evt: InputEvent, n: int) -> void:
 
 
 func _unhandled_key_input(evt: InputEvent) -> void:
-	if is_visible_in_tree() and evt.is_action_pressed("ui_cancel"):
+	if is_visible_in_tree() and (evt.is_action_pressed("ui_cancel") or evt.is_action_pressed("ui_text_backspace")):
 		get_viewport().set_input_as_handled()
 		retour.emit(0)
 

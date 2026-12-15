@@ -189,3 +189,41 @@ func test_tenue_complete_et_comparaison_sur_une_partie_avancee() -> void:
 			verifier(f._detail.text.contains("#%d" % id), "identifiant visible " + langue)
 	cas._demonter()
 	TranslationServer.set_locale(locale)
+
+
+func test_tenue_complete_et_comparaison_au_niveau_maximum() -> void:
+	var locale := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	p.prochain_uid = 10000
+	p.demonstration = true
+	p.atelier.pieces = {10000: "arrosoir", 10001: "plastron", 10002: "bourgeon"}
+	var f := cas.panneau.fiche_mon
+	f.temoin = 1
+	for espece: String in p.especes:
+		var mon := p.ajouter_creature(espece, 30, 2, "boss")
+		for cle: String in mon.potentiel:
+			mon.potentiel[cle] = 100
+		for piece: int in p.pieces_libres():
+			verifier(p.equiper(mon.uid, piece), "pièce " + str(piece))
+		cas.panneau.ouvrir_fiche(mon.uid, Panneau.Onglet.ATELIER)
+		for langue: String in Langues.CODES:
+			var contexte := langue + " " + espece
+			Langues.choisir(langue)
+			cas._disposer(cas.panneau)
+			_dans_le_panneau(cas, "tenue au niveau 30 " + contexte)
+			var largeur := f._defilement.size.x
+			if f._defilement.get_v_scroll_bar().visible:
+				largeur -= f._defilement.get_v_scroll_bar().get_combined_minimum_size().x
+			verifier(f._liste.get_combined_minimum_size().x <= largeur, "numéro entier " + contexte)
+			var duree := Langues.texte("FICHE_PARCOURS", [f.village.temps(p.duree_parcours())])
+			verifier((f._titre.text + f._detail.text).contains(duree), "temps de parcours conservé " + contexte)
+			for id: int in p.atelier.pieces:
+				verifier(f._detail.text.contains("#%d" % id), "pièce visible " + contexte)
+			for score: Label in f._stats.values():
+				verifier(Rect2(Vector2.ZERO, Panneau.TAILLE).encloses(score.get_global_rect()), "valeur et écart " + contexte)
+		for place: String in p.equipements(mon.uid):
+			p.retirer(mon.uid, place)
+	cas._demonter()
+	TranslationServer.set_locale(locale)

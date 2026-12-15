@@ -206,7 +206,7 @@ func _actualiser_cout(fiche: Dictionary) -> void:
 		_manque.text = Langues.texte("ATELIER_MANQUE", [" + ".join(manquants)])
 	var place := partie.atelier.disponible(recette)
 	fabriquer.text = Langues.texte("ATELIER_CREER" if place else "ATELIER_PLEIN")
-	fabriquer.disabled = not place or not partie.peut_payer(fiche.cout)
+	Style.desactiver(fabriquer, not place or not partie.peut_payer(fiche.cout))
 
 
 func _actualiser_stock(porte: int) -> void:
@@ -226,9 +226,9 @@ func _actualiser_stock(porte: int) -> void:
 	var meme_piece: bool = partie.atelier.pieces.get(porte) == recette
 	_piece_portee = porte
 	equiper.text = Langues.texte("ATELIER_REMPLACER" if porte != 0 and not meme_piece else "ATELIER_EQUIPER")
-	equiper.disabled = meme_piece or _piece == 0
+	Style.desactiver(equiper, meme_piece or _piece == 0)
 	retirer.text = Langues.texte("ATELIER_RETIRER")
-	retirer.disabled = not meme_piece
+	Style.desactiver(retirer, not meme_piece)
 	objets.text = Langues.texte("ATELIER_STOCK", [libres, ids.size()])
 	if not ids.is_empty():
 		objets.text += "\n" + Langues.texte("ATELIER_PORTEURS", [", ".join(ids.slice(0, 4))])

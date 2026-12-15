@@ -169,6 +169,88 @@ func test_clic_droit_sur_la_patte_pour_le_classement_des_amis() -> void:
 	_demonter()
 
 
+func test_les_deux_equipes_suivent_la_vue_pendant_le_duel_et_le_retour() -> void:
+	var jeu := _monter()
+	verifier(jeu.partie.choisir_aventuriers([3]), "deux résidents au village")
+	var ui := _bande.get_node("Interface") as Interface
+	var c := jeu.croisement
+	c._suivant = 1 # L’équipe locale de Plume comporte cinq visiteurs.
+	ui.reglages.vue = "village"
+	_bande.place_changee.emit(Vector2i(320, Bande.LIGNE))
+	var resident := jeu.visuel(1)
+	var taille_normale := resident.scale
+	verifier(c.commencer_passage(), "arrivée de Plume")
+	_jouer_jusqu_a(jeu, Croisement.Phase.DUEL, 10.0)
+	verifier_egal(c.phase, Croisement.Phase.DUEL, "le duel a commencé")
+	verifier_egal(c.visuels.size(), 5, "équipe complète")
+	for vue: String in ["village", "aventure", "grand", "deux"]:
+		ui.reglages.vue = vue
+		var taille := Vector2i(320, 96 if vue == "deux" else 48)
+		_bande.place_changee.emit(Vector2i(LARGEUR, Bande.HAUTEUR) if vue == "grand" else taille)
+		c.avancer(0.0)
+		for v: CreatureJeu in c.visuels:
+			verifier(v.is_visible_in_tree() == (vue != "aventure"), "%s, visiteur %s à sa place" % [vue, v.espece_id])
+		if vue != "aventure":
+			verifier_egal(resident.scale, c.visuels[0].scale, "%s, les deux adversaires ont le même espace" % vue)
+			verifier(resident.scale.x * CreatureJeu.HAUTEUR_IMAGE <= c._pas + 0.01, "portraits sans chevauchement")
+	_jouer_jusqu_a(jeu, Croisement.Phase.DEPART, 20.0)
+	verifier_egal(resident.scale, taille_normale, "le résident reprend sa taille en rejoignant le poste")
+	_jouer_jusqu_a(jeu, Croisement.Phase.ATTENTE, 10.0)
+	verifier(c.visuels.is_empty() and not resident._guidee, "retour normal au village")
+	_demonter()
+
+
+func test_un_classement_vide_repond_au_clic_droit() -> void:
+	var jeu := _monter()
+	var ui := _bande.get_node("Interface") as Interface
+	var c := jeu.croisement
+	var langue := TranslationServer.get_locale()
+	ui.reglages.vue = "aventure"
+	_bande.place_changee.emit(Vector2i(320, Bande.LIGNE))
+	for code: String in Croisement.Langues.CODES:
+		Croisement.Langues.choisir(code)
+		var clic := InputEventMouseButton.new()
+		clic.button_index = MOUSE_BUTTON_RIGHT
+		clic.pressed = true
+		clic.position = ui.centre_du_bouton()
+		_bande.get_viewport().push_input(clic, true)
+		c._sur_classement_recu([])
+		c.avancer(0.1)
+		var texte := Croisement.texte("CROISEMENT_SANS_SCORE")
+		verifier(c.bandeau.scores.has_area() and Bande.cadre_jeu(320).encloses(c.bandeau.scores),
+			code + " réponse visible au clic droit même sans score")
+		verifier(c.bandeau.lignes.size() == 1 and c.bandeau.lignes[0].texte == texte and texte != "CROISEMENT_SANS_SCORE",
+			code + " explication traduite")
+		c.avancer(Croisement.CLASSEMENT_AU_CLIC)
+		verifier(not c.bandeau.scores.has_area(), "fermeture automatique")
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
+func test_gain_reel_d_un_duel_quand_les_stocks_sont_presque_pleins() -> void:
+	var jeu := _monter()
+	var c := jeu.croisement
+	var p := jeu.partie
+	var ui := _bande.get_node("Interface") as Interface
+	ui.reglages.vue = "deux"
+	_bande.place_changee.emit(Vector2i(320, 96))
+	p.ressources.minerai = p.reglages.plafond_stock - 0.25
+	p.ressources.recolte = p.reglages.plafond_stock - 0.003
+	p.ressources.outils = p.reglages.plafond_stock - 1.5
+	c.resultat = {"vainqueur": Croisement.Duel.VAINQUEUR_JOUEUR}
+	var largeur := c._largeur_resultat()
+	c._conclure()
+	c.avancer(0.0)
+	verifier_egal(c.recompense, {"minerai": 0.25, "recolte": 0.003, "outils": 1.5}, "gains plafonnés")
+	var gains := c.recompense.values().map(Croisement._gain_duel)
+	verifier_egal(gains, ["+0.25", "<0.01", "+1.50"], "même précision que dans le village")
+	for gain: String in gains:
+		largeur += c._largeur_texte(gain, 10) + 16
+	verifier_egal(c.bandeau.passage.size.x, largeur, "la récompense réserve aussi la place des décimales")
+	verifier(Bande.cadre_jeu(320).encloses(c.bandeau.passage), "la victoire tient dans le village")
+	_demonter()
+
+
 func test_les_textes_du_croisement_existent_en_trois_langues() -> void:
 	var avant: String = TranslationServer.get_locale()
 	for code: String in Croisement.Langues.CODES:

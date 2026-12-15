@@ -197,6 +197,26 @@ func test_anglais_renfort_evolue_et_atelier() -> void:
 	_fin()
 
 
+func test_carte_verrouillee_dans_la_prevision_de_mon_equipe() -> void:
+	_debut()
+	for i: int in 6:
+		_clic("suivante")
+	_clic("recolte1")
+	_clic("recolte2")
+	_clic("modifier")
+	var carte: Label = vue.mon_equipe._textes.carte
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		verifier(carte.text.contains(Langues.texte("EXP_VERROU")), code + " carte verrouillée signalée dans Mon équipe")
+		verifier(carte.get_minimum_size().x <= 494, code + " aperçu avec changement d'issue dans la colonne centrale")
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
+	_clic("annuler")
+	_clic("modifier")
+	verifier(not carte.text.contains(Langues.texte("EXP_VERROU")), "retour à la carte jouée")
+	_fin()
+
+
 func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	_debut()
 	for i: int in 97:

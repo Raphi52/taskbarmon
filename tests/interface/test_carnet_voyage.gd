@@ -106,7 +106,13 @@ func test_clavier_onglets_et_changement_de_langue_en_pleine_consultation() -> vo
 		_touche(KEY_LEFT)
 	_touche(KEY_ESCAPE)
 	verifier(e._boutons.carnet.has_focus() and not livre.visible, "Échap revient à la préparation")
+	_touche(KEY_ENTER)
+	_touche(KEY_BACKSPACE)
+	verifier(e._boutons.carnet.has_focus() and not livre.visible, "Retour arrière retrouve aussi la préparation")
 	verifier_egal(e._destination, 1, "boucle en attente conservée")
+	e._boutons.village.grab_focus()
+	_touche(KEY_TAB)
+	verifier(e._boutons.suivante.has_focus(), "Tab saute la flèche indisponible de la première carte")
 	_fin()
 
 

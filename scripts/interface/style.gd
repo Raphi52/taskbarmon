@@ -83,9 +83,15 @@ static func capsule() -> StyleBoxTexture:
 	return _capsule
 
 
+## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut
+## désactiver sa propre action sans perdre la position du clavier dans la page.
+static func desactiver(bouton: Button, inactif: bool) -> void:
+	bouton.disabled = inactif
+	bouton.focus_mode = Control.FOCUS_CLICK if inactif else Control.FOCUS_ALL
+
+
 static func onglet(bouton: Button) -> void:
 	bouton.toggle_mode = true
-	bouton.focus_mode = Control.FOCUS_NONE
 	bouton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bouton.add_theme_font_size_override("font_size", 17)
 	bouton.add_theme_color_override("font_color", CREME)
@@ -145,8 +151,8 @@ static func theme() -> Theme:
 	t.set_color("font_color", "Label", CONTOUR)
 	t.set_font("font", "Button", police())
 	t.set_font("font", "CheckButton", t.get_font("font", "Button"))
-	for type: String in ["Button", "CheckButton"]:
-		t.set_stylebox("focus", type, StyleBoxEmpty.new())
+	t.set_stylebox("focus", "Button", boite(Color.TRANSPARENT, Color("19768a"), 3, 8, 0, 0))
+	t.set_stylebox("focus", "CheckButton", boite(Color.TRANSPARENT, OR, 2, 6, 0, 0))
 	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_pressed_color"]:
 		t.set_color(propriete, "Button", CONTOUR)
 	t.set_color("font_disabled_color", "Button", GRIS_DOUX)
@@ -163,8 +169,9 @@ static func theme() -> Theme:
 	t.set_stylebox("panel", "TooltipPanel", boite(CONTOUR, OR, 2, 8, 10, 6))
 	t.set_color("font_color", "TooltipLabel", CREME)
 	t.set_font_size("font_size", "TooltipLabel", TAILLE_PETIT)
-	t.set_stylebox("scroll", "VScrollBar", boite(Color(CONTOUR, 0.12), Color.TRANSPARENT, 0, 4, 0, 0))
-	var curseur := boite(FAUVE, Color.TRANSPARENT, 0, 4, 0, 0)
+	# Les marges du rail fixent sa largeur, celles du curseur sa taille minimale.
+	t.set_stylebox("scroll", "VScrollBar", boite(Color(CONTOUR, 0.12), Color.TRANSPARENT, 0, 5, 5, 0))
+	var curseur := boite(FAUVE, Color.TRANSPARENT, 0, 5, 0, 10)
 	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(etat, "VScrollBar", curseur)
 	_theme = weakref(t)

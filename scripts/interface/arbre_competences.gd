@@ -31,10 +31,9 @@ class Competence extends Button:
 	func _init(teinte: Color) -> void:
 		couleur = teinte
 		custom_minimum_size = Vector2(276, 88)
-		focus_mode = FOCUS_NONE
 		# fix-ok: les coins du bouton standard dépassaient des médaillons arrondis.
 		var vide := StyleBoxEmpty.new()
-		for etat: String in ["normal", "hover", "pressed", "disabled"]:
+		for etat: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(etat, vide)
 		for ligne: Label in [nom, rang]:
 			ligne.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -90,7 +89,8 @@ class Competence extends Button:
 			fond = Color("dcdde0")
 		var cadre := Rect2(Vector2.ZERO, size)
 		Lisse.rect(self, cadre.grow(3), Style.CONTOUR, 24)
-		Lisse.rect(self, cadre, Color("9699a1") if verrou else Style.ORANGE, 21)
+		var bord := Color("9699a1") if verrou else Style.ORANGE
+		Lisse.rect(self, cadre, Style.VERT if has_focus() else bord, 21)
 		Lisse.rect(self, cadre.grow(-4), fond, 18)
 		Lisse.ligne(self, Vector2(24, 7), Vector2(size.x - 24, 7), Color.WHITE, 2)
 		Lisse.cercle(self, centre, 34, Style.CONTOUR)
@@ -146,13 +146,15 @@ func actualiser(id: int) -> void:
 		var verrou: bool = str(f.id).ends_with("_a2") and mon.stade < 2
 		boutons[i].actualiser(f, c.rang(mon, f.id), verrou, c.peut_placer(mon, f.id))
 	automatique.text = Langues.texte("ROLE_AUTO")
-	automatique.disabled = mon.auto_competences
+	Style.desactiver(automatique, mon.auto_competences)
 	reinitialiser.text = Langues.texte("COMP_RESET")
-	reinitialiser.disabled = not mon.auto_competences and mon.rangs.is_empty()
+	Style.desactiver(reinitialiser, not mon.auto_competences and mon.rangs.is_empty())
 	reinitialiser.tooltip_text = Langues.texte("COMP_GRATUIT")
 	_aide.text = Langues.texte("COMP_AIDE_AUTO" if mon.auto_competences else "COMP_AIDE_MANUEL")
 	if c.points(mon) == 0:
 		_aide.text = Langues.texte("COMP_DEBUT")
+	elif not mon.auto_competences and c.disponibles(mon) == 0:
+		_aide.text = Langues.texte("COMP_EPUISE")
 
 
 func _placer(bouton: Competence) -> void:

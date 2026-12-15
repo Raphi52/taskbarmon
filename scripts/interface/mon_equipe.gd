@@ -388,7 +388,7 @@ func _actualiser_places() -> void:
 		var b: Button = _boutons[id]
 		var l: Label = _textes["nom%d" % i]
 		b.set_pressed_no_signal(i == place)
-		b.disabled = i > equipe.size()
+		Style.desactiver(b, i > equipe.size())
 		l.add_theme_stylebox_override("normal", Style.dore() if i == place else Style.cuir())
 		l.add_theme_color_override("font_color", Style.CONTOUR if i == place else Style.CREME)
 		_portraits[id].visible = i < equipe.size()
@@ -441,8 +441,8 @@ func _actualiser_liste(specialite: String) -> void:
 	for controle: Control in [_boutons.avant, _textes.pages, _boutons.apres]:
 		controle.visible = not vide
 	_textes.pages.text = "%d / %d" % [_page + 1, pages]
-	_boutons.avant.disabled = _page == 0
-	_boutons.apres.disabled = _page == pages - 1
+	Style.desactiver(_boutons.avant, _page == 0)
+	Style.desactiver(_boutons.apres, _page == pages - 1)
 	for i: int in PAR_PAGE:
 		var id := "candidat%d" % i
 		var rang := _page * PAR_PAGE + i
@@ -468,8 +468,8 @@ func _actualiser_detail(specialite: String) -> String:
 		b.set_pressed_no_signal(membre and role_de(c) == role)
 	_boutons.fiche.text = Langues.texte("FICHE_OUVRIR")
 	_boutons.competences.text = Langues.texte("COMP_OUVRIR")
-	_boutons.fiche.disabled = c.is_empty()
-	_boutons.competences.disabled = c.is_empty()
+	Style.desactiver(_boutons.fiche, c.is_empty())
+	Style.desactiver(_boutons.competences, c.is_empty())
 	_portraits.detail.visible = not c.is_empty()
 	_textes.niveau.visible = not c.is_empty()
 	_textes.poste.visible = not membre
@@ -482,7 +482,7 @@ func _actualiser_detail(specialite: String) -> String:
 		_textes.poste.text = Langues.texte("EQUIPE_CHOISIR")
 		action.text = Langues.texte("EXP_AJOUTER")
 		action.size.x = 504
-		action.disabled = true
+		Style.desactiver(action, true)
 		return ""
 	habiller(_portraits.detail, c)
 	var detail: Portrait = _portraits.detail
@@ -500,7 +500,7 @@ func _actualiser_detail(specialite: String) -> String:
 	else:
 		action.text = Langues.texte("EXP_REMPLACER", [nom(partie.trouver(equipe[place]))]) + " → " + nom(c)
 	var motif := _refus(_essai())
-	action.disabled = motif != ""
+	Style.desactiver(action, motif != "")
 	if motif == "NUR_TRAVAIL":
 		action.text = Langues.texte("EXP_GARDER")
 	action.size.x = 224 if membre else 504
@@ -529,8 +529,8 @@ func actualiser() -> void:
 	_actualiser_liste(specialite)
 	var motif := _actualiser_detail(specialite)
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
-	_boutons.annuler.disabled = not en_attente()
-	_boutons.appliquer.disabled = not en_attente() or not possible
+	Style.desactiver(_boutons.annuler, not en_attente())
+	Style.desactiver(_boutons.appliquer, not en_attente() or not possible)
 	_boutons.appliquer.text = Langues.texte("EQUIPE_APPLIQUER")
 	_boutons.expedition.text = Langues.texte("ONGLET_EXPEDITION") + " →"
 	if projet.refus == "travail":
@@ -540,10 +540,23 @@ func actualiser() -> void:
 		_textes[id].visible = possible
 	if possible:
 		var bilan := comparer(route.numero, route.poste, projet, reel)
-		_textes.carte.text = Langues.texte("CARNET_CARTE", [route.numero]) + " · " + bilan.issue
-		_textes.carte.add_theme_color_override("font_color", ROUGE if projet.cartes[route.numero].defaite else Style.CONTOUR)
+		_afficher_carte(projet.cartes[route.numero], bilan.issue)
 		_textes.debit.text = bilan.debit
 		_textes.residents.text = bilan.residents
+
+
+func _afficher_carte(carte: Dictionary, bilan: String) -> void:
+	var ligne: Label = _textes.carte
+	var titre := Langues.texte("CARNET_CARTE", [carte.numero])
+	if not carte.accessible:
+		titre += " · " + Langues.texte("EXP_VERROU")
+	ligne.text = titre + " · " + bilan
+	# Une comparaison victoire → repli inclut les deux issues en toutes lettres.
+	var largeur := ligne.get_theme_font("font").get_string_size(ligne.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var taille := mini(15, floori(15 * 494.0 / largeur))
+	if ligne.get_theme_font_size("font_size") != taille:
+		ligne.add_theme_font_size_override("font_size", taille)
+	ligne.add_theme_color_override("font_color", ROUGE if carte.defaite else Style.CONTOUR)
 
 
 func specialite_carte(numero: int, poste: String, projet: Dictionary) -> String:

@@ -7,6 +7,7 @@ const Langues := Vue.Langues
 
 func _ouvrir(p: Vue.Partie) -> Vue:
 	var v := Vue.new(p)
+	v.theme = Vue.Style.theme()
 	v.size = Vector2(1176, 541)
 	(Engine.get_main_loop() as SceneTree).root.add_child(v)
 	v.actualiser(true)
@@ -164,5 +165,8 @@ func test_socles_et_langues() -> void:
 		for largeur: int in [760, 960, 1176, 1440]:
 			v.size = Vector2(largeur, roundi(largeur * 0.46))
 			_verifier_socles(v)
+			var cadre := v.carnet.get_global_rect()
+			verifier(v.get_global_rect().encloses(cadre), "%s · carnet entier à %d px : %s" % [code, largeur, cadre])
+			verifier(cadre.position.x >= v.size.x * 0.68, "le carnet ne recouvre pas le reçu")
 	v.free()
 	TranslationServer.set_locale(langue)

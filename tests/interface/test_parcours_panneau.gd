@@ -5,6 +5,120 @@ const Village := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
+const Apercu := preload("res://scripts/interface/apercu_panneau.gd")
+
+
+func test_apercu_montre_la_vue_demandee() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	for nom: String in Panneau.Onglet.keys():
+		var id: int = Panneau.Onglet[nom]
+		verifier(Apercu.montrer_vue(vue, nom.to_lower()), "aperçu reconnu " + nom)
+		verifier(vue.onglet == id and vue._pages[id].is_visible_in_tree() and not vue.aventure.visible,
+			"aperçu actif " + nom)
+		verifier(Apercu.montrer_vue(vue, "aventure") and vue.aventure.is_visible_in_tree(), "retour au direct")
+	verifier(not Apercu.montrer_vue(vue, "absent"), "un onglet inconnu ne valide pas une capture")
+	cas._demonter()
+
+
+func test_reglages_accessibles_par_tab_et_retour_des_licences() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.REGLAGES])
+	var attendus: Array = vue._vues.duplicate()
+	attendus.append_array([vue._case_dessus, vue._case_son, vue._case_masquer])
+	attendus.append_array(vue._boutons_langues.values())
+	vue._licences.grab_focus()
+	for i: int in 18:
+		_touche_collection(cas, KEY_TAB)
+		var actif := cas.vue.gui_get_focus_owner()
+		if actif is BaseButton:
+			verifier(not actif.disabled, "Tab évite les options indisponibles")
+		if actif in attendus:
+			attendus.erase(actif)
+			verifier(actif.get_theme_stylebox("focus") is StyleBoxFlat, "repère visible du réglage")
+		if actif == vue._case_son and not vue.reglages.son:
+			_touche_collection(cas, KEY_SPACE)
+		if actif == vue._licences:
+			break
+	verifier_egal(attendus.size(), 0, "réglages inaccessibles avec Tab")
+	verifier(vue.reglages.son, "Espace active le son")
+	cas._cliquer(vue._licences)
+	verifier(vue._notices.is_visible_in_tree() and vue._notices.has_focus(), "licences au clavier")
+	verifier(vue._notices.get_v_scroll_bar().get_combined_minimum_size().x > 0, "barre de lecture des licences")
+	_touche_collection(cas, KEY_ESCAPE)
+	verifier(vue._options.is_visible_in_tree() and vue._licences.has_focus(), "retour aux options")
+	vue.reglages.vue = "grand"
+	vue.rafraichir()
+	verifier(vue._case_dessus.disabled and vue._case_dessus.button_pressed,
+		"le grand format se place toujours au-dessus de la barre")
+	var poignees := Panneau.Langues.texte("BANDE_AIDE")
+	verifier(not vue._aide_bande.text.contains(poignees), "aucune poignée sur la bande en grand format")
+	vue.reglages.vue = "aventure"
+	vue.rafraichir()
+	verifier(not vue._case_dessus.disabled and not vue._case_dessus.button_pressed, "placement compact conservé")
+	cas._cliquer(vue._case_masquer)
+	verifier(not vue._aide_bande.text.contains(poignees), "aucune poignée lorsque la bande est masquée")
+	cas._cliquer(vue._case_masquer)
+	verifier(vue._aide_bande.text.contains(poignees), "les poignées sont disponibles au retour de la bande")
+	cas._demonter()
+
+
+func test_tab_saute_les_actions_impossibles_du_village() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var fiche := vue.fiche_mon
+	for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.ATELIER, Panneau.Onglet.NURSERIE]:
+		cas._cliquer(vue._boutons_onglets[onglet])
+		fiche.propriete.grab_focus()
+		for i: int in 40:
+			_touche_collection(cas, KEY_TAB)
+			var actif := cas.vue.gui_get_focus_owner() as BaseButton
+			if actif == fiche.propriete:
+				break
+			if actif != null:
+				verifier(not actif.disabled, "Tab sur une action indisponible " + actif.text)
+		verifier(fiche.propriete.has_focus(), "tour complet " + Panneau.Onglet.keys()[onglet])
+	cas._demonter()
+
+
+func test_retour_depuis_le_guide_les_competences_et_la_propriete() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var fiche := vue.fiche_mon
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
+	cas._cliquer(fiche.competences)
+	_touche_collection(cas, KEY_F1)
+	_touche_collection(cas, KEY_ESCAPE)
+	verifier(fiche.arbre != null and fiche.arbre.is_visible_in_tree(), "le guide préserve les compétences")
+	_touche_collection(cas, KEY_ESCAPE)
+	verifier(fiche.atelier.is_visible_in_tree() and fiche.competences.has_focus(), "Échap revient à la fabrication")
+	cas._cliquer(fiche.propriete)
+	verifier(fiche._commerce.is_visible_in_tree(), "détails de propriété")
+	_touche_collection(cas, KEY_BACKSPACE)
+	verifier(fiche.atelier.is_visible_in_tree() and fiche.propriete.has_focus(), "retour depuis la propriété")
+	cas._demonter()
+
+
+func test_raccourci_expedition_depuis_equipe_ouvre_la_preparation() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	vue._ouvrir_carnet(1)
+	cas._disposer(vue)
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
+	verifier(vue.expedition._preparation.is_visible_in_tree(), "Expédition depuis l'équipe retrouve la préparation")
+	cas._demonter()
 
 
 func test_collection_clavier_entre_dans_la_pile_et_retrouve_le_meme_mon() -> void:
@@ -32,6 +146,13 @@ func test_collection_clavier_entre_dans_la_pile_et_retrouve_le_meme_mon() -> voi
 	_touche_collection(cas, KEY_ESCAPE)
 	verifier(vue._pile.is_empty() and vue._active.has_focus() and vue._active.fiche.id == "bouloche",
 		"Échap retrouve la même espèce dans la collection")
+	_touche_collection(cas, KEY_ENTER)
+	_touche_collection(cas, KEY_F1)
+	cas.p.ajouter_creature("patatou", 1, 0, "capture")
+	cas._disposer(vue)
+	_touche_collection(cas, KEY_BACKSPACE)
+	verifier(not vue._guide.visible and vue._pile == "bouloche" and vue._active.has_focus(),
+		"Retour arrière quitte le guide sans fermer la pile en dessous")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
 	var bouton := vue.fiche_mon.atelier.boutons.brassard as Button
 	bouton.grab_focus()
@@ -196,6 +317,9 @@ func test_sept_lignes_au_depart_et_a_la_fin_par_la_molette() -> void:
 				var contexte := "%s %s × %d" % [langue, Panneau.Onglet.keys()[onglet], nombre]
 				cas._cliquer(cas.panneau._boutons_onglets[onglet])
 				verifier_egal(cas.panneau.onglet, onglet, contexte)
+				var barre := fiche._defilement.get_v_scroll_bar()
+				verifier(barre.is_visible_in_tree() and barre.get_combined_minimum_size().x > 0,
+					contexte + " barre de défilement visible")
 				for debut: int in [1, nombre - 6]:
 					_defiler(cas, debut == 1)
 					var cadre := fiche._defilement.get_global_rect()

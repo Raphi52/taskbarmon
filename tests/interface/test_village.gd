@@ -12,7 +12,24 @@ var p := Partie.new()
 var souris := Vector2.ZERO
 
 
+## Seul le panneau reçoit ces liens. Le service de test n'ouvre jamais de navigateur.
+class Inventaire extends Panneau.FicheMon.Service:
+	var fiable := true
+	var indisponible := false
+	var objets := [{"objet": "9007199254740993", "espece": "capioche", "variante": 2}]
+
+	func etat_inventaire() -> Dictionary:
+		return {"etat": "jeu", "compte": "42", "charge": true, "fiable": fiable, "rares": objets}
+
+	func lien_steam(_marche: bool) -> String:
+		return "test" if fiable else ""
+
+	func ouvrir_page(_marche: bool) -> bool:
+		return not indisponible
+
+
 func _monter() -> void:
+	Langues.charger_traductions()
 	p.hasard.seed = 35
 	p.nouvelle()
 	for i: int in 150:
@@ -70,6 +87,86 @@ func _cliquer(c: Control) -> void:
 	_appuyer(true)
 	_appuyer(false)
 	_disposer(panneau)
+
+
+func _touche(touche: Key) -> void:
+	for appui: bool in [true, false]:
+		var evenement := InputEventKey.new()
+		evenement.keycode = touche
+		evenement.pressed = appui
+		vue.push_input(evenement, true)
+	_disposer(panneau)
+
+
+func test_parcourir_les_individus_au_clavier_au_dela_des_sept_lignes() -> void:
+	_monter()
+	for espece: String in p.especes:
+		p.ajouter_creature(espece, 30, 0, "capture")
+	var f := panneau.fiche_mon
+	panneau.ouvrir_fiche(1)
+	_disposer(panneau)
+	var liste := f._defilement
+	var curseur := liste.get_v_scroll_bar()
+	verifier(curseur.is_visible_in_tree() and curseur.get_combined_minimum_size().x >= 8, "ascenseur visible")
+	f._boutons[7].grab_focus()
+	_touche(KEY_TAB)
+	var suivant: Button = f._boutons[8]
+	verifier(suivant.has_focus() and liste.get_global_rect().encloses(suivant.get_global_rect()), "le huitième est visible avant validation")
+	verifier(not suivant.get_theme_stylebox("focus") is StyleBoxEmpty, "repère sur le Mon parcouru au clavier")
+	_touche(KEY_ENTER)
+	verifier_egal(f.uid, 8, "le Mon sous le clavier, même après défilement")
+	_demonter()
+
+
+func test_propriete_d_un_achat_verrouille_puis_retour_a_l_individu_jouable() -> void:
+	_monter()
+	var service := Inventaire.new()
+	var f := panneau.fiche_mon
+	f.service = service
+	p.steam.synchroniser(p, service)
+	var achat: Dictionary = p.steam.fiches().front()
+	panneau.ouvrir_fiche(2, Panneau.Onglet.ATELIER)
+	_disposer(panneau)
+	_cliquer(f._comparer)
+	_cliquer(f._boutons[achat.uid])
+	verifier(f._commerce.visible and f.statut.text.contains("9007199254740993"), "numéro Steam exact de l'achat")
+	verifier(not f.atelier.visible and not f.competences.is_visible_in_tree(), "aucune action sur un Mon verrouillé")
+	verifier(not f._stats.mine.text.contains(" +") and not f._stats.mine.text.contains(" -"), "pas d'écart sans témoin affiché")
+	verifier(f.propriete.is_visible_in_tree(), "retour possible même avant le boss")
+	_cliquer(f.propriete)
+	verifier(f.atelier.visible and f.temoin == 2 and f.uid == 2, "retour au Mon que l'on équipait")
+	f.choisir(achat.uid)
+	_cliquer(panneau._boutons_onglets[Panneau.Onglet.NURSERIE])
+	verifier(f.nurserie.visible and f.uid == 2, "l'onglet ouvre la nurserie malgré l'achat verrouillé")
+	_demonter()
+	service.free()
+
+
+func test_erreur_de_page_steam_lisible_apres_actualisation() -> void:
+	_monter()
+	var service := Inventaire.new()
+	var f := panneau.fiche_mon
+	f.service = service
+	p.steam.synchroniser(p, service)
+	panneau.ouvrir_fiche(1)
+	_disposer(panneau)
+	_cliquer(f.propriete)
+	service.indisponible = true
+	_cliquer(f.inventaire)
+	panneau._process(1)
+	verifier(f._conditions.is_visible_in_tree() and f._conditions.text == Langues.texte("STEAM_INDISPONIBLE"),
+		"le refus d'ouverture reste visible même sur une fiche locale")
+	_cliquer(f._boutons[2])
+	verifier(not f._conditions.visible, "erreur oubliée en changeant de Mon")
+	_cliquer(f._boutons[p.steam.fiches().front().uid])
+	_cliquer(f.marche)
+	panneau._process(1)
+	verifier_egal(f._conditions.text, Langues.texte("STEAM_INDISPONIBLE"), "l'erreur survit à la seconde suivante")
+	service.indisponible = false
+	_cliquer(f.marche)
+	verifier_egal(f._conditions.text, Langues.texte("STEAM_CONDITIONS"), "la nouvelle tentative réussit")
+	_demonter()
+	service.free()
 
 
 func test_de_la_collection_au_depot_puis_au_brassard() -> void:

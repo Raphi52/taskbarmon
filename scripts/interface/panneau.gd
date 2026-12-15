@@ -154,20 +154,27 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	var touche := evt as InputEventKey
 	if touche == null or not touche.pressed:
 		return
-	if touche.keycode == KEY_F1 or (touche.keycode == KEY_ESCAPE and _guide != null and _guide.visible):
+	var retour := touche.keycode in [KEY_ESCAPE, KEY_BACKSPACE]
+	if touche.keycode == KEY_F1 or (retour and _guide != null and _guide.visible):
 		if not touche.echo:
 			_basculer_guide()
 		get_viewport().set_input_as_handled()
 		return
-	if touche.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
+	if retour:
 		if _notices != null and _notices.is_visible_in_tree():
 			_basculer_licences()
 		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
 			_voir_pile("")
 		elif mon_equipe.tenue.choix.is_visible_in_tree():
 			mon_equipe.tenue.fermer()
-		elif fiche_mon.retour_equipe.is_visible_in_tree() and fiche_mon.atelier.visible:
-			_retour_equipe()
+		elif fiche_mon.is_visible_in_tree():
+			var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
+			if fiche_mon.retour():
+				origine.grab_focus()
+			elif fiche_mon.retour_equipe.visible and fiche_mon.atelier.visible:
+				_retour_equipe()
+			else:
+				return
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -249,11 +256,9 @@ func rafraichir(reprise := false) -> void:
 		_vues[i].text = Langues.texte(CLES_VUES[i])
 		_vues[i].set_pressed_no_signal(Reglages.VUES[i] == reglages.vue)
 	_case_dessus.text = Langues.texte("BANDE_DESSUS")
-	_case_dessus.disabled = reglages.vue == "grand"
-	_case_dessus.set_pressed_no_signal(reglages.au_dessus)
-	_aide_bande.text = Langues.texte("BANDE_AIDE")
-	if not reglages.au_dessus and reglages.vue != "grand":
-		_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
+	Style.desactiver(_case_dessus, reglages.vue == "grand")
+	_case_dessus.set_pressed_no_signal(reglages.vue == "grand" or reglages.au_dessus)
+	_actualiser_aide_bande()
 	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
 	etat_sauvegarde(_echec_sauvegarde)
 	for code: String in _boutons_langues:
@@ -301,12 +306,14 @@ func _construire() -> void:
 	colonne.add_child(entete)
 	var groupe := ButtonGroup.new()
 	Style.onglet(_direct)
+	_direct.focus_mode = Control.FOCUS_NONE
 	_direct.button_group = groupe
 	_direct.pressed.connect(montrer_onglet.bind(Onglet.EXPEDITION, true))
 	entete.add_child(_direct)
 	for i: int in CLES_ONGLETS.size():
 		var bouton := Button.new()
 		Style.onglet(bouton)
+		bouton.focus_mode = Control.FOCUS_NONE
 		bouton.button_group = groupe
 		bouton.pressed.connect(montrer_onglet.bind(i))
 		entete.add_child(bouton)
@@ -354,7 +361,9 @@ func _construire() -> void:
 	mon_equipe.voir_competences.connect(func(uid: int) -> void:
 		ouvrir_fiche(uid)
 		fiche_mon.competences.pressed.emit())
-	mon_equipe.voir_expedition.connect(montrer_onglet.bind(Onglet.EXPEDITION))
+	mon_equipe.voir_expedition.connect(func() -> void:
+		montrer_onglet(Onglet.EXPEDITION)
+		expedition.montrer_preparation())
 	mon_equipe.tenue.fabrication.connect(_fabriquer_pour)
 	fiche_mon.retour_equipe.pressed.connect(_retour_equipe)
 	expedition = Expedition.new(partie, reglages, mon_equipe)
@@ -391,8 +400,10 @@ func _basculer_guide() -> void:
 	if _guide.visible:
 		_guide.actualiser(partie, reglages.objectif)
 		_guide.carnet.grab_focus()
-	elif is_instance_valid(_focus_avant_guide) and _focus_avant_guide.is_visible_in_tree():
-		_focus_avant_guide.grab_focus()
+	else:
+		if is_instance_valid(_focus_avant_guide) and _focus_avant_guide.is_visible_in_tree():
+			_focus_avant_guide.grab_focus()
+		_focus_avant_guide = null
 
 
 func _texte_clair(label: Label, taille: int) -> void:
@@ -605,20 +616,16 @@ func _page_reglages() -> Control:
 	_aide_bande.size = Vector2(page.size.x, 49)
 	_aide_bande.custom_minimum_size.y = 49
 	page.add_child(_aide_bande)
-	_case_dessus.focus_mode = Control.FOCUS_NONE
 	_case_dessus.toggled.connect(_sur_dessus)
 	page.add_child(_case_dessus)
 	_case_son = CheckButton.new()
-	_case_son.focus_mode = Control.FOCUS_NONE
 	_case_son.toggled.connect(_sur_son)
 	page.add_child(_case_son)
 	_case_demarrage = CheckButton.new()
-	_case_demarrage.focus_mode = Control.FOCUS_NONE
-	_case_demarrage.disabled = demarrage == null or not DemarrageWindows.disponible()
+	Style.desactiver(_case_demarrage, demarrage == null or not DemarrageWindows.disponible())
 	_case_demarrage.toggled.connect(_sur_demarrage)
 	page.add_child(_case_demarrage)
 	_case_masquer = CheckButton.new()
-	_case_masquer.focus_mode = Control.FOCUS_NONE
 	_case_masquer.toggled.connect(_sur_masquer)
 	page.add_child(_case_masquer)
 	for case_option: CheckButton in [_case_dessus, _case_son, _case_demarrage, _case_masquer]:
@@ -752,6 +759,11 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 	_resume[2].text = Langues.texte("COLLECTION_RARES", [rares, collection.nombre_rares_possibles()])
 
 	var uid := _active.uid if _active != null else 0
+	# Une naissance ou une évolution peut remplacer les cartes sous le guide ouvert.
+	var sous_guide := is_instance_valid(_focus_avant_guide) and _focus_avant_guide is Carte
+	if sous_guide:
+		uid = _focus_avant_guide.uid
+		_selection = _focus_avant_guide.fiche.id
 	_active = null
 	for ancienne: Carte in _grille.get_children():
 		# Le portrait survolé peut différer de la carte choisie au clavier.
@@ -778,7 +790,9 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		_agrandir(carte)
 	elif _grille.get_child_count() > 0:
 		_agrandir(_grille.get_child(0))
-	if reprendre_clavier and _active != null and _active.focus_mode != FOCUS_NONE and _active.is_visible_in_tree():
+	if sous_guide:
+		_focus_avant_guide = _active
+	elif reprendre_clavier and _active != null and _active.focus_mode != FOCUS_NONE and _active.is_visible_in_tree():
 		_active.grab_focus()
 
 
@@ -943,6 +957,17 @@ func _relire_demarrage() -> void:
 
 # --- Réglages ----------------------------------------------------------------------------------------------------
 
+func _actualiser_aide_bande() -> void:
+	if reglages.bande_masquee:
+		_aide_bande.text = Langues.texte("BANDE_AIDE_MASQUEE")
+	elif reglages.vue == "grand":
+		_aide_bande.text = Langues.texte("BANDE_AIDE_GRAND")
+	else:
+		_aide_bande.text = Langues.texte("BANDE_AIDE")
+		if not reglages.au_dessus:
+			_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
+
+
 func _sur_vue(vue: String) -> void:
 	reglages.vue = vue
 	reglage_change.emit("vue")
@@ -966,6 +991,7 @@ func _sur_demarrage(actif: bool) -> void:
 
 func _sur_masquer(actif: bool) -> void:
 	reglages.bande_masquee = actif
+	_actualiser_aide_bande()
 	reglage_change.emit("bande_masquee")
 
 

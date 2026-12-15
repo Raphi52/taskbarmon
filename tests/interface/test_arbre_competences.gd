@@ -70,6 +70,25 @@ func test_points_auto_placement_manuel_et_reinitialisation_gratuite() -> void:
 	cas._demonter()
 
 
+func test_competences_au_clavier_et_conseil_quand_le_dernier_point_est_depense() -> void:
+	var cas := Souris.new()
+	var mon := _ouvrir(cas, 2)
+	var fiche := cas.panneau.fiche_mon
+	var arbre := fiche.arbre
+	cas._cliquer(arbre.reinitialiser)
+	fiche.competences.grab_focus()
+	cas._touche(KEY_TAB)
+	verifier(arbre.boutons[0].has_focus(), "le premier rang est accessible au clavier")
+	cas._touche(KEY_ENTER)
+	verifier_egal(mon.rangs, {"bouloche_a1": 1}, "un point placé par Entrée")
+	cas._cliquer(arbre.boutons[0])
+	verifier_egal(arbre._aide.text, Langues.texte("COMP_EPUISE"), "ne pas proposer d'ajouter un rang sans point")
+	cas.p.gagner_xp(mon, cas.p.xp_pour_niveau(2))
+	cas.panneau._process(1)
+	verifier_egal(arbre._aide.text, Langues.texte("COMP_AIDE_MANUEL"), "niveau gagné en mode manuel")
+	cas._demonter()
+
+
 ## Lecteur d'écran : Godot ne relit pas l'infobulle seule. Mesuré sur l'export du lot 5 (conv-2550) : après un
 ## changement de Mon ou un point placé seul, le bouton verrouillé de la 2e attaque se lisait encore « Scoop of
 ## Seconds … Fuzzdozer » sur la fiche de Spudbud. Le nom lu reste l'infobulle, tenue à jour.

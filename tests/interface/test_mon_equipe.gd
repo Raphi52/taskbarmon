@@ -65,6 +65,8 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	_clic(cas, "candidat0")
 	var id: int = cas.p.aventure.boss_vaincus.tricopaga
 	verifier_egal([t.uid, t._portraits.detail.uid, choisis], [id, id, [id]], "résident consulté avant l'échange")
+	_touche(cas, KEY_TAB)
+	verifier(t.tenue.emplacements.main.has_focus(), "Tab saute la pagination indisponible")
 	verifier(t.zone_objets.visible and t.zone_objets.size == Vector2(288, 86), "espace du portrait pour la tenue")
 	_clic(cas, "fiche")
 	verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == id, "fiche de l'individu choisi")

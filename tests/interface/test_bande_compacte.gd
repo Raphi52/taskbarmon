@@ -315,6 +315,48 @@ func test_changement_vue_et_clics_separes_sur_les_deux_lignes() -> void:
 	_demonter()
 
 
+func test_le_titre_du_grand_format_ne_caresse_pas_un_aventurier() -> void:
+	_monter()
+	ui.reglages.vue = "grand"
+	bande.poser(Rect2i(0, 0, 1920, Bande.HAUTEUR))
+	var mon: Jeu.CreatureJeu = jeu.affichage.heros[3]
+	var titre := Vector2(mon.position.x, 8)
+	ui.survoler(titre)
+	verifier(not ui.infobulle_visible(), "pas d’infobulle dans le titre")
+	_clic(titre)
+	verifier(jeu._derniers_coups.is_empty(), "pas de caresse à travers le titre")
+	var portrait := mon.position - Vector2(0, 12)
+	ui.survoler(portrait)
+	verifier(ui.infobulle_visible(), "le portrait garde son infobulle")
+	_clic(portrait)
+	verifier(jeu._derniers_coups.has("c3"), "le portrait reste cliquable")
+	_demonter()
+
+
+func test_infobulle_sous_un_pointeur_immobile() -> void:
+	_monter()
+	var mon: Jeu.CreatureJeu = jeu.affichage.heros[2]
+	var point := mon.position - Vector2(0, 8)
+	ui.survoler(point)
+	verifier(ui.infobulle_visible(), "survol initial")
+	var fiche := jeu.partie.trouver(mon.uid)
+	jeu.partie.gagner_xp(fiche, jeu.partie.xp_pour_niveau(fiche.niveau))
+	ui._process(0.0)
+	var niveau := Interface.Langues.texte("INFOBULLE_NIVEAU", [fiche.niveau])
+	verifier(ui.infobulle().lignes()[1].begins_with(niveau), "nouveau niveau sans bouger la souris")
+	var depart := mon.position
+	mon.position.x += 120
+	ui._process(0.0)
+	verifier(not ui.infobulle_visible(), "l’infobulle disparaît quand le Mon s’éloigne")
+	mon.position = depart
+	ui._process(0.0)
+	verifier(ui.infobulle_visible(), "le Mon repasse sous la souris")
+	ui.survoler(Vector2(-1, -1))
+	ui._process(0.0)
+	verifier(not ui.infobulle_visible(), "aucun retour après la sortie de la souris")
+	_demonter()
+
+
 func test_masquage_aucun_clic_invisible_et_le_jeu_avance() -> void:
 	_monter()
 	ui.reglages.bande_masquee = true

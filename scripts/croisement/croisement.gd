@@ -49,6 +49,7 @@ const CLASSEMENT_AU_CLIC := 6.0
 const LIGNES_CLASSEMENT := 5
 ## Textes du croisement : traductions/interface.csv, comme toute l'interface (clés CROISEMENT_*).
 const Langues := preload("res://scripts/interface/langues.gd")
+const Village := preload("res://scripts/interface/village.gd")
 
 enum Phase { ATTENTE, ARRIVEE, DUEL, RESULTAT, DEPART }
 
@@ -146,6 +147,7 @@ func placer(largeur: float, fin_village: float = 0.0) -> void:
 	_fin_village = fin_village if fin_village > 0 else largeur
 	if phase in [Phase.ARRIVEE, Phase.DUEL, Phase.RESULTAT]:
 		_disposer_equipes(false)
+	_actualiser_visiteurs()
 	_actualiser_bandeau()
 
 
@@ -173,9 +175,6 @@ func avancer(delta: float) -> void:
 			if prochain_passage <= 0.0 and not commencer_passage():
 				programmer(false)
 		Phase.ARRIVEE:
-			# L'entrée des fantômes est à gauche de la couveuse, même sur la bande étroite.
-			for visiteur: CreatureJeu in visuels:
-				visiteur.visible = visiteur.position.x + 18.0 * visiteur.scale.x <= _fin_duel()
 			_minuteur -= delta
 			if _minuteur <= 0.0 or _tous_arrives():
 				_commencer_duel()
@@ -190,11 +189,21 @@ func avancer(delta: float) -> void:
 		Phase.DEPART:
 			if visuels.all(func(v: CreatureJeu) -> bool: return v.est_arrivee()):
 				_finir()
-	if _compacte:
-		for visiteur: CreatureJeu in visuels:
-			visiteur.visible = _jeu.village_visible and visiteur.position.x > 30 and visiteur.position.x + 18.0 * visiteur.scale.x <= _fin_duel()
+	_actualiser_visiteurs()
 	if phase != Phase.ATTENTE or _classement_au_clic > 0.0 or bandeau.limites() != Vector2.ZERO:
 		_actualiser_bandeau()
+
+
+## Les visiteurs cachés en Aventure réapparaissent aussi en grand format.
+## Le dernier portrait peut finir exactement à la limite du village.
+func _actualiser_visiteurs() -> void:
+	if visuels.is_empty():
+		return
+	var fin := _fin_duel()
+	for visiteur: CreatureJeu in visuels:
+		var bord := visiteur.position.x + CreatureJeu.HAUTEUR_IMAGE * 0.5 * visiteur.scale.x
+		visiteur.visible = _jeu.village_visible and (not _compacte or visiteur.position.x > 30) \
+			and (bord <= fin or is_equal_approx(bord, fin))
 
 
 ## Prochain passage : tout de suite après le lancement en démo, sinon dans intervalle_min..max minutes de jeu ouvert.
@@ -291,12 +300,21 @@ func _disposer_equipes(entree: bool) -> void:
 		if phase != Phase.ARRIVEE:
 			champion.position.x = cible
 		champion.aller_vers(cible, vitesse)
-	_redimensionner_fantomes()
+	_redimensionner_equipes()
 
 
-func _redimensionner_fantomes() -> void:
+func _redimensionner_equipes() -> void:
+	# La taille d'un résident à son poste peut être très différente de sa
+	# place dans le duel, surtout après un changement de format.
+	var maximum := 0.56 if _compacte else (0.50 if bandeau.deux_lignes else 1.0)
+	var taille := Vector2.ONE * minf(_pas / CreatureJeu.HAUTEUR_IMAGE, maximum)
 	for visiteur: CreatureJeu in visuels:
-		visiteur.scale = Vector2.ONE * minf(_pas / 36.0, 0.56 if _compacte else (0.50 if bandeau.deux_lignes else 1.0))
+		visiteur.scale = taille
+	if phase != Phase.DEPART:
+		for i: int in _champions.size():
+			var champion := _visuel_champion(i)
+			if champion != null:
+				champion.scale = taille
 
 
 ## Zones visibles (scripts/bande.gd, région de la fenêtre) : la coupe, les fantômes, le bandeau du duel et le classement.
@@ -408,6 +426,7 @@ func _repartir() -> void:
 		var zone: Vector2 = _jeu.call("zone_du_poste", str(_champions[i]["poste"]), champion.uid)
 		champion.rejoindre(zone.x, zone.y)
 	phase = Phase.DEPART
+	ligne_des_stocks_changee.emit()
 
 
 func _finir() -> void:
@@ -519,8 +538,8 @@ func _actualiser_bandeau() -> void:
 	var decale := bandeau.deux_lignes
 	bandeau = _mesurer_bandeau()
 	if decale != bandeau.deux_lignes:
-		_redimensionner_fantomes()
 		ligne_des_stocks_changee.emit()
+		_redimensionner_equipes()
 	queue_redraw()
 	if _dessus != null:
 		_dessus.queue_redraw()
@@ -536,7 +555,7 @@ func _mesurer_bandeau() -> Bandeau:
 	var disponible := libre.y - libre.x if _compacte else _fin_village - 2.0 * MARGE
 	var duree := float((reglages.get("passage", {}) as Dictionary).get("classement_secondes", 5.0))
 	var automatique := phase == Phase.RESULTAT and _minuteur <= duree and not classement.is_empty()
-	var au_clic := _classement_au_clic > 0.0 and not classement.is_empty()
+	var au_clic := _classement_au_clic > 0.0
 	var budget := disponible - (minf(150.0, disponible * 0.46) if au_clic else 0.0)
 	var largeur := 0.0
 	var centre := point_rencontre()
@@ -658,10 +677,18 @@ func _titre_resultat() -> String:
 	return texte("CROISEMENT_EGALITE")
 
 
+## Le stock peut plafonner en plein gain. Garder les centièmes du village,
+## sans annoncer +0 quand la dernière fraction créditée est plus petite.
+static func _gain_duel(quantite: float) -> String:
+	if quantite > 0 and quantite < 0.01:
+		return "<0.01"
+	return "+" + Village.stock(quantite).trim_suffix(".00")
+
+
 func _largeur_resultat() -> float:
 	var largeur: float = 28.0 + _largeur_texte(_titre_resultat(), 11) + 6.0
 	for ressource: String in recompense:
-		largeur += _largeur_texte("+%d" % int(recompense[ressource]), 10) + 16.0
+		largeur += _largeur_texte(_gain_duel(recompense[ressource]), 10) + 16.0
 	return largeur + 4.0
 
 
@@ -682,7 +709,7 @@ func _peindre_resultat(cadre: Rect2) -> void:
 		var couleur: Color = _couleurs.get(ressource, Color.WHITE)
 		Lisse.cercle(_dessus, Vector2(curseur + 4.0, 9.5), 4.6, couleur.darkened(0.35))
 		Lisse.cercle(_dessus, Vector2(curseur + 4.0, 9.5), 3.5, couleur)
-		var gain: String = "+%d" % int(recompense[ressource])
+		var gain := _gain_duel(recompense[ressource])
 		_ecrire(Vector2(curseur + 10.0, 13.5), gain, 10, CONTOUR)
 		curseur += _largeur_texte(gain, 10) + 16.0
 
@@ -690,6 +717,9 @@ func _peindre_resultat(cadre: Rect2) -> void:
 ## Les rangs et scores restent entiers. Si les cinq entrées ne tiennent pas ensemble,
 ## répartir les pages sur la durée d'affichage, sans nécessiter un autre clic.
 func _page_classement(place: float, part: float) -> Array[Dictionary]:
+	if classement.is_empty():
+		var message := _nom_ajuste(texte("CROISEMENT_SANS_SCORE"), place - ENTETE_SCORE - ECART_SCORE)
+		return [{"texte": message, "largeur": _largeur_texte(message, 10), "moi": false}]
 	var pages: Array[Array] = []
 	var page: Array[Dictionary] = []
 	var reste := place - ENTETE_SCORE

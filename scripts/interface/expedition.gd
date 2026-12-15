@@ -343,7 +343,7 @@ func actualiser() -> void:
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
-	_boutons.annuler.disabled = _destination == -1 and equipe == _origine and priorites.is_empty()
+	Style.desactiver(_boutons.annuler, _destination == -1 and equipe == _origine and priorites.is_empty())
 	var disponible: bool = _projet.refus == ""
 	for id: String in ["precedente", "suivante", "rester", "avancer"]:
 		_boutons[id].visible = disponible
@@ -352,7 +352,7 @@ func actualiser() -> void:
 	_paysage.visible = disponible
 	if _projet.refus != "":
 		_textes.prevision.text = Langues.texte("EXP_AJOUTER")
-		_boutons.lancer.disabled = true
+		Style.desactiver(_boutons.lancer, true)
 		_boutons.lancer.text = Langues.texte("EXP_VIDE")
 		return
 	_actualiser_carte(cible)
@@ -396,7 +396,7 @@ func _actualiser_besoin() -> void:
 				if not carte.accessible:
 					_conseil = carte.numero
 				break
-	_boutons.conseil.disabled = _conseil == 0
+	Style.desactiver(_boutons.conseil, _conseil == 0)
 	if _conseil > 0:
 		var destination: Dictionary = _projet.cartes[_conseil]
 		_boutons.conseil.text = Langues.texte("EXP_CONSEIL" if destination.accessible else "EXP_DEBLOQUER",
@@ -414,8 +414,8 @@ static func _quantite(valeur: float, manque := false) -> String:
 func _actualiser_carte(cible: int) -> void:
 	var a := partie.aventure
 	var carte: Dictionary = _projet.cartes[numero]
-	_boutons.precedente.disabled = numero <= 1
-	_boutons.suivante.disabled = numero == a.niveaux.size()
+	Style.desactiver(_boutons.precedente, numero <= 1)
+	Style.desactiver(_boutons.suivante, numero == a.niveaux.size())
 	_textes.carte.text = "%d · %s" % [numero, Langues.texte(carte.nom)]
 	var boss := Langues.nom_espece(partie.especes[carte.boss])
 	var acces := Langues.texte("EXP_OUVERTE") if carte.accessible else Langues.texte("EXP_FERMEE", [numero - 1])
@@ -430,13 +430,13 @@ func _actualiser_carte(cible: int) -> void:
 		richesses.append("%s ×%.2f" % [Langues.ressource(res), carte.richesse.get(id, 1)])
 	_textes.richesse.text = "  ·  ".join(richesses)
 	_boutons.rester.text = Langues.texte("EXP_RESTER" if carte.accessible else "EXP_VERROU")
-	_boutons.rester.disabled = not carte.accessible
+	Style.desactiver(_boutons.rester, not carte.accessible)
 	_boutons.avancer.text = Langues.texte("EXP_AVANCER" if a.carte_ciblee == 0 else "EXP_REPRENDRE", [a.niveau_progression])
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
 	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
 	var en_route: bool = _boutons.annuler.disabled
-	_boutons.lancer.disabled = not carte.accessible or en_route
+	Style.desactiver(_boutons.lancer, not carte.accessible or en_route)
 	var verbe := "EXP_EN_ROUTE" if en_route else "EXP_LANCER"
 	_boutons.lancer.text = "%s\n%s" % [Langues.texte(verbe if carte.accessible else "EXP_VERROU"),
 		_boutons.rester.text + " · " + str(numero) if cible > 0 and carte.accessible else
@@ -481,7 +481,7 @@ func _actualiser_equipe() -> void:
 		var id := "place%d" % i
 		var b: Button = _boutons[id]
 		b.set_pressed_no_signal(i == place)
-		b.disabled = i > equipe.size()
+		Style.desactiver(b, i > equipe.size())
 		var libre := i >= equipe.size()
 		b.text = Langues.texte("EXP_VIDE") if libre else ""
 		_portraits[id].visible = not libre
@@ -517,8 +517,8 @@ func _actualiser_equipe() -> void:
 	var pages := ceili(_candidats.size() / 2.0)
 	_boutons.avant.visible = pages > 1
 	_boutons.apres.visible = pages > 1
-	_boutons.avant.disabled = _page == 0
-	_boutons.apres.disabled = _page + 1 >= pages
+	Style.desactiver(_boutons.avant, _page == 0)
+	Style.desactiver(_boutons.apres, _page + 1 >= pages)
 	_textes.vide.visible = _candidats.is_empty()
 	_textes.vide.text = Langues.texte("EXP_TOUS" if partie.creatures.size() == equipe.size() else "NUR_RESERVE")
 	var titre := Langues.texte("EXP_REMPLACER", [_nom(partie.trouver(equipe[place]))]) if place < equipe.size() else Langues.texte("EXP_AJOUTER")
@@ -539,7 +539,7 @@ func _actualiser_equipe() -> void:
 			essai[place] = c.uid
 		else:
 			essai.append(c.uid)
-		b.disabled = partie.prevoir_aventure(essai).refus != ""
+		Style.desactiver(b, partie.prevoir_aventure(essai).refus != "")
 		var forces := partie.forces_aventure(c)
 		var lieu := Village.nom(c.poste) if c.poste != "" else Langues.texte("ROLE_RESERVE")
 		if _origine.has(c.uid):

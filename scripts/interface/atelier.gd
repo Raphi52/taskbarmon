@@ -143,7 +143,7 @@ func _decrire(id: String, bonus: Label, action: Button) -> void:
 	bonus.text = Langues.texte("ATELIER_EFFET", [cible, roundi(100 * float(definition.bonus)), definition.secondes])
 	var disponible := partie.atelier.disponible(id)
 	action.text = Langues.texte("ATELIER_CREER" if disponible else "ATELIER_PLEIN")
-	action.disabled = not disponible or not partie.peut_payer(definition.cout)
+	Style.desactiver(action, not disponible or not partie.peut_payer(definition.cout))
 	action.tooltip_text = _cout(definition)
 
 
@@ -204,9 +204,9 @@ func actualiser(id_mon: int) -> void:
 		_decrire(recette, effet, fabriquer)
 	cout.text = _cout(fiche)
 	equiper.text = Langues.texte("ATELIER_EQUIPER")
-	equiper.disabled = c.equipement != 0 or _piece == 0
+	Style.desactiver(equiper, c.equipement != 0 or _piece == 0)
 	retirer.text = Langues.texte("ATELIER_RETIRER")
-	retirer.disabled = c.equipement == 0
+	Style.desactiver(retirer, c.equipement == 0)
 	objets.text = Langues.texte("ATELIER_STOCK", [_nom(recette), libres.get(recette, 0)])
 	if not utilises.is_empty():
 		var ids: Array = utilises.keys()

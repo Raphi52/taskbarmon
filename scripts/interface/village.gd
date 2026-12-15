@@ -306,7 +306,7 @@ func actualiser(id_mon: int) -> void:
 			hausse.remove_theme_stylebox_override("normal")
 			hausse.remove_theme_stylebox_override("disabled")
 		hausse.add_theme_color_override("font_disabled_color", Style.CONTOUR.lightened(0.2))
-		hausse.disabled = offre.is_empty() or not partie.peut_payer(offre.cout)
+		Style.desactiver(hausse, offre.is_empty() or not partie.peut_payer(offre.cout))
 		if offre.is_empty():
 			hausse.text = Langues.texte("VILLAGE_MAX")
 		else:

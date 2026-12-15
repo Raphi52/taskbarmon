@@ -17,6 +17,8 @@ const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const LIGNES := 7
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
+## 1176 px de page moins les marges, la colonne des Mons et l'intervalle.
+const LARGEUR_ENTETE := 1176 - 16 - 228 - 12
 
 var partie: Partie
 var uid := 0
@@ -37,6 +39,8 @@ var _local := Label.new()
 var _conditions := Label.new()
 var _commerce := PanelContainer.new()
 var _details := false
+var _dernier_jouable := 0
+var _erreur_lien := false
 var _fabrication := false
 var _elevage := false
 
@@ -64,6 +68,7 @@ func _init(p: Partie) -> void:
 	gauche.add_theme_constant_override("separation", 6)
 	colonnes.add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_defilement.follow_focus = true
 	# Conserver sept lignes complètes même quand Comparer ou Propriété disparaît.
 	_defilement.get_v_scroll_bar().changed.connect(_montrer_selection, CONNECT_DEFERRED)
 	_defilement.custom_minimum_size.y = LIGNES * HAUTEUR_LIGNE + (LIGNES - 1) * INTERLIGNE
@@ -73,7 +78,7 @@ func _init(p: Partie) -> void:
 	_defilement.add_child(_liste)
 	_comparer.pressed.connect(_comparer_avec)
 	gauche.add_child(_comparer)
-	propriete.pressed.connect(montrer_propriete)
+	propriete.pressed.connect(_action_propriete)
 	propriete.add_theme_font_size_override("font_size", 12)
 	gauche.add_child(propriete)
 	for bouton: Button in [_comparer, propriete]:
@@ -130,7 +135,6 @@ func _init(p: Partie) -> void:
 	garanties.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
 	for ligne: Label in [statut, garanties, _echange, _local, _conditions]:
 		ligne.add_theme_font_size_override("font_size", 13)
-		ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		informations.add_child(ligne)
 	var liens := HBoxContainer.new()
 	informations.add_child(liens)
@@ -183,11 +187,15 @@ func montrer(fabrication: bool, elevage: bool = false) -> void:
 	_fabrication = fabrication
 	_elevage = elevage
 	_details = false
+	_erreur_lien = false
+	if partie.trouver(uid).is_empty() and not partie.creatures.is_empty():
+		_reprendre_jouable()
 	_pages()
 
 
 func _sur_visibilite() -> void:
-	if not is_visible_in_tree():
+	# Le guide masque le parent de la fiche sans quitter l'onglet.
+	if not visible:
 		_fermer_arbre()
 
 
@@ -210,6 +218,8 @@ func _basculer_arbre() -> void:
 func _pages() -> void:
 	var mon := partie.trouver(uid)
 	var bloque := mon.is_empty()
+	if not bloque:
+		_dernier_jouable = uid
 	_commerce.visible = _details or bloque
 	if _commerce.visible:
 		_fermer_arbre()
@@ -229,12 +239,39 @@ func _pages() -> void:
 	village.tout_auto.visible = village.visible
 	atelier.file.visible = atelier.visible
 	nurserie.parents.visible = nurserie.visible
-	propriete.visible = not bloque
-	propriete.text = Langues.texte("STEAM_RETOUR" if _details else "STEAM_FICHE")
+	propriete.text = Langues.texte("CARNET_RETOUR" if _commerce.visible else "STEAM_FICHE")
+
+
+func _reprendre_jouable() -> void:
+	choisir(_dernier_jouable if not partie.trouver(_dernier_jouable).is_empty() else partie.creatures[0].uid)
+
+
+## Un achat en attente est consultable mais ne peut pas être affecté ou équipé.
+func retour() -> bool:
+	if arbre != null:
+		_basculer_arbre()
+	elif _commerce.visible and not partie.creatures.is_empty():
+		_details = false
+		_erreur_lien = false
+		if partie.trouver(uid).is_empty():
+			_reprendre_jouable()
+		else:
+			rafraichir()
+	else:
+		return false
+	return true
+
+
+func _action_propriete() -> void:
+	if _commerce.visible:
+		retour()
+	else:
+		montrer_propriete()
 
 
 func montrer_propriete() -> void:
-	_details = not _details
+	_details = not _details and not partie.trouver(uid).is_empty()
+	_erreur_lien = false
 	rafraichir()
 
 
@@ -247,8 +284,8 @@ func actualiser_propriete() -> void:
 
 
 func _ouvrir(vers_marche: bool) -> void:
-	if service != null and not service.ouvrir_page(vers_marche):
-		_conditions.text = Langues.texte("STEAM_INDISPONIBLE")
+	_erreur_lien = service == null or not service.ouvrir_page(vers_marche)
+	rafraichir()
 
 
 func _informations(c: Dictionary) -> void:
@@ -258,7 +295,7 @@ func _informations(c: Dictionary) -> void:
 	garanties.visible = not lie or confirme
 	_echange.visible = confirme
 	_local.visible = confirme
-	_conditions.visible = confirme
+	_conditions.visible = confirme or _erreur_lien
 	if confirme:
 		var etat := Langues.texte("STEAM_JOUABLE" if jouable else "STEAM_BOSS")
 		statut.text = Langues.texte("STEAM_CONFIRME", [c.objet_steam]) + "\n" + etat
@@ -273,7 +310,7 @@ func _informations(c: Dictionary) -> void:
 			Village.nom(metier), c.potentiel[metier]])
 	_echange.text = Langues.texte("STEAM_TRANSFERT")
 	_local.text = Langues.texte("STEAM_RESTE")
-	_conditions.text = Langues.texte("STEAM_CONDITIONS")
+	_conditions.text = Langues.texte("STEAM_INDISPONIBLE" if _erreur_lien else "STEAM_CONDITIONS")
 	inventaire.text = Langues.texte("STEAM_INVENTAIRE")
 	marche.text = Langues.texte("STEAM_MARCHE")
 	inventaire.visible = service != null and not service.lien_steam(false).is_empty()
@@ -288,6 +325,7 @@ func _apres_action() -> void:
 func choisir(id: int) -> void:
 	if partie.fiche(id).is_empty():
 		return
+	_erreur_lien = false
 	uid = id
 	rafraichir()
 	selection_changee.emit(uid)
@@ -346,6 +384,7 @@ func _ligne(c: Dictionary) -> Button:
 		if etat != "normal":
 			boite = Style.theme().get_stylebox(etat, "Button").duplicate()
 		boite.content_margin_left = 56
+		boite.content_margin_right = 5
 		bouton.add_theme_stylebox_override(etat, boite)
 	bouton.add_theme_color_override("font_color", Style.CREME)
 	bouton.add_theme_color_override("font_focus_color", Style.CREME)
@@ -386,6 +425,7 @@ func rafraichir() -> void:
 	if partie.fiche(uid).is_empty():
 		uid = partie.creatures[0].uid
 		_details = false
+		_erreur_lien = false
 	_pages()
 	_relire_liste()
 	if nurserie.visible:
@@ -397,40 +437,59 @@ func rafraichir() -> void:
 	var autre := partie.trouver(temoin)
 	if autre.is_empty():
 		temoin = 0
+	var comparer := _comparer.visible and temoin != 0
 	_comparer.text = Langues.texte("FICHE_COMPARER") if temoin == 0 else Langues.texte("FICHE_FIN", [temoin])
 	_comparer.tooltip_text = Langues.texte("FICHE_AIDE")
 	var titre := Langues.texte("AVENTURE_BOSS", [_nom(c)]) if c.boss else _nom(c)
 	_titre.text = "%s  ·  %s  ·  %s" % [titre, Langues.texte("FICHE_NIVEAU", [c.niveau]), _role(c)]
-	var largeur := _titre.get_theme_font("font").get_string_size(_titre.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	_titre.add_theme_font_size_override("font_size", 14 if largeur > 400 else 16)
 	var metier := partie.metier(c)
 	var specialite := Langues.metier(metier)
 	if c.boss:
 		specialite += " +%d%%" % roundi(100 * float(partie.aventure.specialites.get(c.espece, 0)))
 	_detail.text = "%s   ·   %s" % [specialite, atelier.objet_porte(c)]
+	var complement := ""
 	if atelier.visible:
-		_detail.text += "   ·   " + Langues.texte("FICHE_PARCOURS", [village.temps(partie.duree_parcours())])
+		complement = Langues.texte("FICHE_PARCOURS", [village.temps(partie.duree_parcours())])
 	elif c.variante > 0:
-		_detail.text += "   ·   " + Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
+		complement = Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
 		if not partie.steam.liee(c.uid):
-			_detail.text += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
+			complement += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
 	elif c.has("ascendance"):
-		_detail.text += "   ·   " + Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
+		complement = Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
+	# Avec des noms et numéros longs, partager les deux lignes pour laisser
+	# la largeur des cinq valeurs et de leurs écarts, même au niveau maximal.
+	var police := _detail.get_theme_font("font")
+	if not complement.is_empty():
+		var complet := _detail.text + "   ·   " + complement
+		if comparer and police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > 470:
+			_titre.text += "  ·  " + complement
+		else:
+			_detail.text = complet
+	var largeur := _titre.get_theme_font("font").get_string_size(_titre.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_titre.add_theme_font_size_override("font_size", 14 if largeur > 400 else 16)
+	var longueur := police.get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	_detail.add_theme_font_size_override("font_size", 12 if longueur > 470 and comparer else 13)
 	var valeurs := partie.stats(c)
-	var reference := partie.stats(autre) if temoin != 0 else {}
+	var reference := partie.stats(autre) if comparer else {}
 	for cle: String in _stats:
 		var note: Label = _stats[cle]
+		note.add_theme_font_size_override("font_size", 13)
 		note.tooltip_text = Langues.texte("FICHE_POTENTIEL", [c.potentiel[cle]])
 		if c.has("ascendance"):
 			var parent: Dictionary = c.ascendance[c.ascendance.sources[cle]]
 			note.tooltip_text += "\n" + Langues.texte("NUR_ORIGINE", [parent.uid, parent.potentiel[cle], c.ascendance.gain])
 		var ecart: float = valeurs[cle] - float(reference.get(cle, valeurs[cle]))
 		var valeur := "%.1f" % float(valeurs[cle])
-		if temoin != 0:
+		if comparer:
 			valeur += " %+.1f" % ecart
 		note.text = "%s\n%s" % [Village.nom(cle), valeur]
 		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else
 			(Style.VERT.lightened(0.4) if ecart > 0 else Style.ROSE.lightened(0.55)))
+	if comparer and _entete.get_combined_minimum_size().x > LARGEUR_ENTETE:
+		_titre.text = _titre.text.replace("  ·  ", " · ")
+		_detail.text = _detail.text.replace("   ·   ", " · ")
+		for note: Label in _stats.values():
+			note.add_theme_font_size_override("font_size", 12)
 	if village.visible:
 		village.actualiser(uid)
 	if atelier.visible:

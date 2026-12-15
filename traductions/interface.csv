@@ -143,6 +143,8 @@ BANDE_DEUX,Two rows,Deux rangées,双行
 BANDE_GRAND,Full width,Grand format,全宽
 BANDE_DESSUS,Always above the taskbar,Toujours au-dessus de la barre des tâches,始终在任务栏上方
 BANDE_AIDE,Drag the left handle to move or the right one to resize. Scroll to switch views.,Glisse à gauche pour déplacer et à droite pour régler la largeur. Molette pour changer de vue.,拖动左侧手柄移动，拖动右侧调整宽度。滚轮切换视图。
+BANDE_AIDE_GRAND,Full width uses the entire space above the taskbar.,Le grand format occupe toute la largeur au-dessus de la barre des tâches.,全宽模式会占满任务栏上方的整行空间。
+BANDE_AIDE_MASQUEE,Only the paw stays visible. Turn off “Hide the game strip” to show your Mons again.,Seule la patte reste visible. Décoche « Masquer la bande » pour revoir tes Mons.,现在只显示爪印。取消勾选“隐藏游戏栏”即可再次看到伙伴。
 BANDE_RECOLTE,Gather · %s,Récolte · %s,采集 · %s
 BANDE_CHAMPS,Gather · Crops,Récolte · Ferme,采集 · 作物
 BANDE_COMBAT,Fight · %s,Combat · %s,战斗 · %s
@@ -152,6 +154,7 @@ CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
 CROISEMENT_DEFAITE,Defeat,Défaite,落败
 CROISEMENT_TOI,You,Toi,你
+CROISEMENT_SANS_SCORE,No scores available,Aucun score disponible,暂无排名
 AVENTURE_NIVEAU,Map %d,Niv. %d,第%d关
 AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s
 AVENTURE_BOSS,Boss · %s,Boss · %s,首领 · %s
@@ -170,7 +173,6 @@ COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon for 
 SHINY_DEMO,Demo,Démo,演示
 SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
 STEAM_FICHE,Ownership & trading,Propriété et échange,归属与交易
-STEAM_RETOUR,Back,Retour aux rôles,返回分工
 STEAM_VERROU,Beat the boss first,Boss à battre,需击败首领
 STEAM_DOUTE,Unverified,À vérifier,未验证
 STEAM_SUR_PC,Local,Local,本地
@@ -208,6 +210,7 @@ COMP_RESET,Reset,Réinitialiser,重置
 COMP_GRATUIT,Get all points back for free.,Récupère tous les points gratuitement.,免费返还所有技能点。
 COMP_AIDE_AUTO,Auto · Reset for free to spend points yourself.,Auto · Réinitialise gratuitement pour choisir tes rangs.,自动分配 · 免费重置后可手动加点。
 COMP_AIDE_MANUEL,Manual · Click a skill to spend a point.,Manuel · Clique sur une compétence pour ajouter un rang.,手动分配 · 点击技能消耗1点并提升一级。
+COMP_EPUISE,Manual · Reset for free to spend your points again.,Manuel · Réinitialise pour réattribuer tes points gratuitement.,手动分配 · 免费重置后可重新分配技能点。
 ROLE_AVENTURE,Team,Aventure,冒险
 ROLE_RESERVE,Reserve,Réserve,待命
 ROLE_AUTO,Auto,Auto,自动

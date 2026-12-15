@@ -22,9 +22,6 @@ const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 
-const ONGLETS := {"collection": Panneau.Onglet.COLLECTION, "ressources": Panneau.Onglet.RESSOURCES,
-	"reglages": Panneau.Onglet.REGLAGES, "expedition": Panneau.Onglet.EXPEDITION}
-
 
 func _ready() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
@@ -51,9 +48,22 @@ func _ready() -> void:
 	panneau.preparer(partie, collection, reglages, demarrage)
 	panneau.position = Vector2(26.0, 26.0)
 	add_child(panneau)
-	if ONGLETS.has(onglet):
-		panneau.montrer_onglet(ONGLETS[onglet])
+	if not montrer_vue(panneau, onglet):
+		printerr("Onglet inconnu : ", onglet)
+		get_tree().quit(1)
+		return
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
+
+
+## Le direct et la préparation partagent l'onglet Expédition.
+static func montrer_vue(panneau: Panneau, nom: String) -> bool:
+	if nom == "aventure":
+		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
+	elif Panneau.Onglet.has(nom.to_upper()):
+		panneau.montrer_onglet(Panneau.Onglet[nom.to_upper()])
+	else:
+		return false
+	return true
 
 
 ## Trois infobulles côte à côte, telles que scripts/interface/interface.gd les montre au survol d'une créature.

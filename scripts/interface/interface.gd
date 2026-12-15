@@ -52,6 +52,7 @@ var _fenetre_infobulle: Window = null
 var _infobulle: Infobulle = null
 ## Créature sous la souris (null : aucune).
 var _survolee: CreatureJeu = null
+var _point_survol := Vector2(-1, -1)
 ## Niveau de la dernière sauvage annoncée par la partie (une sauvage sur la bande n'a pas de fiche dans l'équipe).
 var _niveau_sauvage: int = 1
 var _ressource_objectif := ""
@@ -81,6 +82,7 @@ func _ready() -> void:
 		collection.relire("" if demo else dossier.path_join(Collection.FICHIER))
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
+		_jeu.partie.niveau_gagne.connect(_sur_niveau_gagne)
 	_appliquer_bande_masquee()
 	_actualiser_objectif()
 
@@ -120,11 +122,9 @@ func _process(_delta: float) -> void:
 	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
 		survoler(Vector2(-1.0, -1.0))
-	elif _survolee != null:
-		if not is_instance_valid(_survolee) or not _survolee.is_visible_in_tree() or _survolee.is_queued_for_deletion():
-			survoler(Vector2(-1.0, -1.0))
-		else:
-			_placer_infobulle()
+	elif _point_survol.x >= 0:
+		# La souris peut rester immobile pendant que les Mons se déplacent.
+		survoler(_point_survol)
 
 
 func _unhandled_input(evenement: InputEvent) -> void:
@@ -381,8 +381,9 @@ func fermer_panneau() -> void:
 func _taille_panneau() -> Vector2i:
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
 		return Panneau.TAILLE
-	var disponible := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen()).size
-	disponible.y -= get_window().size.y + ECART
+	var bande := Rect2i(get_window().position, get_window().size)
+	var utile := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+	var disponible := _espace_hors_bande(bande, utile).size
 	var facteur := minf(1.0, minf(float(disponible.x) / Panneau.TAILLE.x, float(disponible.y) / Panneau.TAILLE.y))
 	return Vector2i(Vector2(Panneau.TAILLE) * facteur) if facteur > 0 else Panneau.TAILLE
 
@@ -405,10 +406,18 @@ func _hors_de_la_bande(x_bande: int, taille: Vector2i) -> Vector2i:
 ## pixels de son bord gauche, dans les limites de la zone utile : au-dessus de la bande, ou en dessous si la bande est dans
 ## la moitié haute de l'écran (barre des tâches en haut). Jamais par-dessus la bande.
 static func position_hors_bande(bande: Rect2i, ecran: Rect2i, x_bande: int, taille: Vector2i) -> Vector2i:
-	var x: int = clampi(bande.position.x + x_bande, ecran.position.x, maxi(ecran.position.x, ecran.end.x - taille.x))
-	if bande.position.y < ecran.position.y + floori(ecran.size.y / 2.0):
-		return Vector2i(x, bande.end.y + ECART)
-	return Vector2i(x, bande.position.y - taille.y - ECART)
+	var espace := _espace_hors_bande(bande, ecran)
+	var x := clampi(bande.position.x + x_bande, espace.position.x, maxi(espace.position.x, espace.end.x - taille.x))
+	var y := espace.position.y if bande.position.y < ecran.get_center().y else espace.end.y - taille.y
+	return Vector2i(x, y)
+
+
+## Une rangée posée dans la barre des tâches peut laisser toute la zone utile
+## libre. Aux grandes échelles Windows, cette barre dépasse même la rangée.
+static func _espace_hors_bande(bande: Rect2i, utile: Rect2i) -> Rect2i:
+	if bande.position.y < utile.get_center().y:
+		return utile.grow_side(SIDE_TOP, mini(0, utile.position.y - bande.end.y - ECART))
+	return utile.grow_side(SIDE_BOTTOM, mini(0, bande.position.y - ECART - utile.end.y))
 
 
 func _regler_fenetre(fenetre: Window) -> void:
@@ -459,13 +468,15 @@ func _appliquer_bande_masquee() -> void:
 
 ## La souris est en `point` (coordonnées de la bande ; x < 0 : elle est sortie).
 func survoler(point: Vector2) -> void:
+	_point_survol = point
 	var trouvee: CreatureJeu = creature_sous(point) if point.x >= 0.0 else null
-	if trouvee == _survolee:
+	if trouvee != null and trouvee == _survolee:
+		_placer_infobulle()
 		return
 	_survolee = trouvee
 	if trouvee == null or not _montrer_infobulle(trouvee):
 		_survolee = null
-		if _fenetre_infobulle != null:
+		if infobulle_visible():
 			_fenetre_infobulle.hide()
 
 
@@ -478,7 +489,10 @@ func creature_sous(point: Vector2) -> CreatureJeu:
 	for c: CreatureJeu in _creatures_visibles():
 		var bas := c.global_position.y
 		var hauteur := (CreatureJeu.HAUTEUR_IMAGE + 5.0) * c.scale.y
-		if _compacte and (point.y < bas - hauteur or point.y > bas + 3.0):
+		var haut := bas - hauteur
+		if not _compacte and _jeu.affichage.heros.has(c.uid):
+			haut = maxf(18.0, haut) # Le titre du grand format occupe les 18 premiers pixels.
+		if point.y < haut or point.y > bas + 3.0:
 			continue
 		if c.contient(point) and absf(c.global_position.x - point.x) < distance:
 			meilleure = c
@@ -541,6 +555,11 @@ func _placer_infobulle() -> void:
 		return
 	var taille: Vector2i = _fenetre_infobulle.size
 	_fenetre_infobulle.position = _hors_de_la_bande(_pixels(_survolee.global_position.x) - floori(taille.x / 2.0), taille)
+
+
+func _sur_niveau_gagne(creature: Dictionary) -> void:
+	if is_instance_valid(_survolee) and not _survolee.sauvage and _survolee.uid == creature.uid:
+		_montrer_infobulle(_survolee)
 
 
 func _sur_sauvage_apparue(sauvage: Dictionary) -> void:

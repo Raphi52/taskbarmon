@@ -137,6 +137,15 @@ func _voir_batiment(poste: String) -> void:
 	montrer_onglet(Onglet.VILLAGE)
 
 
+func _unhandled_key_input(evt: InputEvent) -> void:
+	if not fiche_mon.is_visible_in_tree() or not (evt.is_action_pressed("ui_cancel") or evt.is_action_pressed("ui_text_backspace")):
+		return
+	var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
+	if fiche_mon.retour():
+		origine.grab_focus()
+		get_viewport().set_input_as_handled()
+
+
 ## Remet tous les textes et toutes les valeurs à jour (langue changée, panneau rouvert).
 func rafraichir(reprise := false) -> void:
 	if _grille == null:
@@ -168,11 +177,9 @@ func rafraichir(reprise := false) -> void:
 		_vues[i].text = Langues.texte(CLES_VUES[i])
 		_vues[i].set_pressed_no_signal(Reglages.VUES[i] == reglages.vue)
 	_case_dessus.text = Langues.texte("BANDE_DESSUS")
-	_case_dessus.disabled = reglages.vue == "grand"
-	_case_dessus.set_pressed_no_signal(reglages.au_dessus)
-	_aide_bande.text = Langues.texte("BANDE_AIDE")
-	if not reglages.au_dessus and reglages.vue != "grand":
-		_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
+	Style.desactiver(_case_dessus, reglages.vue == "grand")
+	_case_dessus.set_pressed_no_signal(reglages.vue == "grand" or reglages.au_dessus)
+	_actualiser_aide_bande()
 	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
 	for code: String in _boutons_langues:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
@@ -214,12 +221,14 @@ func _construire() -> void:
 	colonne.add_child(entete)
 	var groupe := ButtonGroup.new()
 	Style.onglet(_direct)
+	_direct.focus_mode = Control.FOCUS_NONE
 	_direct.button_group = groupe
 	_direct.pressed.connect(montrer_onglet.bind(Onglet.EXPEDITION, true))
 	entete.add_child(_direct)
 	for i: int in CLES_ONGLETS.size():
 		var bouton := Button.new()
 		Style.onglet(bouton)
+		bouton.focus_mode = Control.FOCUS_NONE
 		bouton.button_group = groupe
 		bouton.pressed.connect(montrer_onglet.bind(i))
 		entete.add_child(bouton)
@@ -455,20 +464,16 @@ func _page_reglages() -> Control:
 	_aide_bande.size = Vector2(page.size.x, 49)
 	_aide_bande.custom_minimum_size.y = 49
 	page.add_child(_aide_bande)
-	_case_dessus.focus_mode = Control.FOCUS_NONE
 	_case_dessus.toggled.connect(_sur_dessus)
 	page.add_child(_case_dessus)
 	_case_son = CheckButton.new()
-	_case_son.focus_mode = Control.FOCUS_NONE
 	_case_son.toggled.connect(_sur_son)
 	page.add_child(_case_son)
 	_case_demarrage = CheckButton.new()
-	_case_demarrage.focus_mode = Control.FOCUS_NONE
-	_case_demarrage.disabled = demarrage == null or not DemarrageWindows.disponible()
+	Style.desactiver(_case_demarrage, demarrage == null or not DemarrageWindows.disponible())
 	_case_demarrage.toggled.connect(_sur_demarrage)
 	page.add_child(_case_demarrage)
 	_case_masquer = CheckButton.new()
-	_case_masquer.focus_mode = Control.FOCUS_NONE
 	_case_masquer.toggled.connect(_sur_masquer)
 	page.add_child(_case_masquer)
 	for case_option: CheckButton in [_case_dessus, _case_son, _case_demarrage, _case_masquer]:
@@ -647,6 +652,17 @@ func _relire_demarrage() -> void:
 
 # --- Réglages ----------------------------------------------------------------------------------------------------
 
+func _actualiser_aide_bande() -> void:
+	if reglages.bande_masquee:
+		_aide_bande.text = Langues.texte("BANDE_AIDE_MASQUEE")
+	elif reglages.vue == "grand":
+		_aide_bande.text = Langues.texte("BANDE_AIDE_GRAND")
+	else:
+		_aide_bande.text = Langues.texte("BANDE_AIDE")
+		if not reglages.au_dessus:
+			_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
+
+
 func _sur_vue(vue: String) -> void:
 	reglages.vue = vue
 	reglage_change.emit("vue")
@@ -670,6 +686,7 @@ func _sur_demarrage(actif: bool) -> void:
 
 func _sur_masquer(actif: bool) -> void:
 	reglages.bande_masquee = actif
+	_actualiser_aide_bande()
 	reglage_change.emit("bande_masquee")
 
 

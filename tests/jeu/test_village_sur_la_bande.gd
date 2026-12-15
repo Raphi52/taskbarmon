@@ -92,23 +92,54 @@ func test_chemin_des_quatre_seuils_a_la_couveuse_et_postes_partages() -> void:
 	echecs.append_array(essai.echecs)
 
 
-func test_toit_de_l_atelier_recoltable_au_dessus_des_petits_mons() -> void:
-	var essai := _peupler()
-	var jeu := essai.jeu
-	var p := jeu.partie
-	verifier(p.deplacer(4, "atelier") and p.deplacer(5, "atelier"), "trois travailleurs")
-	essai._vue("village", 320)
-	var mon := jeu.visuel(6)
-	var toit := Vector2(mon.position.x, jeu._verger.facades.atelier.get_center().y - 3)
-	verifier(jeu._verger.facades.atelier.has_point(toit) and essai.ui.creature_sous(toit) == null,
-		"le toit est bien visible au-dessus du troisième Mon")
-	var stock: float = p.ressources.outils
-	essai._clic(toit)
-	verifier(p.ressources.outils > stock, "le petit résident ne bloque pas la façade au-dessus de lui")
-	essai._clic(mon.position - Vector2(0, 4))
-	verifier(p.trouver(mon.uid).xp > 0, "la caresse reste au premier plan")
-	essai._demonter()
-	echecs.append_array(essai.echecs)
+func test_trois_silhouettes_et_trois_caresses_sous_le_toit_recoltable() -> void:
+	for largeur: int in [320, 365]:
+		for mode: String in ["village", "deux"]:
+			var essai := _peupler()
+			var jeu := essai.jeu
+			var p := jeu.partie
+			var cas := "%s %d · " % [mode, largeur]
+			essai._vue(mode, largeur)
+			var facade_seul := jeu._verger.facades.atelier
+			verifier(p.deplacer(4, "atelier") and p.deplacer(5, "atelier"), "trois travailleurs")
+			for i: int in 30:
+				for uid: int in [4, 5, 6]:
+					jeu.visuel(uid)._process(1.0 / 15)
+			for uid: int in [4, 5, 6]:
+				var mon := jeu.visuel(uid)
+				var sur_chemin := false
+				for point: Vector2 in jeu._verger.chemin:
+					sur_chemin = sur_chemin or point.distance_to(mon.position) <= 3
+				verifier(sur_chemin, cas + "chemin sous les pieds de %d" % uid)
+				var hauteur := Mon.HAUTEUR_IMAGE * mon.scale.y
+				verifier(hauteur >= (13.0 if largeur == 320 else 15.0),
+					cas + "Mon %d trop petit à %.1f px" % [uid, hauteur])
+				var sommet := mon.position.y - (Mon.HAUTEUR_IMAGE * 1.08 + Mon.HAUTEUR_REBOND + 10) * mon.scale.y
+				verifier(sommet >= jeu.cadres_stocks()[2].end.y + 1, cas + "saut de joie sous le compteur")
+				if uid > 4:
+					var voisin := jeu.visuel(uid - 1)
+					var marge := mon.x_min - voisin.x_max - (mon.scale.x + voisin.scale.x) * Mon.HAUTEUR_IMAGE / 2
+					verifier(marge > 0, cas + "portraits séparés même au plus près")
+				var point := mon.position - Vector2(0, 4)
+				verifier(essai.ui.creature_sous(point) == mon, cas + "caresse distincte sur %d" % uid)
+				var xp: float = p.trouver(uid).xp
+				essai._clic(point)
+				verifier(p.trouver(uid).xp > xp, cas + "caresse reçue par %d" % uid)
+			var facade := jeu._verger.facades.atelier
+			var image := jeu._illustration("atelier").get_image()
+			var toit := Vector2(jeu.visuel(6).position.x, facade.get_center().y - 3)
+			for x: float in [jeu.visuel(6).x_min, toit.x, jeu.visuel(6).x_max]:
+				var cible := Vector2(x, toit.y)
+				var pixel := Vector2i((cible - facade.position) / facade.size * Vector2(image.get_size()))
+				verifier(facade.has_point(cible) and image.get_pixelv(pixel).a > 0.8
+					and essai.ui.creature_sous(cible) == null, cas + "tuile visible et libre au-dessus du troisième Mon")
+			var stock: float = p.ressources.outils
+			essai._clic(toit)
+			verifier(p.ressources.outils > stock, cas + "récolte sur le toit")
+			verifier(p.deplacer(4, "mine") and p.deplacer(5, "ferme"), "retour aux postes")
+			verifier_egal(jeu._verger.facades.atelier, facade_seul, cas + "retour à un seul résident")
+			essai._demonter()
+			echecs.append_array(essai.echecs)
 
 
 func test_recolte_caresse_oeuf_molette_et_interstices() -> void:

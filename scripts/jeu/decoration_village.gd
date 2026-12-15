@@ -8,6 +8,7 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 # la porte de la boulangerie est à gauche. Aucun chargement du panneau.
 const COTES := {"mine": 19, "ferme": 21, "atelier": 24, "cuisine": 23}
 const PORTES := {"mine": 1, "ferme": 0, "atelier": 1, "cuisine": -3.5}
+const SEUIL_GROUPE := 3
 const BOIS := Color("743d27")
 const FEUILLE := Color("628b39")
 const OMBRE := Color("485733")
@@ -17,6 +18,7 @@ var facades: Dictionary[String, Rect2] = {}
 var chemin := PackedVector2Array()
 var _puits: Vector2
 var _couveuse: Vector2
+var _atelier_groupe := false
 
 
 static func cote_ouvrier(id: String) -> float:
@@ -28,7 +30,13 @@ static func place_entree(demi: float, nombre: int) -> float:
 	return minf(24.0, 2.0 * demi / (nombre + 1.5))
 
 
-func placer(cadre: Rect2, centres: Dictionary[String, float], demi: float, couveuse: Vector2) -> void:
+## Le même quinconce que dans le grand Village. Le chemin suit les appuis
+## des Mons, indépendamment de la petite excursion de chaque pas.
+static func appui(demi: float, nombre: int, rang: int) -> Vector2:
+	return Vector2((2 * rang + 1 - nombre) * demi / nombre, 1 if rang % 2 == 0 else -3)
+
+
+func placer(cadre: Rect2, centres: Dictionary[String, float], demi: float, couveuse: Vector2, occupants: Dictionary) -> void:
 	Bande.placer_verger(self, cadre)
 	# Cadrer la clairière entre les deux arbres du verger.
 	var prairie := PackedVector2Array()
@@ -39,20 +47,32 @@ func placer(cadre: Rect2, centres: Dictionary[String, float], demi: float, couve
 	uv = prairie
 	_couveuse = couveuse
 	_puits = Vector2((centres.ferme + centres.atelier) * 0.5, couveuse.y - 7)
-	for id: String in centres:
-		var cote: float = COTES[id]
-		var x := centres[id] - cote_ouvrier(id) * (demi - cote * 0.5)
-		facades[id] = Rect2(roundf(x - cote * 0.5), 18, cote, cote)
-	# La place rejoint les seuils en longeant les pieds des ouvriers.
+	_atelier_groupe = occupants.get("atelier", []).size() >= SEUIL_GROUPE
+	if _atelier_groupe:
+		_puits -= Vector2(3, 5)
 	chemin.clear()
 	for id: String in centres:
-		var pas := Vector2(centres[id] + cote_ouvrier(id) * place_entree(demi, 1) * 0.5, couveuse.y - 0.5)
+		var nombre: int = occupants.get(id, []).size()
+		var cote: float = COTES[id]
+		var retrait := demi - cote * 0.5
+		if nombre >= SEUIL_GROUPE:
+			# Reculer la maison en gardant des tuiles au-dessus du Mon extérieur.
+			cote = 16
+			retrait = demi - maxf(cote * 0.5, demi / nombre + 3)
+		var x := centres[id] - cote_ouvrier(id) * retrait
+		facades[id] = Rect2(roundf(x - cote * 0.5), 18, cote, cote)
 		if id == "atelier":
 			_virage(_puits)
-			_virage(pas)
-		_virage(_seuil(id))
-		if id != "atelier":
-			_virage(pas)
+		var etapes: Array[Vector2] = [_seuil(id)]
+		if nombre >= SEUIL_GROUPE:
+			for i: int in nombre:
+				var pied := Vector2(centres[id], couveuse.y) + appui(demi, nombre, i)
+				etapes.append(Vector2(pied.x, minf(pied.y, couveuse.y - 0.5)))
+		else:
+			etapes.append(Vector2(centres[id] + cote_ouvrier(id) * place_entree(demi, 1) * 0.5, couveuse.y - 0.5))
+		etapes.sort()
+		for point: Vector2 in etapes:
+			_virage(point)
 	_virage(_couveuse - Vector2(0, 5))
 	queue_redraw()
 
@@ -77,7 +97,10 @@ func _draw() -> void:
 		return
 	_relief(_seuil("mine"))
 	_champ(_seuil("ferme"))
-	_buisson(_seuil("atelier") - Vector2(13, 7), 3.8)
+	if _atelier_groupe:
+		_buisson(_seuil("atelier") - Vector2(23, 9), 2.8)
+	else:
+		_buisson(_seuil("atelier") - Vector2(13, 7), 3.8)
 	_buisson(_seuil("cuisine") + Vector2(14, -4), 4.3)
 	_buisson(_couveuse - Vector2(18, 8), 4)
 	# Les trois traits se fondent dans les parvis et la place du puits.

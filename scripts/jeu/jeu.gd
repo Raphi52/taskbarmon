@@ -31,6 +31,8 @@ const CONTOUR := Bande.ENCRE
 const RAYON_COUVEUSE := 28.0 # socle de 52 px, contour compris
 const PLACE_ALERTE := 18.0
 const HAUTEUR_BANDEAU := 19.0
+const MARGE_POSTE := 2.0
+const PAS_GROUPE := 0.5
 const COULEURS_RESSOURCES := {"minerai": Color("7fc8f0"), "recolte": Color("8fd16a"), "outils": Color("f2a541"),
 	"plats": Color("f27c8c")}
 
@@ -131,6 +133,7 @@ func _ready() -> void:
 	partie.en_duel = croisement.retient
 	add_child(croisement)
 	croisement.ligne_des_stocks_changee.connect(_adapter_hauteur_village)
+	croisement.passage_fini.connect(_adapter_hauteur_village)
 	croisement.brancher(self, _service, _largeur, affichage.position.x)
 
 
@@ -195,12 +198,7 @@ func _sur_place_changee(taille: Vector2i) -> void:
 	village_visible = vue != "aventure"
 	if not village_visible:
 		_illustrations.clear()
-	_verger.visible = compacte and village_visible
-	if _verger.visible:
-		var centres: Dictionary[String, float] = {}
-		for poste: Dictionary in partie.postes():
-			centres[poste.id] = centre_du_poste(poste.id)
-		_verger.placer(Bande.cadre_jeu(_largeur), centres, _demi_poste(), Vector2(centre_couveuse(), _sol()))
+	_placer_verger()
 	affichage.visible = vue != "village"
 	var y := float(Bande.LIGNE) if vue == "deux" else 0.0
 	affichage.placer(_largeur, compacte, y)
@@ -221,6 +219,16 @@ func _sur_place_changee(taille: Vector2i) -> void:
 		var zone: Vector2 = zone_du_poste(creature.poste, uid)
 		(_visuels[uid] as CreatureJeu).borner(zone.x, zone.y, _sol())
 		_redimensionner(_visuels[uid], creature.poste)
+
+
+func _placer_verger() -> void:
+	_verger.visible = compacte and village_visible
+	if not _verger.visible:
+		return
+	var centres: Dictionary[String, float] = {}
+	for poste: Dictionary in partie.postes():
+		centres[poste.id] = centre_du_poste(poste.id)
+	_verger.placer(Bande.cadre_jeu(_largeur), centres, _demi_poste(), Vector2(centre_couveuse(), _sol()), _occupants)
 
 
 func _sol() -> float:
@@ -256,7 +264,7 @@ func _village() -> float:
 
 func _demi_poste() -> float:
 	if compacte:
-		return _village() / (2 * partie.postes().size()) - 2
+		return _village() / (2 * partie.postes().size()) - MARGE_POSTE
 	return minf(float(partie.reglages.get("demi_largeur_poste", 72)), _village() * 0.089)
 
 
@@ -267,14 +275,28 @@ static func _rayon_travail(demi_place: float) -> float:
 
 
 func _redimensionner(v: CreatureJeu, poste: String) -> void:
+	var occupants: Array = _occupants.get(poste, [])
 	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
 	if compacte:
+		if _retenue(v.uid):
+			return
+		v.position.y = _sol()
 		# Laisser un pixel pour l'encrage sous le filet des stocks au sommet du pas.
 		var hauteur_pas := CreatureJeu.HAUTEUR_IMAGE * 1.08 + CreatureJeu.HAUTEUR_REBOND
+		if occupants.size() >= DecorationVillage.SEUIL_GROUPE:
+			# Les portraits occupent tout le parvis. La marge de clic de l'outil
+			# reste dans le poste et creature_sous départage les voisins au plus proche.
+			var parvis := _demi_poste()
+			var demi := parvis / occupants.size()
+			v.position.y += DecorationVillage.appui(parvis, occupants.size(), occupants.find(v.uid)).y
+			var portrait := 2.0 * _rayon_travail(demi) / CreatureJeu.HAUTEUR_IMAGE
+			var clic := (demi + MARGE_POSTE - PAS_GROUPE) / CreatureJeu.DEMI_LARGEUR
+			var saut := (v.position.y - HAUTEUR_BANDEAU) / (hauteur_pas + 10.0)
+			v.scale = Vector2.ONE * minf(portrait, minf(clic, saut))
+			return
 		maximum = 0.58 if v.sauvage else (_sol() - HAUTEUR_BANDEAU) / hauteur_pas
 	elif croisement != null and croisement.bandeau.deux_lignes:
 		maximum = minf(maximum, (_sol() - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
-	var occupants: Array = _occupants.get(poste, [])
 	var demi_place := _demi_poste()
 	if not occupants.is_empty():
 		demi_place = (demi_place - _place_batiment(occupants.size()) * 0.5) / occupants.size()
@@ -318,6 +340,10 @@ func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 	var occupants: Array = _occupants.get(poste_id, [])
 	var rang: int = occupants.find(uid)
 	if rang >= 0:
+		if compacte and occupants.size() >= DecorationVillage.SEUIL_GROUPE:
+			centre += DecorationVillage.appui(demi, occupants.size(), rang).x
+			var pas := minf(PAS_GROUPE, demi / occupants.size() * 0.08)
+			return Vector2(centre - pas, centre + pas)
 		var retrait := _place_batiment(occupants.size()) * 0.5
 		centre += retrait * DecorationVillage.cote_ouvrier(poste_id) if compacte else retrait
 		demi -= retrait
@@ -483,6 +509,7 @@ func _synchroniser() -> void:
 			if not _occupants.has(creature.poste):
 				_occupants[creature.poste] = []
 			_occupants[creature.poste].append(creature.uid)
+	_placer_verger()
 	affichage.heros.clear()
 	for creature: Dictionary in partie.creatures:
 		var poste: String = creature["poste"]

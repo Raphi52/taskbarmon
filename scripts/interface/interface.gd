@@ -129,11 +129,14 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if get_parent()._masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
+	if get_parent()._masquee or clic == null or not clic.pressed or not sur_le_bouton(clic.position):
 		return
-	if sur_le_bouton(clic.position):
+	if clic.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		basculer_panneau()
+	elif clic.button_index == MOUSE_BUTTON_RIGHT and not reglages.bande_masquee and _jeu != null and _jeu.croisement != null:
+		get_viewport().set_input_as_handled()
+		_jeu.croisement.montrer_classement()
 
 
 func annuler_geste() -> void:
@@ -220,8 +223,6 @@ func intervalles_clic() -> Array[Bande.ZoneArrondie]:
 			zones.append(Bande.ZoneArrondie.new(Bande.cadre_jeu(_largeur, _y), 9))
 		for droite: bool in [true, false]:
 			zones.append(Bande.ZoneArrondie.new(Bande.cadre_poignee(_largeur, droite, _y), 5))
-		var coupe := Bande.centre_coupe(_largeur, _y)
-		zones.append(Bande.ZoneArrondie.new(Rect2(coupe - Vector2(14, 14), Vector2(28, 28)), 14))
 	var rayon := RAYON_BOUTON + 2.0
 	# Deux contours superposés se soustrairaient dans le polygone Windows.
 	# Une seule enveloppe avant que la bande mesure les pixels du premier dessin.

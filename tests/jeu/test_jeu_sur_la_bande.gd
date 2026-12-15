@@ -127,8 +127,8 @@ func test_les_quatre_stocks_restent_lisibles_pendant_le_croisement() -> void:
 			_verifier_village(jeu, "%s %d duel" % [code, largeur])
 			croisement.montrer_classement()
 			verifier(croisement.bandeau.scores.has_area() and croisement.bandeau.passage.has_area(),
-				"le clic sur la coupe laisse les deux jauges du duel")
-			_verifier_village(jeu, "%s %d coupe" % [code, largeur])
+				"le classement demandé laisse les deux jauges du duel")
+			_verifier_village(jeu, "%s %d classement pendant le duel" % [code, largeur])
 			croisement._conclure()
 			croisement.avancer(0.0)
 			_verifier_village(jeu, "%s %d récompense et classement" % [code, largeur])
@@ -170,7 +170,8 @@ func test_sur_640_le_clic_suit_le_compteur_deplace_et_respecte_le_classement() -
 	_bande.place_changee.emit(Vector2i(640, Bande.HAUTEUR))
 	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 2})
 	jeu._sauvage.position.x = 0.0
-	jeu.partie.ressources.minerai = 128.0
+	# Avec le village élargi, il faut quatre chiffres pour que le compteur empiète sur le poste voisin.
+	jeu.partie.ressources.minerai = 1280.0
 	jeu.croisement.montrer_classement()
 	var mine := jeu.cadres_stocks()[0]
 	var mineur := jeu.visuel(1)
@@ -265,9 +266,8 @@ func test_demo_sur_la_vraie_bande_etroite_et_rejeu() -> void:
 	var a := jeu.partie.aventure
 	var gauche: float = vue.position.x
 	var droite: float = gauche + vue.largeur
-	var coupe: Vector2 = jeu.croisement.intervalles_clic()[0]
-	verifier(jeu.centre_couveuse() + 27 < gauche and droite < coupe.x, "aucun chevauchement avec couveuse et coupe")
-	verifier(coupe.y < 640 - 52, "coupe distincte du bouton patte")
+	verifier(jeu.centre_couveuse() + 27 < gauche, "aucun chevauchement avec la couveuse")
+	verifier_egal(_bande.get_node("Interface")._cadre_equipe().position.x - droite, 9.0, "l'aventure va jusqu'à la patte")
 	_bande._mettre_a_jour_clics()
 	var polygone: PackedVector2Array = _bande.get_window().mouse_passthrough_polygon
 	for x: float in [gauche + 3, vue.adversaire.global_position.x, droite - 3]:

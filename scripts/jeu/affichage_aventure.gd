@@ -1,4 +1,4 @@
-## À droite du village, entre la couveuse et les boutons de la bande. La simulation reste dans Partie.
+## À droite du village, entre la couveuse et la patte. La simulation reste dans Partie.
 extends Node2D
 
 const Style := preload("res://scripts/interface/style.gd")
@@ -13,7 +13,8 @@ const OR := Bande.OR
 const VERT := Color("67ddaa")
 const ORANGE := Color("ff864f")
 const NUIT := Color("0a132a")
-const MARGE_DROITE := 118.0
+## La patte occupe les 55 derniers pixels. Garder un intervalle libre même après arrondi à la grille de clic.
+const MARGE_DROITE := 64.0
 const TAILLE_MIN := 9
 ## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
 const MARGE_OBJECTIF := 7

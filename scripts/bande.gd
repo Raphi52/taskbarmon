@@ -17,7 +17,8 @@ static var _police: SystemFont
 static var _encrage: ShaderMaterial
 const LIGNE := 48
 const POIGNEE := 14
-const COMMANDES := 82
+## Patte et poignée droite, avec le même écart de 2 px qu'à gauche.
+const COMMANDES := 53
 var _compacte := false
 var _lignes := 1
 var _barre: Dictionary = {}
@@ -190,10 +191,6 @@ static func cadre_jeu(largeur: float, y: float = 0.0) -> Rect2:
 
 static func cadre_poignee(largeur: float, droite: bool, y: float) -> Rect2:
 	return Rect2(largeur - POIGNEE if droite else 0.0, y + 6, POIGNEE, LIGNE - 12)
-
-
-static func centre_coupe(largeur: float, y: float) -> Vector2:
-	return Vector2(largeur - COMMANDES + 15, y + LIGNE / 2.0)
 
 
 static func police() -> Font:

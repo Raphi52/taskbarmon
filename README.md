@@ -102,6 +102,7 @@ Ouvrir la patte, puis **Village** (ou **Crafting**), choisir le Mon dans la list
 
 Sans Steam, les passages, duels automatiques et classements utilisent des équipes d'exemple. Avec le service
 du jeu, les rencontres reposent sur les équipes enregistrées des amis. Le classement additionne les niveaux.
+Il apparaît après chaque duel. Un **clic droit sur la patte** permet aussi de le consulter pendant la partie.
 Chaque boss capturé et ses variantes partagent **une seule place**, au meilleur niveau acquis sur ce compte.
 Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le stade influencent sa force.
 

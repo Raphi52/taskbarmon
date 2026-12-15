@@ -5,7 +5,7 @@
 ##
 ## Tout ce qui vient d'ailleurs passe par ServiceEnLigne : demander_fantomes (équipes des amis et classement des amis,
 ## ou les exemples de donnees/croisement.json sans Steam et en démo) et publier_equipe_fantome (l'équipe du joueur).
-## Aucun clic n'est exigé ; un clic sur la coupe, au bout droit de la bande, montre le classement des amis.
+## Le classement est aussi accessible par un clic droit sur la patte.
 ## Monté par scripts/jeu/jeu.gd (brancher, placer) ; le temps avance par avancer(), que les tests appellent eux-mêmes.
 ## Hors de la région de la fenêtre rien n'est dessiné : intervalles_clic() donne tout ce qui est visible.
 extends Node2D
@@ -44,7 +44,7 @@ const BORD_MIN := 36.0
 const MARGE := 4.0
 const ECART_SCORE := 8.0
 const ENTETE_SCORE := 24.0
-## Le classement montré par un clic sur la coupe (secondes).
+## Durée du classement demandé par le joueur (secondes).
 const CLASSEMENT_AU_CLIC := 6.0
 const LIGNES_CLASSEMENT := 5
 ## Textes du croisement : traductions/interface.csv, comme toute l'interface (clés CROISEMENT_*).
@@ -299,12 +299,11 @@ func _redimensionner_fantomes() -> void:
 		visiteur.scale = Vector2.ONE * minf(_pas / 36.0, 0.56 if _compacte else (0.50 if bandeau.deux_lignes else 1.0))
 
 
-## Zones visibles (scripts/bande.gd, région de la fenêtre) : la coupe, les fantômes, le bandeau du duel et le classement.
+## Zones visibles pendant le passage ou la consultation du classement.
 func intervalles_clic() -> Array[Vector2]:
 	var zones: Array[Vector2] = []
 	if _largeur <= 0.0:
 		return zones
-	zones.append(_zone_coupe())
 	for visuel: CreatureJeu in visuels:
 		if visuel.visible:
 			zones.append(visuel.intervalle_clic())
@@ -318,19 +317,12 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
 	if not is_visible_in_tree() or _jeu.get_parent()._masquee or clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT:
 		return
-	var coupe: Vector2 = _zone_coupe()
-	var touche := clic.position.x >= coupe.x and clic.position.x <= coupe.y
-	if _compacte:
-		touche = clic.position.distance_to(_centre_coupe()) <= 14
-	if touche:
-		get_viewport().set_input_as_handled()
-		montrer_classement()
-	elif bandeau.passage.has_point(clic.position) or bandeau.scores.has_point(clic.position):
+	if bandeau.passage.has_point(clic.position) or bandeau.scores.has_point(clic.position):
 		# Le bandeau est devant les postes et les créatures, même sur une seule ligne.
 		get_viewport().set_input_as_handled()
 
 
-## Montre le classement des amis quelques secondes (clic sur la coupe ; jamais obligatoire).
+## Montre le classement des amis quelques secondes.
 func montrer_classement() -> void:
 	_classement_au_clic = CLASSEMENT_AU_CLIC
 	_rafraichir_amis()
@@ -475,19 +467,6 @@ func _sur_classement_recu(lignes: Array[Dictionary]) -> void:
 
 # --- Dessin ------------------------------------------------------------------------------------------------------
 
-func _draw() -> void:
-	if _compacte:
-		var centre := _centre_coupe()
-		Lisse.cercle(self, centre, 14, Bande.ENCRE)
-		Lisse.cercle(self, centre, 13, Bande.OR)
-		Lisse.cercle(self, centre, 12, Bande.FAUVE)
-		draw_set_transform(centre - Vector2(0, 0.78 * (Bande.SOL - 11)), 0, Vector2.ONE * 0.78)
-		_peindre_coupe(Vector2(-14, 14))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
-	elif _largeur > 0.0:
-		_peindre_coupe(_zone_coupe())
-
-
 func _peindre_dessus() -> void:
 	if _largeur <= 0.0:
 		return
@@ -510,7 +489,7 @@ func _peindre_dessus() -> void:
 		_peindre_classement(vue)
 
 
-## Zone [gauche, droite] du passage et du classement, y compris au clic sur la coupe.
+## Zone [gauche, droite] du passage et du classement.
 func _bandeau() -> Vector2:
 	return bandeau.limites()
 
@@ -521,7 +500,6 @@ func _actualiser_bandeau() -> void:
 	if decale != bandeau.deux_lignes:
 		_redimensionner_fantomes()
 		ligne_des_stocks_changee.emit()
-	queue_redraw()
 	if _dessus != null:
 		_dessus.queue_redraw()
 
@@ -581,18 +559,6 @@ func _mesurer_bandeau() -> Bandeau:
 	if vue.scores.has_area():
 		vue.scores.position.x += x
 	return vue
-
-
-func _centre_coupe() -> Vector2:
-	return Bande.centre_coupe(_largeur, _jeu.affichage.position.y)
-
-
-func _zone_coupe() -> Vector2:
-	if _compacte:
-		return Vector2(_centre_coupe().x - 14, _centre_coupe().x + 14)
-	# Les 52 derniers pixels appartiennent au bouton patte de l'interface.
-	var x: float = _largeur - 94.0
-	return Vector2(x - 14.0, x + 14.0)
 
 
 func _largeur_texte(chaine: String, taille: int) -> float:
@@ -721,23 +687,6 @@ func _peindre_classement(vue: Bandeau) -> void:
 			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffe08a"), 4.0)
 		_ecrire(Vector2(curseur, 13.5), ligne.texte, 10, CONTOUR)
 		curseur += ligne.largeur + ECART_SCORE
-
-
-## La coupe dorée posée au bout droit de la bande (un clic montre le classement des amis).
-func _peindre_coupe(zone: Vector2) -> void:
-	var x: float = (zone.x + zone.y) / 2.0
-	var sol: float = Bande.SOL
-	Lisse.rect(self, Rect2(x - 8.0, sol - 4.0, 16.0, 4.0), Color("8a5a3c"), 1.5)
-	Lisse.rect(self, Rect2(x - 2.0, sol - 10.0, 4.0, 7.0), Color("d9a21b"), 1.0)
-	var bol := PackedVector2Array()
-	for i: int in 17:
-		var a: float = PI * float(i) / 16.0
-		bol.append(Vector2(x + cos(a) * 9.0, sol - 22.0 + sin(a) * 12.0))
-	Lisse.arc(self, Vector2(x - 9.0, sol - 18.0), 4.0, PI * 0.5, PI * 1.5, Color("d9a21b"), 2.0)
-	Lisse.arc(self, Vector2(x + 9.0, sol - 18.0), 4.0, -PI * 0.5, PI * 0.5, Color("d9a21b"), 2.0)
-	Lisse.polygone(self, bol, OR)
-	Lisse.polyligne(self, bol, Color("b07a12"), 1.2, true)
-	Lisse.ligne(self, Vector2(x - 4.0, sol - 20.0), Vector2(x - 3.0, sol - 14.0), Color(1, 1, 1, 0.7), 1.5)
 
 
 func _peindre_petite_coupe(c: Vector2) -> void:

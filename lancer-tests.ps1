@@ -6,12 +6,25 @@
 # (tests\lanceur_tests.gd ; tests\steam\test_service_steam.gd le vérifie, d'où l'argument non transmis au jeu).
 # Arguments lus à la main : avec un param() « --sans-steam » devenait le chemin de Godot (code 2), et un script
 # avancé refuse « -- » sous powershell -File (mesuré le 2026-12-14).
-$Godot = Join-Path $PSScriptRoot '.outils\godot\Godot_v4.7.2-stable_win64_console.exe'
+$Godot = $null
 for ($i = 0; $i -lt $args.Count; $i++) {
   if ($args[$i] -eq '-Godot' -and $i + 1 -lt $args.Count) { $i++; $Godot = [string]$args[$i] }
   elseif ($args[$i] -notin @('--', '--sans-steam')) {
     [Console]::Error.WriteLine("Argument inconnu : $($args[$i]) (attendus : -Godot <exe>, -- --sans-steam).")
     exit 2
+  }
+}
+if ($null -eq $Godot) {
+  $portable = '.outils\godot\Godot_v4.7.2-stable_win64_console.exe'
+  $Godot = Join-Path $PSScriptRoot $portable
+  # Git ne copie pas .outils dans les copies de travail. Seul le moteur est partagé.
+  if (-not (Test-Path -LiteralPath $Godot -PathType Leaf) -and
+      (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.git') -PathType Leaf) -and
+      (Get-Command git -CommandType Application -ErrorAction SilentlyContinue)) {
+    $commun = git -C $PSScriptRoot rev-parse --path-format=absolute --git-common-dir
+    if ($LASTEXITCODE -eq 0 -and (Split-Path -Leaf $commun) -eq '.git') {
+      $Godot = Join-Path (Split-Path -Parent $commun) $portable
+    }
   }
 }
 if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {

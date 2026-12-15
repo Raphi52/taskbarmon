@@ -5,6 +5,7 @@ extends "res://tests/cas_de_test.gd"
 
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
+const Interface := preload("res://scripts/interface/interface.gd")
 const Croisement := preload("res://scripts/croisement/croisement.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const IMAGE := 1.0 / 15.0
@@ -81,7 +82,7 @@ func test_un_fantome_traverse_la_bande_et_le_duel_donne_sa_recompense() -> void:
 		verifier(visuel.position.x > LARGEUR, "elle entre par la droite, hors de la bande")
 		verifier(visuel.modulate.a < 1.0, "voile de fantôme")
 	var zones: Array[Vector2] = croisement.intervalles_clic()
-	verifier_egal(zones.size(), 1 + croisement.visuels.size() + 1, "coupe, fantômes et nom de l'ami : visibles")
+	verifier_egal(zones.size(), croisement.visuels.size() + 1, "seuls les fantômes et le nom de l'ami sont visibles")
 	var ressources: Dictionary = jeu.partie.ressources.duplicate()
 	# Une naissance réaffecte les postes pendant le passage (film du mode démo, éclosion à 6 s) : le jeu ne doit pas
 	# rappeler au travail les créatures parties à la rencontre.
@@ -122,7 +123,7 @@ func test_un_fantome_traverse_la_bande_et_le_duel_donne_sa_recompense() -> void:
 	# fix-ok: un défaut réinjecté (fantômes qui ne repartent pas) laissait ce test vert : elles disparaissaient sur place.
 	verifier(queue.position.x < 0.0, "même le dernier fantôme a traversé jusqu'au bord gauche (x = %d)" % int(queue.position.x))
 	verifier(croisement.visuels.is_empty(), "plus de fantôme sur la bande")
-	verifier_egal(croisement.intervalles_clic().size(), 1, "il ne reste que la coupe")
+	verifier(croisement.intervalles_clic().is_empty(), "aucune zone réservée après le passage")
 	var prochain: bool = croisement.commencer_passage()
 	verifier(prochain and str(croisement.ami["nom"]) != nom, "l'ami suivant passera la prochaine fois")
 	_demonter()
@@ -143,21 +144,28 @@ func test_un_passage_vient_tout_seul_de_temps_en_temps() -> void:
 	_demonter()
 
 
-func test_un_clic_sur_la_coupe_montre_le_classement_des_amis() -> void:
+func test_clic_droit_sur_la_patte_pour_le_classement_des_amis() -> void:
 	var jeu: Jeu = _monter()
 	var croisement: Croisement = jeu.croisement as Croisement
-	var coupe: Vector2 = croisement.intervalles_clic()[0]
+	_bande.place_changee.emit(Vector2i(LARGEUR, Bande.HAUTEUR))
+	var ui := _bande.get_node("Interface") as Interface
+	verifier(croisement.intervalles_clic().is_empty(), "aucun bouton de classement permanent")
 	var clic := InputEventMouseButton.new()
 	clic.button_index = MOUSE_BUTTON_LEFT
 	clic.pressed = true
-	clic.position = Vector2((coupe.x + coupe.y) / 2.0, Bande.SOL - 10.0)
-	croisement._unhandled_input(clic)
+	clic.position = Vector2(LARGEUR - 94, Bande.SOL - 10.0)
+	_bande.get_viewport().push_input(clic, true)
+	verifier(not croisement.bandeau.scores.has_area(), "l'ancien emplacement n'ouvre plus le classement")
+	clic.button_index = MOUSE_BUTTON_RIGHT
+	clic.position = ui.centre_du_bouton()
+	_bande.get_viewport().push_input(clic, true)
+	verifier(not ui.panneau_ouvert(), "pas de panneau d'équipe au clic droit")
 	var zones: Array[Vector2] = croisement.intervalles_clic()
-	verifier_egal(zones.size(), 2, "la coupe et le classement, visibles")
-	if zones.size() == 2:
-		verifier(zones[1].y <= coupe.x and zones[1].y - zones[1].x > 60.0, "le classement s'ouvre à gauche de la coupe")
+	verifier_egal(zones.size(), 1, "seul le classement est visible")
+	if zones.size() == 1:
+		verifier(zones[0].y <= jeu.affichage.position.x and zones[0].y - zones[0].x > 60.0, "le classement reste au village")
 	croisement.avancer(Croisement.CLASSEMENT_AU_CLIC + 0.1)
-	verifier_egal(croisement.intervalles_clic().size(), 1, "puis se referme tout seul")
+	verifier(croisement.intervalles_clic().is_empty(), "puis se referme tout seul")
 	_demonter()
 
 

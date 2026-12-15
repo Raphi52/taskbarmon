@@ -112,7 +112,8 @@ func test_trio_anime_face_aux_trois_cibles_et_progression_village_cache() -> voi
 					verifier(precedentes[uid] != v.position, "membre animé")
 				precedentes[uid] = v.position
 		verifier_egal(especes.size(), 3, "trois espèces")
-		verifier(vue.position.x + vue.largeur < jeu.croisement._zone_coupe().x, "cartel avant la coupe")
+		verifier_egal(ui._cadre_equipe().position.x - (vue.position.x + vue.largeur), 2.0,
+			"deux pixels libres entre l’aventure et la patte à %d px" % largeur)
 	var cibles := {}
 	for i: int in 240:
 		jeu._process(1.0)
@@ -244,9 +245,10 @@ func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 		for largeur: int in [349, 357]:
 			_vue("aventure", largeur)
 			var place := vue.largeur - vue._terrain - 6
-			verifier_egal(vue._texte_gain(gain, place), attendus[code], "%s à %d px" % [code, largeur])
 			var xp := Reglages.Langues.texte("AVENTURE_XP", [4])
 			var recu := vue._texte_gain(gain, place)
+			var attendu: String = "已得 +7 矿石 · +4经验" if code == "zh_CN" and largeur == 357 else attendus[code]
+			verifier_egal(recu, attendu, "%s à %d px" % [code, largeur])
 			verifier_egal(vue._xp_a_part(gain, recu), "" if recu.ends_with(xp) else xp,
 				"%s à %d px : expérience visible une seule fois sans prendre la place du but" % [code, largeur])
 	Reglages.Langues.choisir("fr")
@@ -326,6 +328,7 @@ func test_masquage_aucun_clic_invisible_et_le_jeu_avance() -> void:
 		verifier(not _garde(point), "hors de la patte : %s" % point)
 		_clic(point)
 	verifier(_garde(ui.centre_du_bouton()), "patte seule")
+	_clic(ui.centre_du_bouton(), MOUSE_BUTTON_RIGHT)
 	verifier(jeu._derniers_coups.is_empty() and jeu.croisement._classement_au_clic == 0, "aucune action cachée")
 	verifier_egal(a.vers_dict(), avant, "aucun rejeu")
 	jeu._process(1.0)
@@ -368,7 +371,12 @@ func test_stocks_alerte_classement_et_reprise() -> void:
 		verifier(not cadres[i].intersects(alerte), "alerte hors du stock")
 		if i:
 			verifier(cadres[i].position.x > cadres[i - 1].end.x, "compteurs distincts")
-	_clic(c._centre_coupe())
+	var ancien_bouton := Vector2(320 - 67, 72)
+	verifier(Bande.cadre_jeu(320, 48).has_point(ancien_bouton), "l’aventure occupe l’ancienne place du trophée")
+	_clic(ancien_bouton)
+	verifier(not c.bandeau.scores.has_area(), "aucun raccourci invisible sur le jeu")
+	_clic(ui.centre_du_bouton(), MOUSE_BUTTON_RIGHT)
+	verifier(not ui.panneau_ouvert(), "le clic droit n’ouvre pas l’équipe")
 	verifier(c.bandeau.scores.has_area() and jeu.cadres_stocks().is_empty(), "créneau réservé au classement")
 	verifier(not c.bandeau.scores.intersects(alerte), "pas de classement sur l'alerte")
 	verifier(c.bandeau.scores.position.x > Bande.POIGNEE, "poignée dégagée")

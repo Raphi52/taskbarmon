@@ -88,7 +88,9 @@ func test_les_clics_hors_de_la_bande_et_entre_ses_zones_passent() -> void:
 	var avant: PackedVector2Array = _polygone()
 	var bouton: float = interface.centre_du_bouton().x
 	verifier(_garde(avant, bouton), "le bouton garde ses clics")
-	var vides: Array[float] = [_jeu().centre_couveuse() + 70.0, bouton - Interface.DEMI_ZONE_BOUTON - 14.0, 10.0]
+	var vue := _jeu().affichage
+	var entre_jeu_et_patte := (vue.position.x + vue.largeur + interface._cadre_equipe().position.x) / 2.0
+	var vides: Array[float] = [_jeu().centre_couveuse() + 70.0, entre_jeu_et_patte, 10.0]
 	for x: float in vides:
 		verifier(not _garde(avant, x), "vide en x = %d : le clic passe" % int(x))
 	interface.ouvrir_panneau()

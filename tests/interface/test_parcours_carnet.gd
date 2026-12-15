@@ -399,7 +399,8 @@ func _equiper(uid: int, recette: String) -> void:
 	_clic(atelier.boutons[recette])
 	_clic(atelier.equiper)
 	var p := essai.jeu.partie
-	verifier_egal(p.atelier.pieces.get(p.trouver(uid).equipement), recette, "outil porté")
+	var piece: int = p.equipements(uid)[p.atelier.recettes[recette].emplacement]
+	verifier_egal([p.atelier.pieces.get(piece), p.porteur(piece)], [recette, uid], "outil porté")
 
 
 func _preparer_carte(numero: int) -> void:

@@ -1,6 +1,8 @@
 ## L'identifiant d'une pièce est réservé au paiement. Un seul exemplaire passe de la
-## file au stock. Le porteur est connu par son champ equipement, sans copie de l'objet.
+## file au stock. Une tenue ne contient que les identifiants des pièces portées.
 extends RefCounted
+
+const TENUE_VIDE := {"main": 0, "corps": 0, "tete": 0}
 
 ## Même précision que le travail et l'horloge de la partie. Les durées de la file
 ## sont des nombres entiers pour conserver le reliquat de chaque commande en JSON.
@@ -49,12 +51,41 @@ func secondes_restantes() -> float:
 	return 0.0 if file.is_empty() else float(file[0].reste) / UNITES_PAR_SECONDE
 
 
-func bonus(c: Dictionary, effet: String) -> float:
-	var piece: int = c.get("equipement", 0)
-	if piece == 0:
-		return 0.0
-	var fiche: Dictionary = recettes[pieces[piece]]
-	return float(fiche.bonus) if fiche.effet == effet else 0.0
+func emplacement(piece: int) -> String:
+	if not pieces.has(piece):
+		return ""
+	return recettes[pieces[piece]].emplacement
+
+
+## Les anciennes fiches ne contenaient qu'un identifiant. Seule sa recette
+## détermine sa place. Une commande en cours n'est pas encore une pièce.
+func relire_equipements(fiche: Dictionary, portes: Dictionary, ancien_champ := "equipement") -> Dictionary:
+	var tenue := TENUE_VIDE.duplicate()
+	var sauvegarde: Variant = fiche.get("equipements", {})
+	if not sauvegarde is Dictionary:
+		return tenue
+	for place: String in tenue:
+		var id: Variant = sauvegarde.get(place, 0) if fiche.has("equipements") else fiche.get(ancien_champ, 0)
+		if not (id is int or (id is float and is_finite(id) and id == int(id))):
+			continue
+		var piece := int(id)
+		if emplacement(piece) == place and not portes.has(piece):
+			tenue[place] = piece
+			portes[piece] = true
+	return tenue
+
+
+func facteur(c: Dictionary, effet: String) -> float:
+	var resultat := 1.0
+	var tenue: Dictionary = c.get("equipements", TENUE_VIDE)
+	for place: String in TENUE_VIDE:
+		var id: int = tenue[place]
+		if id == 0 or emplacement(id) != place:
+			continue
+		var recette: Dictionary = recettes[pieces[id]]
+		if recette.effet == effet:
+			resultat *= 1.0 + float(recette.bonus)
+	return resultat
 
 
 func vers_dict() -> Dictionary:

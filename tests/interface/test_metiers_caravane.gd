@@ -80,7 +80,7 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 	vue._process(1)
 	cas._disposer(vue)
 	cas._cliquer(a.equiper)
-	verifier_egal(p.atelier.pieces.get(rare.equipement), "casque", "casque équipé sur le bon individu")
+	verifier_egal(p.atelier.pieces.get(rare.equipements.tete), "casque", "casque équipé sur le bon individu")
 	cas._cliquer(a.retirer)
 	cas._cliquer(a.boutons.panier)
 	cas._cliquer(a.fabriquer)
@@ -97,6 +97,35 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 	vue._process(1)
 	verifier(n.progression.visible and is_equal_approx(n.progression.value, 50.0), "mi-incubation")
 	verifier_egal([n._premier.uid, n._second.uid, n._premier.variante], [rare.uid, 2, 2], "parents conservés au changement de sélection")
+	cas._demonter()
+
+
+func test_equiper_trois_pieces_et_retirer_le_panier_par_la_souris() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	for nom: String in p.ressources:
+		p.crediter(nom, 100.0)
+	for nom: String in ["brassard", "casque", "panier", "gants"]:
+		verifier(p.fabriquer(nom), "commande de " + nom)
+	p.avancer(63, false)
+	var f := cas.panneau.fiche_mon
+	var a := f.atelier
+	cas._cliquer(cas.panneau._boutons_onglets[Onglet.ATELIER])
+	cas._cliquer(f._boutons[3])
+	for nom: String in ["brassard", "casque", "panier"]:
+		cas._cliquer(a.boutons[nom])
+		verifier(not a.equiper.disabled, "place libre pour " + nom)
+		cas._cliquer(a.equiper)
+	verifier_egal(p.equipements(3), {"main": 3, "corps": 1, "tete": 2}, "trois pièces sur le Mon sélectionné")
+	for id: int in [1, 2, 3]:
+		verifier(f._detail.text.contains("#%d" % id), "pièce affichée dans la fiche")
+	_dans_le_cadre(f, "tenue complète")
+	cas._cliquer(a.retirer)
+	verifier_egal(p.pieces_libres(), [3, 4], "le panier seul rejoint les gants")
+	cas._cliquer(a.boutons.gants)
+	cas._cliquer(a.equiper)
+	verifier_egal(p.equipements(3), {"main": 4, "corps": 1, "tete": 2}, "brassard et casque intacts")
 	cas._demonter()
 
 

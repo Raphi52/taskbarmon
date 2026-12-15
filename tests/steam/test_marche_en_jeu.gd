@@ -128,7 +128,7 @@ func test_revelation_tardive_un_seul_exemplaire_meme_apres_redemarrage() -> void
 	verifier(not p.deplacer(c.uid, "mine"), "cache non jouable")
 	faux.run_callbacks()
 	var relue := p.trouver(c.uid)
-	verifier_egal([relue.niveau, relue.xp, relue.equipement, p.aventuriers], [2, 7.0, 1, [c.uid]], "progression locale restaurée")
+	verifier_egal([relue.niveau, relue.xp, relue.equipements.corps, p.aventuriers], [2, 7.0, 1, [c.uid]], "progression locale restaurée")
 	verifier_egal([faux.nombre_appels("triggerItemDrop"), jeu.affichage.revelation.visible], [1, false], "aucun rejeu")
 	verifier(p.aventure.rejouer(1), "vrai nouveau parcours")
 	_vaincre()
@@ -201,15 +201,20 @@ func test_parent_vendu_et_derniere_vente_confirmee() -> void:
 	var p := jeu.partie
 	var c := _instance(-2)
 	verifier(p.deplacer(1, "auto"), "parent local disponible")
+	p.atelier.pieces = {1: "brassard", 2: "panier", 3: "toque"}
+	for id: int in p.atelier.pieces:
+		verifier(p.equiper(c.uid, id), "tenue du parent")
 	p.ressources.plats = 3
 	verifier(p.reproduire(c.uid, 1), "parent shiny")
 	var oeuf := p.reproduction.oeuf.duplicate(true)
 	faux.inventaire.clear()
 	_lecture()
 	verifier(not p.steam.confirmee(c.uid) and p.steam.liee(c.uid), "dernière vente en attente")
+	verifier_egal(p.pieces_libres(), [], "trois réservations tant que la vente reste incertaine")
 	service._process(4.0)
 	faux.run_callbacks()
 	verifier(not p.steam.liee(c.uid) and p.fiche(c.uid).is_empty(), "dernière vente confirmée")
+	verifier_egal(p.pieces_libres(), [1, 2, 3], "les trois pièces reviennent au stock")
 	verifier_egal(p.reproduction.oeuf, oeuf, "œuf payé intact")
 	p.simuler_hors_ligne(8 * 3600)
 	var bebe: Dictionary = p.creatures.filter(func(m: Dictionary) -> bool: return m.has("ascendance")).front()
@@ -228,22 +233,30 @@ func test_changement_de_compte_et_reconnexion_sans_transfert() -> void:
 	var p := jeu.partie
 	var c := _instance(-2)
 	p.gagner_xp(c, 8)
+	p.atelier.pieces = {1: "brassard", 2: "panier", 3: "toque"}
+	for id: int in p.atelier.pieces:
+		verifier(p.equiper(c.uid, id), "tenue du premier compte")
 	verifier(p.deplacer(c.uid, "reserve"), "réserve explicite")
 	faux.connecte = false
 	service._process(2)
 	verifier(p.trouver(c.uid).is_empty() and not p.steam.confirmee(c.uid), "déconnecté, plus de rôle")
+	verifier_egal(p.pieces_libres(), [1, 2, 3], "la déconnexion libère le stock")
+	verifier(p.equiper(1, 3), "un Mon local prend la toque")
+	verifier_egal(p.vers_dict().steam.suivi[0].equipements.tete, 0, "une seule trace de la toque dans la sauvegarde")
 	faux.connecte = true
 	service._process(2)
 	verifier(not p.steam.confirmee(c.uid), "la connexion seule ne suffit pas")
 	faux.run_callbacks()
 	verifier_egal([p.trouver(c.uid).xp, p.trouver(c.uid).consigne], [8.0, "reserve"], "réserve et XP retrouvées")
+	verifier_egal(p.porteurs(), {1: c.uid, 2: c.uid, 3: 1}, "le retour ne reprend pas la toque au Mon local")
 	faux.mon_id += 1
 	service._process(2)
 	faux.run_callbacks()
 	verifier(p.fiche(c.uid).is_empty(), "ancien compte absent")
 	var acheteur := _instance(-2)
 	verifier(acheteur.uid != c.uid and p.trouver(acheteur.uid).is_empty(), "même numéro, autre compte et boss requis")
-	verifier_egal([acheteur.niveau, acheteur.xp, acheteur.equipement, acheteur.potentiel], [1, 0.0, 0, c.potentiel],
+	verifier_egal([acheteur.niveau, acheteur.xp, acheteur.equipements, acheteur.potentiel],
+		[1, 0.0, Jeu.Partie.Atelier.TENUE_VIDE, c.potentiel],
 		"seule la base est identique")
 	verifier(p.aventure.rejouer(1), "le nouveau propriétaire peut affronter ce boss")
 	_vaincre()
@@ -363,8 +376,11 @@ func test_retour_de_marche_et_aucun_equipement_libere_sur_erreur() -> void:
 	faux.run_callbacks()
 	var p := jeu.partie
 	var uid: int = _instance(76).uid
-	p.atelier.pieces[1] = "brassard"
-	verifier(p.equiper(uid, 1) and p.choisir_aventuriers([uid]), "porteur équipé")
+	p.atelier.pieces = {1: "brassard", 2: "panier", 3: "casque"}
+	var tenue := {"main": 2, "corps": 1, "tete": 3}
+	for id: int in p.atelier.pieces:
+		verifier(p.equiper(uid, id), "porteur équipé")
+	verifier(p.choisir_aventuriers([uid]), "porteur seul en aventure")
 	verifier(p.deplacer(1, "mine") and p.deplacer(2, "ferme") and p.deplacer(3, "reserve")
 		and p.deplacer(p.aventure.boss_vaincus[BOSS], "atelier"), "consignes explicites au village")
 	faux.automatique = false
@@ -373,18 +389,48 @@ func test_retour_de_marche_et_aucun_equipement_libere_sur_erreur() -> void:
 	verifier(not p.steam.confirmee(uid), "nouvelle vérification au retour du navigateur")
 	service._process(4.0)
 	faux._livrer(faux.derniere_poignee, {"statut": 2})
-	verifier_egal(p.porteur(1), uid, "aucun déséquipement sur erreur de lecture")
-	verifier_egal(p.fiche(uid).equipement, 1, "la fiche en attente indique la pièce réservée")
-	verifier(not p.equiper(1, 1), "aucune pièce dupliquée")
+	verifier_egal(p.porteurs(), {1: uid, 2: uid, 3: uid}, "aucun déséquipement sur erreur de lecture")
+	verifier_egal(p.equipements(uid), tenue, "la fiche en attente indique la tenue réservée")
+	for id: int in p.atelier.pieces:
+		verifier(not p.equiper(1, id, true), "aucune pièce dupliquée")
+	verifier(not p.retirer(uid, "tete"), "pas de modification du Mon suspendu")
+	jeu.enregistrer()
 	bande.free()
 	_ouvrir(false)
 	faux.automatique = true
 	_lecture()
 	verifier_egal([jeu.partie.aventuriers, jeu.partie.porteur(1)], [[uid], uid], "sélection initiale, sans le remplaçant")
 	p = jeu.partie
+	verifier_egal(p.equipements(uid), tenue, "tous les emplacements restaurés après vérification")
 	verifier_egal([p.trouver(1).consigne, p.trouver(2).consigne, p.trouver(3).consigne,
 		p.trouver(p.aventure.boss_vaincus[BOSS]).consigne], ["mine", "ferme", "reserve", "atelier"],
 		"le remplacement temporaire ne perd aucune consigne")
+	_fermer()
+
+
+func test_reservation_steam_historique_et_conflit_avec_une_piece_locale() -> void:
+	faux.inventaire = [_item(77)]
+	_ouvrir()
+	_vaincre()
+	faux.run_callbacks()
+	var p := jeu.partie
+	var uid: int = _instance(77).uid
+	p.atelier.pieces = {1: "casque", 2: "gants", 3: "tablier"}
+	var ancienne := p.vers_dict()
+	ancienne.steam.suivi[0].erase("equipements")
+	ancienne.steam.suivi[0].piece = 1
+	p.depuis_dict(ancienne)
+	verifier(p.steam.synchroniser(p, service), "confirmation du propriétaire historique")
+	verifier_egal(p.equipements(uid), {"main": 0, "corps": 0, "tete": 1}, "ancienne pièce Steam à la bonne place")
+	verifier(p.equiper(uid, 2) and p.equiper(uid, 3), "tenue complétée")
+	var etat := p.vers_dict()
+	verifier(not etat.steam.suivi[0].has("piece"), "aucun ancien champ résiduel")
+	etat.creatures[0].equipements.tete = 1
+	p.depuis_dict(etat)
+	verifier_egal(p.vers_dict().steam.suivi[0].equipements.tete, 0, "conflit résolu dès la relecture")
+	verifier(p.steam.synchroniser(p, service), "nouvelle confirmation")
+	verifier_egal(p.equipements(uid), {"main": 2, "corps": 3, "tete": 0}, "les deux pièces libres reviennent")
+	verifier_egal(p.porteur(1), 1, "le casque local ne change pas de porteur")
 	_fermer()
 
 

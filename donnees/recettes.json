@@ -1,11 +1,11 @@
 {
   "capacite": 5,
   "recettes": {
-    "brassard": { "effet": "combat", "bonus": 0.5, "secondes": 12, "cout": { "minerai": 4, "recolte": 3 } },
-    "panier": { "effet": "recolte", "bonus": 0.6, "secondes": 15, "cout": { "recolte": 6, "outils": 2 } },
-    "casque": { "effet": "mine", "bonus": 0.5, "secondes": 18, "cout": { "minerai": 6, "outils": 2 } },
-    "gants": { "effet": "ferme", "bonus": 0.5, "secondes": 18, "cout": { "recolte": 6, "plats": 2 } },
-    "tablier": { "effet": "atelier", "bonus": 0.5, "secondes": 24, "cout": { "outils": 6, "minerai": 4 } },
-    "toque": { "effet": "cuisine", "bonus": 0.5, "secondes": 24, "cout": { "plats": 6, "recolte": 4 } }
+    "brassard": { "emplacement": "corps", "effet": "combat", "bonus": 0.5, "secondes": 12, "cout": { "minerai": 4, "recolte": 3 } },
+    "panier": { "emplacement": "main", "effet": "recolte", "bonus": 0.6, "secondes": 15, "cout": { "recolte": 6, "outils": 2 } },
+    "casque": { "emplacement": "tete", "effet": "mine", "bonus": 0.5, "secondes": 18, "cout": { "minerai": 6, "outils": 2 } },
+    "gants": { "emplacement": "main", "effet": "ferme", "bonus": 0.5, "secondes": 18, "cout": { "recolte": 6, "plats": 2 } },
+    "tablier": { "emplacement": "corps", "effet": "atelier", "bonus": 0.5, "secondes": 24, "cout": { "outils": 6, "minerai": 4 } },
+    "toque": { "emplacement": "tete", "effet": "cuisine", "bonus": 0.5, "secondes": 24, "cout": { "plats": 6, "recolte": 4 } }
   }
 }

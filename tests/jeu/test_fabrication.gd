@@ -36,7 +36,7 @@ func test_commande_atomique_et_file_bornee() -> void:
 	verifier(p.retirer(1) and p.equiper(2, 1), "retrait puis réattribution")
 	p.avancer(48.0, true)
 	verifier_egal(p.atelier.pieces.size(), 5, "une pièce par commande")
-	verifier(not p.equiper(2, 3), "un seul emplacement individuel")
+	verifier(not p.equiper(2, 3), "deux brassards ne peuvent pas occuper le corps")
 	for valeur: float in p.ressources.values():
 		verifier(valeur >= 0.0, "stocks positifs")
 
@@ -61,11 +61,11 @@ func test_reprise_file_avec_fractions_et_rattrapage() -> void:
 	suite.avancer(14.5, true)
 	verifier_egal(suite.atelier.pieces.size(), 3, "dernière pièce au bon instant")
 	var etat := p.vers_dict()
-	etat.creatures[0].equipement = 1
+	etat.creatures[0].equipements.corps = 1
 	etat.atelier.file.append(etat.atelier.file[0].duplicate())
 	etat.atelier.file[0].reste = 30000 * p.atelier.UNITES_PAR_SECONDE
 	suite.depuis_dict(etat)
-	verifier_egal(suite.creatures.filter(func(c: Dictionary) -> bool: return c.equipement == 1).size(), 1, "double porteur écarté")
+	verifier_egal(suite.creatures.filter(func(c: Dictionary) -> bool: return c.equipements.corps == 1).size(), 1, "double porteur écarté")
 	verifier_egal(suite.atelier.file.size(), 2, "commande en double écartée")
 	suite.simuler_hors_ligne(86400.0)
 	verifier_egal(suite.atelier.secondes_restantes(), 1200.0, "file plafonnée à huit heures")

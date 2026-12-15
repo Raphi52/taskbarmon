@@ -247,6 +247,16 @@ func _bonus_par_coups(attaques: Array, finaux: int, coups: int) -> PackedInt32Ar
 	return maximum[MAX_AVENTURIERS]
 
 
+## Les facteurs sont déjà triés par tenue décroissante. Les attribuer une
+## seule fois après avoir choisi les participants, même pour trois attaques.
+static func force_equipee(forces: Array, facteurs: Array) -> float:
+	forces.sort()
+	var total := 0.0
+	for i: int in mini(forces.size(), facteurs.size()):
+		total += forces[-1 - i] * facteurs[i]
+	return total
+
+
 ## Un seul coup par filon : pour déclencher son attaque, le même Mon doit
 ## participer aux deux. Les places sans attaque peuvent changer de titulaire.
 func _deux_coups(fiche: Dictionary, filons: Array[int], equipe: Dictionary, bonus_max: int) -> int:
@@ -263,8 +273,10 @@ func _deux_coups(fiche: Dictionary, filons: Array[int], equipe: Dictionary, bonu
 			var y: Dictionary = profils[j]
 			for k: int in range(j, profils.size()):
 				var z: Dictionary = profils[k]
-				var prise := _prise(fiche, filons[0], minf(trio_a, x[a] + y[a] + z[a]))
-				prise += _prise(fiche, filons[1], minf(trio_b, x[b] + y[b] + z[b]))
+				var force_a := force_equipee([x[a], y[a], z[a]], equipe.facteurs[a])
+				var force_b := force_equipee([x[b], y[b], z[b]], equipe.facteurs[b])
+				var prise := _prise(fiche, filons[0], minf(trio_a, force_a))
+				prise += _prise(fiche, filons[1], minf(trio_b, force_b))
 				maximum = maxi(maximum, prise + mini(bonus_max, x.valeur + y.valeur + z.valeur))
 	return maximum
 
@@ -274,14 +286,16 @@ func _deux_coups(fiche: Dictionary, filons: Array[int], equipe: Dictionary, bonu
 func _prises_par_charges(fiche: Dictionary, index: int, equipe: Dictionary, places: int) -> PackedInt32Array:
 	var pv := _resistance(fiche, etapes[index]) - 1
 	var poste := _poste(fiche, index)
-	var libre: float = equipe.forces_max[poste]
-	# Trois Mons distincts, chacun avec au plus une pièce déjà fabriquée.
 	var trio: float = equipe.trio_max[poste]
 	var prises := PackedInt32Array([_prise(fiche, index, trio)])
 	if places == 0:
 		return prises
-	for n: int in range(1, places + 1):
-		var force: float = n * equipe.avec_attaque[poste] + (MAX_AVENTURIERS - n) * libre
+	var forces: Array[float] = []
+	forces.resize(MAX_AVENTURIERS)
+	forces.fill(equipe.forces_nues[poste])
+	for n: int in places:
+		forces[n] = equipe.avec_attaque[poste]
+		var force := force_equipee(forces, equipe.facteurs[poste])
 		prises.append(_prise(fiche, index, minf(trio, force)))
 	# Avant le dernier coup, c participations exigent au moins ceil(c / places)
 	# coups de dégâts cumulés <= PV - 1. Le plus faible fixe le rendement.
@@ -302,7 +316,7 @@ func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary) -> 
 		for index: int in filons:
 			plafond += _prise(fiche, index)
 		return plafond
-	if not equipe.forces_max.has(_poste(fiche, filons[0])):
+	if not equipe.trio_max.has(_poste(fiche, filons[0])):
 		return 0
 	var places := mini(MAX_AVENTURIERS, equipe.attaques.size())
 	var premier := _prises_par_charges(fiche, filons[0], equipe, places)

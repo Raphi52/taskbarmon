@@ -323,7 +323,7 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 			"quatre mineurs disponibles, trois places, récolte de %d" % prise)
 
 
-## Trois Mons distincts, chacun avec au plus une des pièces déjà fabriquées, la meilleure au plus fort.
+## Témoin pour le stock vide puis le premier panier seul, donné au plus fort.
 func _meilleur_trio(p: Partie, numero: int) -> int:
 	var a := p.aventure
 	var fiche: Dictionary = a.niveaux[numero - 1]
@@ -335,18 +335,11 @@ func _meilleur_trio(p: Partie, numero: int) -> int:
 		var forces: Array[float] = []
 		for mon: Dictionary in p.creatures:
 			forces.append(float(p._forces_max_recolte(mon)[poste]))
-		var bonus: Array[float] = []
-		for id: int in p.atelier.pieces:
-			var recette: Dictionary = p.atelier.recettes[p.atelier.pieces[id]]
-			if recette.effet in [poste, "recolte"]:
-				bonus.append(float(recette.bonus))
 		forces.sort()
 		forces.reverse()
-		bonus.sort()
-		bonus.reverse()
-		var trio := 0.0
-		for k: int in 3:
-			trio += forces[k] * (1.0 + (bonus[k] if k < bonus.size() else 0.0))
+		var trio: float = forces[0] + forces[1] + forces[2]
+		if p.atelier.pieces.values().has("panier"):
+			trio += forces[0] * p.atelier.recettes.panier.bonus
 		total += a._prise(fiche, i, trio)
 	return total
 
@@ -399,6 +392,82 @@ func _verifier_limite(p: Partie, numero: int, maximum: int) -> void:
 		var relu: int = suite.aventure.carnet.carte(numero).record_recolte
 		verifier_egal(relu, maximum if prise == maximum else 0, "carte %d, récolte de %d" % [numero, prise])
 		print("CARNET carte %d, joué %d, sauvegarde %d, relu %d" % [numero, joue, d.aventure.carnet[boss].recolte, relu])
+
+
+func test_record_joue_en_tenue_complete_sans_cumuler_gants_et_panier() -> void:
+	var p := _neuve()
+	var etat := p.vers_dict()
+	for c: Dictionary in etat.creatures:
+		c.espece = "bricolin"
+		c.niveau = 4
+		c.priorite = "recolte"
+		c.potentiel.mine = 0
+		c.potentiel.ferme = 0
+	p.depuis_dict(etat)
+	for id: String in p.ressources:
+		p.ressources[id] = 100.0
+	for nom: String in ["panier", "brassard", "casque", "gants"]:
+		for uid: int in p.aventuriers:
+			verifier(p.fabriquer(nom), "commande de " + nom)
+		p.avancer(3 * p.atelier.recettes[nom].secondes, false)
+	for uid: int in p.aventuriers:
+		verifier(p.equiper(uid, uid) and p.equiper(uid, uid + 3) and p.equiper(uid, uid + 6), "tenue complète")
+	# Trois forces de 13. À la mine, ×1,6 puis ×1,5. À la ferme, ×1,6 seul.
+	var limites := p._attaques_gisement()
+	verifier(is_equal_approx(limites.trio_max.mine, 39 * 1.6 * 1.5), "trois casques et trois paniers")
+	verifier(is_equal_approx(limites.trio_max.ferme, 39 * 1.6), "pas de gants par-dessus un panier")
+	var mesure := _tour(p, 1)
+	verifier_egal(mesure[1], 53, "30 à la mine et 23 à la ferme")
+	_verifier_limite(p, 1, 53)
+	var incomplet := p.vers_dict()
+	var casque: Dictionary = incomplet.atelier.pieces.pop_at(8)
+	casque.reste = p.atelier.UNITES_PAR_SECONDE
+	incomplet.atelier.file.append(casque)
+	p.depuis_dict(incomplet)
+	verifier_egal(p.aventure.carnet.carte(1).record_recolte, 0, "un casque en fabrication ne peut justifier le record")
+
+
+func test_un_seul_panier_et_un_seul_casque_meme_avec_trois_attaques() -> void:
+	var p := _neuve()
+	for nom: String in p.ressources:
+		p.ressources[nom] = 100.0
+	for nom: String in ["panier", "casque", "brassard"]:
+		verifier(p.fabriquer(nom), "une seule pièce " + nom)
+	p.avancer(45, false)
+	var trio: Array[int] = []
+	for i: int in 3:
+		# Les trois artisans plus forts ne peuvent pas déclencher ces attaques.
+		var artisan := p.ajouter_creature("bricolin", 30, 0, "capture")
+		artisan.potentiel.mine = 100
+		artisan.potentiel.ferme = 100
+		var mineur := p.ajouter_creature("escarwagon", 19, 0, "capture")
+		mineur.potentiel.mine = 0
+		mineur.potentiel.ferme = 0
+		p.competences.reinitialiser(mineur)
+		for rang: int in 10:
+			verifier(p.competences.placer(mineur, "escarwagon_a2"), "attaque de gisement")
+		for rang: int in 3:
+			verifier(p.competences.placer(mineur, "escarwagon_p2"), "récolte")
+		verifier(p.choisir_priorite(mineur.uid, "recolte"), "priorité")
+		trio.append(mineur.uid)
+	for id: int in [1, 2, 3]:
+		verifier(p.equiper(trio[0], id), "un seul mineur équipé")
+	verifier(p.choisir_aventuriers(trio), "trio de mineurs")
+	var mesure := _tour(p, 1)
+	var a := p.aventure
+	verifier_egal(mesure[1], 98, "37 + 31 et trois attaques de 10")
+	verifier_egal(a._deux_coups(a.niveaux[0], [1, 3], p._attaques_gisement(), 30), mesure[1],
+		"un coup par filon, une seule tenue pour les trois attaquants")
+	# Le carnet conserve le meilleur de tous les tours, même avec davantage
+	# de coups. Au niveau 27, le trio atteint aussi cette borne générale.
+	for uid: int in trio:
+		var mon := p.trouver(uid)
+		for niveau: int in range(mon.niveau, 27):
+			p.gagner_xp(mon, p.xp_pour_niveau(mon.niveau))
+		verifier_egal(mon.niveau, 27, "niveau du second tour")
+	verifier(a.choisir_carte(1), "retour à la Mine")
+	_tour(p, 1)
+	_verifier_limite(p, 1, 102) # 39 + 33 et trois attaques de 10.
 
 
 func test_records_atteints_avec_trois_paniers_et_refus_de_l_unite_suivante() -> void:

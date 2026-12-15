@@ -261,7 +261,7 @@ func stats(creature: Dictionary) -> Dictionary:
 	var bonus: float = float(aventure.specialites.get(creature.espece, 0.0)) if creature.boss else 0.0
 	var valeurs := Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), bonus)
 	for cle: String in valeurs:
-		valeurs[cle] *= 1.0 + atelier.bonus(creature, cle)
+		valeurs[cle] *= atelier.facteur(creature, cle)
 	return valeurs
 
 
@@ -274,7 +274,7 @@ func forces_aventure(creature: Dictionary, priorite: String = creature.priorite)
 func _forces_avec_bonus(creature: Dictionary, priorite: String, bonus: Dictionary) -> Dictionary:
 	var valeurs := stats(creature)
 	valeurs.combat *= 1.0 + bonus.force / 100.0
-	var facteur: float = (1.0 + atelier.bonus(creature, Aventure.RECOLTE)) * (1.0 + bonus.recolte / 100.0)
+	var facteur: float = atelier.facteur(creature, Aventure.RECOLTE) * (1.0 + bonus.recolte / 100.0)
 	if priorite == Aventure.COMBAT:
 		facteur *= float(aventure.priorites.recolte_combattant)
 	else:
@@ -301,7 +301,7 @@ func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> D
 ## Forces sans pièce : _attaques_gisement ajoute ensuite les pièces fabriquées.
 func _forces_max_recolte(mon: Dictionary) -> Dictionary:
 	var porteur := mon.duplicate()
-	porteur.equipement = 0
+	porteur.equipements = Atelier.TENUE_VIDE
 	if not porteur.has("potentiel"):
 		porteur.boss = true
 		porteur.potentiel = Caracteristiques.shiny(mon.espece, mon.variante, metier(mon), reglages.rares.garanties)
@@ -313,15 +313,23 @@ func _forces_max_recolte(mon: Dictionary) -> Dictionary:
 	return _forces_avec_bonus(porteur, Aventure.RECOLTE, {"force": 0, "recolte": passif})
 
 
-## Bonus des pièces fabriquées qui servent à ce poste, du plus fort au plus faible.
-## Une seule pièce par porteur : le panier ne se cumule pas avec l'outil du poste.
-static func _bonus_des_pieces(outils: Dictionary, poste: String) -> Array[float]:
-	var bonus: Array[float] = []
-	bonus.append_array(outils.get(poste, []))
-	bonus.append_array(outils.get(Aventure.RECOLTE, []))
-	bonus.sort()
-	bonus.reverse()
-	return bonus
+## Un facteur par membre du trio. Pour chaque emplacement, la meilleure
+## pièce va au plus fort, la suivante au deuxième, etc. Les gants et le
+## panier se disputent la main, le casque multiplie l'effet du panier.
+func _bonus_des_pieces(poste: String) -> Array[float]:
+	var par_place := {}
+	for nom: String in atelier.pieces.values():
+		var recette: Dictionary = atelier.recettes[nom]
+		if recette.effet == poste or (poste != Aventure.COMBAT and recette.effet == Aventure.RECOLTE):
+			par_place.get_or_add(recette.emplacement, []).append(float(recette.bonus))
+	var facteurs: Array[float] = []
+	facteurs.resize(Aventure.MAX_AVENTURIERS)
+	facteurs.fill(1.0)
+	for bonus: Array in par_place.values():
+		bonus.sort()
+		for i: int in mini(bonus.size(), facteurs.size()):
+			facteurs[i] *= 1.0 + bonus[-1 - i]
+	return facteurs
 
 
 ## Une vente confirmée laisse un numéro vacant. Seules les variantes des
@@ -351,28 +359,24 @@ func _attaques_gisement() -> Dictionary:
 	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size())
 	if vendus > 0:
 		candidats.append_array(_anciens_porteurs(historique.victoires))
-	# L'atelier ne retire aucune pièce : seules celles déjà fabriquées ont pu servir au record.
-	var outils := {}
-	for id: int in atelier.pieces:
-		var recette: Dictionary = atelier.recettes[atelier.pieces[id]]
-		outils.get_or_add(recette.effet, []).append(float(recette.bonus))
+	# Même stock pour tous les candidats, sans les commandes en cours.
+	var facteurs := {}
+	for poste: String in Caracteristiques.APTITUDES:
+		facteurs[poste] = _bonus_des_pieces(poste)
 	var libre := {"valeur": 0}
 	var avec_attaque := {}
 	var profils := {"libre": libre}
 	var vendue := {}
 	# Par poste, les trois meilleures forces sans pièce : un trio compte trois Mons distincts.
 	var nues_max := {}
+	var nues_vendues := {}
 	for mon: Dictionary in candidats:
 		var nues := _forces_max_recolte(mon)
-		var forces := {}
 		for poste: String in nues:
-			var pieces := _bonus_des_pieces(outils, poste)
-			forces[poste] = nues[poste] * (1.0 + (pieces[0] if not pieces.is_empty() else 0.0))
-			var meilleures: Array = nues_max.get_or_add(poste, [])
-			meilleures.append(nues[poste])
-			meilleures.sort()
-			meilleures.reverse()
-			meilleures.resize(mini(meilleures.size(), Aventure.MAX_AVENTURIERS))
+			if mon.has("uid"):
+				nues_max.get_or_add(poste, []).append(nues[poste])
+			else:
+				nues_vendues[poste] = maxf(nues_vendues.get(poste, 0.0), nues[poste])
 		var attaque := competences.gisement_possible(mon)
 		# Avec un coup sur chaque filon, seuls les auteurs d'une attaque
 		# de période deux doivent occuper la même place sur les deux coups.
@@ -381,12 +385,12 @@ func _attaques_gisement() -> Dictionary:
 			profil = profils.get(mon.espece, {"valeur": 0})
 			profil.valeur = maxi(profil.valeur, attaque.valeur)
 			profils[mon.espece] = profil
-		for poste: String in forces:
-			libre[poste] = maxf(libre.get(poste, 0.0), forces[poste])
+		for poste: String in nues:
+			libre[poste] = maxf(libre.get(poste, 0.0), nues[poste])
 			if not attaque.is_empty():
-				avec_attaque[poste] = maxf(avec_attaque.get(poste, 0.0), forces[poste])
+				avec_attaque[poste] = maxf(avec_attaque.get(poste, 0.0), nues[poste])
 			if not profil.is_empty():
-				profil[poste] = maxf(profil.get(poste, 0.0), forces[poste])
+				profil[poste] = maxf(profil.get(poste, 0.0), nues[poste])
 		if not attaque.is_empty():
 			stade = mini(stade, attaque.stade)
 			if mon.has("uid"):
@@ -395,6 +399,9 @@ func _attaques_gisement() -> Dictionary:
 					or (attaque.periode == vendue.periode and attaque.valeur > vendue.valeur):
 				vendue = attaque
 	# Les variantes possibles sont des alternatives, pas des participants supplémentaires.
+	for poste: String in nues_vendues:
+		for i: int in vendus:
+			nues_max.get_or_add(poste, []).append(nues_vendues[poste])
 	if not vendue.is_empty():
 		for i: int in vendus:
 			attaques.append(vendue)
@@ -415,15 +422,11 @@ func _attaques_gisement() -> Dictionary:
 		debut.potentiel[cle] = 0
 	var base := Caracteristiques.stats(debut, "", reglages.get("travail", {}), 0.0)
 	var minimum := maxi(1, floori(base.mine * aventure.priorites.recolte_combattant))
-	# Force du meilleur trio : une pièce par porteur, la plus forte au Mon le plus fort.
+	# Une même pièce ne peut contribuer qu'à l'une des trois tenues.
 	var trio_max := {}
 	for poste: String in nues_max:
-		var pieces := _bonus_des_pieces(outils, poste)
-		var force := 0.0
-		for k: int in nues_max[poste].size():
-			force += nues_max[poste][k] * (1.0 + (pieces[k] if k < pieces.size() else 0.0))
-		trio_max[poste] = force
-	return {"attaques": meilleures, "minimum": minimum, "forces_max": libre, "trio_max": trio_max,
+		trio_max[poste] = Aventure.force_equipee(nues_max[poste], facteurs[poste])
+	return {"attaques": meilleures, "minimum": minimum, "forces_nues": libre, "trio_max": trio_max, "facteurs": facteurs,
 		"avec_attaque": avec_attaque, "profils": profils.values()}
 
 
@@ -731,26 +734,64 @@ func fabriquer(recette: String) -> bool:
 	return atelier.commander(recette, payer)
 
 
+## Une copie pour que l'interface ne puisse pas déplacer une pièce en la lisant.
+func equipements(uid: int) -> Dictionary:
+	var c := fiche(uid)
+	return {} if c.is_empty() else c.equipements.duplicate()
+
+
+## Seules les tenues font foi, y compris celles suspendues sur le compte courant.
+## L'atelier peut lire tout le stock en une fois, sans tenir un deuxième inventaire.
+func porteurs() -> Dictionary:
+	var resultat := {}
+	for c: Dictionary in fiches():
+		for id: int in c.equipements.values():
+			if id != 0:
+				resultat[id] = c.uid
+	return resultat
+
+
 func porteur(piece: int) -> int:
-	for c: Dictionary in creatures:
-		if c.equipement == piece:
-			return c.uid
-	return steam.porteur_en_attente(piece)
+	return porteurs().get(piece, 0)
 
 
-func equiper(uid: int, piece: int) -> bool:
+func pieces_libres(emplacement: String = "") -> Array[int]:
+	var libres: Array[int] = []
+	var occupes := porteurs()
+	for id: int in atelier.pieces:
+		if not occupes.has(id) and (emplacement == "" or atelier.emplacement(id) == emplacement):
+			libres.append(id)
+	return libres
+
+
+## La recette impose la destination. Tout vérifier avant de changer la tenue
+## pour que l'ancienne pièce reste portée en cas d'échec.
+func equiper(uid: int, piece: int, remplacer: bool = false) -> bool:
 	var c := trouver(uid)
-	if c.is_empty() or c.equipement != 0 or not atelier.pieces.has(piece) or porteur(piece) != 0:
+	var place := atelier.emplacement(piece)
+	if c.is_empty() or not Atelier.TENUE_VIDE.has(place) or porteur(piece) != 0:
 		return false
-	c.equipement = piece
+	if c.equipements[place] != 0 and not remplacer:
+		return false
+	steam.oublier_piece(place, piece)
+	c.equipements[place] = piece
 	return true
 
 
-func retirer(uid: int) -> bool:
+func retirer(uid: int, emplacement: String = "") -> bool:
 	var c := trouver(uid)
-	if c.is_empty() or c.equipement == 0:
+	if c.is_empty():
 		return false
-	c.equipement = 0
+	# L'ancien appel sans cible reste possible uniquement sans ambiguïté.
+	if emplacement == "":
+		for place: String in c.equipements:
+			if c.equipements[place] != 0:
+				if emplacement != "":
+					return false
+				emplacement = place
+	if c.equipements.get(emplacement, 0) == 0:
+		return false
+	c.equipements[emplacement] = 0
 	return true
 
 
@@ -821,7 +862,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		push_warning("Espèce inconnue ignorée : %s" % espece)
 		return {}
 	var creature: Dictionary = {"uid": prochain_uid, "espece": espece, "niveau": clampi(niveau, 1, _niveau_max()), "xp": 0.0,
-		"consigne": Village.AUTO, "equipement": 0, "priorite": _priorite(espece),
+		"consigne": Village.AUTO, "equipements": Atelier.TENUE_VIDE.duplicate(), "priorite": _priorite(espece),
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
 	if not ascendance.is_empty():
@@ -1081,7 +1122,7 @@ func vers_dict() -> Dictionary:
 			continue
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
 			"auto_competences": creature.auto_competences, "rangs": creature.rangs.duplicate(),
-			"consigne": creature.consigne, "equipement": creature.equipement, "priorite": creature.priorite,
+			"consigne": creature.consigne, "equipements": creature.equipements.duplicate(), "priorite": creature.priorite,
 			"xp": creature["xp"], "stade": creature["stade"], "variante": creature["variante"],
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
 		if creature.has("ascendance"):
@@ -1133,17 +1174,14 @@ func depuis_dict(donnees: Dictionary) -> void:
 			uid = prochain_uid
 			prochain_uid += 1
 		vus[uid] = true
-		var piece := int(f.get("equipement", 0))
-		if not atelier.pieces.has(piece) or portes.has(piece):
-			piece = 0
-		portes[piece] = true
 		var consigne := str(f.get("consigne", Village.AUTO))
 		if village.niveaux.has(consigne) and reserves.get(consigne, 0) < village.places(consigne):
 			reserves[consigne] = int(reserves.get(consigne, 0)) + 1
 		elif consigne != Village.RESERVE:
 			consigne = Village.AUTO
 		creatures.append({"uid": uid, "espece": str(f["espece"]),
-			"consigne": consigne, "equipement": piece, "priorite": _priorite(f.espece, f.get("priorite")),
+			"consigne": consigne, "equipements": atelier.relire_equipements(f, portes),
+			"priorite": _priorite(f.espece, f.get("priorite")),
 			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})

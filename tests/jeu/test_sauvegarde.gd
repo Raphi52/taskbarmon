@@ -218,12 +218,23 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 		[ancienne.ressources, ancienne.village, ancienne.aventure.boss_vaincus, 3.0], "dernier butin relu sans recrédit")
 	p.avancer(0.75, true)
 	verifier_egal(a.restant, 52, "le coup du seul porteur du brassard tombe à la bonne seconde")
+	verifier_egal(p.equipements(3), {"main": 0, "corps": 1, "tete": 0}, "le brassard historique rejoint le corps")
+	for nom: String in p.ressources:
+		p.crediter(nom, 20.0)
+	for recette: String in ["panier", "casque", "toque"]:
+		verifier(p.fabriquer(recette), "commande après migration")
+	p.avancer(33.25, false)
+	verifier(p.equiper(3, 2) and p.equiper(3, 3), "deux places encore libres")
 	verifier(p.choisir_aventuriers([3, 1, 4], true), "les deux places sont accessibles")
 	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde du nouveau trio")
 	var suite := Partie.new()
 	suite.charger(CHEMIN, MAINTENANT)
 	verifier_egal([suite.aventuriers, suite.trouver(2).poste, suite.porteur(1), suite.aventure.restant],
 		[[3, 1, 4], "cuisine", 3, 52], "trio, consigne, équipement et rencontre relus")
+	verifier_egal(suite.equipements(3), {"main": 2, "corps": 1, "tete": 3}, "tenue complète après rechargement")
+	verifier(not suite.vers_dict().creatures[2].has("equipement"), "une seule représentation sauvegardée")
+	verifier_egal(suite.atelier.secondes_restantes(), 23.75, "toque en cours, fraction conservée")
+	verifier_egal(suite.vers_dict(), p.vers_dict(), "toute la progression est identique")
 
 
 func test_reprise_conserve_le_prochain_tirage_local() -> void:

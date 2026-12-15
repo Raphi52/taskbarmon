@@ -89,7 +89,9 @@ func test_deux_graines_deux_resultats_et_aucun_tirage_steam() -> void:
 		a.objet_steam = "42"
 		a.vendable = true
 		p.atelier.pieces[1] = "brassard"
-		verifier(p.equiper(1, 1), "vrai bonus au parent")
+		p.atelier.pieces[2] = "panier"
+		p.atelier.pieces[3] = "casque"
+		verifier(p.equiper(1, 1) and p.equiper(1, 2) and p.equiper(1, 3), "parent entièrement équipé")
 		var offre := p.prevoir_reproduction(1, 2)
 		verifier_egal(offre.objectifs, {"a": "combat", "b": "mine", "chance": 25}, "deux hauts sur les bases")
 		var bebes: Array[Dictionary] = []
@@ -103,12 +105,12 @@ func test_deux_graines_deux_resultats_et_aucun_tirage_steam() -> void:
 		var attendu := [100, 100, 27, 38, 82] if graine == 2 else [17, 15, 60, 38, 82]
 		verifier_egal(bebe.potentiel.values(), attendu, "une source par aptitude, gain plafonné")
 		print("Nurserie · graine %d · %s" % [graine, bebe.potentiel])
-		verifier_egal([bebe.espece, bebe.niveau, bebe.stade, bebe.xp, bebe.variante, bebe.equipement, bebe.boss],
-			[a.espece, 1, 1, 0.0, 0, 0, false], "bébé commun sans progression héritée")
+		verifier_egal([bebe.espece, bebe.niveau, bebe.stade, bebe.xp, bebe.variante, bebe.equipements, bebe.boss],
+			[a.espece, 1, 1, 0.0, 0, {"main": 0, "corps": 0, "tete": 0}, false], "bébé commun sans progression héritée")
 		verifier(not JSON.stringify(bebe).contains("objet_steam") and not JSON.stringify(bebe).contains("vendable"),
 			"aucun objet ni droit de vente, même dans la filiation")
 		verifier(not p.steam.liee(bebe.uid) and p.steam.fiches().is_empty(), "aucune instance héritée ou créée")
-		verifier_egal(p.porteur(1), 1, "une seule pièce chez le parent")
+		verifier_egal(p.porteurs(), {1: 1, 2: 1, 3: 1}, "le parent garde sa tenue")
 
 
 func test_chance_reelle_si_les_valeurs_se_recouvrent_et_plafond_gratuit() -> void:

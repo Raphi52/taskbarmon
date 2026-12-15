@@ -12,13 +12,6 @@ var _instances: Dictionary[String, Dictionary] = {}
 var _par_uid: Dictionary[int, Dictionary] = {}
 var _victoires := {}
 var _remplacant := 0
-var _pieces_reservees: Dictionary[int, int] = {}
-
-
-## Un échec de lecture n'est pas une vente. Seuls les porteurs réellement
-## observés dans cette session peuvent réserver une pièce pendant le contrôle.
-func porteur_en_attente(piece: int) -> int:
-	return _pieces_reservees.get(piece, 0)
 
 
 func remplacement_en_cours(equipe: Array) -> bool:
@@ -48,11 +41,20 @@ func fiches() -> Array[Dictionary]:
 	return resultat
 
 
+## Une pièce reprise pendant une déconnexion ne doit plus figurer dans
+## l'ancienne tenue, même si on sauvegarde avant le retour de son propriétaire.
+func oublier_piece(emplacement: String, piece: int) -> void:
+	for c: Dictionary in _instances.values():
+		if c.has("a_reequiper") and c.a_reequiper[emplacement] == piece:
+			c.a_reequiper[emplacement] = 0
+
+
 func _inscrire(p: Partie, compte_id: String, item: Dictionary, uid: int) -> Dictionary:
 	var c := {"uid": uid, "compte": compte_id, "objet_steam": item.objet, "espece": item.espece,
 		"variante": int(item.variante), "niveau": 1, "xp": 0.0, "stade": 1, "boss": true,
 		"priorite": p._priorite(item.espece),
-		"consigne": Partie.Village.AUTO, "poste": "", "equipement": 0, "en_nurserie": false}
+		"consigne": Partie.Village.AUTO, "poste": "", "equipements": Partie.Atelier.TENUE_VIDE.duplicate(),
+		"en_nurserie": false}
 	c.potentiel = Caracteristiques.shiny(c.espece, c.variante, p.metier(c), p.reglages.rares.garanties)
 	p.competences.automatique(c)
 	_instances[compte_id + "/" + item.objet] = c
@@ -69,7 +71,7 @@ func vers_dict(equipe: Array[int]) -> Dictionary:
 			"auto_competences": c.auto_competences, "rangs": c.rangs.duplicate(),
 			"variante": c.variante, "niveau": c.niveau, "xp": c.xp, "stade": c.stade, "consigne": c.consigne,
 			"priorite": c.priorite,
-			"piece": c.get("piece", c.equipement), "rang": c.get("rang", equipe.find(c.uid))})
+			"equipements": c.get("a_reequiper", c.equipements).duplicate(), "rang": c.get("rang", equipe.find(c.uid))})
 	return {"suivi": suivi, "victoires": _victoires.duplicate(true),
 		"remplacant": _remplacant if remplacement_en_cours(equipe) else 0}
 
@@ -83,6 +85,7 @@ func depuis_dict(p: Partie, donnees: Dictionary) -> void:
 				_victoires[id] = victoires[id].filter(func(nom: Variant) -> bool: return p.aventure.boss_vaincus.has(nom))
 	if not donnees.get("suivi") is Array:
 		return
+	var portes := p.porteurs()
 	for f: Variant in donnees.suivi:
 		if not f is Dictionary or not f.get("compte") is String or not f.get("objet") is String \
 				or not f.compte.is_valid_int() or not f.objet.is_valid_int() or not p.especes.has(f.get("espece")) \
@@ -96,7 +99,9 @@ func depuis_dict(p: Partie, donnees: Dictionary) -> void:
 		c.priorite = p._priorite(c.espece, f.get("priorite"))
 		p.relire_progression(c, f)
 		c.xp = clampf(float(f.get("xp", 0.0)), 0.0, p.xp_pour_niveau(c.niveau))
-		c.piece = int(f.get("piece", 0))
+		# La sauvegarde seule ne prouve pas la propriété. Les pièces ne sont
+		# reprises qu'après confirmation et seulement si elles sont encore libres.
+		c.a_reequiper = p.atelier.relire_equipements(f, portes, "piece")
 		c.rang = clampi(int(f.get("rang", -1)), -1, Partie.Aventure.MAX_AVENTURIERS - 1)
 		var poste := str(f.get("consigne", ""))
 		if p.village.niveaux.has(poste) or poste == Partie.Village.RESERVE:
@@ -104,14 +109,14 @@ func depuis_dict(p: Partie, donnees: Dictionary) -> void:
 
 
 func _suspendre(p: Partie, c: Dictionary) -> void:
+	# Une panne sur le même compte laisse la tenue sur la fiche en attente.
+	# Un changement de compte libère aussi les pièces d'un Mon déjà suspendu.
+	if compte != c.compte and not c.has("a_reequiper"):
+		c.a_reequiper = c.equipements
+		c.equipements = Partie.Atelier.TENUE_VIDE.duplicate()
 	if p.trouver(c.uid).is_empty():
 		return
 	c.rang = p.aventuriers.find(c.uid)
-	c.piece = c.equipement
-	if not fiable and compte == c.compte and c.equipement != 0:
-		_pieces_reservees[c.equipement] = c.uid
-	else:
-		p.retirer(c.uid)
 	p.creatures.erase(c)
 	c.poste = ""
 	c.en_nurserie = false
@@ -119,9 +124,12 @@ func _suspendre(p: Partie, c: Dictionary) -> void:
 
 func _accueillir(p: Partie, c: Dictionary) -> void:
 	p.creatures.append(c)
-	if c.get("piece", 0) > 0:
-		p.equiper(c.uid, c.piece)
-	c.erase("piece")
+	if c.has("a_reequiper"):
+		var tenue: Dictionary = c.a_reequiper
+		c.erase("a_reequiper")
+		for piece: int in tenue.values():
+			if piece != 0:
+				p.equiper(c.uid, piece)
 	if c.get("rang", -1) >= 0 and not p.reproduction.reserve(c.uid):
 		if remplacement_en_cours(p.aventuriers):
 			p.aventuriers.clear()
@@ -184,12 +192,6 @@ func synchroniser(p: Partie, service: Service) -> bool:
 				break
 			recus[courant + "/" + item.objet] = item
 	var change := compte != courant or fiable != lecture
-	if lecture or compte != courant:
-		# La réservation n'a de sens que pendant l'attente de ce compte.
-		# _accueillir rééquipe exactement les porteurs retrouvés.
-		for uid: int in _pieces_reservees.values():
-			_par_uid[uid].equipement = 0
-		_pieces_reservees.clear()
 	compte = courant
 	fiable = lecture
 	if compte != "" and not _victoires.has(compte):

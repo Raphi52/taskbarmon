@@ -226,7 +226,7 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	panneau.fiche_mon.atelier.equiper.pressed.emit()
 	relue.depuis_dict(Jeu.Partie.lire_json(jeu.chemin_sauvegarde))
 	verifier_egal(relue.trouver(uid).poste, "mine", "boss toujours à la mine")
-	verifier_egal(relue.trouver(3).equipement, 1, "équipement relu sans sauvegarde périodique")
+	verifier_egal(relue.porteur(1), 3, "brassard relu sur le troisième Mon sans sauvegarde périodique")
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "toute la partie rejouable")
 	_demonter()
 

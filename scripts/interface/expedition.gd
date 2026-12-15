@@ -1,11 +1,12 @@
-## Les choix restent dans cette page jusqu'à « Lancer ». Le village et l'aventure
-## continuent à tourner avec les vrais membres pendant la comparaison.
+## La destination et le carnet restent ici. La composition et les priorités sont
+## celles de Mon équipe, y compris pendant la comparaison des parcours.
 extends Control
 
 signal modification
 signal objectif_change
 signal voir_batiment(poste: String)
 signal voir_fiche(uid: int)
+signal voir_equipe
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Affichage := preload("res://scripts/jeu/affichage_aventure.gd")
@@ -22,22 +23,24 @@ const ROUGE := Color("9b3341")
 const MENTHE := Color("a6edd0")
 const PAPIER := Color("fffefd")
 const BORD := Color("e6d3c3")
-const ROLES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
+const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
+const ROLES := MonEquipe.ROLES
 
 var partie: Partie
 var reglages: Reglages
-var equipe: Array[int] = []
-var priorites := {}
+var groupe: MonEquipe
+var equipe: Array[int]:
+	get: return groupe.equipe
+var priorites: Dictionary:
+	get: return groupe.priorites
+var place: int:
+	get: return groupe.place
 var poste := ""
 var numero := 1
-var place := 0
-var _page := 0
-var _origine: Array[int] = []
 ## -1 suit le choix réel, 0 suit la progression, 1..10 fixe la destination.
 var _destination := -1
 var _projet := {}
 var _conseil := 0
-var _candidats: Array[int] = []
 var _boutons := {}
 var _textes := {}
 var _portraits := {}
@@ -48,11 +51,12 @@ var _preparation := Control.new()
 var carnet: CarnetVoyage
 
 
-func _init(p: Partie, r: Reglages) -> void:
+func _init(p: Partie, r: Reglages, composition: MonEquipe) -> void:
 	partie = p
 	reglages = r
+	groupe = composition
+	groupe.parcours = parcours
 	_construire()
-	_repartir()
 
 
 static func objectif(p: Partie, choix: String) -> String:
@@ -64,17 +68,16 @@ static func objectif(p: Partie, choix: String) -> String:
 	return "mine"
 
 
-func _repartir() -> void:
-	_origine = partie.aventuriers.duplicate()
-	equipe = _origine.duplicate()
-	priorites.clear()
-	_destination = -1
-	place = equipe.size() if equipe.size() < 3 else 0
-	_page = 0
+func parcours() -> Dictionary:
+	var a := partie.aventure
+	var cible := _destination if _destination >= 0 else a.carte_ciblee
+	return {"numero": cible if cible > 0 else a.niveau_progression,
+		"poste": objectif(partie, reglages.objectif), "cible": cible}
 
 
 func _annuler() -> void:
-	_repartir()
+	_destination = -1
+	groupe.annuler()
 	actualiser()
 
 
@@ -119,7 +122,7 @@ func _resume_carnet() -> String:
 		return texte
 	var carte: Dictionary = _projet.cartes[numero]
 	if carte.defaite:
-		return texte + "\n" + _issue(carte)
+		return texte + "\n" + MonEquipe.issue(carte)
 	var valeur := Village.temps(carte.duree) if fiche.objectif == "vitesse" else str(carte.recolte_parcours)
 	return texte + "\n%s · %s" % [Langues.texte("CARNET_PREVISION"), valeur]
 
@@ -136,43 +139,20 @@ func _retour_carnet(n: int) -> void:
 
 
 func _choisir_place(i: int) -> void:
-	place = i
+	groupe.choisir_place(i)
 	actualiser()
 
 
 func _priorite(i: int, role: String) -> void:
-	var uid := equipe[i]
-	if role == partie.trouver(uid).priorite:
-		priorites.erase(uid)
-	else:
-		priorites[uid] = role
-	actualiser()
-
-
-func _remplacer(i: int) -> void:
-	var entrant := _candidats[_page * 2 + i]
-	if place < equipe.size():
-		priorites.erase(equipe[place])
-		equipe[place] = entrant
-	else:
-		equipe.append(entrant)
-		place = mini(2, equipe.size())
+	groupe.priorite(i, role)
 	actualiser()
 
 
 func _lancer() -> void:
-	# La simulation a pu avancer depuis le dernier affichage. Revalider avant
-	# toute écriture, y compris si un parent ou un achat n'est plus disponible.
 	var a := partie.aventure
-	if _origine != partie.aventuriers or _destination > a.niveau_debloque \
-			or partie.prevoir_aventure(equipe, priorites).refus != "":
-		_annuler()
+	if _destination > a.niveau_debloque or not groupe.appliquer():
+		actualiser()
 		return
-	if equipe != _origine and not partie.choisir_aventuriers(equipe, true):
-		_annuler()
-		return
-	for uid: int in priorites:
-		partie.choisir_priorite(uid, priorites[uid])
 	if _destination == 0:
 		a.reprendre_progression()
 	elif _destination > 0:
@@ -221,13 +201,6 @@ func _texte(id: String, cadre: Rect2, taille := 14, gras := false, couleur := EN
 	_textes[id] = l
 
 
-func _portrait(id: String, origine: Vector2, taille: float) -> void:
-	var v := Portrait.new()
-	v.process_mode = PROCESS_MODE_DISABLED
-	v.position = origine
-	v.scale = Vector2.ONE * taille
-	_boutons[id].add_child(v)
-	_portraits[id] = v
 
 
 func _construire() -> void:
@@ -280,7 +253,7 @@ func _construire() -> void:
 		var id := "place%d" % i
 		var b := _bouton(id, Rect2(x, 131, 167, 107), _choisir_place.bind(i))
 		b.toggle_mode = true
-		_portrait(id, Vector2(32, 58), 1.12)
+		_portraits[id] = MonEquipe.portrait(b, Vector2(32, 58), 1.12)
 		_texte("nom%d" % i, Rect2(x + 54, 134, 111, 22), 14, true)
 		_texte("niveau%d" % i, Rect2(x + 76, 158, 84, 23))
 		_texte("forces%d" % i, Rect2(x, 187, 167, 48), 14)
@@ -288,20 +261,8 @@ func _construire() -> void:
 		for role: String in ROLES:
 			_bouton(role + str(i), Rect2(x + rang * 85, 242, 82, 34), _priorite.bind(i, role)).toggle_mode = true
 			rang += 1
-	_texte("remplacement", Rect2(326, 282, 412, 32), 14, true)
-	_bouton("avant", Rect2(749, 282, 40, 31), func() -> void:
-		_page -= 1
-		actualiser()).text = "←"
-	_bouton("apres", Rect2(795, 282, 40, 31), func() -> void:
-		_page += 1
-		actualiser()).text = "→"
-	for i: int in 2:
-		var id := "candidat%d" % i
-		var b := _bouton(id, Rect2(326 + 259 * i, 318, 253, 71), _remplacer.bind(i), 13)
-		_portrait(id, Vector2(27, 55), 1.1)
-		for etat: String in ["normal", "hover", "pressed", "disabled"]:
-			b.get_theme_stylebox(etat).content_margin_left = 61
-	_texte("vide", Rect2(326, 317, 513, 72))
+	_texte("etat", Rect2(326, 284, 513, 33), 16, true, VERT)
+	_bouton("modifier", Rect2(348, 323, 468, 55), voir_equipe.emit, 18, Style.OR)
 	_texte("prevision", Rect2(6, 403, 605, 30), 14, true)
 	_texte("debit", Rect2(6, 431, 605, 32), 17, true, VERT)
 	_texte("issue", Rect2(6, 464, 605, 29), 15, true)
@@ -318,22 +279,17 @@ func _draw() -> void:
 
 
 func actualiser() -> void:
-	if _origine != partie.aventuriers:
-		_repartir()
-	poste = objectif(partie, reglages.objectif)
+	groupe.synchroniser()
+	var route := parcours()
+	poste = route.poste
+	numero = route.numero
 	var reel := partie.prevoir_cartes()
-	var change := equipe != _origine or not priorites.is_empty()
-	_projet = partie.prevoir_cartes(equipe, priorites) if change else reel
-	if _projet.refus != "" and change:
-		_repartir()
-		_projet = reel
-	var a := partie.aventure
-	var cible := _destination if _destination >= 0 else a.carte_ciblee
-	numero = cible if cible > 0 else a.niveau_progression
+	_projet = partie.prevoir_cartes(equipe, priorites) if groupe.en_attente() else reel
 	if carnet != null and carnet.visible:
 		carnet.actualiser(_projet, priorites, _destination)
 		return
 	_boutons.carnet.text = _resume_carnet()
+	var a := partie.aventure
 	var nouveaux := Affichage.details_tampons(a)
 	_textes.tampons.visible = not nouveaux.is_empty()
 	if not nouveaux.is_empty():
@@ -343,7 +299,7 @@ func actualiser() -> void:
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
-	_boutons.annuler.disabled = _destination == -1 and equipe == _origine and priorites.is_empty()
+	_boutons.annuler.disabled = _destination == -1 and not groupe.en_attente()
 	var disponible: bool = _projet.refus == ""
 	for id: String in ["precedente", "suivante", "rester", "avancer"]:
 		_boutons[id].visible = disponible
@@ -351,12 +307,12 @@ func actualiser() -> void:
 		_textes[id].visible = disponible
 	_paysage.visible = disponible
 	if _projet.refus != "":
-		_textes.prevision.text = Langues.texte("EXP_AJOUTER")
+		_textes.prevision.text = Langues.texte("NUR_TRAVAIL" if _projet.refus == "travail" else "EXP_AJOUTER")
 		_boutons.lancer.disabled = true
 		_boutons.lancer.text = Langues.texte("EXP_VIDE")
 		return
-	_actualiser_carte(cible)
-	_comparer(reel if reel.refus == "" else _projet)
+	_actualiser_carte(route.cible)
+	_comparer(reel)
 
 
 func _actualiser_besoin() -> void:
@@ -455,28 +411,8 @@ func _actualiser_carte(cible: int) -> void:
 			_textes.gain.text = Langues.recu(partie.ressource_du_poste(g.poste), g) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
-func _nom(c: Dictionary) -> String:
-	return Langues.nom_espece(partie.especes[c.espece], c.stade)
-
-
-func _habiller(id: String, c: Dictionary) -> void:
-	var portrait: Portrait = _portraits[id]
-	if portrait.uid != c.uid or portrait.stade != c.stade or portrait.espece_id != c.espece or portrait.variante != c.variante:
-		var fiche: Dictionary = partie.especes[c.espece]
-		var taille := portrait.scale
-		portrait.self_modulate = Color.WHITE
-		portrait.configurer(fiche, c, partie.decalage_teinte(fiche, c.variante))
-		portrait.scale = taille
-
-
 func _actualiser_equipe() -> void:
-	var combats := 0
-	var niveau: Dictionary = partie.aventure.niveaux[numero - 1]
-	var specialite: String = poste if poste in niveau.postes else niveau.postes[0]
-	if poste not in niveau.postes and _projet.refus == "":
-		for id: String in niveau.postes:
-			if partie.ressource_du_poste(id) == _projet.cartes[numero].dominante:
-				specialite = id
+	var specialite := groupe.specialite_carte(numero, poste, _projet)
 	for i: int in 3:
 		var id := "place%d" % i
 		var b: Button = _boutons[id]
@@ -494,104 +430,36 @@ func _actualiser_equipe() -> void:
 		if libre:
 			continue
 		var c := partie.trouver(equipe[i])
-		var role: String = priorites.get(c.uid, c.priorite)
+		var role := groupe.role_de(c)
 		var forces := partie.forces_aventure(c, role)
-		if role == "combat":
-			combats += 1
-		_habiller(id, c)
-		_textes["nom%d" % i].text = _nom(c)
+		groupe.habiller(_portraits[id], c)
+		_textes["nom%d" % i].text = groupe.nom(c)
 		_textes["niveau%d" % i].text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 		_textes["forces%d" % i].text = "%s %.1f\n%s %.1f" % [Village.nom("combat"), forces.combat,
 			Village.nom(specialite), forces[specialite]]
 		for choix: String in ROLES:
 			_boutons[choix + str(i)].set_pressed_no_signal(choix == role)
-	_textes.equipe.text = Langues.texte("EXP_EQUIPE", [combats, equipe.size() - combats])
+	_textes.equipe.text = groupe.resume()
+	groupe.afficher_etat(_textes.etat)
+	_boutons.modifier.text = Langues.texte("EQUIPE_MODIFIER") + " →"
 	_boutons.fiche.visible = place < equipe.size()
 	if place < equipe.size():
-		_boutons.fiche.text = Langues.texte("EXP_FICHE", [_nom(partie.trouver(equipe[place]))])
-	_candidats.clear()
-	for c: Dictionary in partie.creatures:
-		if not equipe.has(c.uid) and not partie.reproduction.reserve(c.uid):
-			_candidats.append(c.uid)
-	_page = mini(_page, maxi(0, ceili(_candidats.size() / 2.0) - 1))
-	var pages := ceili(_candidats.size() / 2.0)
-	_boutons.avant.visible = pages > 1
-	_boutons.apres.visible = pages > 1
-	_boutons.avant.disabled = _page == 0
-	_boutons.apres.disabled = _page + 1 >= pages
-	_textes.vide.visible = _candidats.is_empty()
-	_textes.vide.text = Langues.texte("EXP_TOUS" if partie.creatures.size() == equipe.size() else "NUR_RESERVE")
-	var titre := Langues.texte("EXP_REMPLACER", [_nom(partie.trouver(equipe[place]))]) if place < equipe.size() else Langues.texte("EXP_AJOUTER")
-	_textes.remplacement.text = titre + ("   %d/%d" % [_page + 1, pages] if pages > 1 else "")
-	if _candidats.is_empty():
-		_textes.remplacement.text = Langues.texte("EXP_RENFORT")
-	for i: int in 2:
-		var id := "candidat%d" % i
-		var b: Button = _boutons[id]
-		var rang := _page * 2 + i
-		b.visible = rang < _candidats.size()
-		if not b.visible:
-			continue
-		var c := partie.trouver(_candidats[rang])
-		_habiller(id, c)
-		var essai := equipe.duplicate()
-		if place < equipe.size():
-			essai[place] = c.uid
-		else:
-			essai.append(c.uid)
-		b.disabled = partie.prevoir_aventure(essai).refus != ""
-		var forces := partie.forces_aventure(c)
-		var lieu := Village.nom(c.poste) if c.poste != "" else Langues.texte("ROLE_RESERVE")
-		if _origine.has(c.uid):
-			lieu = Langues.texte("ROLE_AVENTURE")
-		var stats := "%s %.1f · %s %.1f" % [Langues.texte("EXP_ATTAQUE_COURTE"), forces.combat,
-			Village.nom(specialite), forces[specialite]]
-		b.text = "%s #%d · %s\n%s\n%s" % [_nom(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]),
-			lieu + " → " + Langues.texte(ROLES[c.priorite]),
-			Langues.texte("EXP_GARDER") if b.disabled else stats]
-
-
-static func _evolution(avant: String, apres: String) -> String:
-	return avant if avant == apres else avant + " → " + apres
-
-
-static func _issue(carte: Dictionary) -> String:
-	if carte.defaite:
-		return Langues.texte("EXP_ECHEC", [carte.etape_echec + 1])
-	return Langues.texte("EXP_VICTOIRE", [carte.vie_min])
+		_boutons.fiche.text = Langues.texte("EXP_FICHE", [groupe.nom(partie.trouver(equipe[place]))])
 
 
 func _comparer(reel: Dictionary) -> void:
 	var carte: Dictionary = _projet.cartes[numero]
-	var avant: Dictionary = reel.cartes[numero]
-	var rendements: PackedStringArray = []
-	var variation: PackedStringArray = []
-	for site: Dictionary in partie.postes():
-		var id: String = site.id
-		var res: String = site.ressource
-		if id in partie.aventure.niveaux[numero - 1].postes:
-			var taux := _evolution("%.1f" % avant.par_minute[res], "%.1f" % carte.par_minute[res])
-			rendements.append("%s %s%s" % [Langues.ressource(res), taux, Langues.texte("EXP_MINUTE")])
-		var ecart: float = _projet.revenus[id] - reel.revenus[id]
-		if not is_zero_approx(ecart):
-			variation.append("%s %+.2f" % [Langues.ressource(res), ecart / 60.0])
+	var bilan := groupe.comparer(numero, poste, _projet, reel)
 	_textes.prevision.text = Langues.texte("EXP_PREVISION")
 	if carte.defaite:
 		_textes.prevision.text = Langues.texte("EXP_RISQUE")
 	elif _conseil > 0 and poste not in partie.aventure.niveaux[numero - 1].postes:
 		_textes.prevision.text = Langues.texte("EXP_ABSENT", [
 			Langues.ressource(partie.ressource_du_poste(poste)), _boutons.conseil.text])
-	_textes.debit.text = "    ·    ".join(rendements)
-	_textes.issue.text = "%s   ·   %s" % [_evolution(Village.temps(avant.cycle), Village.temps(carte.cycle)),
-		_evolution(_issue(avant), _issue(carte))]
+	_textes.debit.text = bilan.debit
+	_textes.issue.text = bilan.issue
 	_textes.issue.add_theme_color_override("font_color", ROUGE if carte.defaite else ENCRE)
-	if partie.creatures.size() == equipe.size() and variation.is_empty():
-		_textes.residents.text = Langues.texte("EXP_SANS_RESIDENT")
-	elif variation.is_empty():
-		_textes.residents.text = Langues.texte("EXP_RESIDENTS", [Village.nom(poste), _projet.revenus[poste] / 60.0])
-	else:
-		var separateur := "\n" if variation.size() > 2 else " · "
-		_textes.residents.text = Langues.texte("EXP_ECART") + separateur + "  ·  ".join(variation)
+	_textes.residents.text = bilan.residents
 
 
 ## Petit paysage de la destination. Le boss garde son portrait du jeu.

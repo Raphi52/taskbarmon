@@ -164,14 +164,16 @@ func test_anglais_renfort_evolue_et_atelier() -> void:
 	p.ajouter_creature("bricolin", 1, 0, "capture")
 	_clic("atelier")
 	_clic("conseil")
-	var premier: Button = e._boutons.candidat0
-	var second: Button = e._boutons.candidat1
+	_clic("modifier")
+	var premier: Button = vue.mon_equipe._boutons.candidat0
+	var second: Button = vue.mon_equipe._boutons.candidat1
 	verifier(premier.text.contains("Alpacardigan") and premier.text.contains("Workshop"), "nom et spécialité")
 	var police := premier.get_theme_font("font")
 	var taille := premier.get_theme_font_size("font_size")
 	var largeur := police.get_string_size(premier.text.get_slice("\n", 2), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 	var marges := premier.get_theme_stylebox("normal").get_minimum_size().x
 	verifier(largeur + marges <= second.size.x, "ligne du renfort entier dans la largeur d’une carte : %s" % premier.text)
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier_egal(e._textes.equipe.text, "Team focus · Fight: 2 · Gather: 1", "répartition du trio initial")
 	verifier_egal(e._boutons.combat1.text, "Fight", "action distincte de la statistique d’attaque")
 	_fin()
@@ -182,18 +184,22 @@ func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	for i: int in 97:
 		p.ajouter_creature("bouloche", 10, 0, "capture")
 	e.actualiser()
-	_clic("place1")
-	for i: int in 48:
-		_clic("apres")
-	verifier(e._boutons.apres.disabled and not e._boutons.candidat1.visible, "dernier choix seul sur la page 49")
+	_clic("modifier")
+	var t := vue.mon_equipe
+	cas._cliquer(t._boutons.place1)
+	for i: int in 24:
+		cas._cliquer(t._boutons.apres)
+	verifier(t._boutons.apres.disabled and not t._boutons.candidat1.visible, "dernier choix seul sur la page 25")
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
 		vue.rafraichir()
-		verifier(e._textes.remplacement.text.contains("49/49") and e._boutons.candidat0.text.contains("#100"),
+		verifier(t._textes.pages.text == "25 / 25" and t._boutons.candidat0.text.contains("#100"),
 			code + " accès au dernier Mon")
-		_clic("avant")
-		_clic("apres")
-	_clic("candidat0")
+		cas._cliquer(t._boutons.avant)
+		cas._cliquer(t._boutons.apres)
+	cas._cliquer(t._boutons.candidat0)
+	cas._cliquer(t._boutons.composer)
+	cas._cliquer(t._boutons.expedition)
 	verifier_egal([e.equipe, p.aventuriers], [[1, 100, 3], [1, 2, 3]], "choix encore en aperçu")
 	_clic("lancer")
 	verifier_egal(p.aventuriers, [1, 100, 3], "le dernier remplace le deuxième")
@@ -201,7 +207,7 @@ func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	_fin()
 
 
-func test_remplacement_en_un_clic_et_perte_reelle_au_village() -> void:
+func test_remplacement_et_perte_reelle_au_village() -> void:
 	_debut(false)
 	var entrant: int = p.aventure.boss_vaincus.tricopaga
 	var ancien := p.vers_dict()
@@ -209,17 +215,25 @@ func test_remplacement_en_un_clic_et_perte_reelle_au_village() -> void:
 	var taux: float = (attendu.revenus.atelier - p.revenus().atelier) / 60
 	verifier(taux < 0, "résident productif avant échange")
 	_clic("place1")
-	_clic("candidat0")
+	_clic("modifier")
+	var t := vue.mon_equipe
+	cas._cliquer(t._boutons.candidat0)
+	cas._cliquer(t._boutons.composer)
 	verifier_egal(e.equipe, [1, entrant, 3], "le résident remplace uniquement le Mon choisi")
-	verifier_egal(e._portraits.place1.uid, entrant, "portrait remplacé")
-	verifier(e._boutons.candidat0.text.contains("Aventure"), "le sortant reste en aventure avant validation")
+	verifier_egal(t._portraits.place1.uid, entrant, "portrait remplacé")
+	verifier(t._boutons.candidat0.text.contains("Aventure"), "le sortant reste en aventure avant validation")
+	cas._cliquer(t._boutons.expedition)
+	verifier_egal(e._portraits.place1.uid, entrant, "même portrait en préparation")
 	verifier(e._textes.residents.text.contains("Outils %+.2f" % taux), "outils perdus par minute")
 	verifier(e._textes.debit.text.contains("%.1f/min" % attendu.cartes[e.numero].par_minute.outils), "gain du trio séparé")
 	verifier_egal(p.vers_dict(), ancien, "les postes n’ont pas bougé")
 	_clic("annuler")
 	verifier_egal(e.equipe, p.aventuriers, "échange annulé")
 	_clic("place1")
-	_clic("candidat0")
+	_clic("modifier")
+	cas._cliquer(t._boutons.candidat0)
+	cas._cliquer(t._boutons.composer)
+	cas._cliquer(t._boutons.expedition)
 	_clic("recolte1")
 	_clic("lancer")
 	verifier_egal(p.aventuriers, [1, entrant, 3], "échange appliqué")
@@ -273,8 +287,12 @@ func test_ancienne_partie_choix_manuel_maximum_et_cartes() -> void:
 	p.depuis_dict(ancienne)
 	e.actualiser()
 	verifier_egal(e.equipe, [3], "l'ancien départ est conservé")
-	_clic("candidat0")
-	_clic("candidat0")
+	_clic("modifier")
+	for i: int in [1, 2]:
+		cas._cliquer(vue.mon_equipe._boutons["place%d" % i])
+		cas._cliquer(vue.mon_equipe._boutons.candidat0)
+		cas._cliquer(vue.mon_equipe._boutons.composer)
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier_egal(e.equipe, [3, 1, 2], "compléter les deux places")
 	verifier_egal(p.aventuriers, [3], "choix encore en aperçu")
 	_clic("lancer")

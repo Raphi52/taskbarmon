@@ -1,4 +1,4 @@
-## Le panneau du joueur : Aventure et préparation de l'expédition, Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
+## Le panneau du joueur : Aventure, Mon équipe, Expédition, Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -19,6 +19,7 @@ const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
 const Expedition := preload("res://scripts/interface/expedition.gd")
+const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Aventure := preload("res://scripts/interface/aventure.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
@@ -31,11 +32,11 @@ const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
-	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION"]
+	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -44,6 +45,7 @@ var reglages: Reglages = null
 var demarrage: DemarrageWindows = null
 var onglet: Onglet = Onglet.EXPEDITION
 var expedition: Expedition
+var mon_equipe: MonEquipe
 var aventure: Aventure
 var fiche_mon: FicheMon
 var bilan_retour: BilanRetour
@@ -125,6 +127,19 @@ func _ouvrir_carnet(numero: int) -> void:
 	expedition.ouvrir_carnet(numero)
 
 
+## Les onglets gardent Tab pour la première commande de la page, notamment le carnet.
+func _unhandled_key_input(evt: InputEvent) -> void:
+	var touche := evt as InputEventKey
+	if touche == null or not touche.pressed or not touche.ctrl_pressed or touche.keycode not in [KEY_PAGEUP, KEY_PAGEDOWN]:
+		return
+	var actif := _direct if aventure.visible else _boutons_onglets[onglet]
+	var pas := 1 if touche.keycode == KEY_PAGEDOWN else -1
+	var index := posmod(actif.get_index() + pas, _boutons_onglets.size() + 1)
+	var suivant := actif.get_parent().get_child(index) as Button
+	suivant.pressed.emit()
+	get_viewport().set_input_as_handled()
+
+
 func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
 	montrer_onglet(cible)
 	fiche_mon.choisir(uid)
@@ -155,6 +170,8 @@ func rafraichir(reprise := false) -> void:
 	_remplir_ressources()
 	if aventure.visible:
 		aventure.actualiser(reprise)
+	if mon_equipe != null and mon_equipe.visible:
+		mon_equipe.actualiser()
 	if expedition != null and expedition.visible:
 		expedition.actualiser()
 	if fiche_mon != null and fiche_mon.visible:
@@ -198,6 +215,8 @@ func _process(delta: float) -> void:
 		_attente = PERIODE_RESSOURCES
 		if onglet == Onglet.RESSOURCES:
 			_remplir_ressources()
+		elif onglet == Onglet.EQUIPE:
+			mon_equipe.actualiser()
 		elif onglet == Onglet.EXPEDITION:
 			expedition.actualiser()
 		else:
@@ -224,7 +243,8 @@ func _construire() -> void:
 		bouton.pressed.connect(montrer_onglet.bind(i))
 		entete.add_child(bouton)
 		_boutons_onglets.append(bouton)
-	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 1)
+	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
+	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 2)
 	_fermer = Button.new()
 	_fermer.text = "×"
 	_fermer.focus_mode = Control.FOCUS_NONE
@@ -252,11 +272,19 @@ func _construire() -> void:
 	pages.add_child(aventure)
 	fiche_mon = FicheMon.new(partie)
 	fiche_mon.nurserie.ouvrir_fiche.connect(ouvrir_fiche)
-	expedition = Expedition.new(partie, reglages)
+	mon_equipe = MonEquipe.new(partie)
+	mon_equipe.voir_fiche.connect(ouvrir_fiche)
+	mon_equipe.voir_competences.connect(func(uid: int) -> void:
+		ouvrir_fiche(uid)
+		fiche_mon.competences.pressed.emit())
+	mon_equipe.voir_expedition.connect(montrer_onglet.bind(Onglet.EXPEDITION))
+	expedition = Expedition.new(partie, reglages, mon_equipe)
+	expedition.voir_equipe.connect(montrer_onglet.bind(Onglet.EQUIPE))
 	expedition.voir_batiment.connect(_voir_batiment)
 	expedition.objectif_change.connect(reglage_change.emit.bind("objectif"))
 	expedition.voir_fiche.connect(ouvrir_fiche)
-	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages(), expedition]:
+	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages(),
+			expedition, mon_equipe]:
 		if page.get_parent() == null:
 			if page == expedition:
 				page.position = Vector2(168, 0)

@@ -13,10 +13,13 @@ var vue: Panneau
 var langue := TranslationServer.get_locale()
 
 
-func _ouvrir() -> void:
-	essai._clic(essai.ui._cadre_equipe().get_center())
+func _ouvrir(equipe := false) -> void:
+	essai._clic(essai.ui._cadre_equipe().get_center() if equipe else essai.ui.centre_du_bouton())
 	vue = essai.ui.panneau()
-	verifier(vue != null and vue.aventure.is_visible_in_tree(), "Team ouvre Adventure")
+	if equipe:
+		verifier(vue != null and vue.mon_equipe.is_visible_in_tree(), "le libellé Équipe ouvre Mon équipe")
+	else:
+		verifier(vue != null and vue.aventure.is_visible_in_tree(), "la patte ouvre Adventure")
 	souris = SubViewport.new()
 	souris.size = Panneau.TAILLE
 	essai.ui.fenetre_panneau().add_child(souris)
@@ -54,6 +57,64 @@ func _clic(b: BaseButton) -> void:
 		souris.push_input(clic, true)
 	if essai.ui.panneau_ouvert():
 		_disposer(vue)
+
+
+func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
+	essai._monter()
+	essai._vue("aventure", 320)
+	_ouvrir(true)
+	var p := essai.jeu.partie
+	_avancer(p.aventure.repos + 2)
+	var a := p.aventure
+	var avant := p.vers_dict()
+	_clic(vue._boutons_onglets[Onglet.EXPEDITION])
+	var e := vue.expedition
+	_clic(e._boutons.carnet)
+	_clic(e.carnet._cartes[0])
+	_clic(e.carnet._preparer)
+	verifier_egal(e._destination, 1, "carte préparée depuis le carnet")
+	_clic(e._boutons.modifier)
+	var t := vue.mon_equipe
+	_clic(t._boutons.place1)
+	_clic(t._boutons.candidat0)
+	_clic(t._boutons.composer)
+	_clic(t._boutons.recolte)
+	verifier_egal(p.vers_dict(), avant, "ni réaffectation ni départ avant Appliquer")
+	var actif := a.vers_dict().duplicate(true)
+	_clic(t._boutons.appliquer)
+	var entrant: int = a.boss_vaincus.tricopaga
+	var trio := [1, entrant, 3]
+	verifier_egal([p.aventuriers, p.trouver(entrant).priorite], [trio, "recolte"], "trio et priorité confirmés")
+	verifier_egal(a.vers_dict(), actif, "rencontre, temps restant, carte et progression intacts")
+	var relue := Panneau.Partie.new()
+	relue.depuis_dict(Panneau.Partie.lire_json(essai.jeu.chemin_sauvegarde))
+	verifier_egal([relue.aventuriers, relue.trouver(entrant).priorite], [trio, "recolte"], "sauvé avant toute fermeture")
+	_clic(t._boutons.expedition)
+	verifier_egal([e._destination, e.numero, e.equipe], [1, 1, trio], "destination en attente et groupe appliqué")
+	verifier(e._boutons.recolte1.button_pressed and not e._boutons.lancer.disabled, "priorité et départ visibles")
+	_clic(e._boutons.combat1)
+	_clic(vue._fermer)
+	_ouvrir(true)
+	_clic(vue.mon_equipe._boutons.expedition)
+	e = vue.expedition
+	verifier_egal([e._destination, e.numero, e.equipe, e.priorites], [1, 1, trio, {}],
+		"à la réouverture du panneau seule la carte reste en attente")
+	_clic(e._boutons.lancer)
+	verifier_egal([a.carte_ciblee, p.aventuriers], [1, trio], "seul le départ change de carte")
+	_clic(e._boutons.combat1)
+	_clic(vue._fermer)
+	essai.bande.free()
+	essai._charger_scene()
+	essai._vue("deux", 365)
+	_ouvrir(true)
+	t = vue.mon_equipe
+	verifier_egal([t.equipe, t._portraits.place1.uid], [trio, entrant], "bonne place et bon portrait après relance")
+	_clic(t._boutons.expedition)
+	e = vue.expedition
+	verifier(e._boutons.recolte1.button_pressed and e._boutons.lancer.disabled, "l'ancien brouillon ne revient pas")
+	verifier_egal(essai.jeu.partie.aventure.carte_ciblee, 1, "la carte lancée persiste")
+	print("EQUIPE relue ", e.equipe, " · ", essai.jeu.partie.trouver(entrant).priorite, " · carte ", e.numero)
+	_fin()
 
 
 func test_de_la_patte_au_carnet_puis_retour_et_langues() -> void:
@@ -118,8 +179,11 @@ func test_le_raccourci_ne_remplace_pas_une_preparation_en_attente() -> void:
 	var e := vue.expedition
 	_clic(e._boutons.precedente)
 	_clic(e._boutons.place1)
-	_clic(e._boutons.candidat0)
-	_clic(e._boutons.recolte1)
+	_clic(e._boutons.modifier)
+	_clic(vue.mon_equipe._boutons.candidat0)
+	_clic(vue.mon_equipe._boutons.composer)
+	_clic(vue.mon_equipe._boutons.recolte)
+	_clic(vue.mon_equipe._boutons.expedition)
 	var choix := [e._destination, e.place, e.equipe.duplicate(), e.priorites.duplicate()]
 	verifier(e.equipe != p.aventuriers and e._destination == 2 and not e.priorites.is_empty(), "trois choix en attente")
 	_clic(vue._direct)

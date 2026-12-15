@@ -1,5 +1,6 @@
 keys,en,fr,zh_CN
 ONGLET_COLLECTION,Collection,Collection,图鉴
+ONGLET_EQUIPE,My Team,Mon équipe,我的队伍
 ONGLET_EXPEDITION,Expedition,Expédition,远征
 CARNET_TITRE,Travel journal,Carnet de voyage,旅行手册
 CARNET_OUVRIR,Open journal →,Ouvrir →,打开手册 →
@@ -85,14 +86,26 @@ EXP_RECOLTE,Gather,Récolte,采集
 EXP_ANNULER,Reset,Annuler,撤销
 EXP_FICHE,View %s,Fiche · %s,详情 · %s
 EXP_VIDE,Empty slot,Place libre,空位
-EXP_REMPLACER,Replace %s with…,Remplacer %s par…,替换 %s
+EXP_REMPLACER,Replace %s,Remplacer %s,替换 %s
 EXP_AJOUTER,Add a Mon to your team,Ajouter à l'équipe,加入队伍
 EXP_RENFORT,Recruiting,Prochain renfort,下一位伙伴
 EXP_TOUS,No workers at home. Beat a new boss to recruit it.,Tous en expédition · Bats un boss pour recruter.,全员远征中 · 击败首领即可招募
 EXP_GARDER,Only worker left,Dernier résident,最后一名工人
+EQUIPE_AUTRES,Other Mons · %d,Autres Mons · %d,其他伙伴 · %d
+EQUIPE_MODIFIER,Edit in My Team,Modifier dans Mon équipe,前往我的队伍调整
+EQUIPE_RETIRER,Remove %s,Retirer %s,移出 %s
+EQUIPE_APPLIQUER,Apply team,Appliquer,应用队伍
+EQUIPE_ACTUELLE,Active team,Équipe actuelle,当前队伍
+EQUIPE_BROUILLON,Team changes pending,Équipe en attente,队伍尚未应用
+EQUIPE_MINIMUM,Keep one Mon on the team.,Garde un Mon dans l'équipe.,队伍中至少需要一名伙伴。
+EQUIPE_CHANGE,Team changed. Review your selection.,Équipe modifiée. Vérifie ton choix.,队伍已变更，请重新选择。
+EQUIPE_CHOISIR,Choose a Mon on the left.,Choisis un Mon à gauche.,请在左侧选择伙伴。
+EQUIPE_MAIN,Hand,Main,主手
+EQUIPE_CORPS,Body,Corps,身体
+EQUIPE_TETE,Head,Tête,头部
 EXP_MINUTE,/min,/min,/分钟
 EXP_ECHEC,Retreat at stage %d,Repli · étape %d,撤退 · 第 %d 步
-EXP_VICTOIRE,Win · Lowest HP: %d,Victoire · %d PV min.,预计获胜 · 最低 %d 生命
+EXP_VICTOIRE,Win · Lowest HP: %s,Victoire · %s PV min.,预计获胜 · 最低 %s 生命
 EXP_PREVISION,Team forecast · One full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
 EXP_ABSENT,%s 0/min on this map · %s,Prévision · %s 0/min ici · %s,队伍预测 · 本关%s 0/分钟 · %s
 EXP_RISQUE,Loot before retreat · Boost your team’s attack,Gains avant repli · Renforce le combat pour gagner,撤退前的收益 · 增强战力可提高胜算

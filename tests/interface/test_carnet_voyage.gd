@@ -116,8 +116,11 @@ func test_composer_et_revenir_sans_ecraser_le_brouillon() -> void:
 	vue._process(1)
 	var avant := p.vers_dict()
 	_clic(e._boutons.place1)
-	_clic(e._boutons.candidat0)
-	_clic(e._boutons.recolte1)
+	_clic(e._boutons.modifier)
+	_clic(vue.mon_equipe._boutons.candidat0)
+	_clic(vue.mon_equipe._boutons.composer)
+	_clic(vue.mon_equipe._boutons.recolte)
+	_clic(vue.mon_equipe._boutons.expedition)
 	_clic(e._boutons.precedente)
 	var choix := [e.equipe.duplicate(), e.priorites.duplicate(), e.place, e._destination]
 	verifier(e.equipe != p.aventuriers and not e.priorites.is_empty(), "équipier et priorité proposés")

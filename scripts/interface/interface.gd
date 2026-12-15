@@ -47,6 +47,9 @@ var _souris := 0
 var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
+## La fenêtre est détruite à chaque fermeture. Seule la destination non lancée
+## attend dans la bande, le groupe est toujours relu depuis la partie.
+var _carte_en_attente := -1
 var _retour_a_lire := false
 var _fenetre_infobulle: Window = null
 var _infobulle: Infobulle = null
@@ -158,7 +161,19 @@ func _input(evenement: InputEvent) -> void:
 			survoler(mouvement.position)
 		return
 	var clic := evenement as InputEventMouseButton
-	if clic == null or reglages.bande_masquee or not _compacte:
+	if clic == null or reglages.bande_masquee:
+		return
+	# Le libellé sous la patte a sa propre destination, dans les deux formats.
+	if clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT and _cadre_equipe().has_point(clic.position):
+		get_viewport().set_input_as_handled()
+		if panneau_ouvert() and _panneau.mon_equipe.visible:
+			fermer_panneau()
+		else:
+			ouvrir_panneau()
+			if panneau_ouvert():
+				_panneau.montrer_onglet(Panneau.Onglet.EQUIPE)
+		return
+	if not _compacte:
 		return
 	if clic.button_index == MOUSE_BUTTON_LEFT:
 		if not clic.pressed and _geste != 0:
@@ -265,7 +280,7 @@ func _draw() -> void:
 	# Reflet brillant en haut du bouton.
 	Lisse.ellipse(self, c + Vector2(0.0, -RAYON_BOUTON * 0.5), Vector2(RAYON_BOUTON * 0.68, RAYON_BOUTON * 0.34),
 		Color(Bande.OR, 0.22))
-	# La patte ouvre l'équipe, même quand les trois Mons sont déjà partis.
+	# La patte ouvre le direct, son libellé ouvre la composition du groupe.
 	var p: Vector2 = c + Vector2(0.0, -1.0 if _compacte else 3.0)
 	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Bande.IVOIRE)
 	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
@@ -329,6 +344,7 @@ func ouvrir_panneau() -> void:
 	_fenetre_panneau.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_panneau = Panneau.new()
 	_panneau.preparer(_jeu.partie, collection, reglages, demarrage, _jeu.bilan_retour)
+	_panneau.expedition._destination = _carte_en_attente
 	if _retour_a_lire:
 		_panneau.signaler_retour()
 		_panneau.retour_consulte.connect(_sur_retour_consulte)
@@ -336,6 +352,7 @@ func ouvrir_panneau() -> void:
 	_panneau.fiche_mon.modification.connect(_jeu.enregistrer)
 	_panneau.fiche_mon.modification.connect(_actualiser_objectif)
 	_panneau.expedition.modification.connect(_jeu.enregistrer)
+	_panneau.mon_equipe.modification.connect(_jeu.enregistrer)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)
 	_fenetre_panneau.close_requested.connect(fermer_panneau)
@@ -372,6 +389,7 @@ func _sur_retour_consulte() -> void:
 func fermer_panneau() -> void:
 	if _fenetre_panneau == null:
 		return
+	_carte_en_attente = _panneau.expedition._destination
 	_fenetre_panneau.hide()
 	_fenetre_panneau.queue_free()
 	_fenetre_panneau = null

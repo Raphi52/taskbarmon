@@ -23,6 +23,7 @@ var uid := 0
 var temoin := 0
 var village: Village
 var atelier: Atelier
+var retour_equipe := Button.new()
 var nurserie: Nurserie
 var competences := Button.new()
 var arbre: Arbre
@@ -155,6 +156,8 @@ func _construire_bandeau() -> void:
 	_page.add_theme_font_size_override("font_size", 29)
 	_page.add_theme_color_override("font_color", Style.CREME)
 	_page.size_flags_horizontal = SIZE_EXPAND_FILL
+	retour_equipe.hide()
+	ligne.add_child(retour_equipe)
 	ligne.add_child(_page)
 	competences.name = "Competences"
 	competences.pressed.connect(_basculer_arbre)
@@ -228,6 +231,7 @@ func _pages() -> void:
 		_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else ("ONGLET_ATELIER" if _fabrication else "ONGLET_VILLAGE"))
 	village.tout_auto.visible = village.visible
 	atelier.file.visible = atelier.visible
+	retour_equipe.text = Langues.texte("TENUE_RETOUR")
 	nurserie.parents.visible = nurserie.visible
 	propriete.visible = not bloque
 	propriete.text = Langues.texte("STEAM_RETOUR" if _details else "STEAM_FICHE")

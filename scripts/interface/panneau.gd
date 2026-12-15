@@ -99,6 +99,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	_construire()
 	collection.changee.connect(_remplir_collection)
 	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
+	partie.propriete_changee.connect(_actualiser_groupe.unbind(1))
 	montrer_onglet(Onglet.EXPEDITION, true)
 
 
@@ -106,6 +107,8 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 ## d'Expédition ouvrent toujours la préparation avec ses choix en cours.
 func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	onglet = nouvel_onglet
+	if onglet != Onglet.ATELIER:
+		fiche_mon.retour_equipe.hide()
 	aventure.visible = direct and onglet == Onglet.EXPEDITION
 	_direct.set_pressed_no_signal(aventure.visible)
 	for i: int in _pages.size():
@@ -130,7 +133,18 @@ func _ouvrir_carnet(numero: int) -> void:
 ## Les onglets gardent Tab pour la première commande de la page, notamment le carnet.
 func _unhandled_key_input(evt: InputEvent) -> void:
 	var touche := evt as InputEventKey
-	if touche == null or not touche.pressed or not touche.ctrl_pressed or touche.keycode not in [KEY_PAGEUP, KEY_PAGEDOWN]:
+	if touche == null or not touche.pressed:
+		return
+	if touche.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
+		if mon_equipe.tenue.choix.is_visible_in_tree():
+			mon_equipe.tenue.fermer()
+		elif fiche_mon.retour_equipe.is_visible_in_tree() and fiche_mon.atelier.visible:
+			_retour_equipe()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+		return
+	if not touche.ctrl_pressed or touche.keycode not in [KEY_PAGEUP, KEY_PAGEDOWN]:
 		return
 	var actif := _direct if aventure.visible else _boutons_onglets[onglet]
 	var pas := 1 if touche.keycode == KEY_PAGEDOWN else -1
@@ -143,6 +157,24 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
 	montrer_onglet(cible)
 	fiche_mon.choisir(uid)
+
+
+func _fabriquer_pour(uid: int, recette: String) -> void:
+	fiche_mon.atelier.recette = recette
+	ouvrir_fiche(uid, Onglet.ATELIER)
+	fiche_mon.retour_equipe.show()
+	fiche_mon.atelier.boutons[recette].grab_focus()
+
+
+func _retour_equipe() -> void:
+	montrer_onglet(Onglet.EQUIPE)
+	if mon_equipe.tenue.choix.visible:
+		mon_equipe.tenue.cibler_selection()
+
+
+func _actualiser_groupe() -> void:
+	mon_equipe.actualiser()
+	expedition.actualiser()
 
 
 func _voir_batiment(poste: String) -> void:
@@ -278,7 +310,11 @@ func _construire() -> void:
 		ouvrir_fiche(uid)
 		fiche_mon.competences.pressed.emit())
 	mon_equipe.voir_expedition.connect(montrer_onglet.bind(Onglet.EXPEDITION))
+	mon_equipe.tenue.fabrication.connect(_fabriquer_pour)
+	fiche_mon.retour_equipe.pressed.connect(_retour_equipe)
 	expedition = Expedition.new(partie, reglages, mon_equipe)
+	mon_equipe.modification.connect(expedition.actualiser)
+	fiche_mon.atelier.modification.connect(_actualiser_groupe)
 	expedition.voir_equipe.connect(montrer_onglet.bind(Onglet.EQUIPE))
 	expedition.voir_batiment.connect(_voir_batiment)
 	expedition.objectif_change.connect(reglage_change.emit.bind("objectif"))

@@ -16,7 +16,7 @@ const Village := preload("res://scripts/interface/village.gd")
 const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 const ROLES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
 const PAR_PAGE := 4
-const OBJETS := ["EQUIPE_MAIN", "EQUIPE_CORPS", "EQUIPE_TETE"]
+const TenueMon := preload("res://scripts/interface/tenue_mon.gd")
 const VERT := Color("20634f")
 const ROUGE := Color("9b3341")
 
@@ -27,7 +27,9 @@ var priorites := {}
 var place := 0
 ## Individu affiché en grand, y compris un résident consulté avant l'échange.
 var uid := 0
-var zone_objets := Control.new()
+var tenue: TenueMon
+var zone_objets: Control:
+	get: return tenue.zone_objets
 var _origine: Array[int] = []
 var _roles_initiaux := {}
 var _alerte := ""
@@ -36,6 +38,8 @@ var _candidats: Array[int] = []
 var _boutons := {}
 var _textes := {}
 var _portraits := {}
+var _insignes := {}
+var _reserve := Control.new()
 var _renfort := Control.new()
 
 
@@ -180,7 +184,8 @@ func _feuilleter(pas: int) -> void:
 	_boutons.candidat0.grab_focus()
 
 
-func _bouton(id: String, cadre: Rect2, action: Callable, fond := Style.CREME, taille := 16) -> Button:
+func _bouton(id: String, cadre: Rect2, action: Callable, fond := Style.CREME, taille := 16,
+		parent: Control = self) -> Button:
 	var b := Button.new()
 	b.name = id
 	b.position = cadre.position
@@ -195,7 +200,7 @@ func _bouton(id: String, cadre: Rect2, action: Callable, fond := Style.CREME, ta
 	b.add_theme_color_override("font_disabled_color", Style.GRIS_DOUX)
 	b.pressed.connect(action)
 	_boutons[id] = b
-	add_child(b)
+	parent.add_child(b)
 	return b
 
 
@@ -264,42 +269,77 @@ func _place(i: int) -> void:
 	var numero := _texte("numero%d" % i, Rect2(6, 6, 28, 28), 16, Style.CONTOUR, b)
 	numero.text = str(i + 1)
 	numero.add_theme_stylebox_override("normal", Style.dore())
+	_insigne(id, Vector2(86, 116))
+
+
+func _insigne(id: String, position_locale: Vector2) -> void:
+	var fond := Panel.new()
+	fond.mouse_filter = MOUSE_FILTER_IGNORE
+	fond.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.OR, 2, 11, 0, 0))
+	fond.position = position_locale
+	_boutons[id].add_child(fond)
+	for i: int in Partie.Atelier.TENUE_VIDE.size():
+		var image := TextureRect.new()
+		image.mouse_filter = MOUSE_FILTER_IGNORE
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.size = Vector2(21, 21)
+		fond.add_child(image)
+	_insignes[id] = fond
+
+
+func _actualiser_insigne(id: String, c: Dictionary) -> void:
+	var fond: Panel = _insignes[id]
+	var images := 0
+	for piece: int in c.get("equipements", {}).values():
+		if piece == 0:
+			continue
+		var image := fond.get_child(images) as TextureRect
+		image.position = Vector2(4 + 21 * images, 2)
+		image.texture = TenueMon.Objets.illustration(partie.atelier.pieces[piece])
+		image.show()
+		images += 1
+	for i: int in range(images, fond.get_child_count()):
+		fond.get_child(i).hide()
+	fond.size = Vector2(8 + 21 * images, 25)
+	fond.visible = images > 0
 
 
 func _construire() -> void:
 	_texte("titre", Rect2(334, 10, 508, 49), 19, Style.CREME).add_theme_stylebox_override("normal", Style.capsule())
 	for i: int in 3:
 		_place(i)
-	_texte("autres", Rect2(21, 17, 290, 40), 21, Style.CREME)
+	_reserve.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_reserve)
+	_texte("autres", Rect2(21, 17, 290, 40), 21, Style.CREME, _reserve)
 	for i: int in PAR_PAGE:
 		var id := "candidat%d" % i
-		var b := _bouton(id, Rect2(24, 64 + i * 101, 284, 93), _consulter.bind(i), Style.CREME, 14)
+		var b := _bouton(id, Rect2(24, 64 + i * 101, 284, 93), _consulter.bind(i), Style.CREME, 14, _reserve)
 		b.toggle_mode = true
 		for etat: String in ["normal", "pressed", "hover", "hover_pressed"]:
 			b.get_theme_stylebox(etat).content_margin_left = 77
 		_portraits[id] = portrait(b, Vector2(42, 80), 1.8)
+		_insigne(id, Vector2(6, 65))
 	_renfort.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(_renfort)
+	_reserve.add_child(_renfort)
 	_socle(_renfort, Rect2(44, 251, 244, 68))
 	_portraits.renfort = portrait(_renfort, Vector2(166, 285), 5.2)
 	_texte("boss", Rect2(24, 321, 284, 67), 18, Style.OR, _renfort)
-	var vide := _texte("vide", Rect2(32, 392, 268, 100), 16, Style.CREME)
+	var vide := _texte("vide", Rect2(32, 392, 268, 100), 16, Style.CREME, _reserve)
 	vide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bouton("avant", Rect2(29, 475, 62, 42), _feuilleter.bind(-1), Style.OR, 21).text = "←"
-	_texte("pages", Rect2(95, 475, 142, 42), 18, Style.OR)
-	_bouton("apres", Rect2(241, 475, 62, 42), _feuilleter.bind(1), Style.OR, 21).text = "→"
+	_bouton("avant", Rect2(29, 475, 62, 42), _feuilleter.bind(-1), Style.OR, 21, _reserve).text = "←"
+	_texte("pages", Rect2(95, 475, 142, 42), 18, Style.OR, _reserve)
+	_bouton("apres", Rect2(241, 475, 62, 42), _feuilleter.bind(1), Style.OR, 21, _reserve).text = "→"
 
 	_texte("identite", Rect2(868, 18, 284, 33), 22, Style.CREME)
 	_texte("niveau", Rect2(868, 51, 284, 25), 16, Style.OR)
 	_socle(self, Rect2(894, 244, 232, 60))
 	_portraits.detail = portrait(self, Vector2(1010, 271), 4.85)
-	zone_objets.name = "Objets"
-	zone_objets.position = Vector2(866, 306)
-	zone_objets.size = Vector2(288, 86)
-	add_child(zone_objets)
-	for i: int in OBJETS.size():
-		var etiquette := _texte(OBJETS[i], Rect2(i * 96 + 5, 6, 86, 74), 15, Style.OR, zone_objets)
-		etiquette.add_theme_stylebox_override("normal", Style.boite(Style.CONTOUR, Style.FAUVE, 2, 14, 0, 0))
+	tenue = TenueMon.new(partie)
+	add_child(tenue)
+	tenue.choix.visibility_changed.connect(func() -> void: _reserve.visible = not tenue.choix.visible)
+	tenue.modification.connect(func() -> void:
+		actualiser()
+		modification.emit())
 	for role: String in ROLES:
 		var x := 870 if role == "combat" else 1014
 		var b := _bouton(role, Rect2(x, 401, 136, 45), func() -> void:
@@ -352,10 +392,11 @@ func _actualiser_places() -> void:
 		l.add_theme_stylebox_override("normal", Style.dore() if i == place else Style.cuir())
 		l.add_theme_color_override("font_color", Style.CONTOUR if i == place else Style.CREME)
 		_portraits[id].visible = i < equipe.size()
+		var c := partie.trouver(equipe[i]) if i < equipe.size() else {}
+		_actualiser_insigne(id, c)
 		if i >= equipe.size():
 			l.text = Langues.texte("EXP_VIDE")
 		else:
-			var c := partie.trouver(equipe[i])
 			habiller(_portraits[id], c)
 			l.text = "%s\n%s · %s" % [nom(c), Langues.texte("FICHE_NIVEAU", [c.niveau]), Langues.texte(ROLES[role_de(c)])]
 		b.accessibility_name = "%d · %s" % [i + 1, l.text]
@@ -411,6 +452,7 @@ func _actualiser_liste(specialite: String) -> void:
 			continue
 		var c := partie.trouver(_candidats[rang])
 		habiller(_portraits[id], c)
+		_actualiser_insigne(id, c)
 		b.set_pressed_no_signal(c.uid == uid)
 		b.text = "%s #%d · %s\n%s → %s\n%s" % [nom(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]),
 			_lieu(c), Langues.texte(ROLES[c.priorite]), _forces(c, specialite)]
@@ -431,9 +473,7 @@ func _actualiser_detail(specialite: String) -> String:
 	_portraits.detail.visible = not c.is_empty()
 	_textes.niveau.visible = not c.is_empty()
 	_textes.poste.visible = not membre
-	zone_objets.visible = not c.is_empty()
-	for cle: String in OBJETS:
-		_textes[cle].text = Langues.texte(cle)
+	tenue.actualiser(uid, role_de(c) if not c.is_empty() else "")
 	var action: Button = _boutons.composer
 	_textes.forces.visible = membre
 	action.position.x = 616 if membre else 336
@@ -445,6 +485,10 @@ func _actualiser_detail(specialite: String) -> String:
 		action.disabled = true
 		return ""
 	habiller(_portraits.detail, c)
+	var detail: Portrait = _portraits.detail
+	var equipee: bool = c.equipements != Partie.Atelier.TENUE_VIDE
+	var largeur := Portrait.HAUTEUR_IMAGE * detail.texture.get_width() / detail.texture.get_height() if detail.texture else 64.0
+	detail.scale = Vector2.ONE * (minf(4.3, 170.0 / largeur) if equipee else 4.85)
 	_textes.identite.text = "%s  #%d" % [nom(c), uid]
 	_textes.niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 	_textes.poste.text = _lieu(c) + " · " + Langues.texte(ROLES[role_de(c)])

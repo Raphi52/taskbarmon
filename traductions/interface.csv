@@ -100,9 +100,15 @@ EQUIPE_BROUILLON,Team changes pending,Équipe en attente,队伍尚未应用
 EQUIPE_MINIMUM,Keep one Mon on the team.,Garde un Mon dans l'équipe.,队伍中至少需要一名伙伴。
 EQUIPE_CHANGE,Team changed. Review your selection.,Équipe modifiée. Vérifie ton choix.,队伍已变更，请重新选择。
 EQUIPE_CHOISIR,Choose a Mon on the left.,Choisis un Mon à gauche.,请在左侧选择伙伴。
-EQUIPE_MAIN,Hand,Main,主手
-EQUIPE_CORPS,Body,Corps,身体
+EQUIPE_MAIN,Main hand,Main principale,主手
+EQUIPE_CORPS,Armor,Armure,护甲
 EQUIPE_TETE,Head,Tête,头部
+TENUE_LIBRE,Available,Disponible,可用
+TENUE_PORTE,Worn by %s,Sur %s,%s 已装备
+TENUE_VIDE,Empty,Vide,空
+TENUE_CREER,To craft,À fabriquer,待制作
+TENUE_AVANT_APRES,%s · Before → After,%s · Avant → Après,%s · 当前 → 之后
+TENUE_RETOUR,← My Team,← Mon équipe,← 我的队伍
 EXP_MINUTE,/min,/min,/分钟
 EXP_ECHEC,Retreat at stage %d,Repli · étape %d,撤退 · 第 %d 步
 EXP_VICTOIRE,Win · Lowest HP: %s,Victoire · %s PV min.,预计获胜 · 最低 %s 生命

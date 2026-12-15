@@ -129,6 +129,9 @@ COLLECTION_ETAT_VUE,Seen in the wild,Vue en liberté,在野外见过
 COLLECTION_ETAT_OBTENUE,Collected,Déjà obtenue,曾获得
 COLLECTION_ETAT_INCONNUE,Unseen,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
+COLLECTION_RETOUR,← All species,← Toutes les espèces,← 全部种类
+COLLECTION_PILE,View all %d Mons,Voir les %d Mons,查看全部 %d 只伙伴
+COLLECTION_CHOISIR,%s ×%d · Select a Mon to open its profile,%s ×%d · Choisis un Mon pour ouvrir sa fiche,%s ×%d · 选择伙伴查看档案
 RESSOURCE_MINERAI,Ore,Minerai,矿石
 RESSOURCE_RECOLTE,Crops,Récolte,作物
 RESSOURCE_OUTILS,Tools,Outils,工具

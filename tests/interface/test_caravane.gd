@@ -200,6 +200,86 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 	TranslationServer.set_locale(langue)
 
 
+func test_collection_ouvrir_une_pile_choisir_un_mon_et_revenir() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	var premier: int = p.aventure.boss_vaincus.tricopaga
+	var rare := p.ajouter_creature("tricopaga", p.reglages.niveaux.niveau_evolution, 2, "rare")
+	# Un doublon ordinaire ne crée ni étoile ni nouvelle découverte.
+	var autre := p.ajouter_creature("tricopaga", 3, 0, "capture")
+	cas._disposer(vue)
+	var pile := vue._grille.get_node("Carte_tricopaga") as Control
+	var compteur := pile.find_child("Quantite", true, false) as Label
+	verifier(compteur != null and compteur.text == "×3", "le compteur suit aussi une deuxième commune")
+	cas._cliquer(pile)
+	verifier_egal(vue.onglet, Panneau.Onglet.COLLECTION, "le clic sur la pile reste dans la collection")
+	verifier_egal(vue._grille.get_child_count(), 3, "la pile remplace toute la grille")
+	if vue._grille.get_child_count() == 3:
+		for uid: int in [premier, rare.uid, autre.uid]:
+			var carte := vue._grille.get_node("Carte_%d" % uid) as Control
+			cas._bouger(carte.get_global_rect().get_center())
+			var mon := vue._portrait._creature
+			var c := p.fiche(uid)
+			verifier_egal([mon.espece_id, mon.uid, mon.stade, mon.variante],
+				["tricopaga", uid, c.stade, c.variante], "chaque portrait correspond à son exemplaire")
+		p.gagner_xp(autre, p.xp_pour_niveau(autre.niveau))
+		verifier_egal(vue._variantes.text, Panneau.Langues.texte("FICHE_NIVEAU", [4]), "niveau actualisé dans la pile")
+		cas._cliquer(vue._grille.get_node("Carte_%d" % autre.uid))
+		verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == autre.uid, "la fiche du doublon choisi")
+		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
+		var suivant := p.ajouter_creature("tricopaga", 2, 0, "capture")
+		p.ajouter_creature("bouloche", 1, 0, "capture")
+		cas._disposer(vue)
+		verifier(vue._grille.get_child_count() == 4 and vue._grille.has_node("Carte_%d" % suivant.uid),
+			"la pile reste ouverte et ne reçoit que la bonne espèce")
+		var retour := vue.find_child("ToutesEspeces", true, false) as Button
+		verifier(retour != null and retour.is_visible_in_tree(), "retour accessible dans la pile")
+		if retour != null:
+			cas._cliquer(retour)
+			verifier(not retour.visible, "retour masqué dans la vitrine")
+			verifier_egal(vue._grille.get_child_count(), p.especes.size(), "toutes les espèces sont revenues")
+			for id: String in p.especes:
+				verifier(vue._grille.has_node("Carte_" + id), "carte retrouvée " + id)
+	cas._demonter()
+
+
+func test_collection_grande_pile_defilable_dans_les_trois_langues() -> void:
+	var langue := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var dernier: Dictionary
+	for i: int in 12:
+		dernier = cas.p.ajouter_creature("tricopaga", 12, 1, "rare")
+	cas._disposer(vue)
+	cas._cliquer(vue._grille.get_node("Carte_tricopaga"))
+	var defilement := vue._grille.get_parent() as ScrollContainer
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		vue.rafraichir()
+		# Le banc synchrone doit mesurer le nouveau contenu avant de ranger la grille,
+		# y compris si la langue initiale est déjà celle du test.
+		defilement.get_combined_minimum_size()
+		cas._disposer(vue)
+		var barre := defilement.get_v_scroll_bar()
+		# La barre est positionnée au dessin. Sa largeur est connue dès le rangement des cartes.
+		verifier(barre.visible and barre.size.x > 0, "barre visible " + code)
+		verifier_egal(vue._grille.size.x + barre.size.x, defilement.size.x, "largeur réservée au défilement " + code)
+		verifier_egal(vue._retour_collection.text, Panneau.Langues.texte("COLLECTION_RETOUR"), "retour traduit " + code)
+		defilement.scroll_vertical = int(barre.max_value)
+		cas._disposer(vue)
+		var fin := vue._grille.get_child(-1) as Control
+		verifier(defilement.get_global_rect().encloses(fin.get_global_rect()), "dernier Mon visible " + code)
+		cas._bouger(fin.get_global_rect().get_center())
+		verifier_egal(vue._portrait._creature.uid, dernier.uid, "dernier exemplaire accessible " + code)
+	cas._cliquer(vue._retour_collection)
+	verifier_egal(defilement.scroll_vertical, 0, "la vitrine revient en haut")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_collection_et_commandes_dans_les_trois_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	var cas := Souris.new()

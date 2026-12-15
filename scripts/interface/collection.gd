@@ -63,12 +63,6 @@ func noter_vue(espece_id: String) -> void:
 		enregistrer()
 
 
-func noter_obtenue(espece_id: String, variante: int) -> void:
-	if _noter_obtenue(espece_id, variante):
-		changee.emit()
-		enregistrer()
-
-
 func est_vue(espece_id: String) -> bool:
 	return vues.has(espece_id)
 
@@ -102,8 +96,11 @@ func fiche(espece_id: String) -> Dictionary:
 		if choix.is_empty() or (c.variante > 0 and choix.variante == 0) \
 				or ((c.variante > 0) == (choix.variante > 0) and c.stade > choix.stade):
 			choix = c
-	if choix.is_empty():
-		return espece
+	return espece if choix.is_empty() else fiche_exemplaire(choix)
+
+
+func fiche_exemplaire(choix: Dictionary) -> Dictionary:
+	var espece: Dictionary = _especes[choix.espece]
 	var resultat := espece.duplicate()
 	resultat.portrait = {"uid": choix.uid, "stade": choix.stade, "variante": choix.variante,
 		"decalage_teinte": _partie.decalage_teinte(espece, choix.variante)}
@@ -163,7 +160,10 @@ func _noter_obtenue(espece_id: String, variante: int) -> bool:
 
 
 func _sur_creature_ajoutee(creature: Dictionary, _origine: String) -> void:
-	noter_obtenue(str(creature["espece"]), int(creature["variante"]))
+	if _noter_obtenue(creature.espece, creature.variante):
+		enregistrer()
+	# Même sans nouvelle découverte, la taille de la pile a changé.
+	changee.emit()
 
 
 func _sur_sauvage_apparue(sauvage: Dictionary) -> void:

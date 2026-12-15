@@ -60,7 +60,10 @@ var _fermer: Button = null
 var _resume: Array[Label] = []
 var _grille: GridContainer = null
 var _guide_collection := Label.new()
+var _retour_collection := Button.new()
+var _pile := ""
 var _selection := ""
+var _active: Carte
 var _portrait := Vignette.new()
 var _nom := Label.new()
 var _statut := Label.new()
@@ -98,6 +101,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 		bilan_retour.action.pressed.connect(_suivre_bilan)
 	_construire()
 	collection.changee.connect(_remplir_collection)
+	partie.niveau_gagne.connect(_niveau_collection)
 	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
 	partie.propriete_changee.connect(_actualiser_groupe.unbind(1))
 	montrer_onglet(Onglet.EXPEDITION, true)
@@ -390,15 +394,20 @@ func _page_collection() -> Control:
 	var fond := Panel.new()
 	fond.position = Vector2(29, 140)
 	fond.size = Vector2(745, 365)
-	fond.add_theme_stylebox_override("panel", Style.boite(Color("0a162bdb"), Style.OR, 3, 10, 0, 0))
+	fond.add_theme_stylebox_override("panel", Style.boite(Color("0a162bb5"), Style.OR, 3, 14, 0, 0))
 	page.add_child(fond)
 	var defilement := ScrollContainer.new()
 	defilement.position = Vector2(18, 18)
 	defilement.size = Vector2(709, 329)
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	defilement.follow_focus = true
+	var barre := defilement.get_v_scroll_bar()
+	# Le défilement réserve la largeur du fond de la barre lors du calcul de la grille.
+	barre.add_theme_stylebox_override("scroll", Style.boite(Color(Style.NUIT, 0.6), Color.TRANSPARENT, 0, 5, 5, 0))
+	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		barre.add_theme_stylebox_override(etat, Style.boite(Style.OR, Style.CONTOUR, 1, 5, 0, 0))
 	fond.add_child(defilement)
 	_grille = GridContainer.new()
-	_grille.columns = COLONNES
 	_grille.add_theme_constant_override("h_separation", 11)
 	_grille.add_theme_constant_override("v_separation", 11)
 	_grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -409,8 +418,9 @@ func _page_collection() -> Control:
 	cadre.add_theme_stylebox_override("panel", Style.cuir())
 	cadre.gui_input.connect(_clic_portrait)
 	page.add_child(cadre)
-	_portrait.position = Vector2(30, 7)
-	_portrait.size = Vector2(285, 275)
+	_portrait.position = Vector2(8, 8)
+	_portrait.size = Vector2(329, 248)
+	Style.verger(_portrait)
 	cadre.add_child(_portrait)
 	_texte_clair(_nom, 28)
 	_texte_clair(_variantes, 21)
@@ -429,6 +439,12 @@ func _page_collection() -> Control:
 	_guide_collection.add_theme_color_override("font_outline_color", Style.CONTOUR)
 	_guide_collection.add_theme_constant_override("outline_size", 6)
 	page.add_child(_guide_collection)
+	_retour_collection.name = "ToutesEspeces"
+	_retour_collection.position = Vector2(29, 100)
+	_retour_collection.size = Vector2(196, 34)
+	_retour_collection.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_retour_collection.pressed.connect(_voir_pile.bind(""))
+	page.add_child(_retour_collection)
 	return page
 
 
@@ -567,32 +583,98 @@ func _page_reglages() -> Control:
 
 # --- Contenu ---------------------------------------------------------------------------------------------------
 
+func _voir_pile(id: String) -> void:
+	_pile = id
+	(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
+	_remplir_collection()
+
+
+func _niveau_collection(c: Dictionary) -> void:
+	if _pile == c.espece and onglet == Onglet.COLLECTION:
+		var carte := _grille.get_node_or_null("Carte_%d" % c.uid) as Carte
+		if carte != null:
+			carte.actualiser_niveau(c)
+			if carte == _active:
+				_variantes.text = carte.detail
+
+
 func _remplir_collection() -> void:
 	if _grille == null:
 		return
-	var nombre := 0
-	for c: Dictionary in partie.steam.fiches():
+	# fiches() inclut les achats consultables et compte une seule fois les Mons déjà jouables.
+	var groupes := {}
+	var nombre_steam := 0
+	for c: Dictionary in partie.fiches():
+		if not groupes.has(c.espece):
+			groupes[c.espece] = []
+		groupes[c.espece].append(c)
 		if partie.steam.confirmee(c.uid):
-			nombre += 1
-	_guide_collection.text = Langues.texte("FICHE_GUIDE", [nombre]) if partie.steam.fiable else Langues.texte("COLLECTION_HISTORIQUE")
-	var rares: int = 0
-	for id: String in collection.ids():
+			nombre_steam += 1
+	var ids := collection.ids()
+	var rares := 0
+	for id: String in ids:
 		for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
 			rares += 1 if collection.a_la_rare(id, variante) else 0
 	_resume[0].text = Langues.texte("COLLECTION_VUES", [collection.vues.size(), collection.nombre_especes()])
 	_resume[1].text = Langues.texte("COLLECTION_OBTENUES", [collection.obtenues.size(), collection.nombre_especes()])
 	_resume[2].text = Langues.texte("COLLECTION_RARES", [rares, collection.nombre_rares_possibles()])
+
+	var uid := _active.uid if _active != null else 0
+	_active = null
 	for ancienne: Node in _grille.get_children():
 		_grille.remove_child(ancienne)
 		ancienne.queue_free()
-	for id: String in collection.ids():
-		_grille.add_child(_carte(id))
+	var exemplaires: Array = groupes.get(_pile, [])
+	if not _pile.is_empty() and exemplaires.size() < 2:
+		_pile = ""
+		(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
+	_retour_collection.visible = not _pile.is_empty()
+	_retour_collection.text = Langues.texte("COLLECTION_RETOUR")
+	if _pile.is_empty():
+		_remplir_vitrine(ids, groupes, nombre_steam)
+	else:
+		_remplir_pile(exemplaires)
+	var cle := _selection if _pile.is_empty() else str(uid)
+	var carte := _grille.get_node_or_null("Carte_" + cle) as Carte
+	if carte != null:
+		_agrandir(carte)
+	elif _grille.get_child_count() > 0:
+		_agrandir(_grille.get_child(0))
+
+
+func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int) -> void:
+	_guide_collection.text = Langues.texte("FICHE_GUIDE", [nombre_steam]) if partie.steam.fiable \
+		else Langues.texte("COLLECTION_HISTORIQUE")
+	_grille.columns = COLONNES
+	for id: String in ids:
+		var groupe: Array = groupes.get(id, [])
+		var fiche := collection.fiche(id)
+		if not groupe.is_empty() and not fiche.has("portrait"):
+			fiche = collection.fiche_exemplaire(groupe[0])
+		var carte := _carte(fiche, groupe.size())
+		_espece_en_vitrine(carte)
+		_grille.add_child(carte)
 		if _selection.is_empty() and collection.est_obtenue(id):
 			_selection = id
-	if not _selection.is_empty():
-		_agrandir(_selection)
-	elif _grille.get_child_count() > 0:
-		_agrandir(collection.ids()[0])
+
+
+func _remplir_pile(exemplaires: Array) -> void:
+	_guide_collection.text = Langues.texte("COLLECTION_CHOISIR",
+		[Langues.nom_espece(partie.especes[_pile]), exemplaires.size()])
+	_grille.columns = mini(COLONNES, exemplaires.size())
+	for c: Dictionary in exemplaires:
+		var carte := _carte(collection.fiche_exemplaire(c), 1)
+		if exemplaires.size() <= COLONNES:
+			carte.custom_minimum_size.y = _grille.get_parent().size.y
+		carte.titre += " #%d" % c.uid
+		carte.statut = Langues.texte("FICHE_OUVRIR")
+		carte.niveau = Label.new()
+		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
+		carte.niveau.add_theme_color_override("font_color", Style.OR)
+		carte.boite.add_child(carte.niveau)
+		carte.actualiser_niveau(c)
+		_numero(carte, "#%d" % c.uid)
+		_grille.add_child(carte)
 
 
 func _etat(id: String) -> Etat:
@@ -601,90 +683,100 @@ func _etat(id: String) -> Etat:
 	return Etat.VUE if collection.est_vue(id) else Etat.INCONNUE
 
 
-func _fond_carte(active: bool) -> StyleBoxFlat:
-	if active:
-		return Style.boite(Color("ffbc4477"), Color("ffe391"), 3, 7, 5, 5)
-	return Style.boite(Color("ffffff22"), Color("ffffff38"), 1, 7, 5, 5)
-
-
-func _agrandir(id: String) -> void:
-	if not _selection.is_empty():
-		(_grille.get_node("Carte_" + _selection) as Control).add_theme_stylebox_override("panel", _fond_carte(false))
-	_selection = id
-	var carte := _grille.get_node("Carte_" + id) as Control
-	carte.add_theme_stylebox_override("panel", _fond_carte(true))
-	var fiche := collection.fiche(id)
-	var etat := _etat(id)
-	_portrait.montrer(fiche, etat)
-	_nom.text = Langues.texte("COLLECTION_INCONNUE") if etat == Etat.INCONNUE else Langues.nom_espece(fiche, _portrait._creature.stade)
-	var variantes := 0
-	for i: int in range(1, Collection.NOMBRE_VARIANTES + 1):
-		variantes += int(collection.a_la_rare(id, i))
-	_variantes.text = Langues.texte("COLLECTION_VARIANTES", [variantes, Collection.NOMBRE_VARIANTES])
-	_statut.text = Langues.texte(CLES_ETATS[etat])
+func _agrandir(carte: Carte) -> void:
+	if _active != null:
+		_active.activer(false)
+	_active = carte
+	_selection = carte.fiche.id
+	carte.activer(true)
+	_portrait.montrer(carte.fiche, carte.etat)
+	_nom.text = carte.titre
+	_variantes.text = carte.detail
+	_statut.text = carte.statut
 	_portrait.get_parent().mouse_default_cursor_shape = carte.mouse_default_cursor_shape
-	if _exemplaire(id) != 0:
-		_statut.text += " · " + Langues.texte("FICHE_OUVRIR")
 
 
 func _clic_portrait(evenement: InputEvent) -> void:
-	_clic_carte(evenement, _selection)
+	var clic := evenement as InputEventMouseButton
+	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT and _active != null:
+		_ouvrir_exemplaire(_active.uid)
 
 
-## Carte d'une espèce : inconnue = silhouette et « ??? » ; vue = son nom et ses couleurs ; obtenue = badge vert.
-## Dessous, une étoile par variante rare, dorée après découverte.
-func _carte(id: String) -> Control:
-	var fiche: Dictionary = collection.fiche(id)
-	var etat := _etat(id)
-	var carte := PanelContainer.new()
-	carte.name = "Carte_%s" % id
+## Une carte par espèce dans la vitrine, une par numéro dans la pile.
+func _carte(fiche: Dictionary, nombre: int) -> Carte:
+	var carte := Carte.new()
+	carte.fiche = fiche
+	carte.etat = _etat(fiche.id)
+	carte.uid = fiche.get("portrait", {}).get("uid", 0)
+	carte.nombre = nombre
+	carte.name = "Carte_%s" % (str(fiche.id) if _pile.is_empty() else str(carte.uid))
 	carte.custom_minimum_size = Vector2(114, 159)
 	carte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	carte.add_theme_stylebox_override("panel", _fond_carte(false))
-	carte.mouse_entered.connect(_agrandir.bind(id))
-	carte.gui_input.connect(_clic_carte.bind(id))
-	var boite := VBoxContainer.new()
-	boite.add_theme_constant_override("separation", 1)
-	boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	carte.add_child(boite)
-	var vignette := Vignette.new(fiche, etat)
-	boite.add_child(vignette)
+	carte.mouse_entered.connect(_agrandir.bind(carte))
+	carte.focus_entered.connect(_agrandir.bind(carte))
+	carte.gui_input.connect(_clic_carte.bind(carte))
+	if carte.uid != 0:
+		carte.focus_mode = Control.FOCUS_ALL
+		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	carte.vignette = Vignette.new(fiche, carte.etat)
+	carte.boite.add_child(carte.vignette)
 	var nom := Label.new()
 	nom.name = "Nom"
-	nom.text = Langues.texte("COLLECTION_INCONNUE") if etat == Etat.INCONNUE else Langues.nom_espece(fiche, vignette._creature.stade)
 	_texte_clair(nom, Style.TAILLE_TEXTE)
 	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	nom.clip_text = true
-	boite.add_child(nom)
-	var obtenues: Array[bool] = []
-	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
-		obtenues.append(collection.a_la_rare(id, variante))
-	boite.add_child(Etoiles.new(obtenues))
-	carte.tooltip_text = "%s\n%s\n%s" % [nom.text, Langues.texte(CLES_ETATS[etat]),
-		Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])]
-	if _exemplaire(id) != 0:
-		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		carte.tooltip_text += "\n" + Langues.texte("FICHE_OUVRIR")
+	carte.boite.add_child(nom)
+	carte.titre = Langues.texte("COLLECTION_INCONNUE") if carte.etat == Etat.INCONNUE \
+		else Langues.nom_espece(fiche, carte.vignette._creature.stade)
+	# Le nom de la pile ne change pas quand l'un des Mons évolue.
+	nom.text = Langues.nom_espece(fiche) if nombre > 1 and carte.etat != Etat.INCONNUE else carte.titre
 	return carte
 
 
-func _exemplaire(id: String) -> int:
-	for c: Dictionary in partie.steam.fiches():
-		if c.espece == id:
-			return c.uid
-	var portrait: Dictionary = collection.fiche(id).get("portrait", {})
-	return portrait.get("uid", 0)
+func _numero(carte: Carte, texte: String) -> void:
+	var badge := Label.new()
+	badge.name = "Quantite" if carte.nombre > 1 else "Numero"
+	badge.text = texte
+	_texte_clair(badge, Style.TAILLE_TEXTE)
+	badge.add_theme_color_override("font_color", Style.CONTOUR)
+	badge.add_theme_stylebox_override("normal", Style.boite(Style.OR, Style.CONTOUR, 2, 10, 7, 2))
+	badge.mouse_filter = MOUSE_FILTER_IGNORE
+	badge.position = Vector2(-4, -4)
+	carte.vignette.add_child(badge)
 
 
-func _clic_carte(evenement: InputEvent, id: String) -> void:
+func _espece_en_vitrine(carte: Carte) -> void:
+	var obtenues: Array[bool] = []
+	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
+		obtenues.append(collection.a_la_rare(carte.fiche.id, variante))
+	carte.boite.add_child(Etoiles.new(obtenues))
+	carte.detail = Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
+	carte.statut = Langues.texte(CLES_ETATS[carte.etat])
+	if carte.uid != 0:
+		carte.statut += " · " + Langues.texte("FICHE_OUVRIR")
+	var action := carte.statut
+	if carte.nombre > 1:
+		_numero(carte, "×%d" % carte.nombre)
+		action = Langues.texte("COLLECTION_PILE", [carte.nombre])
+	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.detail, action]
+
+
+func _clic_carte(evenement: InputEvent, carte: Carte) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT:
-		_agrandir(id)
-		var uid := _exemplaire(id)
-		if uid != 0:
-			ouvrir_fiche(uid)
-			if partie.steam.liee(uid):
-				fiche_mon.montrer_propriete()
+	if (clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT) or evenement.is_action_pressed("ui_accept"):
+		carte.accept_event()
+		_agrandir(carte)
+		if carte.nombre > 1:
+			_voir_pile(carte.fiche.id)
+		else:
+			_ouvrir_exemplaire(carte.uid)
+
+
+func _ouvrir_exemplaire(uid: int) -> void:
+	if uid != 0 and not partie.fiche(uid).is_empty():
+		ouvrir_fiche(uid)
+		if partie.steam.liee(uid):
+			fiche_mon.montrer_propriete()
 
 
 func _remplir_ressources() -> void:
@@ -744,6 +836,54 @@ func _sur_langue(code: String) -> void:
 
 # --- Petits dessins (toujours lissés) ------------------------------------------------------------------------
 
+## Les dos décalés restent dans la zone cliquable, même au bord du défilement.
+class Carte:
+	extends PanelContainer
+
+	var fiche: Dictionary
+	var uid: int
+	var nombre: int
+	var etat: Etat
+	var titre: String
+	var detail: String
+	var statut: String
+	var boite := VBoxContainer.new()
+	var vignette: Vignette
+	var niveau: Label
+	var _active := false
+
+	func _init() -> void:
+		var marge := StyleBoxEmpty.new()
+		marge.content_margin_top = 12
+		marge.content_margin_right = 12
+		marge.content_margin_left = 6
+		marge.content_margin_bottom = 6
+		add_theme_stylebox_override("panel", marge)
+		boite.add_theme_constant_override("separation", 1)
+		boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(boite)
+
+	func actualiser_niveau(mon: Dictionary) -> void:
+		detail = Langues.texte("FICHE_NIVEAU", [mon.niveau])
+		if mon.variante > 0:
+			detail += " · " + Langues.texte("INFOBULLE_RARE")
+		niveau.text = detail
+		tooltip_text = "%s\n%s\n%s" % [titre, detail, statut]
+
+	func activer(active: bool) -> void:
+		_active = active
+		queue_redraw()
+
+	func _draw() -> void:
+		var face := Rect2(Vector2(0, 6), size - Vector2(6, 6))
+		for i: int in range(mini(2, nombre - 1), 0, -1):
+			var dos := Rect2(face.position + Vector2(3, -3) * i, face.size)
+			draw_style_box(Style.boite(Style.FAUVE, Style.OR, 1, 10, 0, 0), dos)
+		var fond := Color("75452b") if _active else Color("152642cd")
+		var bord := Style.OR if _active else Color("fff5d489")
+		draw_style_box(Style.boite(fond, bord, 3 if _active else 1, 10, 0, 0), face)
+
+
 ## Une créature en grand dans sa carte, immobile : celle du jeu (image de l'espèce, ou son dessin provisoire).
 class Vignette:
 	extends Control
@@ -754,6 +894,7 @@ class Vignette:
 	const DROITE := 32.0
 	var _creature: CreatureJeu = null
 	var _obtenue: bool = false
+	var _socle := Style.illustration("socle")
 
 	func _init(fiche: Dictionary = {}, etat: int = Etat.INCONNUE) -> void:
 		size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -775,12 +916,18 @@ class Vignette:
 	func _placer() -> void:
 		var image := _creature.texture != null
 		var largeur := CreatureJeu.HAUTEUR_IMAGE if image else GAUCHE + DROITE
-		var echelle := maxf(0, minf((size.x - 6) / largeur, (size.y - 2) / 44.0))
+		var hauteur := minf(size.y, size.x * 0.9)
+		var echelle := maxf(0, minf((size.x - 6) / largeur, hauteur * 0.86 / 44.0))
 		_creature.scale = Vector2.ONE * echelle
 		var decalage := 0.0 if image else (DROITE - GAUCHE) * echelle * 0.5
-		_creature.position = Vector2(size.x * 0.5 - decalage, size.y - ceilf(4.0 * echelle))
+		_creature.position = Vector2(size.x * 0.5 - decalage, _centre_socle().y - ceilf(2.0 * echelle))
+
+	func _centre_socle() -> Vector2:
+		return Vector2(size.x * 0.5, size.y * 0.5 + minf(size.y, size.x * 0.9) * 0.36)
 
 	func _draw() -> void:
+		var dimensions := Vector2(1, 0.27) * minf(size.x * 0.95, size.y * 1.1)
+		draw_texture_rect(_socle, Rect2(_centre_socle() - dimensions * 0.5, dimensions), false)
 		if not _obtenue:
 			return
 		var centre := Vector2(size.x - 9.0, 9.0)

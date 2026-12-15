@@ -249,15 +249,37 @@ OBJET_CASQUE,Helmet,Casque,头盔
 OBJET_GANTS,Gloves,Gants,手套
 OBJET_TABLIER,Apron,Tablier,围裙
 OBJET_TOQUE,Chef's hat,Toque,厨师帽
+OBJET_MAILLET,Acorn mallet,Maillet-gland,橡果圆锤
+OBJET_ARROSOIR,Sprout can,Arrosoir-pousse,嫩芽水壶
+OBJET_PLASTRON,Hazel plate,Plastron noisette,榛果胸甲
+OBJET_CUIRASSE,Leaf armor,Cuirasse-feuille,绿叶铠甲
+OBJET_BOURGEON,Bud helm,Casque bourgeon,花苞盔
+OBJET_CHAMPIGNON,Mushroom cap,Chapeau champi,蘑菇帽
+DETAIL_BRASSARD,A sparkling boost to attack on the trail.,Son joyau renforce les attaques en aventure.,宝石让冒险中的攻击更强。
+DETAIL_PANIER,Haul more from every gathering stop.,Rapporte plus à chaque halte de récolte.,提高冒险中所有采集点的收获。
+DETAIL_CASQUE,Light up ore veins at home and on the trail.,Éclaire les filons au village et en aventure.,照亮村庄和冒险路上的矿脉。
+DETAIL_GANTS,Pick more crops without bruising them.,Récolte plus de fruits sans les écraser.,多摘些果子也不会碰伤它们。
+DETAIL_TABLIER,Keep tools handy to speed up crafting.,Ses poches accélèrent le travail à l’atelier.,工具随身放让工坊生产更快。
+DETAIL_TOQUE,Turn out more dishes while they’re hot.,Sers plus de plats encore tout chauds.,让厨房更快端出热腾腾的菜肴。
+DETAIL_MAILLET,Put extra bounce into adventure attacks.,Ajoute du rebond aux coups en aventure.,让冒险中的攻击更有弹力。
+DETAIL_ARROSOIR,Grow more crops with a gentle shower.,Une pluie fine fait pousser plus de fruits.,细雨滋润农田让作物增产。
+DETAIL_PLASTRON,Dig up more ore under a sturdy shell.,Sa coque aide à extraire plus de minerai.,坚硬果壳帮你采到更多矿石。
+DETAIL_CUIRASSE,Fresh herbs at hand for faster cooking.,Des herbes sous la patte pour cuisiner vite.,随手取香草让烹饪更快。
+DETAIL_BOURGEON,Its petals sort parts for faster toolmaking.,Ses pétales trient les pièces de l’atelier.,花瓣帮忙分拣零件加快工具生产。
+DETAIL_CHAMPIGNON,Pick up more at every stop on the trail.,Aide à tout ramasser en chemin.,增加冒险途中每次采集的收获。
 ATELIER_SANS,No gear,Sans équipement,未装备
 ATELIER_RECOLTE,Expedition gathering,Récolte en aventure,冒险采集
-ATELIER_EFFET,%s +%d%% · %d s to craft,%s +%d %%   ·   Fabrication en %d s,%s +%d%%   ·   制作需%d秒
-ATELIER_COUT,Have/need · %s,Stock/coût  ·  %s,库存/消耗  ·  %s
+ATELIER_BONUS,%s +%d%%,%s +%d %%,%s +%d%%
+ATELIER_EFFET,%s  ·  %d s to craft,%s  ·  Durée %d s,%s  ·  制作需%d秒
+ATELIER_COUT,Have / cost  ·  %s,Stock / coût  ·  %s,库存 / 消耗  ·  %s
+ATELIER_MANQUE,Missing %s,Manque %s,还缺%s
+ATELIER_VIDE,No orders in progress,Aucune fabrication en cours,暂无制作任务
 ATELIER_CREER,Craft,Fabriquer,制作
 ATELIER_PLEIN,Queue full,File pleine,队列已满
 ATELIER_EQUIPER,Equip,Équiper,装备
+ATELIER_REMPLACER,Replace,Remplacer,替换
 ATELIER_RETIRER,Unequip,Retirer,卸下
-ATELIER_STOCK,%s · Available: %d,%s · Disponibles : %d,%s · 可用：%d
+ATELIER_STOCK,Available: %d  ·  Worn: %d,Disponibles : %d  ·  Portés : %d,可用：%d  ·  已装备：%d
 ATELIER_PORTEURS,Worn by #%s,Sur Mon nº %s,已装备伙伴：%s
 ATELIER_FILE,Queue %d/%d,File %d/%d,队列 %d/%d
 NUR_RESERVE,This parent stays in the nursery until the egg hatches.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。

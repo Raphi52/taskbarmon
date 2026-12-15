@@ -416,6 +416,9 @@ func rafraichir() -> void:
 			_detail.text += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
 	elif c.has("ascendance"):
 		_detail.text += "   ·   " + Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
+	# Trois noms et numéros longs partagent la ligne avec les cinq écarts de comparaison.
+	var longueur := _detail.get_theme_font("font").get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	_detail.add_theme_font_size_override("font_size", 12 if longueur > 500 and temoin != 0 else 13)
 	var valeurs := partie.stats(c)
 	var reference := partie.stats(autre) if temoin != 0 else {}
 	for cle: String in _stats:

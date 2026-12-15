@@ -21,6 +21,13 @@ func test_verger_et_illustrations_des_trois_pages() -> void:
 	for onglet: int in attendu:
 		cas._cliquer(vue._boutons_onglets[onglet])
 		verifier(not vue._feuille.visible, "verger dégagé " + str(onglet))
+		if onglet == Onglet.ATELIER:
+			for id: String in attendu[onglet]:
+				cas._cliquer(mon.atelier.boutons[id])
+				var apercu := mon.atelier._illustration
+				verifier(apercu.is_visible_in_tree() and apercu.size.y >= 90 and
+					apercu.texture.resource_path == "res://assets/caravane/%s.png" % id, "peinture de départ " + id)
+			continue
 		var images: Array[String] = []
 		for enfant: Control in mon.find_children("*", "Control", true, false):
 			if not enfant.is_visible_in_tree():
@@ -69,8 +76,10 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 		verifier_egal(v.lignes[poste.id].taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % p.revenus()[poste.id]]), "revenu réel")
 	cas._cliquer(vue._boutons_onglets[Onglet.ATELIER])
 	var minerai: float = p.ressources.minerai
-	cas._cliquer(a._commandes.casque)
-	verifier_egal([a.recette, p.atelier.file.size()], ["casque", 1], "achat direct du casque depuis le brassard")
+	cas._cliquer(a.boutons.casque)
+	verifier_egal(p.ressources.minerai, minerai, "consulter le casque sans le payer")
+	cas._cliquer(a.fabriquer)
+	verifier_egal([a.recette, p.atelier.file.size()], ["casque", 1], "achat du casque sélectionné")
 	verifier_egal(p.ressources.minerai, minerai - p.atelier.recettes.casque.cout.minerai, "prix du casque")
 	var duree: float = p.atelier.recettes.casque.secondes
 	p.avancer(duree / 2, true)
@@ -84,7 +93,7 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 	cas._cliquer(a.retirer)
 	cas._cliquer(a.boutons.panier)
 	cas._cliquer(a.fabriquer)
-	verifier(not p.atelier.file.is_empty() and p.atelier.file[0].recette == "panier", "recette sans illustration")
+	verifier(not p.atelier.file.is_empty() and p.atelier.file[0].recette == "panier", "panier commandé après le casque")
 	cas._cliquer(vue._boutons_onglets[Onglet.NURSERIE])
 	cas._cliquer(n.choix_a)
 	cas._cliquer(f._boutons[2])

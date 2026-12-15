@@ -55,8 +55,14 @@ func _cles_du_code() -> Dictionary:
 				if not PAS_DES_CLES.has(trouve.get_string(1)):
 					cles[trouve.get_string(1)] = dossier.get_file().path_join(fichier)
 	# Les noms des destinations viennent des données, pas de chaînes dupliquées dans l'interface.
-	for niveau: Dictionary in Partie.new().aventure.niveaux:
+	var partie := Partie.new()
+	for niveau: Dictionary in partie.aventure.niveaux:
 		cles[niveau.nom] = "donnees/aventure.json"
+	for id: String in partie.atelier.recettes:
+		for prefixe: String in ["OBJET_", "DETAIL_"]:
+			cles[prefixe + id.to_upper()] = "donnees/recettes.json"
+	for place: String in Partie.Atelier.TENUE_VIDE:
+		cles["EQUIPE_" + place.to_upper()] = "scripts/jeu/atelier.gd"
 	return cles
 
 

@@ -123,3 +123,81 @@ func test_panier_et_outil_changent_le_credit_du_trio_au_bon_poste() -> void:
 		_chronometrer(p, 1)
 		verifier(p.ressources.minerai > temoin.ressources.minerai, "le stock augmente avec " + recette)
 		verifier(is_equal_approx(p.ressources.minerai - stock, projet.gains[1].obtenu), "seul le gain prévu entre")
+
+
+func _prix(fiche: Dictionary) -> int:
+	var total := 0
+	for montant: float in fiche.cout.values():
+		verifier(montant > 0 and montant == int(montant), "ingrédient entier et positif")
+		total += int(montant)
+	return total
+
+
+func test_choix_par_emplacement_et_prix_par_point_de_bonus() -> void:
+	var recettes := _neuve().atelier.recettes
+	var temoins := {"combat": "brassard", "recolte": "panier", "mine": "casque",
+		"ferme": "gants", "atelier": "tablier", "cuisine": "toque"}
+	var choix := {"main": {}, "corps": {}, "tete": {}}
+	for id: String in recettes:
+		var fiche: Dictionary = recettes[id]
+		var cle := [fiche.effet, fiche.bonus]
+		verifier(not choix[fiche.emplacement].has(cle), id + " apporte un choix différent")
+		choix[fiche.emplacement][cle] = true
+		var origine: Dictionary = recettes[temoins[fiche.effet]]
+		if id == temoins[fiche.effet]:
+			continue
+		var rapport: float = fiche.bonus / origine.bonus
+		verifier(rapport >= 0.75 and rapport <= 1.0, id + " ne supplante pas la pièce de départ")
+		var prix := float(_prix(fiche)) / _prix(origine) / rapport
+		verifier(prix >= 1.0 and prix <= 1.25, id + " prix par point comparable")
+		if fiche.emplacement == origine.emplacement:
+			verifier(_prix(fiche) < _prix(origine) and fiche.secondes < origine.secondes,
+				id + " coûte moins cher et sort plus tôt en échange du bonus réduit")
+		verifier(fiche.secondes >= 12 and fiche.secondes <= 24, id + " dans les délais d'origine")
+	for place: String in choix:
+		verifier(choix[place].size() >= 4, "quatre choix pour " + place)
+	verifier(choix.main.keys().any(func(c: Array) -> bool: return c[0] == "combat"), "arme de conte en main")
+
+
+func test_chaque_recette_du_paiement_au_porteur_apres_rechargement() -> void:
+	const Fantome := preload("res://scripts/croisement/equipe_fantome.gd")
+	for id: String in _neuve().atelier.recettes:
+		var p := _neuve()
+		var fiche: Dictionary = p.atelier.recettes[id]
+		var poste: String = fiche.effet
+		var metier := poste in p.revenus()
+		if metier:
+			verifier(p.deplacer(1, poste), "poste de " + id)
+		var stock := p.ressources.duplicate()
+		verifier(p.fabriquer(id), "commande de " + id)
+		for ressource: String in stock:
+			verifier_egal(p.ressources[ressource], stock[ressource] - fiche.cout.get(ressource, 0), id + " débit " + ressource)
+		p.atelier.avancer(fiche.secondes - 0.25)
+		verifier(p.pieces_libres().is_empty() and not p.equiper(1, 1), id + " encore en chantier")
+		verifier(p.sauvegarder(CHEMIN, 1000), id + " sur disque")
+		var suite := Partie.new()
+		suite.charger(CHEMIN, 1000)
+		verifier_egal(suite.atelier.secondes_restantes(), 0.25, id + " délai conservé")
+		suite.atelier.avancer(0.25)
+		verifier_egal(suite.atelier.pieces, {1: id}, id + " livré une seule fois")
+		verifier_egal(suite.pieces_libres(fiche.emplacement), [1], id + " au bon emplacement")
+		var mon := suite.trouver(1)
+		var avant := suite.forces_aventure(mon)
+		var production := suite.production_par_seconde(mon)
+		var duel := Fantome.resumer(suite.creatures)
+		verifier(suite.equiper(1, 1) and suite.pieces_libres().is_empty(), id + " porté")
+		verifier(suite.sauvegarder(CHEMIN, 1001), "tenue enregistrée")
+		p.charger(CHEMIN, 1001)
+		verifier_egal([p.porteur(1), p.equipements(1)[fiche.emplacement], p.atelier.file.size()], [1, 1, 0], id + " relu")
+		verifier_egal(Fantome.resumer(p.creatures), duel, id + " sans effet sur le duel")
+		var apres := p.forces_aventure(p.trouver(1))
+		for cle: String in avant:
+			var agit := cle == poste or (poste == "recolte" and cle != "combat")
+			var facteur: float = 1.0 + fiche.bonus if agit else 1.0
+			verifier(is_equal_approx(apres[cle], avant[cle] * facteur), id + " aventure " + cle)
+		if metier:
+			verifier(production > 0 and is_equal_approx(p.production_par_seconde(p.trouver(1)),
+				production * (1.0 + fiche.bonus)), id + " rendement du village")
+		verifier(p.retirer(1, fiche.emplacement), id + " retrait")
+		verifier_egal(p.forces_aventure(p.trouver(1)), avant, id + " bonus retiré")
+		verifier_egal(p.pieces_libres(), [1], id + " de retour en stock")

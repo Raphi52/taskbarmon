@@ -17,6 +17,7 @@ const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const DecorationVillage := preload("res://scripts/jeu/decoration_village.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 ## Croisement des barres : les équipes-fantômes des amis traversent la bande (scripts/croisement/croisement.gd).
@@ -53,7 +54,7 @@ var _largeur: float = 0.0
 var compacte := false
 var village_visible := true
 var _illustrations: Dictionary[String, Texture2D] = {}
-@onready var _verger := Polygon2D.new()
+@onready var _verger := DecorationVillage.new()
 var _attente_sauvegarde: float = 0.0
 var _sauvage: CreatureJeu = null
 var _sauvage_donnees: Dictionary = {}
@@ -196,7 +197,10 @@ func _sur_place_changee(taille: Vector2i) -> void:
 		_illustrations.clear()
 	_verger.visible = compacte and village_visible
 	if _verger.visible:
-		Bande.placer_verger(_verger, Bande.cadre_jeu(_largeur))
+		var centres: Dictionary[String, float] = {}
+		for poste: Dictionary in partie.postes():
+			centres[poste.id] = centre_du_poste(poste.id)
+		_verger.placer(Bande.cadre_jeu(_largeur), centres, _demi_poste(), Vector2(centre_couveuse(), _sol()))
 	affichage.visible = vue != "village"
 	var y := float(Bande.LIGNE) if vue == "deux" else 0.0
 	affichage.placer(_largeur, compacte, y)
@@ -265,15 +269,17 @@ static func _rayon_travail(demi_place: float) -> float:
 func _redimensionner(v: CreatureJeu, poste: String) -> void:
 	var maximum: float = CreatureJeu.ECHELLE_STADE2 if v.stade == 2 else 1.0
 	if compacte:
-		maximum = minf(maximum, 0.58)
+		# Laisser un pixel pour l'encrage sous le filet des stocks au sommet du pas.
+		var hauteur_pas := CreatureJeu.HAUTEUR_IMAGE * 1.08 + CreatureJeu.HAUTEUR_REBOND
+		maximum = 0.58 if v.sauvage else (_sol() - HAUTEUR_BANDEAU) / hauteur_pas
 	elif croisement != null and croisement.bandeau.deux_lignes:
 		maximum = minf(maximum, (_sol() - 2.0 * HAUTEUR_BANDEAU) / CreatureJeu.HAUTEUR_IMAGE)
 	var occupants: Array = _occupants.get(poste, [])
 	var demi_place := _demi_poste()
 	if not occupants.is_empty():
 		demi_place = (demi_place - _place_batiment(occupants.size()) * 0.5) / occupants.size()
-	if occupants.size() > 1:
-		maximum = minf(maximum, _rayon_travail(demi_place) / CreatureJeu.DEMI_LARGEUR)
+		if compacte or occupants.size() > 1:
+			maximum = minf(maximum, _rayon_travail(demi_place) / CreatureJeu.DEMI_LARGEUR)
 	v.scale = Vector2.ONE * minf(maximum, 2.0 * demi_place / CreatureJeu.HAUTEUR_IMAGE)
 
 
@@ -296,11 +302,12 @@ func centre_du_poste(poste_id: String) -> float:
 	return _village() * 0.5
 
 
-## La façade à gauche reste visible et récoltable quand des résidents se déplacent.
+## En miniature, les résidents passent devant le bas de la façade. Garder son
+## entrée récoltable même quand plusieurs Mons partagent le premier plan.
 func _place_batiment(nombre: int) -> float:
-	var disponible := 2.0 * _demi_poste()
-	var cote := 26.0 if compacte else 42.0
-	return minf(cote, disponible / (nombre + 1))
+	if compacte:
+		return DecorationVillage.place_entree(_demi_poste(), nombre)
+	return minf(42.0, 2.0 * _demi_poste() / (nombre + 1))
 
 
 ## Le poste se partage entre ses occupants. Même sur 640 px, chacun garde une petite
@@ -312,7 +319,7 @@ func zone_du_poste(poste_id: String, uid: int = 0) -> Vector2:
 	var rang: int = occupants.find(uid)
 	if rang >= 0:
 		var retrait := _place_batiment(occupants.size()) * 0.5
-		centre += retrait
+		centre += retrait * DecorationVillage.cote_ouvrier(poste_id) if compacte else retrait
 		demi -= retrait
 		demi /= occupants.size()
 		centre += (2 * rang + 1 - occupants.size()) * demi
@@ -717,12 +724,17 @@ func _unhandled_input(evenement: InputEvent) -> void:
 		if cadres[i].has_point(clic.position):
 			_recolter_poste(postes[i])
 			return
-	if compacte and (clic.position.y < 18 or (_sauvage != null and _sauvage.visible and _sauvage.contient(clic.position))):
-		get_viewport().set_input_as_handled()
-		return
-	for v: CreatureJeu in _visuels.values():
-		if v.is_visible_in_tree() and not affichage.heros.has(v.uid) and v.contient(clic.position):
-			return  # la bande donne le coup de pouce à la créature
+	if compacte:
+		if clic.position.y < 18 or (_sauvage != null and _sauvage.visible and _sauvage.contient(clic.position)):
+			get_viewport().set_input_as_handled()
+			return
+		# Même hauteur que la caresse de la bande : le toit au-dessus reste récoltable.
+		if get_parent().get_node("Interface").creature_sous(clic.position) != null:
+			return
+	else:
+		for v: CreatureJeu in _visuels.values():
+			if v.is_visible_in_tree() and not affichage.heros.has(v.uid) and v.contient(clic.position):
+				return
 	var demi: float = _demi_poste()
 	for poste: Dictionary in postes:
 		if absf(clic.position.x - centre_du_poste(poste.id)) <= demi:
@@ -823,15 +835,19 @@ func _illustration(id: String) -> Texture2D:
 func _draw() -> void:
 	if partie == null or not village_visible or _largeur <= 0.0:
 		return
-	# Laisser l'illustration visible à côté du résident quand le poste est occupé.
-	var demi := _demi_poste()
-	for poste: Dictionary in partie.postes():
-		var centre := centre_du_poste(poste.id)
-		var nombre: int = _occupants.get(poste.id, []).size()
-		var cote := _place_batiment(nombre)
-		if nombre:
-			centre -= demi - cote * 0.5
-		draw_texture_rect(_illustration(poste.id), Rect2(centre - cote * 0.5, _sol() - cote, cote, cote), false)
+	if compacte:
+		for id: String in _verger.facades:
+			draw_texture_rect(_illustration(id), _verger.facades[id], false)
+	else:
+		# Les postes du grand format gardent leurs fenêtres transparentes.
+		var demi := _demi_poste()
+		for poste: Dictionary in partie.postes():
+			var centre := centre_du_poste(poste.id)
+			var nombre: int = _occupants.get(poste.id, []).size()
+			var cote := _place_batiment(nombre)
+			if nombre:
+				centre -= demi - cote * 0.5
+			draw_texture_rect(_illustration(poste.id), Rect2(centre - cote * 0.5, _sol() - cote, cote, cote), false)
 	_peindre_couveuse(centre_couveuse())
 
 

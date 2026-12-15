@@ -148,8 +148,22 @@ func test_recettes_batiments_et_fiches_dans_les_trois_langues() -> void:
 			verifier(not fiche.atelier.boutons[id].text.contains("OBJET_"), "nom de recette")
 		panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
 		_disposer(panneau)
+		var sols: Array[int] = []
 		for id: String in p.village.niveaux:
-			verifier(not fiche.village.cibles[id].text.contains("BATIMENT_"), "bâtiment en %s" % code)
-			verifier(Rect2(Vector2.ZERO, Vector2(vue.size)).encloses(fiche.village.lignes[id].hausse.get_global_rect()), "amélioration accessible")
+			var cible: Button = fiche.village.cibles[id]
+			var cadre := cible.get_global_rect()
+			sols.append(roundi(cadre.end.y))
+			_bouger(cadre.get_center())
+			_disposer(panneau)
+			verifier_egal(cible.text, Panneau.FicheMon.Village.nom(id), "bâtiment en %s" % code)
+			verifier_egal(cible.get_global_rect(), cadre, "le survol ne déplace pas sa cible")
+			for autre: String in p.village.niveaux:
+				var offre: Button = fiche.village.lignes[autre].hausse
+				verifier_egal(offre.is_visible_in_tree(), autre == id, "une offre pour %s en %s" % [id, code])
+				if autre != id:
+					verifier(not cadre.intersects(fiche.village.cibles[autre].get_global_rect()), "cibles distinctes")
+				else:
+					verifier(fiche.village.get_global_rect().encloses(offre.get_global_rect()), "amélioration accessible")
+		verifier(sols.max() - sols.min() >= 70, "entrées au sol en profondeur en %s" % code)
 	_demonter()
 	Langues.choisir(langue)

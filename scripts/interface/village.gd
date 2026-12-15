@@ -8,6 +8,7 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
+const Paysage := preload("res://scripts/interface/paysage_village.gd")
 const NOMS := {"mine": "BATIMENT_MINE", "ferme": "BATIMENT_FERME", "atelier": "BATIMENT_ATELIER",
 	"cuisine": "BATIMENT_CUISINE", "combat": "FICHE_COMBAT"}
 const REFUS := {"dernier": "VILLAGE_DERNIER", "plein": "VILLAGE_PLEIN", "trio": "VILLAGE_TRIO",
@@ -21,7 +22,14 @@ var parcours := Label.new()
 var aide := Label.new()
 var _survol := ""
 var tout_auto := Button.new()
-var objectif := ""
+var paysage := Paysage.new()
+var selection := "mine"
+var objectif := "":
+	set(id):
+		objectif = id
+		if not id.is_empty():
+			selection = id
+			_dernier_achat = ""
 var _effet := Label.new()
 var _dernier_achat := ""
 var _achat: Array[int] = []
@@ -71,23 +79,38 @@ static func jauge(barre: ProgressBar) -> void:
 
 func _init(p: Partie) -> void:
 	partie = p
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 0)
 	tout_auto.pressed.connect(_automatique)
-	var batiments := HBoxContainer.new()
-	batiments.size_flags_vertical = SIZE_EXPAND_FILL
-	batiments.add_theme_constant_override("separation", 12)
-	add_child(batiments)
-	for poste: Dictionary in p.postes():
-		_batiment(batiments, poste.id)
+	add_child(paysage)
 	var fond := PanelContainer.new()
-	fond.add_theme_stylebox_override("panel", cuir(16, 9))
+	fond.add_theme_stylebox_override("panel", cuir(16, 8))
 	add_child(fond)
 	var bas := VBoxContainer.new()
 	fond.add_child(bas)
+	for poste: Dictionary in p.postes():
+		_batiment(bas, poste.id)
+	# Avec le décalage en profondeur, le voisin géométrique de la ferme
+	# à gauche peut être le paiement au-dessous, même grisé.
+	var voisin: Button
+	for id: String in ["atelier", "mine", "ferme", "cuisine"]:
+		var cible: Button = cibles[id]
+		if voisin != null:
+			voisin.focus_neighbor_right = voisin.get_path_to(cible)
+			cible.focus_neighbor_left = cible.get_path_to(voisin)
+		var offre: Button = lignes[id].hausse
+		cible.focus_neighbor_bottom = cible.get_path_to(offre)
+		offre.focus_neighbor_top = offre.get_path_to(cible)
+		voisin = cible
+	visibility_changed.connect(_sur_visibilite)
 	var commandes := HBoxContainer.new()
 	bas.add_child(commandes)
 	for role: String in ["aventure", "reserve", "auto"]:
 		commandes.add_child(_cible(role))
+	var focus := Style.boite(Color.TRANSPARENT, Style.ORANGE, 3, 9, 0, 0)
+	for bouton: Button in [tout_auto, cibles.aventure, cibles.reserve, cibles.auto]:
+		bouton.add_theme_stylebox_override("focus", focus)
+	for ligne: Dictionary in lignes.values():
+		ligne.hausse.add_theme_stylebox_override("focus", focus)
 	parcours.custom_minimum_size.x = 434
 	parcours.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	parcours.add_theme_color_override("font_color", Style.OR)
@@ -104,78 +127,44 @@ func _init(p: Partie) -> void:
 	_effet.add_theme_color_override("font_color", Style.VERT.lightened(0.4))
 
 
-func _batiment(rangee: HBoxContainer, id: String) -> void:
-	var colonne := VBoxContainer.new()
-	colonne.size_flags_horizontal = SIZE_EXPAND_FILL
-	colonne.add_theme_constant_override("separation", 0)
-	rangee.add_child(colonne)
-	# Le bâtiment entier reçoit le dépôt, ouvriers et enseigne compris.
-	var bouton := _cible(id)
-	bouton.icon = Style.illustration(id)
-	bouton.expand_icon = true
-	bouton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bouton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	bouton.add_theme_font_size_override("font_size", 22)
-	bouton.add_theme_constant_override("h_separation", 7)
-	var decale := colonne.get_index() % 2 == 0
-	var vide := StyleBoxEmpty.new()
-	vide.content_margin_top = 12 if decale else 0
-	vide.content_margin_bottom = 7
-	for etat: String in ["normal", "hover", "pressed"]:
-		bouton.add_theme_stylebox_override(etat, vide)
-	bouton.add_theme_color_override("font_color", Style.CREME)
-	bouton.add_theme_color_override("font_focus_color", Style.CREME)
-	bouton.add_theme_color_override("font_hover_color", Style.OR)
-	bouton.add_theme_color_override("font_pressed_color", Style.ORANGE)
-	bouton.custom_minimum_size.y = 182 if decale else 170
-	bouton.size_flags_vertical = SIZE_EXPAND_FILL
-	colonne.add_child(bouton)
-	var plaque := Panel.new()
-	plaque.mouse_filter = MOUSE_FILTER_IGNORE
-	plaque.show_behind_parent = true
-	plaque.add_theme_stylebox_override("panel", Style.cuir())
-	bouton.add_child(plaque)
-	plaque.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	plaque.offset_left = 14
-	plaque.offset_right = -14
-	plaque.offset_top = -43
-	var equipe := Node2D.new()
-	bouton.add_child(equipe)
+func _batiment(bas: VBoxContainer, id: String) -> void:
 	var taux := Label.new()
-	taux.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	taux.size_flags_horizontal = SIZE_SHRINK_CENTER
-	taux.custom_minimum_size.x = 154
-	taux.add_theme_stylebox_override("normal", cuir(10, 4))
-	taux.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	taux.add_theme_font_size_override("font_size", 16)
-	colonne.add_child(taux)
+	var equipe := Node2D.new()
+	paysage.ajouter(id, _cible(id), taux, equipe)
+	var detail := HBoxContainer.new()
+	bas.add_child(detail)
+	var identite := VBoxContainer.new()
+	identite.size_flags_horizontal = SIZE_EXPAND_FILL
+	identite.alignment = BoxContainer.ALIGNMENT_CENTER
+	identite.add_theme_constant_override("separation", 1)
+	detail.add_child(identite)
+	var titre := Label.new()
+	titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	titre.add_theme_font_size_override("font_size", 17)
+	titre.add_theme_color_override("font_color", Style.OR)
+	identite.add_child(titre)
 	var etat := Label.new()
-	etat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	etat.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	etat.custom_minimum_size.y = 42 if decale else 54
-	etat.add_theme_constant_override("line_spacing", 0)
-	etat.add_theme_font_size_override("font_size", 13)
 	etat.add_theme_color_override("font_color", Style.CREME)
-	etat.add_theme_stylebox_override("normal", Style.boite(Color(Style.CONTOUR, 0.94), Style.OR, 1, 8, 3, 1))
-	colonne.add_child(etat)
+	identite.add_child(etat)
+	# Au centre, la souris peut rejoindre le paiement sans traverser un autre toit.
 	var hausse := Button.new()
-	hausse.custom_minimum_size.y = 44
+	hausse.custom_minimum_size = Vector2(260, 46)
 	hausse.add_theme_font_size_override("font_size", 14)
 	hausse.pressed.connect(_ameliorer.bind(id))
-	colonne.add_child(hausse)
-	lignes[id] = {"taux": taux, "etat": etat, "hausse": hausse, "equipe": equipe}
-	bouton.resized.connect(_placer_ouvriers.bind(id))
+	detail.add_child(hausse)
+	var production := Label.new()
+	production.size_flags_horizontal = SIZE_EXPAND_FILL
+	production.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	production.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	production.add_theme_color_override("font_color", Style.CREME)
+	detail.add_child(production)
+	lignes[id] = {"taux": taux, "etat": etat, "hausse": hausse, "equipe": equipe,
+		"detail": detail, "titre": titre, "production": production}
 
 
-func _placer_ouvriers(id: String) -> void:
-	var equipe: Node2D = lignes[id].equipe
-	var cible: Button = cibles[id]
-	var nombre := equipe.get_child_count()
-	var taille := minf(110.0, (cible.size.x - 12) / maxf(1, 0.8 * nombre + 0.2))
-	for i: int in nombre:
-		var dessin := equipe.get_child(i) as Portrait
-		dessin.position = Vector2(cible.size.x - taille * (0.5 + 0.8 * i) - 6, cible.size.y - 44)
-		dessin.scale = Vector2.ONE * taille / Portrait.HAUTEUR_IMAGE
+func _sur_visibilite() -> void:
+	if not is_visible_in_tree():
+		_survol = ""
 
 
 func _ouvriers(id: String, affectes: Array[Dictionary]) -> void:
@@ -183,12 +172,14 @@ func _ouvriers(id: String, affectes: Array[Dictionary]) -> void:
 	while equipe.get_child_count() > affectes.size():
 		equipe.get_child(-1).free()
 	for i: int in affectes.size():
-		if i >= equipe.get_child_count():
-			var dessin := Portrait.new()
-			dessin.process_mode = PROCESS_MODE_DISABLED
+		var nouveau := i >= equipe.get_child_count()
+		var dessin: Paysage.Ouvrier = Paysage.Ouvrier.new() if nouveau else equipe.get_child(i)
+		# _ready initialise le rythme du travail à partir de la graine du portrait.
+		portrait(partie, dessin, affectes[i], Portrait.HAUTEUR_IMAGE)
+		dessin.choisi = dessin.uid == uid
+		if nouveau:
 			equipe.add_child(dessin)
-		portrait(partie, equipe.get_child(i), affectes[i], Portrait.HAUTEUR_IMAGE)
-	_placer_ouvriers(id)
+	paysage.placer_ouvriers(id)
 
 
 func _cible(role: String) -> Button:
@@ -199,6 +190,8 @@ func _cible(role: String) -> Button:
 	bouton.pressed.connect(_deplacer.bind(role))
 	bouton.mouse_entered.connect(_previsualiser.bind(role))
 	bouton.mouse_exited.connect(_sortir.bind(role))
+	bouton.focus_entered.connect(_previsualiser.bind(role))
+	bouton.focus_exited.connect(_sortir.bind(role))
 	bouton.set_drag_forwarding(Callable(), _accepter, _deposer.bind(role))
 	cibles[role] = bouton
 	return bouton
@@ -206,6 +199,9 @@ func _cible(role: String) -> Button:
 
 func _previsualiser(role: String) -> void:
 	_survol = role
+	# Garder l'offre en quittant le dessin pour aller jusqu'au bouton d'achat.
+	if lignes.has(role):
+		selection = role
 	actualiser(uid)
 
 
@@ -224,6 +220,8 @@ func _deposer(point: Vector2, donnees: Variant, role: String) -> void:
 
 
 func _deplacer(role: String) -> void:
+	if lignes.has(role):
+		selection = role
 	if partie.deplacer(uid, role):
 		modification.emit()
 	else:
@@ -292,10 +290,20 @@ func actualiser(id_mon: int) -> void:
 			gain += " → %.2f" % float(apres[id])
 		var label: Label = lignes[id].taux
 		label.text = Langues.texte("VILLAGE_TAUX", [gain])
-		label.add_theme_color_override("font_color", Style.OR if is_zero_approx(difference) else
-			(Style.VERT.lightened(0.4) if difference > 0 else Style.ROSE.lightened(0.55)))
-		lignes[id].etat.text = "%d/%d  ·  %s  +%d%%\n%s · %s" % [affectes.size(), village.places(id),
-			niveau, roundi(village.bonus(id) * 100), ressource, stock(partie.ressources[poste.ressource])]
+		var actif := selection == id
+		var couleur := Style.CONTOUR if actif else Style.OR
+		if not is_zero_approx(difference):
+			if difference > 0:
+				couleur = Color("175037") if actif else Style.VERT.lightened(0.4)
+			else:
+				couleur = Color("902328") if actif else Style.ROSE.lightened(0.55)
+		label.add_theme_color_override("font_color", couleur)
+		paysage.souligner(id, actif, _survol == id, label)
+		lignes[id].detail.visible = actif
+		lignes[id].titre.text = "%s  ·  %s" % [nom(id), niveau]
+		lignes[id].etat.text = "%d/" % affectes.size() + Langues.texte("EXP_MAX", [
+			village.places(id), roundi(village.bonus(id) * 100)])
+		lignes[id].production.text = "%s  ·  %s\n%s" % [ressource, stock(partie.ressources[poste.ressource]), label.text]
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
 		var suivi := objectif == id

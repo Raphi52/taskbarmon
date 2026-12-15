@@ -8,6 +8,7 @@ const CHEMIN := "user://tests/atelier-lot3.json"
 
 func _neuve() -> Partie:
 	var p := Partie.new()
+	sans_chance(p)
 	p.hasard.seed = 35
 	p.nouvelle()
 	for id: String in p.ressources:
@@ -176,6 +177,7 @@ func test_chaque_recette_du_paiement_au_porteur_apres_rechargement() -> void:
 		verifier(p.pieces_libres().is_empty() and not p.equiper(1, 1), id + " encore en chantier")
 		verifier(p.sauvegarder(CHEMIN, 1000), id + " sur disque")
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.charger(CHEMIN, 1000)
 		verifier_egal(suite.atelier.secondes_restantes(), 0.25, id + " délai conservé")
 		suite.atelier.avancer(0.25)

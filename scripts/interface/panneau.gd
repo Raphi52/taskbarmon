@@ -1,4 +1,4 @@
-## Le panneau du joueur : Aventure, Mon équipe, Expédition, Collection, Village, Atelier, Nurserie, Ressources, Réglages (son,
+## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Nurserie, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -22,6 +22,8 @@ const Collection := preload("res://scripts/interface/collection.gd")
 const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
 const Expedition := preload("res://scripts/interface/expedition.gd")
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
+const Inventaire := preload("res://scripts/interface/inventaire.gd")
+const Atelier := preload("res://scripts/interface/atelier.gd")
 const Aventure := preload("res://scripts/interface/aventure.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
@@ -34,11 +36,11 @@ const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
-	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE"]
+	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -48,6 +50,8 @@ var demarrage: DemarrageWindows = null
 var onglet: Onglet = Onglet.EXPEDITION
 var expedition: Expedition
 var mon_equipe: MonEquipe
+var inventaire: Inventaire
+var atelier: Atelier
 var aventure: Aventure
 var fiche_mon: FicheMon
 var bilan_retour: BilanRetour
@@ -115,6 +119,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	partie.niveau_gagne.connect(_niveau_collection)
 	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
 	partie.propriete_changee.connect(_actualiser_groupe.unbind(1))
+	partie.propriete_changee.connect(inventaire.actualiser.unbind(1))
 	montrer_onglet(Onglet.EXPEDITION, true)
 
 
@@ -124,8 +129,6 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if _guide != null and _guide.visible:
 		_basculer_guide()
 	onglet = nouvel_onglet
-	if onglet != Onglet.ATELIER:
-		fiche_mon.retour_equipe.hide()
 	aventure.visible = direct and onglet == Onglet.EXPEDITION
 	_direct.set_pressed_no_signal(aventure.visible)
 	for i: int in _pages.size():
@@ -139,8 +142,8 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_basculer_licences()
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
-	if onglet in [Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE]:
-		fiche_mon.montrer(onglet == Onglet.ATELIER, onglet == Onglet.NURSERIE)
+	if onglet in [Onglet.VILLAGE, Onglet.NURSERIE]:
+		fiche_mon.montrer(onglet == Onglet.NURSERIE)
 	rafraichir(aventure.visible)
 
 
@@ -165,14 +168,10 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 			_basculer_licences()
 		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
 			_voir_pile("")
-		elif mon_equipe.tenue.choix.is_visible_in_tree():
-			mon_equipe.tenue.fermer()
 		elif fiche_mon.is_visible_in_tree():
 			var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
 			if fiche_mon.retour():
 				origine.grab_focus()
-			elif fiche_mon.retour_equipe.visible and fiche_mon.atelier.visible:
-				_retour_equipe()
 			else:
 				return
 		else:
@@ -194,17 +193,15 @@ func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
 	fiche_mon.choisir(uid)
 
 
-func _fabriquer_pour(uid: int, recette: String) -> void:
-	fiche_mon.atelier.recette = recette
-	ouvrir_fiche(uid, Onglet.ATELIER)
-	fiche_mon.retour_equipe.show()
-	fiche_mon.atelier.boutons[recette].grab_focus()
+func _ouvrir_inventaire(uid: int, place: String) -> void:
+	montrer_onglet(Onglet.INVENTAIRE)
+	inventaire.ouvrir(uid, place)
+	inventaire.places[place].grab_focus()
 
 
-func _retour_equipe() -> void:
-	montrer_onglet(Onglet.EQUIPE)
-	if mon_equipe.tenue.choix.visible:
-		mon_equipe.tenue.cibler_selection()
+func _voir_piece(id: int) -> void:
+	montrer_onglet(Onglet.INVENTAIRE)
+	inventaire.montrer_piece(id)
 
 
 func _actualiser_groupe() -> void:
@@ -245,6 +242,10 @@ func rafraichir(reprise := false) -> void:
 		mon_equipe.actualiser()
 	if expedition != null and expedition.visible:
 		expedition.actualiser()
+	if inventaire != null and inventaire.visible:
+		inventaire.actualiser()
+	if atelier != null and atelier.visible:
+		atelier.actualiser()
 	if fiche_mon != null and fiche_mon.visible:
 		fiche_mon.rafraichir()
 	_case_son.text = Langues.texte("REGLAGE_SON")
@@ -292,6 +293,10 @@ func _process(delta: float) -> void:
 			mon_equipe.actualiser()
 		elif onglet == Onglet.EXPEDITION:
 			expedition.actualiser()
+		elif onglet == Onglet.INVENTAIRE:
+			inventaire.actualiser()
+		elif onglet == Onglet.ATELIER:
+			atelier.actualiser()
 		else:
 			fiche_mon.rafraichir()
 
@@ -319,7 +324,8 @@ func _construire() -> void:
 		entete.add_child(bouton)
 		_boutons_onglets.append(bouton)
 	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
-	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 2)
+	entete.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
+	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
 	_aide.name = "Guide"
 	_aide.text = "?"
 	_aide.custom_minimum_size = Vector2(33, 33)
@@ -364,17 +370,21 @@ func _construire() -> void:
 	mon_equipe.voir_expedition.connect(func() -> void:
 		montrer_onglet(Onglet.EXPEDITION)
 		expedition.montrer_preparation())
-	mon_equipe.tenue.fabrication.connect(_fabriquer_pour)
-	fiche_mon.retour_equipe.pressed.connect(_retour_equipe)
+	mon_equipe.voir_inventaire.connect(_ouvrir_inventaire)
+	inventaire = Inventaire.new(partie)
+	inventaire.fabrication.connect(montrer_onglet.bind(Onglet.ATELIER))
+	atelier = Atelier.new(partie)
+	atelier.voir_piece.connect(_voir_piece)
+	atelier.voir_village.connect(_voir_batiment.bind("atelier"))
 	expedition = Expedition.new(partie, reglages, mon_equipe)
 	mon_equipe.modification.connect(expedition.actualiser)
-	fiche_mon.atelier.modification.connect(_actualiser_groupe)
+	inventaire.modification.connect(_actualiser_groupe)
 	expedition.voir_equipe.connect(montrer_onglet.bind(Onglet.EQUIPE))
 	expedition.voir_batiment.connect(_voir_batiment)
 	expedition.objectif_change.connect(reglage_change.emit.bind("objectif"))
 	expedition.voir_fiche.connect(ouvrir_fiche)
-	for page: Control in [_page_collection(), fiche_mon, fiche_mon, fiche_mon, _page_ressources(), _page_reglages(),
-			expedition, mon_equipe]:
+	for page: Control in [_page_collection(), fiche_mon, atelier, fiche_mon, _page_ressources(), _page_reglages(),
+			expedition, mon_equipe, inventaire]:
 		if page.get_parent() == null:
 			if page == expedition:
 				page.position = Vector2(168, 0)

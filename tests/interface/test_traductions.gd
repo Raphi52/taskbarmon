@@ -61,6 +61,8 @@ func _cles_du_code() -> Dictionary:
 	for id: String in partie.atelier.recettes:
 		for prefixe: String in ["OBJET_", "DETAIL_"]:
 			cles[prefixe + id.to_upper()] = "donnees/recettes.json"
+	for qualite: Dictionary in partie.atelier.qualites:
+		cles["QUALITE_" + str(qualite.id).to_upper()] = "donnees/recettes.json"
 	for place: String in Partie.Atelier.TENUE_VIDE:
 		cles["EQUIPE_" + place.to_upper()] = "scripts/jeu/atelier.gd"
 	return cles

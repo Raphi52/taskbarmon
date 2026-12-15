@@ -1,5 +1,16 @@
 {
+  "_lisez_moi": "Fabrication et pièces (scripts/jeu/atelier.gd). 'facteur' multiplie le bonus de la recette. 'chances' : pour cent à la fabrication, une colonne par niveau du bâtiment Atelier. 'fusion' : pièces identiques réunies en une seule de la qualité suivante. 'recyclage' : part du coût rendue, multipliée par 1 + rang de la qualité.",
   "capacite": 5,
+  "quantite_max": 99,
+  "fusion": 3,
+  "recyclage": 0.5,
+  "qualites": [
+    { "id": "commun", "facteur": 1.0, "chances": [82, 71, 59] },
+    { "id": "peu_commun", "facteur": 1.3, "chances": [15, 21, 27] },
+    { "id": "rare", "facteur": 1.7, "chances": [3, 7, 10] },
+    { "id": "epique", "facteur": 2.2, "chances": [0, 1, 3] },
+    { "id": "legendaire", "facteur": 3.0, "chances": [0, 0, 1] }
+  ],
   "recettes": {
     "brassard": { "emplacement": "corps", "effet": "combat", "bonus": 0.5, "secondes": 12, "cout": { "minerai": 4, "recolte": 3 } },
     "panier": { "emplacement": "main", "effet": "recolte", "bonus": 0.6, "secondes": 15, "cout": { "recolte": 6, "outils": 2 } },

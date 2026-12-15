@@ -7,6 +7,7 @@ const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
 
 func _neuve() -> Partie:
 	var p := Partie.new()
+	sans_chance(p)
 	p.hasard.seed = 13
 	p.nouvelle()
 	return p
@@ -26,6 +27,7 @@ func _reprise(p: Partie, absence: float = 0.0) -> Partie:
 	var etat := p.aventure.vers_dict()
 	verifier(p.sauvegarder(chemin, 1000.0), "sauvegarde JSON du parcours")
 	var suite := Partie.new()
+	sans_chance(suite)
 	var bilan := suite.charger(chemin, 1000.0 + absence)
 	verifier_egal(bilan.secondes, minf(absence, 28800.0), "absence réellement simulée")
 	# Le village peut tirer un œuf pendant l'absence. Comparer à la même durée sans rechargement.
@@ -249,6 +251,7 @@ func test_migration_seules_les_prises_prouvees_puis_attente_d_un_tour_entier() -
 	etat.boss_vaincus.merge({"capioche": 0, "poelpe": -1, "ratelou": 2.5, "inconnu": 7,
 		"bouloche": 1, "escarwagon": 4, "baobo": 200})
 	var suite := Partie.new()
+	sans_chance(suite)
 	suite.depuis_dict(JSON.parse_string(JSON.stringify(ancienne, "", true, true)))
 	suite = _reprise(suite)
 	var a := suite.aventure
@@ -283,6 +286,7 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 	for prise: int in [26, 85, 86, 400]:
 		d.aventure.carnet.tricopaga.recolte = prise
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.depuis_dict(d)
 		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 26 if prise == 26 else 0,
 			"carte 1 sans seconde attaque, récolte de %d" % prise)
@@ -291,6 +295,7 @@ func test_record_de_la_mine_borne_par_les_attaques_de_gisement() -> void:
 	for prise: int in [26, 112, 113]:
 		d.aventure.carnet.tricopaga.recolte = prise
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.depuis_dict(d)
 		verifier_egal(suite.aventure.carnet.carte(1).record_recolte, 26 if prise == 26 else 0,
 			"un seul Bouloche ne peut pas cumuler 85 et 3 × 9")
@@ -354,6 +359,7 @@ func _plus_grand_record_relu(p: Partie, numero: int) -> int:
 		var milieu := (bas + haut) / 2
 		d.aventure.carnet[boss].recolte = milieu
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.depuis_dict(d)
 		if suite.aventure.carnet.carte(numero).record_recolte == milieu:
 			bas = milieu
@@ -388,6 +394,7 @@ func _verifier_limite(p: Partie, numero: int, maximum: int) -> void:
 		if prise > maximum:
 			d.aventure.carnet[boss].recolte = prise
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.depuis_dict(d)
 		var relu: int = suite.aventure.carnet.carte(numero).record_recolte
 		verifier_egal(relu, maximum if prise == maximum else 0, "carte %d, récolte de %d" % [numero, prise])
@@ -573,6 +580,7 @@ func test_refus_des_chronos_tronques_des_gisements_impossibles_et_des_faux_bilan
 		suspect.aventure.temps_parcours = valeur[0]
 		suspect.aventure.recolte_parcours = valeur[1]
 		var suite := Partie.new()
+		sans_chance(suite)
 		suite.depuis_dict(suspect)
 		suite.avancer(1.0, true)
 		var fiche := suite.aventure.carnet.carte(1)
@@ -594,6 +602,7 @@ func test_trois_tampons_un_seul_tirage_par_victoire_et_aucun_par_apercu() -> voi
 	var cas := Marche.new()
 	cas._ouvrir()
 	var p := cas.jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	# Même course, seuils au point près pour isoler l'effet des trois tampons simultanés.
 	a.niveaux[0].seuil_secondes = 36
@@ -612,6 +621,7 @@ func test_trois_tampons_un_seul_tirage_par_victoire_et_aucun_par_apercu() -> voi
 		verifier_egal([cas.faux.nombre_appels("triggerItemDrop"), a.carnet.total(), p.creatures.size()],
 			[tour + 1, 3, 4], "une demande par victoire jouée, indépendamment des tampons")
 		var copie := Partie.new()
+		sans_chance(copie)
 		copie.aventure.niveaux[0] = a.niveaux[0].duplicate(true)
 		copie.depuis_dict(Partie.lire_json(cas.chemin))
 		verifier_egal(copie.aventure.carnet.carte(1), a.carnet.carte(1), "sauvegarde immédiate au signal de victoire")

@@ -101,5 +101,27 @@ static func _partie_de_demo() -> Partie:
 	partie._equipe_initiale()
 	for nom: String in (demo.get("ressources", {}) as Dictionary):
 		partie.ressources[nom] = float(demo["ressources"][nom])
+	_garnir_le_sac(partie)
 	partie.oeuf = {"espece": "tricopaga", "avancement": 0.9 * 3600.0, "duree": 3600.0}
 	return partie
+
+
+## Toutes les qualités, des piles prêtes à fusionner, un cadenas, des pièces portées et deux commandes en cours.
+static func _garnir_le_sac(partie: Partie) -> void:
+	var lot := [["brassard", 0, 4], ["casque", 0, 2], ["panier", 0, 3], ["toque", 0, 1], ["arrosoir", 0, 5],
+		["maillet", 1, 2], ["plastron", 1, 1], ["champignon", 1, 3], ["gants", 2, 1], ["tablier", 2, 1],
+		["cuirasse", 3, 1], ["bourgeon", 4, 1], ["casque", 2, 1], ["maillet", 3, 1], ["brassard", 1, 1]]
+	var numero := 1
+	for ligne: Array in lot:
+		for i: int in ligne[2]:
+			partie.atelier._livrer(numero, ligne[0], ligne[1])
+			numero += 1
+	partie.atelier._prochain_id = numero
+	var uids: Array = partie.creatures.map(func(c: Dictionary) -> int: return c.uid)
+	partie.equiper(uids[0], partie.pieces_libres("tete")[0])
+	partie.equiper(uids[1], numero - 2)
+	partie.equiper(uids[2], numero - 1)
+	partie.verrouiller([partie.pieces_libres("main")[0]] as Array[int], true)
+	partie.fabriquer("brassard", 3)
+	partie.fabriquer("panier")
+	partie.atelier.avancer(7.0)

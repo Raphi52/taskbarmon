@@ -30,6 +30,7 @@ class Inventaire extends Panneau.FicheMon.Service:
 
 func _monter() -> void:
 	Langues.charger_traductions()
+	sans_chance(p)
 	p.hasard.seed = 35
 	p.nouvelle()
 	for i: int in 150:
@@ -125,16 +126,19 @@ func test_propriete_d_un_achat_verrouille_puis_retour_a_l_individu_jouable() -> 
 	f.service = service
 	p.steam.synchroniser(p, service)
 	var achat: Dictionary = p.steam.fiches().front()
-	panneau.ouvrir_fiche(2, Panneau.Onglet.ATELIER)
+	panneau.ouvrir_fiche(2)
 	_disposer(panneau)
 	_cliquer(f._comparer)
 	_cliquer(f._boutons[achat.uid])
 	verifier(f._commerce.visible and f.statut.text.contains("9007199254740993"), "numéro Steam exact de l'achat")
-	verifier(not f.atelier.visible and not f.competences.is_visible_in_tree(), "aucune action sur un Mon verrouillé")
+	verifier(not f.village.visible and not f.competences.is_visible_in_tree(), "aucune action sur un Mon verrouillé")
 	verifier(not f._stats.mine.text.contains(" +") and not f._stats.mine.text.contains(" -"), "pas d'écart sans témoin affiché")
 	verifier(f.propriete.is_visible_in_tree(), "retour possible même avant le boss")
 	_cliquer(f.propriete)
-	verifier(f.atelier.visible and f.temoin == 2 and f.uid == 2, "retour au Mon que l'on équipait")
+	verifier(f.village.visible and f.temoin == 2 and f.uid == 2, "retour au Mon que l'on comparait")
+	panneau.montrer_onglet(Panneau.Onglet.INVENTAIRE)
+	verifier(not panneau.inventaire.mons.has(achat.uid), "un achat verrouillé ne s'équipe pas")
+	panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
 	f.choisir(achat.uid)
 	_cliquer(panneau._boutons_onglets[Panneau.Onglet.NURSERIE])
 	verifier(f.nurserie.visible and f.uid == 2, "l'onglet ouvre la nurserie malgré l'achat verrouillé")
@@ -207,20 +211,24 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	verifier_egal(p.aventuriers, [3], "le dernier aventurier reste en jeu")
 	verifier_egal(village.aide.text, Langues.texte("VILLAGE_DERNIER"), "explication visible")
 	_cliquer(panneau._boutons_onglets[Panneau.Onglet.ATELIER])
-	var atelier := fiche.atelier
-	verifier(atelier.visible and fiche.uid == 3, "fabrication pour le même Mon")
-	_cliquer(atelier.fabriquer)
+	_cliquer(panneau.atelier.fabriquer)
 	verifier_egal(p.atelier.file.size(), 1, "commande payée")
 	p.avancer(p.atelier.recettes.brassard.secondes, true)
 	panneau._process(1.0)
 	var duree := p.duree_parcours()
-	_cliquer(atelier.equiper)
+	_cliquer(panneau._boutons_onglets[Panneau.Onglet.INVENTAIRE])
+	var sac := panneau.inventaire
+	_cliquer(sac.mons[3])
+	_cliquer(sac.cases[0])
+	_cliquer(sac.equiper)
 	verifier(p.equipements(3).corps == 1 and p.duree_parcours() < duree, "le brassard accélère le niveau")
-	_cliquer(atelier.retirer)
-	_cliquer(fiche._boutons[boss])
-	_cliquer(atelier.equiper)
+	_cliquer(sac.equiper)
+	_cliquer(sac.mons[boss])
+	_cliquer(sac.cases[0])
+	_cliquer(sac.equiper)
 	verifier_egal([p.equipements(3).corps, p.equipements(boss).corps], [0, 1], "retrait puis réattribution")
 	_cliquer(panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
+	_cliquer(fiche._boutons[boss])
 	_cliquer(village.cibles.reserve)
 	verifier_egal(p.trouver(boss).consigne, "reserve", "retour en réserve au clic")
 	_cliquer(village.cibles.aventure)
@@ -229,21 +237,13 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	Langues.choisir(langue)
 
 
-func test_recettes_batiments_et_fiches_dans_les_trois_langues() -> void:
+func test_batiments_et_fiches_dans_les_trois_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	_monter()
 	var fiche := panneau.fiche_mon
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
-		panneau.ouvrir_fiche(4, Panneau.Onglet.ATELIER)
-		for id: String in p.atelier.recettes:
-			fiche.atelier.boutons[id].pressed.emit()
-			var definition: Dictionary = p.atelier.recettes[id]
-			verifier(fiche.atelier.effet.text.contains(str(int(definition.secondes))), "durée en %s" % code)
-			for ressource: String in definition.cout:
-				verifier(fiche.atelier.cout.text.contains(Langues.ressource(ressource)), "coût en %s" % code)
-			verifier(not fiche.atelier.boutons[id].text.contains("OBJET_"), "nom de recette")
-		panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
+		panneau.ouvrir_fiche(4)
 		_disposer(panneau)
 		var sols: Array[int] = []
 		for id: String in p.village.niveaux:

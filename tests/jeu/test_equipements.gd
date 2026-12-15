@@ -7,6 +7,7 @@ const EMPLACEMENTS := {"panier": "main", "gants": "main", "brassard": "corps",
 
 func _atelier() -> Partie:
 	var p := Partie.new()
+	sans_chance(p)
 	p.hasard.seed = 35
 	p.nouvelle()
 	for id: String in p.ressources:

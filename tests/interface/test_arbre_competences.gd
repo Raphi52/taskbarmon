@@ -14,19 +14,14 @@ func test_acces_depuis_la_fiche_et_retour_au_meme_mon() -> void:
 	var cas := Souris.new()
 	cas._monter()
 	var fiche := cas.panneau.fiche_mon
-	# fix-ok: avant l’ajout au bandeau commun, le bouton Compétences manquait dans les deux vues.
-	for page: int in [Panneau.Onglet.VILLAGE, Panneau.Onglet.ATELIER]:
-		cas.panneau.ouvrir_fiche(2, page)
-		cas._disposer(cas.panneau)
-		var acces := fiche.find_child("Competences", true, false) as Button
-		verifier(acces != null and acces.is_visible_in_tree(), "bouton Compétences dans la fiche")
-		if acces == null:
-			continue
-		cas._cliquer(acces)
-		verifier(not fiche.village.visible and not fiche.atelier.visible, "l’arbre occupe le centre de la fiche")
-		cas._cliquer(acces)
-		verifier_egal([fiche.uid, fiche.village.visible, fiche.atelier.visible],
-			[2, page == Panneau.Onglet.VILLAGE, page == Panneau.Onglet.ATELIER], "retour à la même fiche")
+	cas.panneau.ouvrir_fiche(2)
+	cas._disposer(cas.panneau)
+	var acces := fiche.find_child("Competences", true, false) as Button
+	verifier(acces != null and acces.is_visible_in_tree(), "bouton Compétences dans la fiche")
+	cas._cliquer(acces)
+	verifier(not fiche.village.visible, "l’arbre occupe le centre de la fiche")
+	cas._cliquer(acces)
+	verifier(fiche.uid == 2 and fiche.village.visible, "retour à la même fiche")
 	cas._demonter()
 
 

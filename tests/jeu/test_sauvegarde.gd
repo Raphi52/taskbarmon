@@ -391,6 +391,7 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 	fichier.store_string(JSON.stringify(ancienne, "", true, true))
 	fichier.close()
 	var p := Partie.new()
+	sans_chance(p)
 	p.charger(CHEMIN, MAINTENANT)
 	var a := p.aventure
 	verifier_egal([p.aventuriers, a.niveau, a.etape, a.restant, a.secondes, p.fraction_seconde],
@@ -409,6 +410,7 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 	verifier(p.choisir_aventuriers([3, 1, 4], true), "les deux places sont accessibles")
 	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde du nouveau trio")
 	var suite := Partie.new()
+	sans_chance(suite)
 	suite.charger(CHEMIN, MAINTENANT)
 	verifier_egal([suite.aventuriers, suite.trouver(2).poste, suite.porteur(1), suite.aventure.restant],
 		[[3, 1, 4], "cuisine", 3, 52], "trio, consigne, équipement et rencontre relus")

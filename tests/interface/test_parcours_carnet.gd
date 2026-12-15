@@ -64,6 +64,7 @@ func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 	essai._vue("aventure", 320)
 	_ouvrir(true)
 	var p := essai.jeu.partie
+	sans_chance(p)
 	_avancer(p.aventure.repos + 2)
 	var a := p.aventure
 	var avant := p.vers_dict()
@@ -87,6 +88,7 @@ func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 	verifier_egal([p.aventuriers, p.trouver(entrant).priorite], [trio, "recolte"], "trio et priorité confirmés")
 	verifier_egal(a.vers_dict(), actif, "rencontre, temps restant, carte et progression intacts")
 	var relue := Panneau.Partie.new()
+	sans_chance(relue)
 	relue.depuis_dict(Panneau.Partie.lire_json(essai.jeu.chemin_sauvegarde))
 	verifier_egal([relue.aventuriers, relue.trouver(entrant).priorite], [trio, "recolte"], "sauvé avant toute fermeture")
 	_clic(t._boutons.expedition)
@@ -123,6 +125,7 @@ func test_de_la_patte_au_carnet_puis_retour_et_langues() -> void:
 	_ouvrir()
 	var entree := vue.aventure.carnet
 	var p := essai.jeu.partie
+	sans_chance(p)
 	var avant := p.vers_dict()
 	_clic(entree)
 	var e := vue.expedition
@@ -174,6 +177,7 @@ func test_le_raccourci_ne_remplace_pas_une_preparation_en_attente() -> void:
 	_ouvrir()
 	_avancer(54)
 	var p := essai.jeu.partie
+	sans_chance(p)
 	var avant := p.vers_dict()
 	_clic(vue._boutons_onglets[Onglet.EXPEDITION])
 	var e := vue.expedition
@@ -212,6 +216,7 @@ func test_apres_dix_boss_meme_trio_chrono_reouverture_et_progression() -> void:
 	essai._monter()
 	var jeu := essai.jeu
 	var p := jeu.partie
+	sans_chance(p)
 	var trio := p.aventuriers.duplicate()
 	var a := p.aventure
 	var bande := jeu.affichage
@@ -282,6 +287,7 @@ func test_deux_tampons_sur_un_meme_tour_et_aucun_sur_le_suivant() -> void:
 	essai._monter()
 	var jeu := essai.jeu
 	var p := jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	_avancer(573 - 36)
 	for id: String in ["panier", "brassard", "brassard"]:
@@ -390,15 +396,16 @@ func _tour(numero: int, tampons: Array) -> int:
 
 
 func _equiper(uid: int, recette: String) -> void:
-	var fiche := vue.fiche_mon
-	var atelier := fiche.atelier
-	_clic(fiche._boutons[uid])
-	verifier_egal(fiche.uid, uid, "porteur choisi")
-	if not atelier.retirer.disabled:
-		_clic(atelier.retirer)
-	_clic(atelier.boutons[recette])
-	_clic(atelier.equiper)
+	var sac := vue.inventaire
+	_clic(sac.mons[uid])
+	verifier_egal(sac.uid, uid, "porteur choisi")
+	for c: Panneau.Inventaire.CaseObjet in sac.cases:
+		if not c.contenu.is_empty() and c.contenu.recette == recette and c.contenu.porteur == 0:
+			_clic(c)
+			break
+	_clic(sac.equiper)
 	var p := essai.jeu.partie
+	sans_chance(p)
 	var piece: int = p.equipements(uid)[p.atelier.recettes[recette].emplacement]
 	verifier_egal([p.atelier.pieces.get(piece), p.porteur(piece)], [recette, uid], "outil porté")
 
@@ -502,6 +509,7 @@ func test_abandon_par_rejouer_puis_reprise_du_gisement_apres_fermeture() -> void
 func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> void:
 	essai._monter_neuve()
 	var p := essai.jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	var trio := p.aventuriers.duplicate()
 	verifier(not essai.jeu.demo and essai.jeu._service.mode == "local", "partie locale")
@@ -513,13 +521,14 @@ func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> voi
 		"campagne sans un clic, vingt objectifs restants")
 	_ouvrir()
 	_clic(vue._boutons_onglets[Onglet.ATELIER])
-	var atelier := vue.fiche_mon.atelier
+	var atelier := vue.atelier
 	for id: String in ["panier", "brassard", "brassard", "panier", "panier"]:
 		_clic(atelier.boutons[id])
 		_clic(atelier.fabriquer)
 	verifier_egal(p.atelier.file.size(), 5, "cinq commandes payées avec les gains")
 	temps += _tour(10, [])
 	verifier_egal(p.atelier.pieces.size(), 5, "fabrication pendant la boucle")
+	_clic(vue._boutons_onglets[Onglet.INVENTAIRE])
 	_equiper(trio[0], "panier")
 	for defi: String in ["vitesse", "recolte"]:
 		for uid: int in trio.slice(1):
@@ -544,7 +553,7 @@ func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> voi
 				"valeur du tampon avant de lancer la carte %d · %s" % [n, valeur])
 		verifier_egal(a.carnet.total(), 20 if defi == "vitesse" else 30, "dix nouveaux tampons")
 		if defi == "vitesse":
-			_clic(vue._boutons_onglets[Onglet.ATELIER])
+			_clic(vue._boutons_onglets[Onglet.INVENTAIRE])
 	# Une sauvage peut rejoindre le village à partir de la vingtième minute.
 	var prises := p.creatures.filter(func(c: Dictionary) -> bool: return c.boss)
 	verifier_egal([a.boss_vaincus.size(), prises.size(), essai.jeu._service.tirages_demandes,

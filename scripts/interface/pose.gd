@@ -1,0 +1,63 @@
+## Boutons, textes et images posés à une place fixe, comme sur la planche d'un jeu. Les pages Inventaire et
+## Fabrication gardent ainsi leurs cibles au même endroit dans les trois langues.
+extends RefCounted
+
+const Style := preload("res://scripts/interface/style.gd")
+const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
+
+
+static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14, fond := Style.CREME) -> Button:
+	var b := Button.new()
+	b.position = cadre.position
+	b.size = cadre.size
+	Carnet.rendre_accessible(b)
+	b.add_theme_font_size_override("font_size", taille)
+	b.add_theme_constant_override("line_spacing", 0)
+	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.FAUVE, 2, 12, 4, 1))
+	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.OR, 0.6), Style.OR, 3, 12, 4, 1))
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Style.CONTOUR, 3, 12, 4, 1))
+	b.add_theme_stylebox_override("disabled", Style.boite(Color("e3d3b8"), Style.GRIS_DOUX, 1, 12, 4, 1))
+	b.pressed.connect(rappel)
+	parent.add_child(b)
+	return b
+
+
+static func texte(parent: Control, cadre: Rect2, taille: int, couleur: Color, gras := true,
+		alignement := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = cadre.position
+	l.size = cadre.size
+	l.horizontal_alignment = alignement
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if gras:
+		l.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	l.add_theme_font_size_override("font_size", taille)
+	l.add_theme_constant_override("line_spacing", 0)
+	l.add_theme_color_override("font_color", couleur)
+	parent.add_child(l)
+	return l
+
+
+## Le libellé le plus long dans la langue du joueur garde sa place en réduisant la police, jamais en débordant.
+static func ajuster(l: Label, taille: int) -> void:
+	var largeur := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	l.add_theme_font_size_override("font_size", mini(taille, floori(taille * l.size.x / maxf(1.0, largeur))))
+
+
+static func ajuster_bouton(b: Button, taille: int) -> void:
+	var largeur := b.get_theme_font("font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	b.add_theme_font_size_override("font_size", mini(taille, floori(taille * (b.size.x - 14) / maxf(1.0, largeur))))
+
+
+static func image(parent: Control, cadre: Rect2, dessin: Texture2D = null) -> TextureRect:
+	var t := TextureRect.new()
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.position = cadre.position
+	t.size = cadre.size
+	t.texture = dessin
+	parent.add_child(t)
+	return t

@@ -49,6 +49,14 @@ func oublier_piece(emplacement: String, piece: int) -> void:
 			c.a_reequiper[emplacement] = 0
 
 
+## Un rare en attente de confirmation retrouvera cette pièce : elle paraît libre sans l'être tout à fait.
+func reserve(piece: int) -> bool:
+	for c: Dictionary in _instances.values():
+		if c.get("a_reequiper", {}).values().has(piece):
+			return true
+	return false
+
+
 func _inscrire(p: Partie, compte_id: String, item: Dictionary, uid: int) -> Dictionary:
 	var c := {"uid": uid, "compte": compte_id, "objet_steam": item.objet, "espece": item.espece,
 		"variante": int(item.variante), "niveau": 1, "xp": 0.0, "stade": 1, "boss": true,

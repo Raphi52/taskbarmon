@@ -20,3 +20,9 @@ func verifier(condition: bool, message: String) -> void:
 func verifier_egal(obtenu: Variant, attendu: Variant, message: String) -> void:
 	if obtenu != attendu:
 		echecs.append("%s — obtenu %s, attendu %s" % [message, var_to_str(obtenu), var_to_str(attendu)])
+
+
+## Toutes les fabrications sortent communes. Pour un test qui mesure l'effet exact d'une recette.
+static func sans_chance(p: RefCounted) -> void:
+	for qualite: Dictionary in p.atelier.qualites:
+		qualite.chances = [100 if qualite.id == "commun" else 0]

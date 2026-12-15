@@ -5,6 +5,7 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 
 func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 	var p := Partie.new()
+	sans_chance(p)
 	p.nouvelle()
 	for i: int in 150:
 		if not p.aventure.boss_vaincus.is_empty():
@@ -28,6 +29,7 @@ func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 
 func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 	var p := Partie.new()
+	sans_chance(p)
 	p.nouvelle()
 	verifier(p.choisir_aventuriers([3]), "un seul aventurier par choix")
 	verifier_egal(p.prevoir(3, "mine").refus, "dernier", "garder un combattant")

@@ -68,6 +68,7 @@ func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
 func _parcours(v1: bool, optimiser: bool) -> int:
 	_ouvrir(v1)
 	var p := jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	if v1:
 		verifier_egal([p.trouver(7).variante, p.ressources.minerai, p.oeuf.avancement, p.prochain_uid],
@@ -211,6 +212,7 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 	_ouvrir()
 	var p := jeu.partie
+	sans_chance(p)
 	for i: int in 1200:
 		if p.aventure.boss_vaincus.has("ratelou"):
 			break
@@ -239,6 +241,7 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 		verifier(bebe.ascendance.sources.combat != bebe.ascendance.sources[poste], "un point fort de chaque parent")
 		jeu.enregistrer()
 		var copie := Partie.new()
+		sans_chance(copie)
 		copie.charger(fichier, float(Partie.lire_json(fichier).horodatage))
 		verifier_egal(copie.trouver(bebe.uid).ascendance, bebe.ascendance, "parenté relue")
 		print("HERITAGE ", poste, " et combat ", bebe.potentiel, " en ", generations, " naissances, ", bebe.ascendance.sources)
@@ -248,6 +251,7 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
 	_ouvrir()
 	var p := jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	for i: int in 90:
 		_seconde()
@@ -289,6 +293,7 @@ func test_boucle_redemarrage_et_reprise_du_filon_sans_victoire_en_double() -> vo
 	cas._vaincre()
 	cas.faux.run_callbacks()
 	var p := cas.jeu.partie
+	sans_chance(p)
 	var a := p.aventure
 	# Suspendre le deuxième filon à un coup du paiement.
 	for i: int in 120:
@@ -315,6 +320,7 @@ func test_boucle_redemarrage_et_reprise_du_filon_sans_victoire_en_double() -> vo
 	cas._fermer()
 	# Relire le fichier produit par la fermeture, avant le rattrapage du village à l'ouverture.
 	var temoin := Partie.new()
+	sans_chance(temoin)
 	temoin.charger(cas.chemin, Partie.lire_json(cas.chemin).horodatage)
 	verifier_egal(temoin.vers_dict(), en_cours, "trio, stocks, cible et deux rencontres enregistrés par la scène")
 	cas.service = Marche.ServiceObserve.new(Marche.Faux.schema_du_jeu())
@@ -360,6 +366,7 @@ func test_acheter_des_exemplaires_ne_donne_ni_points_ni_combattant_supplementair
 	cas._ouvrir()
 	cas._vaincre()
 	var p := cas.jeu.partie
+	sans_chance(p)
 	var score := Jeu.Service.score_equipe(p.creatures)
 	var equipe := Fantome.resumer(p.creatures)
 	cas.faux.inventaire = [cas._item(101), cas._item(102, Marche.BOSS, 3)]

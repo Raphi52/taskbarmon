@@ -1,5 +1,5 @@
 ## La sélection reste individuelle, même pour deux Mons de même espèce.
-## Le village et l'atelier partagent le même sélecteur et la même comparaison.
+## Le village et la nurserie partagent le même sélecteur. Porter une pièce se fait dans l'inventaire.
 extends MarginContainer
 
 signal selection_changee(uid: int)
@@ -11,7 +11,7 @@ const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
-const Atelier := preload("res://scripts/interface/atelier.gd")
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const LIGNES := 7
@@ -24,8 +24,6 @@ var partie: Partie
 var uid := 0
 var temoin := 0
 var village: Village
-var atelier: Atelier
-var retour_equipe := Button.new()
 var nurserie: Nurserie
 var competences := Button.new()
 var arbre: Arbre
@@ -42,7 +40,6 @@ var _commerce := PanelContainer.new()
 var _details := false
 var _dernier_jouable := 0
 var _erreur_lien := false
-var _fabrication := false
 var _elevage := false
 
 var _defilement := ScrollContainer.new()
@@ -90,13 +87,11 @@ func _init(p: Partie) -> void:
 	droite.add_theme_constant_override("separation", 5)
 	colonnes.add_child(droite)
 	village = Village.new(p)
-	atelier = Atelier.new(p)
-	atelier.actualisation_demandee.connect(rafraichir)
 	nurserie = Nurserie.new(p)
 	_construire_bandeau()
 	droite.add_child(_bandeau)
 	visibility_changed.connect(_sur_visibilite)
-	for page: Control in [village, atelier, nurserie]:
+	for page: Control in [village, nurserie]:
 		page.size_flags_vertical = SIZE_EXPAND_FILL
 		droite.add_child(page)
 		page.connect("modification", _apres_action)
@@ -147,7 +142,6 @@ func _init(p: Partie) -> void:
 	nurserie.hide()
 	rafraichir()
 	if uid != 0:
-		atelier.actualiser(uid)
 		_informations(partie.fiche(uid))
 
 
@@ -161,8 +155,6 @@ func _construire_bandeau() -> void:
 	_page.add_theme_font_size_override("font_size", 29)
 	_page.add_theme_color_override("font_color", Style.CREME)
 	_page.size_flags_horizontal = SIZE_EXPAND_FILL
-	retour_equipe.hide()
-	ligne.add_child(retour_equipe)
 	ligne.add_child(_page)
 	competences.name = "Competences"
 	competences.pressed.connect(_basculer_arbre)
@@ -172,7 +164,7 @@ func _construire_bandeau() -> void:
 		survol.content_margin_left = 18
 		survol.content_margin_right = 18
 		competences.add_theme_stylebox_override(etat, survol)
-	for info: Control in [village.tout_auto, atelier.file, nurserie.parents, competences]:
+	for info: Control in [village.tout_auto, nurserie.parents, competences]:
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
 		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
@@ -186,9 +178,8 @@ func _construire_bandeau() -> void:
 		ligne.add_child(info)
 
 
-func montrer(fabrication: bool, elevage: bool = false) -> void:
+func montrer(elevage: bool) -> void:
 	_fermer_arbre()
-	_fabrication = fabrication
 	_elevage = elevage
 	_details = false
 	_erreur_lien = false
@@ -230,8 +221,7 @@ func _pages() -> void:
 	nurserie.visible = _elevage and not _commerce.visible
 	_entete.visible = not nurserie.visible
 	_comparer.visible = not nurserie.visible and not _commerce.visible
-	atelier.visible = _fabrication and not _commerce.visible and arbre == null
-	village.visible = not _fabrication and not _elevage and not _commerce.visible and arbre == null
+	village.visible = not _elevage and not _commerce.visible and arbre == null
 	_bandeau.visible = not _commerce.visible
 	competences.visible = not _elevage and not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_OUVRIR")
@@ -239,10 +229,8 @@ func _pages() -> void:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
-		_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else ("ONGLET_ATELIER" if _fabrication else "ONGLET_VILLAGE"))
+		_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else "ONGLET_VILLAGE")
 	village.tout_auto.visible = village.visible
-	atelier.file.visible = atelier.visible
-	retour_equipe.text = Langues.texte("TENUE_RETOUR")
 	nurserie.parents.visible = nurserie.visible
 	propriete.text = Langues.texte("CARNET_RETOUR" if _commerce.visible else "STEAM_FICHE")
 
@@ -362,6 +350,14 @@ func _glisser(_point: Vector2, id: int) -> Variant:
 	return id
 
 
+func _tenue(c: Dictionary) -> String:
+	var noms: PackedStringArray = []
+	for id: int in c.equipements.values():
+		if id != 0:
+			noms.append(Objets.nom(partie.atelier.pieces[id]))
+	return Langues.texte("ATELIER_SANS") if noms.is_empty() else ", ".join(noms)
+
+
 func _nom(c: Dictionary) -> String:
 	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.stade), c.uid]
 
@@ -451,11 +447,9 @@ func rafraichir() -> void:
 	var specialite := Langues.metier(metier)
 	if c.boss:
 		specialite += " +%d%%" % roundi(100 * float(partie.aventure.specialites.get(c.espece, 0)))
-	_detail.text = "%s   ·   %s" % [specialite, atelier.objet_porte(c)]
+	_detail.text = "%s   ·   %s" % [specialite, _tenue(c)]
 	var complement := ""
-	if atelier.visible:
-		complement = Langues.texte("FICHE_PARCOURS", [village.temps(partie.duree_parcours())])
-	elif c.variante > 0:
+	if c.variante > 0:
 		complement = Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
 		if not partie.steam.liee(c.uid):
 			complement += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
@@ -497,5 +491,3 @@ func rafraichir() -> void:
 			note.add_theme_font_size_override("font_size", 12)
 	if village.visible:
 		village.actualiser(uid)
-	if atelier.visible:
-		atelier.actualiser(uid)

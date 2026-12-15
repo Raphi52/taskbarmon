@@ -1,6 +1,7 @@
 keys,en,fr,zh_CN
 ONGLET_COLLECTION,Collection,Collection,图鉴
 ONGLET_EQUIPE,My Team,Mon équipe,我的队伍
+ONGLET_INVENTAIRE,Inventory,Inventaire,背包
 ONGLET_EXPEDITION,Expedition,Expédition,远征
 CARNET_TITRE,Travel journal,Carnet de voyage,旅行手册
 CARNET_OUVRIR,Open journal →,Ouvrir →,打开手册 →
@@ -103,12 +104,8 @@ EQUIPE_CHOISIR,Choose a Mon on the left.,Choisis un Mon à gauche.,请在左侧�
 EQUIPE_MAIN,Main hand,Main principale,主手
 EQUIPE_CORPS,Armor,Armure,护甲
 EQUIPE_TETE,Head,Tête,头部
-TENUE_LIBRE,Available,Disponible,可用
 TENUE_PORTE,Worn by %s,Sur %s,%s 已装备
 TENUE_VIDE,Empty,Vide,空
-TENUE_CREER,To craft,À fabriquer,待制作
-TENUE_AVANT_APRES,%s · Before → After,%s · Avant → Après,%s · 当前 → 之后
-TENUE_RETOUR,← My Team,← Mon équipe,← 我的队伍
 EXP_MINUTE,/min,/min,/分钟
 EXP_ECHEC,Retreat at stage %d,Repli · étape %d,撤退 · 第 %d 步
 EXP_VICTOIRE,Win · Lowest HP: %s,Victoire · %s PV min.,预计获胜 · 最低 %s 生命
@@ -230,7 +227,6 @@ STEAM_CONDITIONS,Check your Steam inventory to see when you can trade or sell th
 STEAM_INVENTAIRE,Steam inventory,Inventaire Steam,Steam 库存
 STEAM_MARCHE,Steam Market,Marché Steam,Steam 市场
 STEAM_INDISPONIBLE,Steam page unavailable.,Page Steam indisponible.,Steam 页面不可用。
-FICHE_PARCOURS,Map time: %s,Parcours %s,路线 %s
 FICHE_COMBAT,Attack,Combat,战斗
 FICHE_NIVEAU,Lv. %d,Niv. %d,%d级
 FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100
@@ -298,19 +294,47 @@ DETAIL_BOURGEON,Its petals sort parts for faster toolmaking.,Ses pétales trient
 DETAIL_CHAMPIGNON,Pick up more at every stop on the trail.,Aide à tout ramasser en chemin.,增加冒险途中每次采集的收获。
 ATELIER_SANS,No gear,Sans équipement,未装备
 ATELIER_RECOLTE,Expedition gathering,Récolte en aventure,冒险采集
+ATELIER_POURCENT,%d%%,%d %%,%d%%
 ATELIER_BONUS,%s +%d%%,%s +%d %%,%s +%d%%
-ATELIER_EFFET,%s  ·  %d s to craft,%s  ·  Durée %d s,%s  ·  制作需%d秒
-ATELIER_COUT,Have / cost  ·  %s,Stock / coût  ·  %s,库存 / 消耗  ·  %s
-ATELIER_MANQUE,Missing %s,Manque %s,还缺%s
-ATELIER_VIDE,No orders in progress,Aucune fabrication en cours,暂无制作任务
 ATELIER_CREER,Craft,Fabriquer,制作
 ATELIER_PLEIN,Queue full,File pleine,队列已满
 ATELIER_EQUIPER,Equip,Équiper,装备
 ATELIER_REMPLACER,Replace,Remplacer,替换
 ATELIER_RETIRER,Unequip,Retirer,卸下
-ATELIER_STOCK,Available: %d  ·  Worn: %d,Disponibles : %d  ·  Portés : %d,可用：%d  ·  已装备：%d
-ATELIER_PORTEURS,Worn by #%s,Sur Mon nº %s,已装备伙伴：%s
-ATELIER_FILE,Queue %d/%d,File %d/%d,队列 %d/%d
+ATELIER_MANQUE,Missing %s,Manque %s,还缺%s
+ATELIER_VIDE,Pick a recipe and craft. Your orders line up here and keep going while you’re away.,Choisis une recette et fabrique. Tes commandes s’alignent ici et avancent même en ton absence.,选择配方开始制作。订单会排在这里，离开时也会继续。
+ATELIER_STOCK,In the bag: %d  ·  Worn: %d,Dans le sac : %d  ·  Portés : %d,背包：%d  ·  已装备：%d
+ATELIER_FILE,Orders %d/%d,Commandes %d/%d,订单 %d/%d
+ATELIER_ANNULER,Cancel and get your resources back,Annuler et récupérer les ressources,取消并退回资源
+ATELIER_CHANCES,Quality you may get,Qualité que tu peux obtenir,可能获得的品质
+ATELIER_MAX,Max,Max,最大
+ATELIER_DERNIERES,Fresh from the workshop,Dernières pièces,最新出品
+ATELIER_NIVEAU,%s level %d · %d%% chance of finer gear,%s niv. %d · %d %% de chances de belle pièce,%s%d级 · %d%%几率出精良装备
+ATELIER_NIVEAU_AIDE,Upgrade the Workshop in the Village for finer gear.,Améliore l’Atelier au Village pour de plus belles pièces.,在村庄升级工坊可获得更好的装备。
+QUALITE_COMMUN,Common,Commun,普通
+QUALITE_PEU_COMMUN,Uncommon,Peu commun,优秀
+QUALITE_RARE,Rare,Rare,稀有
+QUALITE_EPIQUE,Epic,Épique,史诗
+QUALITE_LEGENDAIRE,Legendary,Légendaire,传说
+INV_MONS,My Mons · %d,Mes Mons · %d,我的伙伴 · %d
+INV_TOUT,All,Tout,全部
+INV_TOUT_FUSIONNER,Fuse all,Tout fusionner,全部合成
+INV_FUSION_AIDE,%d identical pieces become one of the next quality.,%d pièces identiques en donnent une de la qualité suivante.,%d件相同装备合成一件更高品质的装备。
+INV_FUSIONNER,Fuse,Fusionner,合成
+INV_MAX,Top quality,Qualité maximale,已达最高品质
+INV_AU_MIEUX,Equip best,Équiper au mieux,一键装备
+INV_AU_MIEUX_AIDE,Best free pieces for what this Mon is doing now.,Les meilleures pièces libres pour ce que fait ce Mon.,为该伙伴当前的工作选择最佳可用装备。
+INV_TOUT_RETIRER,Remove all,Tout retirer,全部卸下
+INV_ECHANGER,Swap with %s,Échanger avec %s,与%s交换
+INV_RECYCLER,Recycle,Recycler,回收
+INV_RECYCLER_PILE,Recycle the whole stack,Recycler toute la pile,回收整叠
+INV_CONFIRMER,Click to confirm,Clique pour confirmer,再次点击确认
+INV_FERMER,Lock,Verrouiller,锁定
+INV_OUVRIR,Unlock,Déverrouiller,解锁
+INV_CADENAS_AIDE,A locked piece is never fused or recycled.,Une pièce verrouillée n’est jamais fusionnée ni recyclée.,锁定的装备不会被合成或回收。
+INV_RESERVE,Kept for a rare Mon waiting for Steam.,Gardée pour un rare en attente de Steam.,为等待Steam确认的稀有伙伴保留。
+INV_AIDE,Click a piece to inspect it. Double-click to equip it or drag it onto a Mon.,Clique une pièce pour la voir. Double-clique pour l’équiper ou glisse-la sur un Mon.,点击查看装备。双击即可装备，也可拖到伙伴身上。
+INV_VIDE,Your bag is empty. Craft your first piece of gear!,Ton sac est vide. Fabrique ta première pièce !,背包空空如也。快去制作第一件装备吧！
 NUR_RESERVE,This parent stays in the nursery until the egg hatches.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。
 ONGLET_NURSERIE,Nursery,Nurserie,育幼室
 NUR_AUTO,Auto hatch · %s,Couveuse auto · %s,自动孵化 · %s

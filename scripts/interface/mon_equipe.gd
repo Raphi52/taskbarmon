@@ -7,6 +7,7 @@ signal selection_changee(uid: int)
 signal voir_fiche(uid: int)
 signal voir_competences(uid: int)
 signal voir_expedition
+signal voir_inventaire(uid: int, place: String)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
@@ -28,8 +29,6 @@ var place := 0
 ## Individu affiché en grand, y compris un résident consulté avant l'échange.
 var uid := 0
 var tenue: TenueMon
-var zone_objets: Control:
-	get: return tenue.zone_objets
 var _origine: Array[int] = []
 var _roles_initiaux := {}
 var _alerte := ""
@@ -335,11 +334,8 @@ func _construire() -> void:
 	_socle(self, Rect2(894, 244, 232, 60))
 	_portraits.detail = portrait(self, Vector2(1010, 271), 4.85)
 	tenue = TenueMon.new(partie)
+	tenue.inventaire.connect(voir_inventaire.emit)
 	add_child(tenue)
-	tenue.choix.visibility_changed.connect(func() -> void: _reserve.visible = not tenue.choix.visible)
-	tenue.modification.connect(func() -> void:
-		actualiser()
-		modification.emit())
 	for role: String in ROLES:
 		var x := 870 if role == "combat" else 1014
 		var b := _bouton(role, Rect2(x, 401, 136, 45), func() -> void:
@@ -473,7 +469,7 @@ func _actualiser_detail(specialite: String) -> String:
 	_portraits.detail.visible = not c.is_empty()
 	_textes.niveau.visible = not c.is_empty()
 	_textes.poste.visible = not membre
-	tenue.actualiser(uid, role_de(c) if not c.is_empty() else "")
+	tenue.actualiser(uid)
 	var action: Button = _boutons.composer
 	_textes.forces.visible = membre
 	action.position.x = 616 if membre else 336
@@ -486,9 +482,8 @@ func _actualiser_detail(specialite: String) -> String:
 		return ""
 	habiller(_portraits.detail, c)
 	var detail: Portrait = _portraits.detail
-	var equipee: bool = c.equipements != Partie.Atelier.TENUE_VIDE
 	var largeur := Portrait.HAUTEUR_IMAGE * detail.texture.get_width() / detail.texture.get_height() if detail.texture else 64.0
-	detail.scale = Vector2.ONE * (minf(4.3, 170.0 / largeur) if equipee else 4.85)
+	detail.scale = Vector2.ONE * minf(4.85, 276.0 / largeur)
 	_textes.identite.text = "%s  #%d" % [nom(c), uid]
 	_textes.niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 	_textes.poste.text = _lieu(c) + " · " + Langues.texte(ROLES[role_de(c)])

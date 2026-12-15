@@ -83,6 +83,11 @@ func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 			especes[str((fiche as Dictionary).get("id", ""))] = fiche
 	village = Village.new(reglages, especes, aventure.boss_vaincus)
 	atelier = Atelier.new(lire_json("res://donnees/recettes.json"))
+	atelier.niveau = _niveau_atelier
+
+
+func _niveau_atelier() -> int:
+	return village.niveaux.atelier
 
 
 static func lire_json(chemin: String) -> Dictionary:
@@ -338,10 +343,11 @@ func _forces_max_recolte(mon: Dictionary) -> Dictionary:
 ## panier se disputent la main, le casque multiplie l'effet du panier.
 func _bonus_des_pieces(poste: String) -> Array[float]:
 	var par_place := {}
-	for nom: String in atelier.pieces.values():
+	for nom: String in atelier.recettes:
 		var recette: Dictionary = atelier.recettes[nom]
 		if recette.effet == poste or (poste != Aventure.COMBAT and recette.effet == Aventure.RECOLTE):
-			par_place.get_or_add(recette.emplacement, []).append(float(recette.bonus))
+			for rang: int in atelier.meilleurs_rangs(nom):
+				par_place.get_or_add(recette.emplacement, []).append(atelier.bonus(nom, rang))
 	var facteurs: Array[float] = []
 	facteurs.resize(Aventure.MAX_AVENTURIERS)
 	facteurs.fill(1.0)
@@ -807,8 +813,20 @@ func ameliorer(poste: String) -> bool:
 	return true
 
 
-func fabriquer(recette: String) -> bool:
-	return atelier.commander(recette, payer)
+func fabriquer(recette: String, nombre := 1) -> bool:
+	return atelier.commander(recette, payer, nombre)
+
+
+## Le plus grand nombre payable d'un coup, dans la limite d'une commande.
+func fabricables(recette: String) -> int:
+	var nombre := atelier.quantite_max
+	for ressource: String in atelier.recettes[recette].cout:
+		nombre = mini(nombre, floori(float(ressources.get(ressource, 0.0)) / float(atelier.recettes[recette].cout[ressource])))
+	return nombre
+
+
+func annuler_commande(id: int) -> bool:
+	return atelier.annuler(id, crediter)
 
 
 ## Une copie pour que l'interface ne puisse pas déplacer une pièce en la lisant.
@@ -870,6 +888,144 @@ func retirer(uid: int, emplacement: String = "") -> bool:
 		return false
 	c.equipements[emplacement] = 0
 	return true
+
+
+## Donner une pièce comme dans un sac de jeu de rôle : libre, elle remplace celle du Mon ;
+## portée par un autre, les deux Mons échangent ce qu'ils ont à cette place.
+func donner(uid: int, piece: int) -> bool:
+	var ancien := porteur(piece)
+	if ancien == 0:
+		return equiper(uid, piece, true)
+	var c := trouver(uid)
+	var autre := trouver(ancien)
+	if ancien == uid or c.is_empty() or autre.is_empty():
+		return false
+	var place := atelier.emplacement(piece)
+	autre.equipements[place] = c.equipements[place]
+	c.equipements[place] = piece
+	return true
+
+
+## Ce que la tenue apporte à ce que fait ce Mon en ce moment : sa priorité en aventure, sinon son poste.
+func utilite(c: Dictionary) -> float:
+	if not aventuriers.has(c.uid):
+		var valeurs := stats(c)
+		return 1000.0 * valeurs[c.poste if c.poste != "" else metier(c)] + valeurs.combat
+	var forces := forces_aventure(c)
+	var recolte := 0.0
+	for cle: String in forces:
+		if cle != Aventure.COMBAT:
+			recolte += forces[cle]
+	return 1000.0 * forces.combat + recolte if c.priorite == Aventure.COMBAT else 1000.0 * recolte + forces.combat
+
+
+func avec_piece(c: Dictionary, place: String, piece: int) -> Dictionary:
+	var essai := c.duplicate()
+	essai.equipements = c.equipements.duplicate()
+	essai.equipements[place] = piece
+	return essai
+
+
+## Ni une pièce portée ni celle qu'un rare Steam attend pour se rhabiller.
+func meilleure_piece(uid: int, place: String) -> int:
+	var c := trouver(uid)
+	if c.is_empty():
+		return 0
+	var choix: int = c.equipements[place]
+	var score := utilite(c)
+	for piece: int in pieces_libres(place):
+		var essai := 0.0 if steam.reserve(piece) else utilite(avec_piece(c, place, piece))
+		if essai > score and not is_equal_approx(essai, score):
+			choix = piece
+			score = essai
+	return choix
+
+
+## Nombre de places améliorées. Les pièces des autres Mons restent chez eux.
+func equiper_au_mieux(uid: int) -> int:
+	var changements := 0
+	for place: String in Atelier.TENUE_VIDE:
+		var piece := meilleure_piece(uid, place)
+		if piece != 0 and equipements(uid)[place] != piece and equiper(uid, piece, true):
+			changements += 1
+	return changements
+
+
+## Une pièce portée, verrouillée ou attendue par un rare Steam n'est ni fondue ni recyclée.
+func consommable(piece: int, portees: Dictionary = porteurs()) -> bool:
+	return atelier.pieces.has(piece) and not portees.has(piece) and not atelier.verrous.has(piece) and not steam.reserve(piece)
+
+
+func matieres(piece: int) -> Array[int]:
+	var portees := porteurs()
+	var resultat: Array[int] = []
+	for id: int in atelier.pieces:
+		if id != piece and atelier.identiques(piece, id) and consommable(id, portees):
+			resultat.append(id)
+	return resultat
+
+
+## La pièce visée monte d'une qualité là où elle est, même portée.
+func fusionner(piece: int) -> bool:
+	return atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1))
+
+
+## Du moins bon au meilleur : trois fusions d'un rang peuvent en permettre une du rang suivant.
+func fusionner_tout() -> int:
+	var total := 0
+	for rang: int in atelier.qualites.size() - 1:
+		for recette: String in atelier.recettes:
+			var groupe := _consommables(recette, rang)
+			while groupe.size() >= atelier.fusion:
+				var gardee: int = groupe.pop_front()
+				var fondues := groupe.slice(0, atelier.fusion - 1)
+				if not atelier.fusionner(gardee, fondues):
+					break
+				groupe = groupe.slice(atelier.fusion - 1)
+				total += 1
+	return total
+
+
+func _consommables(recette: String, rang: int) -> Array[int]:
+	var portees := porteurs()
+	var groupe: Array[int] = []
+	for id: int in atelier.pieces:
+		if atelier.pieces[id] == recette and atelier.rang(id) == rang and consommable(id, portees):
+			groupe.append(id)
+	return groupe
+
+
+func fusions_possibles() -> int:
+	var portees := porteurs()
+	var nombres := {}
+	for id: int in atelier.pieces:
+		if consommable(id, portees):
+			var cle := [atelier.pieces[id], atelier.rang(id)]
+			nombres[cle] = int(nombres.get(cle, 0)) + 1
+	var total := 0
+	for recette: String in atelier.recettes:
+		var reports := 0
+		for rang: int in atelier.qualites.size() - 1:
+			reports = floori(float(int(nombres.get([recette, rang], 0)) + reports) / atelier.fusion)
+			total += reports
+	return total
+
+
+func recycler(liste: Array[int]) -> int:
+	var total := 0
+	for piece: int in liste:
+		if consommable(piece) and atelier.recycler(piece, crediter):
+			total += 1
+	return total
+
+
+## Le cadenas protège de la fusion et du recyclage, pas de l'équipement.
+func verrouiller(liste: Array[int], ferme: bool) -> void:
+	for piece: int in liste:
+		if ferme and atelier.pieces.has(piece):
+			atelier.verrous[piece] = true
+		else:
+			atelier.verrous.erase(piece)
 
 
 ## Œuf réchauffé (clic sur la couveuse) : quelques minutes d'avance. Faux si la couveuse est vide.
@@ -1225,6 +1381,9 @@ func depuis_dict(donnees: Dictionary) -> void:
 	aventuriers.clear()
 	if donnees.has("etat_hasard"):
 		hasard.state = int(donnees.etat_hasard)
+	# Recharger ne redonne pas sa chance à la pièce en cours.
+	if donnees.has("etat_fabrication"):
+		atelier.hasard.state = int(donnees.etat_fabrication)
 	village.depuis_dict(donnees.get("village", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
@@ -1353,8 +1512,9 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		return {}
 	if donnees.creatures.is_empty():
 		return {}
-	if donnees.has("etat_hasard") and not str(donnees.etat_hasard).is_valid_int():
-		return {}
+	for cle: String in ["etat_hasard", "etat_fabrication"]:
+		if donnees.has(cle) and not str(donnees[cle]).is_valid_int():
+			return {}
 	for cle: String in ["ressources", "village"]:
 		if not _nombres_valides(donnees.get(cle, {})):
 			return {}
@@ -1380,7 +1540,7 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		if not objets is Array:
 			return {}
 		for objet: Variant in objets:
-			if not _nombres_valides(objet, ["id", "reste"]):
+			if not _nombres_valides(objet, ["id", "reste", "nombre", "qualite"]):
 				return {}
 	return donnees
 
@@ -1423,6 +1583,7 @@ func sauvegarder(chemin: String, maintenant: float) -> bool:
 	donnees["horodatage"] = maintenant
 	# Texte décimal : le lecteur JSON convertit les nombres en flottants et perdrait des bits.
 	donnees["etat_hasard"] = str(hasard.state)
+	donnees["etat_fabrication"] = str(atelier.hasard.state)
 	if not ecrire_json(chemin, donnees, valide):
 		return false
 	_chemin_lu = chemin

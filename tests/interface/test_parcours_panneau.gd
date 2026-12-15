@@ -74,7 +74,7 @@ func test_tab_saute_les_actions_impossibles_du_village() -> void:
 	cas._monter()
 	var vue := cas.panneau
 	var fiche := vue.fiche_mon
-	for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.ATELIER, Panneau.Onglet.NURSERIE]:
+	for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.NURSERIE]:
 		cas._cliquer(vue._boutons_onglets[onglet])
 		fiche.propriete.grab_focus()
 		for i: int in 40:
@@ -94,17 +94,17 @@ func test_retour_depuis_le_guide_les_competences_et_la_propriete() -> void:
 	cas._monter()
 	var vue := cas.panneau
 	var fiche := vue.fiche_mon
-	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.VILLAGE])
 	cas._cliquer(fiche.competences)
 	_touche_collection(cas, KEY_F1)
 	_touche_collection(cas, KEY_ESCAPE)
 	verifier(fiche.arbre != null and fiche.arbre.is_visible_in_tree(), "le guide préserve les compétences")
 	_touche_collection(cas, KEY_ESCAPE)
-	verifier(fiche.atelier.is_visible_in_tree() and fiche.competences.has_focus(), "Échap revient à la fabrication")
+	verifier(fiche.village.is_visible_in_tree() and fiche.competences.has_focus(), "Échap revient au village")
 	cas._cliquer(fiche.propriete)
 	verifier(fiche._commerce.is_visible_in_tree(), "détails de propriété")
 	_touche_collection(cas, KEY_BACKSPACE)
-	verifier(fiche.atelier.is_visible_in_tree() and fiche.propriete.has_focus(), "retour depuis la propriété")
+	verifier(fiche.village.is_visible_in_tree() and fiche.propriete.has_focus(), "retour depuis la propriété")
 	cas._demonter()
 
 
@@ -154,7 +154,7 @@ func test_collection_clavier_entre_dans_la_pile_et_retrouve_le_meme_mon() -> voi
 	verifier(not vue._guide.visible and vue._pile == "bouloche" and vue._active.has_focus(),
 		"Retour arrière quitte le guide sans fermer la pile en dessous")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
-	var bouton := vue.fiche_mon.atelier.boutons.brassard as Button
+	var bouton := vue.atelier.boutons.brassard as Button
 	bouton.grab_focus()
 	cas.p.ajouter_creature("bouloche", 1, 0, "capture")
 	verifier(bouton.has_focus(), "une naissance ne prend pas le clavier à la fabrication")
@@ -313,28 +313,26 @@ func test_sept_lignes_au_depart_et_a_la_fin_par_la_molette() -> void:
 			cas.p.ajouter_creature(cas.p.especes.keys()[cas.p.creatures.size() % 10], 1, 0, "capture")
 		for langue: String in Panneau.Langues.CODES:
 			Panneau.Langues.choisir(langue)
-			for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.ATELIER]:
-				var contexte := "%s %s × %d" % [langue, Panneau.Onglet.keys()[onglet], nombre]
-				cas._cliquer(cas.panneau._boutons_onglets[onglet])
-				verifier_egal(cas.panneau.onglet, onglet, contexte)
-				var barre := fiche._defilement.get_v_scroll_bar()
-				verifier(barre.is_visible_in_tree() and barre.get_combined_minimum_size().x > 0,
-					contexte + " barre de défilement visible")
-				for debut: int in [1, nombre - 6]:
-					_defiler(cas, debut == 1)
-					var cadre := fiche._defilement.get_global_rect()
-					for id: int in range(debut, debut + 7):
-						verifier(cadre.encloses(fiche._boutons[id].get_global_rect()),
-							"%s ligne %d coupée dans %d px" % [contexte, id, cadre.size.y])
-					var cible := 1 if debut == 1 else nombre
-					cas._cliquer(fiche._boutons[cible])
-					verifier_egal(fiche.uid, cible, contexte + " sélection")
-				cas._cliquer(fiche.propriete)
-				verifier(fiche._commerce.is_visible_in_tree() and fiche.statut.text != "", contexte + " propriété")
-				verifier(not fiche._defilement.get_global_rect().intersects(fiche._boutons[nombre - 7].get_global_rect()),
-					contexte + " pas de huitième ligne coupée dans la fiche")
-				cas._cliquer(fiche.propriete)
-				verifier(fiche._comparer.is_visible_in_tree(), contexte + " retour")
+			var contexte := "%s village × %d" % [langue, nombre]
+			cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
+			var barre := fiche._defilement.get_v_scroll_bar()
+			verifier(barre.is_visible_in_tree() and barre.get_combined_minimum_size().x > 0,
+				contexte + " barre de défilement visible")
+			for debut: int in [1, nombre - 6]:
+				_defiler(cas, debut == 1)
+				var cadre := fiche._defilement.get_global_rect()
+				for id: int in range(debut, debut + 7):
+					verifier(cadre.encloses(fiche._boutons[id].get_global_rect()),
+						"%s ligne %d coupée dans %d px" % [contexte, id, cadre.size.y])
+				var cible := 1 if debut == 1 else nombre
+				cas._cliquer(fiche._boutons[cible])
+				verifier_egal(fiche.uid, cible, contexte + " sélection")
+			cas._cliquer(fiche.propriete)
+			verifier(fiche._commerce.is_visible_in_tree() and fiche.statut.text != "", contexte + " propriété")
+			verifier(not fiche._defilement.get_global_rect().intersects(fiche._boutons[nombre - 7].get_global_rect()),
+				contexte + " pas de huitième ligne coupée dans la fiche")
+			cas._cliquer(fiche.propriete)
+			verifier(fiche._comparer.is_visible_in_tree(), contexte + " retour")
 	cas._demonter()
 	TranslationServer.set_locale(locale)
 

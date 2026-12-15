@@ -19,7 +19,8 @@ func test_onglet_apres_aventure_dans_les_trois_langues() -> void:
 		cas._disposer(vue)
 		var onglet := entete.get_child(1) as Button
 		verifier_egal(onglet.text, titres[code], "deuxième onglet")
-		verifier(entete.get_child(2) == vue._boutons_onglets[Panneau.Onglet.EXPEDITION], "puis Expédition")
+		verifier(entete.get_child(2) == vue._boutons_onglets[Panneau.Onglet.INVENTAIRE], "puis Inventaire")
+		verifier(entete.get_child(3) == vue._boutons_onglets[Panneau.Onglet.EXPEDITION], "puis Expédition")
 		cas._cliquer(onglet)
 		verifier(onglet.button_pressed and not vue.expedition.visible and not vue.aventure.visible, "page indépendante")
 		verifier_egal(vue.size, Vector2(Panneau.TAILLE), "pas d'élargissement")
@@ -66,8 +67,8 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	var id: int = cas.p.aventure.boss_vaincus.tricopaga
 	verifier_egal([t.uid, t._portraits.detail.uid, choisis], [id, id, [id]], "résident consulté avant l'échange")
 	_touche(cas, KEY_TAB)
-	verifier(t.tenue.emplacements.main.has_focus(), "Tab saute la pagination indisponible")
-	verifier(t.zone_objets.visible and t.zone_objets.size == Vector2(288, 86), "espace du portrait pour la tenue")
+	verifier(t.tenue.emplacements.tete.has_focus(), "Tab saute la pagination indisponible")
+	verifier(t.tenue.visible and t.tenue.size == Vector2(288, 86), "espace du portrait pour la tenue")
 	_clic(cas, "fiche")
 	verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == id, "fiche de l'individu choisi")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])

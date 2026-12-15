@@ -92,13 +92,13 @@ func test_centiemes_exacts_du_stock_au_prix_de_fabrication() -> void:
 	verifier_egal(e._textes.stock.text, "Minerai 1.15 / 12 · Manque 10.85", "stock de la mine")
 	verifier_egal(Panneau.Expedition._quantite(1.11, true), "1.11", "manque exact sans centième ajouté")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
-	var a := vue.fiche_mon.atelier
+	var a := vue.atelier
 	cas._cliquer(a.boutons.brassard)
-	verifier(a.cout.text.contains("1.15/4") and a._manque.text.contains("2.85"), a.cout.text + " · " + a._manque.text)
+	verifier(a.ingredients[0].compte.text == "1/4" and a.fabriquer.text.contains("3 Minerai"), "manque arrondi vers le haut : " + a.fabriquer.text)
 	p.ressources.minerai = 4.0 - 1.0 / Partie.PRECISION
 	p.ressources.recolte = 3.0
-	a.actualiser(1)
-	verifier(a.cout.text.contains("3.99/4") and a._manque.text.contains("0.01") and a.fabriquer.disabled,
+	a.actualiser()
+	verifier(a.ingredients[0].compte.text == "3/4" and a.fabriquer.text.contains("1 Minerai") and a.fabriquer.disabled,
 		"la dernière fraction avant le prix reste insuffisante")
 	_fin()
 

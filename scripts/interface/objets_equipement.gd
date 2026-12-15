@@ -1,9 +1,14 @@
-## Une recette désigne le même objet dans la grille, la fiche et Mon équipe.
+## Une recette désigne le même objet dans le sac, la fabrication et Mon équipe.
 extends RefCounted
 
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
+
+## Les couleurs que les joueurs connaissent : beige, vert, bleu, violet, orange.
+const COULEURS := [Color("b8906a"), Color("4fb85c"), Color("3592ec"), Color("a957e6"), Color("ff9a1c")]
+const DESSINS_EFFETS := {"mine": "minerai", "ferme": "recolte", "atelier": "outils", "cuisine": "plats",
+	"recolte": "panier", "combat": "combat"}
 
 static var _textures := {}
 
@@ -16,25 +21,34 @@ static func emplacement(place: String) -> String:
 	return Langues.texte("EQUIPE_" + place.to_upper())
 
 
-static func bonus(fiche: Dictionary, court := false) -> String:
-	var cible: String
-	if fiche.effet == "recolte":
-		cible = Langues.texte("EXP_RECOLTE" if court else "ATELIER_RECOLTE")
-	else:
-		cible = Village.nom(fiche.effet)
-	return Langues.texte("ATELIER_BONUS", [cible, roundi(100 * float(fiche.bonus))])
+static func couleur(rang: int) -> Color:
+	return COULEURS[rang]
+
+
+static func qualite(rang: int, qualites: Array) -> String:
+	return Langues.texte("QUALITE_" + str(qualites[rang].id).to_upper())
+
+
+static func pourcent(valeur: float) -> String:
+	return Langues.texte("ATELIER_POURCENT", [roundi(100 * valeur)])
+
+
+static func effet(cle: String, court := false) -> String:
+	if cle == "recolte":
+		return Langues.texte("EXP_RECOLTE" if court else "ATELIER_RECOLTE")
+	return Village.nom(cle)
+
+
+static func bonus(recette: Dictionary, valeur: float, court := false) -> String:
+	return Langues.texte("ATELIER_BONUS", [effet(recette.effet, court), roundi(100 * valeur)])
 
 
 static func detail(id: String) -> String:
 	return Langues.texte("DETAIL_" + id.to_upper())
 
 
-static func description(id: String, fiche: Dictionary) -> String:
-	return bonus(fiche) + "\n" + detail(id)
-
-
 ## Les deux peintures de départ gardent leur texture. Les dix autres miniatures
-## partagent une encre, des émaux et un éclairage. Un seul rendu par modèle.
+## et les ressources partagent une encre, des émaux et un éclairage. Un seul rendu par modèle.
 static func illustration(id: String) -> Texture2D:
 	if id in ["brassard", "casque"]:
 		return Style.illustration(id)
@@ -56,13 +70,57 @@ const ENTETE := """<svg xmlns="http://www.w3.org/2000/svg" width="128" height="1
 <linearGradient id="eau" x2="30%" y2="100%"><stop stop-color="#a8fff9"/><stop offset=".52" stop-color="#29d3c8"/><stop offset="1" stop-color="#166193"/></linearGradient>
 <linearGradient id="feuille" x2="20%" y2="100%"><stop stop-color="#eeff89"/><stop offset=".45" stop-color="#8ed94d"/><stop offset="1" stop-color="#128270"/></linearGradient>
 <linearGradient id="pomme" x2="15%" y2="100%"><stop stop-color="#ffad6c"/><stop offset=".42" stop-color="#fa5b46"/><stop offset="1" stop-color="#af2945"/></linearGradient>
+<linearGradient id="pierre" x2="25%" y2="100%"><stop stop-color="#d9d5ea"/><stop offset=".5" stop-color="#9690b4"/><stop offset="1" stop-color="#564f78"/></linearGradient>
 <linearGradient id="lin" x2="30%" y2="100%"><stop stop-color="#fff"/><stop offset=".64" stop-color="#fff4d5"/><stop offset="1" stop-color="#cd9b89"/></linearGradient>
 </defs>
 <g stroke="#45242a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">"""
 
 
+static func icone_effet(cle: String) -> Texture2D:
+	return illustration(DESSINS_EFFETS[cle])
+
+
 static func _dessin(id: String) -> String:
 	match id:
+		"minerai":
+			return """<path d="M18 62L38 30L58 60L54 98L26 96Z" fill="url(#eau)" transform="rotate(-14 38 64)"/>
+<path d="M76 66L96 36L113 62L106 100L78 98Z" fill="url(#eau)" transform="rotate(14 94 68)"/>
+<path d="M40 48L64 8L88 46L82 100H46Z" fill="url(#eau)"/>
+<path d="M64 8L60 50L64 100M40 48L60 50L88 46" fill="none" stroke="#166193" stroke-width="3"/>
+<path d="M50 48L61 26" stroke="#eafffd" stroke-width="6"/><path d="M30 62L35 52M98 62L101 56" stroke="#eafffd" stroke-width="4"/>
+<path d="M10 100Q8 82 26 80L42 74L58 84L76 76L96 82Q118 84 118 102Q112 120 64 119Q14 120 10 100Z" fill="url(#pierre)"/>
+<path d="M28 92L40 88M72 90L88 92M52 104L62 100" stroke="#e8e4f5" stroke-width="5"/>"""
+		"recolte":
+			return """<g fill="none" stroke-width="11"><path d="M64 112L38 34M64 112V26M64 112L90 34"/></g>
+<g fill="none" stroke="#f6b338" stroke-width="5"><path d="M64 112L38 34M64 112V26M64 112L90 34"/></g>
+<g fill="url(#or)"><ellipse cx="64" cy="18" rx="9" ry="13"/><ellipse cx="52" cy="36" rx="8" ry="13" transform="rotate(-32 52 36)"/><ellipse cx="76" cy="36" rx="8" ry="13" transform="rotate(32 76 36)"/><ellipse cx="54" cy="57" rx="8" ry="13" transform="rotate(-32 54 57)"/><ellipse cx="74" cy="57" rx="8" ry="13" transform="rotate(32 74 57)"/>
+<ellipse cx="30" cy="26" rx="9" ry="13" transform="rotate(-20 30 26)"/><ellipse cx="22" cy="46" rx="8" ry="13" transform="rotate(-52 22 46)"/><ellipse cx="30" cy="66" rx="8" ry="13" transform="rotate(-52 30 66)"/>
+<ellipse cx="98" cy="26" rx="9" ry="13" transform="rotate(20 98 26)"/><ellipse cx="106" cy="46" rx="8" ry="13" transform="rotate(52 106 46)"/><ellipse cx="98" cy="66" rx="8" ry="13" transform="rotate(52 98 66)"/></g>
+<path d="M44 76Q64 86 84 76L86 92Q64 102 42 92Z" fill="url(#pomme)"/><path d="M50 84Q64 89 78 84" stroke="#ffd3a1" fill="none"/>
+<path d="M46 96L34 120H94L82 96Q64 103 46 96Z" fill="url(#or)"/><path d="M54 104L50 118M66 106V118M76 104L80 118" stroke="#b8651f" stroke-width="3"/>"""
+		"outils":
+			return """<circle cx="64" cy="66" r="43" fill="none" stroke-width="24" stroke-dasharray="20 13.8"/>
+<circle cx="64" cy="66" r="43" fill="none" stroke="#e8983a" stroke-width="16" stroke-dasharray="16 17.8" stroke-dashoffset="-2"/>
+<circle cx="64" cy="66" r="37" fill="url(#or)"/><circle cx="64" cy="66" r="13" fill="#7a3f28"/>
+<g transform="rotate(42 64 64)"><rect x="56" y="34" width="17" height="86" rx="8" fill="url(#bois)"/>
+<path d="M28 12H84Q100 14 104 30L88 28V42H28Q22 27 28 12Z" fill="url(#pierre)"/><path d="M36 20H76" stroke="#f4f1ff" stroke-width="5"/></g>
+<g transform="rotate(-42 64 64)"><path d="M55 48V108Q64 122 73 108V48Q90 38 84 18L74 28H54L44 18Q38 38 55 48Z" fill="url(#eau)"/>
+<path d="M62 54V100" stroke="#d3fffb" stroke-width="5"/></g>"""
+		"plats":
+			return """<path d="M44 40Q34 28 44 18Q52 10 46 3M66 36Q56 24 66 14Q73 7 69 1M88 40Q78 28 88 18Q96 10 90 3" fill="none" stroke-width="11"/>
+<path d="M44 40Q34 28 44 18Q52 10 46 3M66 36Q56 24 66 14Q73 7 69 1M88 40Q78 28 88 18Q96 10 90 3" fill="none" stroke="#fff6e0" stroke-width="5"/>
+<path d="M10 62Q12 116 64 118Q116 116 118 62Z" fill="url(#pomme)"/>
+<ellipse cx="64" cy="62" rx="55" ry="20" fill="url(#lin)"/><ellipse cx="64" cy="62" rx="44" ry="13" fill="url(#or)"/>
+<circle cx="46" cy="55" r="14" fill="url(#lin)"/><circle cx="74" cy="52" r="15" fill="url(#lin)"/>
+<path d="M40 50Q46 44 52 48M68 46Q75 40 82 46" fill="none" stroke="#cd9b89" stroke-width="3"/>
+<path d="M88 66Q88 48 108 46Q110 64 88 66Z" fill="url(#feuille)"/>
+<path d="M26 84Q32 102 52 108" fill="none" stroke="#ffd0a0" stroke-width="6"/>
+<path d="M46 118H82L86 124H42Z" fill="url(#bois)"/>"""
+		"combat":
+			return """<path d="M64 8Q88 22 114 20Q120 84 64 120Q8 84 14 20Q40 22 64 8Z" fill="url(#or)"/>
+<path d="M64 22Q84 33 102 32Q104 79 64 106Q24 79 26 32Q44 33 64 22Z" fill="url(#pomme)"/>
+<path d="M64 34L72 54L94 56L77 70L83 91L64 79L45 91L51 70L34 56L56 54Z" fill="url(#lin)"/>
+<path d="M36 40Q34 52 37 62" fill="none" stroke="#ffd0a0" stroke-width="5"/>"""
 		"panier":
 			return """<path d="M25 67C19 1 101 -12 104 65" fill="none" stroke-width="15"/>
 <path d="M25 67C19 1 101 -12 104 65" fill="none" stroke="#f6b854" stroke-width="8"/>

@@ -80,9 +80,8 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   deux combats et deux récoltes avant le boss. La première victoire capture ce boss et améliore son métier.
   Après une défaite, l'équipe s'entraîne au niveau précédent puis revient. Rejouer rapporte de l'expérience et
   des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le dernier niveau se répète.
-- **Village et Fabrication** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches, améliorer un bâtiment
-  ou commander un équipement. Les résidents produisent en plus de l’équipe en expédition.
-  Douze recettes, cinq commandes en attente au maximum et trois emplacements par Mon (main, corps, tête).
+- **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
+  Les résidents produisent en plus de l’équipe en expédition.
   Les stocks sont plafonnés à
   9 999 par ressource. Un ancien excédent reste disponible jusqu'à sa dépense.
 - **Couveuse et Nurserie** — La couveuse consomme automatiquement du minerai, des récoltes et des outils.
@@ -95,9 +94,29 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   Après une absence, **Resources → While you were away** conserve pendant la session le temps crédité,
   les éclosions et les variations de stock après les dépenses de la couveuse.
 
+### Fabrication et inventaire
+
+1. **Fabriquer** — Ouvrir **Crafting**, choisir une des douze recettes, régler la quantité (**−**, **+**, **Max**,
+   Maj pour avancer de dix) puis **Craft**. Cinq commandes au plus, 99 pièces par commande, payées d’avance. Elles avancent aussi
+   en ton absence. La croix d’une commande rend le prix de tout ce qui n’est pas encore fabriqué.
+2. **Espérer une belle pièce** — Chaque pièce sort Common, Uncommon, Rare, Epic ou Legendary. Plus elle est belle, plus
+   son bonus est fort (× 1 à × 3). Les chances sont affichées. Elles montent avec le niveau du bâtiment **Workshop**.
+3. **Équiper** — Ouvrir **Inventory**, choisir un Mon à gauche. Un clic montre une pièce et ce qu’elle change. Un
+   double-clic, un clic droit ou un glisser-déposer l’équipe. Une pièce portée par un autre Mon s’échange.
+   **Equip best** choisit les meilleures pièces libres pour ce que fait ce Mon. La flèche verte les signale.
+   Dans **My Team**, cliquer une des trois cases du Mon ouvre l’inventaire au bon endroit.
+4. **Fusionner** — Trois pièces identiques en donnent une de la qualité suivante, même si l’une est portée.
+   **Fuse all** traite tout le sac. Le total de fusions possibles est écrit sur le bouton.
+5. **Recycler ou garder** — **Recycle** rend une partie du prix. Dès la qualité Rare, il faut confirmer.
+   **Lock** protège une pile de la fusion et du recyclage.
+
+Les nombres se règlent dans `donnees/recettes.json`. `tests/jeu/test_qualites.gd` vérifie les règles, dont celle-ci :
+fabriquer pour recycler perd toujours des ressources. Les anciennes pièces sont conservées, en qualité Common.
+Aucune qualité ne s’achète, et l’équipement reste hors du marché Steam.
+
 ### Arbre de compétences
 
-Ouvrir la patte, puis **Village** (ou **Crafting**), choisir le Mon dans la liste et cliquer sur **Skills**.
+Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur **Skills**.
 **← Back** ramène à la fiche. Chaque espèce a sa propre branche, décrite dans `donnees/competences.json`.
 
 - **Cinq compétences** — Deux attaques spéciales à 10 rangs : la première dès le niveau 2, la seconde au stade 2

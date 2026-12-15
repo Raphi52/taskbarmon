@@ -86,6 +86,7 @@ func _init(p: Partie) -> void:
 	colonnes.add_child(droite)
 	village = Village.new(p)
 	atelier = Atelier.new(p)
+	atelier.actualisation_demandee.connect(rafraichir)
 	nurserie = Nurserie.new(p)
 	_construire_bandeau()
 	droite.add_child(_bandeau)

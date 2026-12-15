@@ -7,6 +7,132 @@ const Bande := preload("res://scripts/bande.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
 
 
+func test_collection_clavier_entre_dans_la_pile_et_retrouve_le_meme_mon() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var mon := cas.p.ajouter_creature("bouloche", 4, 0, "capture")
+	cas._disposer(vue)
+	vue._grille.get_node("Carte_bouloche").grab_focus()
+	_touche_collection(cas, KEY_ENTER)
+	verifier_egal(vue._pile, "bouloche", "Entrée ouvre la pile")
+	verifier(vue._active.has_focus(), "le premier Mon reçoit le clavier")
+	var cible := vue._grille.get_node("Carte_%d" % mon.uid) as Control
+	cible.grab_focus()
+	cas.p.ajouter_creature("bouloche", 1, 0, "capture")
+	cas._disposer(vue)
+	verifier(vue._active.uid == mon.uid and vue._active.has_focus(), "une arrivée conserve le choix au clavier")
+	var voisine := vue._grille.get_child(0) as Control
+	cas._bouger(voisine.get_global_rect().get_center())
+	verifier(vue._active == voisine, "survol d'un autre portrait")
+	cas.p.ajouter_creature("patatou", 1, 0, "capture")
+	cas._disposer(vue)
+	verifier(vue._grille.get_node("Carte_%d" % mon.uid).has_focus(), "le survol ne perd pas le choix au clavier")
+	_touche_collection(cas, KEY_ESCAPE)
+	verifier(vue._pile.is_empty() and vue._active.has_focus() and vue._active.fiche.id == "bouloche",
+		"Échap retrouve la même espèce dans la collection")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
+	var bouton := vue.fiche_mon.atelier.boutons.brassard as Button
+	bouton.grab_focus()
+	cas.p.ajouter_creature("bouloche", 1, 0, "capture")
+	verifier(bouton.has_focus(), "une naissance ne prend pas le clavier à la fabrication")
+	cas._demonter()
+
+
+func _touche_collection(cas: Village, code: Key) -> void:
+	for appui: bool in [true, false]:
+		var evt := InputEventKey.new()
+		evt.keycode = code
+		evt.pressed = appui
+		cas.vue.push_input(evt, true)
+	cas._disposer(cas.panneau)
+
+
+func test_guide_au_clavier_et_a_la_souris_dans_les_trois_langues() -> void:
+	Panneau.Langues.charger_traductions()
+	var avant := TranslationServer.get_locale()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var etat := cas.p.vers_dict()
+	for langue: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(langue)
+		cas._cliquer(vue._direct)
+		cas._cliquer(vue._aide)
+		var guide := vue._guide
+		verifier(guide != null and guide.is_visible_in_tree(), "clic sur le point d'interrogation " + langue)
+		if guide == null:
+			break
+		verifier(guide.carnet.has_focus(), "le premier objectif reçoit le clavier")
+		for i: int in 3:
+			var texte := guide._aides[i]
+			verifier(texte.get_global_rect().end.y <= guide._progres[i].get_global_rect().position.y,
+				"conseil entier au-dessus du progrès " + langue)
+		cas._cliquer(guide.village)
+		verifier(vue.fiche_mon.village.is_visible_in_tree(), "accès au village")
+		_touche_collection(cas, KEY_F1)
+		cas._cliquer(guide.ressources)
+		verifier(vue._oeuf.is_visible_in_tree(), "accès à la couveuse")
+		_touche_collection(cas, KEY_F1)
+		_touche_collection(cas, KEY_ESCAPE)
+		verifier(not guide.visible and vue._oeuf.is_visible_in_tree(), "Échap revient à la page d'origine")
+		cas._cliquer(vue._aide)
+		cas._cliquer(guide.carnet)
+		verifier(vue.expedition.carnet != null and vue.expedition.carnet.is_visible_in_tree(), "carnet ouvert")
+		verifier_egal(cas.p.vers_dict(), etat, "aucun changement de partie en consultant les objectifs")
+	cas._demonter()
+	TranslationServer.set_locale(avant)
+
+
+func test_le_guide_rend_le_clavier_au_mon_choisi() -> void:
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	cas.p.ajouter_creature("bouloche", 1, 0, "capture")
+	cas._disposer(cas.panneau)
+	var choix := cas.panneau._grille.get_node("Carte_bouloche") as Control
+	choix.grab_focus()
+	_touche_collection(cas, KEY_F1)
+	verifier(cas.panneau._guide.carnet.has_focus(), "le guide reçoit les touches")
+	_touche_collection(cas, KEY_ESCAPE)
+	verifier(choix.has_focus(), "Échap revient au même portrait")
+	_touche_collection(cas, KEY_ENTER)
+	verifier_egal(cas.panneau._pile, "bouloche", "Entrée ouvre la pile après le guide")
+	cas._demonter()
+
+
+func test_le_guide_suit_la_carte_le_stock_et_le_temps_reel_de_l_oeuf() -> void:
+	var avant := TranslationServer.get_locale()
+	Panneau.Langues.choisir("fr")
+	var p := Panneau.Partie.new()
+	p.nouvelle()
+	var guide := Panneau.Guide.new()
+	p.ressources.minerai = 11.99
+	guide.actualiser(p, "mine")
+	verifier(guide._progres[0].text.contains("Carte 1"), "destination du carnet")
+	verifier(guide._progres[1].text.contains("11.99"), "le prix est presque atteint")
+	p.oeuf = {"espece": "bouloche", "avancement": 0.0, "duree": 10800.0}
+	guide.actualiser(p, "mine")
+	verifier(guide._aides[2].text.contains("1 h") and guide._aides[2].text.contains("3 h"),
+		"les deux durées remplacent le coût déjà payé")
+	p.rechauffer_oeuf()
+	guide.actualiser(p, "mine")
+	verifier(guide._aides[2].text.contains("59 min"), "le coup de pouce retire une minute en jeu")
+	for niveau: Dictionary in p.aventure.niveaux:
+		p.aventure.boss_vaincus[niveau.boss] = 1
+		p.aventure.carnet.enregistrer({"niveau": p.aventure.niveaux.find(niveau) + 1, "espece": niveau.boss,
+			"capture": true, "temps_parcours": int(niveau.seuil_secondes), "recolte_parcours": int(niveau.seuil_recolte)})
+	for poste: String in p.village.niveaux:
+		while not p.village.amelioration(poste).is_empty():
+			p.village.niveaux[poste] += 1
+	guide.actualiser(p, "mine")
+	verifier_egal(guide._aides[0].text, Panneau.Langues.texte("CARNET_COMPLET"), "le voyage est terminé")
+	verifier_egal(guide._aides[1].text, Panneau.Langues.texte("VILLAGE_GUIDE"), "plus d'amélioration impossible")
+	guide.free()
+	TranslationServer.set_locale(avant)
+
+
 func test_noms_des_langues_avec_le_theme_du_panneau_des_son_premier_affichage() -> void:
 	var partie := Panneau.Partie.new()
 	partie.nouvelle()

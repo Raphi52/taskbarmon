@@ -5,6 +5,13 @@ extends RefCounted
 var echecs: Array[String] = []
 
 
+## Un test qui demande une partie neuve doit aussi écarter le secours du test précédent.
+func effacer_partie_de_test() -> void:
+	for fichier: String in ["user://tests/sauvegarde.json", "user://tests/sauvegarde.json.bak"]:
+		if FileAccess.file_exists(fichier):
+			verifier_egal(DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier)), OK, "nettoyage " + fichier)
+
+
 func verifier(condition: bool, message: String) -> void:
 	if not condition:
 		echecs.append(message)

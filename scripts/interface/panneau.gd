@@ -6,12 +6,14 @@
 extends PanelContainer
 
 signal fermeture_demandee
+signal quitter_demande
 signal retour_consulte
 ## "son", "demarrage", "bande_masquee" ou "langue".
 signal reglage_change(cle: String)
 
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
+const Guide := preload("res://scripts/interface/guide.gd")
 const BilanRetour := preload("res://scripts/interface/bilan_retour.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
@@ -52,6 +54,9 @@ var bilan_retour: BilanRetour
 var _repere_retour: Panel
 
 var _direct := Button.new()
+var _aide := Button.new()
+var _guide: Guide
+var _focus_avant_guide: Control
 var _titres: Dictionary = {}
 var _feuille := Panel.new()
 var _boutons_onglets: Array[Button] = []
@@ -77,6 +82,12 @@ var _case_masquer: CheckButton = null
 var _case_dessus := CheckButton.new()
 var _vues: Array[Button] = []
 var _aide_bande := Label.new()
+var _quitter := Button.new()
+var _licences := Button.new()
+var _options := Panel.new()
+var _notices: TextEdit
+var _etat_sauvegarde := Label.new()
+var _echec_sauvegarde := false
 const CLES_VUES := ["BANDE_AVENTURE", "ONGLET_VILLAGE", "BANDE_DEUX", "BANDE_GRAND"]
 var _titre_langue: Label = null
 var _boutons_langues: Dictionary = {}
@@ -110,6 +121,8 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 ## L'expédition a deux vues. La patte ouvre le direct, les commandes
 ## d'Expédition ouvrent toujours la préparation avec ses choix en cours.
 func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
+	if _guide != null and _guide.visible:
+		_basculer_guide()
 	onglet = nouvel_onglet
 	if onglet != Onglet.ATELIER:
 		fiche_mon.retour_equipe.hide()
@@ -122,6 +135,8 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if onglet == Onglet.RESSOURCES and _repere_retour != null and _repere_retour.visible:
 		_repere_retour.hide()
 		retour_consulte.emit()
+	if _notices != null and _notices.visible:
+		_basculer_licences()
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
 	if onglet in [Onglet.VILLAGE, Onglet.ATELIER, Onglet.NURSERIE]:
@@ -139,8 +154,17 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	var touche := evt as InputEventKey
 	if touche == null or not touche.pressed:
 		return
+	if touche.keycode == KEY_F1 or (touche.keycode == KEY_ESCAPE and _guide != null and _guide.visible):
+		if not touche.echo:
+			_basculer_guide()
+		get_viewport().set_input_as_handled()
+		return
 	if touche.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
-		if mon_equipe.tenue.choix.is_visible_in_tree():
+		if _notices != null and _notices.is_visible_in_tree():
+			_basculer_licences()
+		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
+			_voir_pile("")
+		elif mon_equipe.tenue.choix.is_visible_in_tree():
 			mon_equipe.tenue.fermer()
 		elif fiche_mon.retour_equipe.is_visible_in_tree() and fiche_mon.atelier.visible:
 			_retour_equipe()
@@ -198,6 +222,10 @@ func rafraichir(reprise := false) -> void:
 		if _titres.has(i):
 			_titres[i].text = _boutons_onglets[i].text
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
+	_aide.tooltip_text = Langues.texte("GUIDE_AIDE") + " (F1)"
+	_aide.accessibility_name = _aide.tooltip_text
+	if _guide != null and _guide.visible:
+		_guide.actualiser(partie, reglages.objectif)
 	if bilan_retour != null:
 		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
 		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
@@ -227,6 +255,7 @@ func rafraichir(reprise := false) -> void:
 	if not reglages.au_dessus and reglages.vue != "grand":
 		_aide_bande.text += "\n" + Langues.texte("BANDE_PLACEMENT")
 	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
+	etat_sauvegarde(_echec_sauvegarde)
 	for code: String in _boutons_langues:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
 
@@ -244,12 +273,15 @@ func _notification(quoi: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if aventure.visible or onglet in [Onglet.COLLECTION, Onglet.REGLAGES] or not is_visible_in_tree():
+	var guide_ouvert := _guide != null and _guide.visible
+	if not is_visible_in_tree() or (not guide_ouvert and (aventure.visible or onglet in [Onglet.COLLECTION, Onglet.REGLAGES])):
 		return
 	_attente -= delta
 	if _attente <= 0.0:
 		_attente = PERIODE_RESSOURCES
-		if onglet == Onglet.RESSOURCES:
+		if guide_ouvert:
+			_guide.actualiser(partie, reglages.objectif)
+		elif onglet == Onglet.RESSOURCES:
 			_remplir_ressources()
 		elif onglet == Onglet.EQUIPE:
 			mon_equipe.actualiser()
@@ -281,6 +313,15 @@ func _construire() -> void:
 		_boutons_onglets.append(bouton)
 	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
 	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 2)
+	_aide.name = "Guide"
+	_aide.text = "?"
+	_aide.custom_minimum_size = Vector2(33, 33)
+	_aide.add_theme_font_size_override("font_size", 19)
+	_aide.add_theme_stylebox_override("normal", Style.dore())
+	_aide.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_aide.focus_mode = Control.FOCUS_NONE
+	_aide.pressed.connect(_basculer_guide)
+	entete.add_child(_aide)
 	_fermer = Button.new()
 	_fermer.text = "×"
 	_fermer.focus_mode = Control.FOCUS_NONE
@@ -333,6 +374,25 @@ func _construire() -> void:
 				page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
 		_pages.append(page)
+
+
+func _basculer_guide() -> void:
+	var pages := aventure.get_parent() as Control
+	if _guide == null:
+		_guide = Guide.new()
+		_guide.carnet.pressed.connect(_ouvrir_carnet.bind(0))
+		_guide.village.pressed.connect(func() -> void: _voir_batiment(_guide.poste))
+		_guide.ressources.pressed.connect(montrer_onglet.bind(Onglet.RESSOURCES))
+		pages.get_parent().add_child(_guide)
+	if pages.visible:
+		_focus_avant_guide = get_viewport().gui_get_focus_owner()
+	_guide.visible = pages.visible
+	pages.visible = not _guide.visible
+	if _guide.visible:
+		_guide.actualiser(partie, reglages.objectif)
+		_guide.carnet.grab_focus()
+	elif is_instance_valid(_focus_avant_guide) and _focus_avant_guide.is_visible_in_tree():
+		_focus_avant_guide.grab_focus()
 
 
 func _texte_clair(label: Label, taille: int) -> void:
@@ -508,16 +568,26 @@ func _page_ressources() -> Control:
 
 func _page_reglages() -> Control:
 	var fond := _page(Onglet.REGLAGES, [])
-	var cadre := Panel.new()
-	cadre.position = Vector2(213, 116)
-	cadre.size = Vector2(750, 403)
-	cadre.add_theme_stylebox_override("panel", Style.cuir())
-	fond.add_child(cadre)
+	_licences.name = "Licences"
+	_licences.pressed.connect(_basculer_licences)
+	_quitter.name = "Quitter"
+	_quitter.pressed.connect(quitter_demande.emit)
+	var ligne: HBoxContainer = _titres[Onglet.REGLAGES].get_parent()
+	for bouton: Button in [_licences, _quitter]:
+		bouton.size_flags_vertical = SIZE_SHRINK_CENTER
+		bouton.custom_minimum_size = Vector2(126, 40)
+		bouton.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		bouton.add_theme_font_size_override("font_size", 17)
+		ligne.add_child(bouton)
+	_options.position = Vector2(138, 106)
+	_options.size = Vector2(900, 423)
+	_options.add_theme_stylebox_override("panel", Style.cuir())
+	fond.add_child(_options)
 	var page := VBoxContainer.new()
-	page.position = Vector2(30, 22)
-	page.size = Vector2(690, 359)
+	page.position = Vector2(30, 17)
+	page.size = Vector2(840, 389)
 	page.add_theme_constant_override("separation", 5)
-	cadre.add_child(page)
+	_options.add_child(page)
 	var vues := HBoxContainer.new()
 	vues.custom_minimum_size.y = 37
 	page.add_child(vues)
@@ -578,7 +648,69 @@ func _page_reglages() -> Control:
 		bouton.pressed.connect(_sur_langue.bind(code))
 		rangee.add_child(bouton)
 		_boutons_langues[code] = bouton
+	_texte_clair(_etat_sauvegarde, 15)
+	_etat_sauvegarde.size_flags_vertical = SIZE_EXPAND_FILL
+	page.add_child(_etat_sauvegarde)
 	return fond
+
+
+func etat_sauvegarde(echec: bool) -> void:
+	_echec_sauvegarde = echec
+	var alerte := partie.version_future or partie.conflit_sauvegarde or echec
+	var cle := "SAUVEGARDE_AUTO"
+	if partie.version_future:
+		cle = "SAUVEGARDE_FUTURE"
+	elif partie.conflit_sauvegarde:
+		cle = "SAUVEGARDE_CONFLIT"
+	elif echec:
+		cle = "SAUVEGARDE_ECHEC"
+	elif partie.demonstration:
+		cle = "SAUVEGARDE_DEMO"
+	_etat_sauvegarde.text = Langues.texte(cle)
+	_etat_sauvegarde.add_theme_color_override("font_color", Style.ORANGE if alerte else Style.OR)
+	_quitter.text = Langues.texte("JEU_QUITTER" if partie.sans_ecriture() else "JEU_SAUVER_QUITTER")
+	_licences.text = Langues.texte("JEU_LICENCES" if _options.visible else "CARNET_RETOUR")
+	_boutons_onglets[Onglet.REGLAGES].text = ("! " if alerte else "") + Langues.texte("ONGLET_REGLAGES")
+
+
+func _basculer_licences() -> void:
+	if _notices == null:
+		_notices = TextEdit.new()
+		_notices.name = "Notices"
+		_notices.position = _options.position
+		_notices.size = _options.size
+		_notices.editable = false
+		_notices.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+		_notices.add_theme_stylebox_override("read_only", Style.boite(Style.CREME, Style.CONTOUR, 3, 10, 20, 12))
+		_notices.add_theme_color_override("font_readonly_color", Style.CONTOUR)
+		_notices.add_theme_font_size_override("font_size", 16)
+		_notices.text = _textes_licences()
+		_options.get_parent().add_child(_notices)
+	_options.visible = not _options.visible
+	_notices.visible = not _options.visible
+	etat_sauvegarde(_echec_sauvegarde)
+	if _notices.visible:
+		_notices.grab_focus()
+	elif _licences.is_visible_in_tree():
+		_licences.grab_focus()
+
+
+## Utiliser les notices de la version embarquée, assemblées seulement à l'ouverture.
+## https://docs.godotengine.org/en/stable/about/complying_with_licenses.html
+static func _textes_licences() -> String:
+	var textes := PackedStringArray(["Godot Engine", Engine.get_license_text(), "GodotSteam",
+		FileAccess.get_file_as_string("res://addons/godotsteam/license.md"),
+		# Mention du fichier NotoSansSC-Regular.otf, table name, entrée 0.
+		"Noto Sans SC · © 2014-2021 Adobe (http://www.adobe.com/).",
+		FileAccess.get_file_as_string("res://assets/polices/OFL.txt")])
+	for composant: Dictionary in Engine.get_copyright_info():
+		textes.append(composant.name)
+		for bloc: Dictionary in composant.parts:
+			textes.append("%s\n%s" % ["\n".join(bloc.copyright), bloc.license])
+	var licences := Engine.get_license_info()
+	for nom: String in licences:
+		textes.append(nom + "\n" + licences[nom])
+	return "\n\n".join(textes)
 
 
 # --- Contenu ---------------------------------------------------------------------------------------------------
@@ -586,7 +718,7 @@ func _page_reglages() -> Control:
 func _voir_pile(id: String) -> void:
 	_pile = id
 	(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
-	_remplir_collection()
+	_remplir_collection(true)
 
 
 func _niveau_collection(c: Dictionary) -> void:
@@ -598,7 +730,7 @@ func _niveau_collection(c: Dictionary) -> void:
 				_variantes.text = carte.detail
 
 
-func _remplir_collection() -> void:
+func _remplir_collection(reprendre_clavier := false) -> void:
 	if _grille == null:
 		return
 	# fiches() inclut les achats consultables et compte une seule fois les Mons déjà jouables.
@@ -621,7 +753,13 @@ func _remplir_collection() -> void:
 
 	var uid := _active.uid if _active != null else 0
 	_active = null
-	for ancienne: Node in _grille.get_children():
+	for ancienne: Carte in _grille.get_children():
+		# Le portrait survolé peut différer de la carte choisie au clavier.
+		# Ne reprendre le clavier que s'il était dans la grille.
+		if not reprendre_clavier and ancienne.has_focus():
+			uid = ancienne.uid
+			_selection = ancienne.fiche.id
+			reprendre_clavier = true
 		_grille.remove_child(ancienne)
 		ancienne.queue_free()
 	var exemplaires: Array = groupes.get(_pile, [])
@@ -640,6 +778,8 @@ func _remplir_collection() -> void:
 		_agrandir(carte)
 	elif _grille.get_child_count() > 0:
 		_agrandir(_grille.get_child(0))
+	if reprendre_clavier and _active != null and _active.focus_mode != FOCUS_NONE and _active.is_visible_in_tree():
+		_active.grab_focus()
 
 
 func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int) -> void:

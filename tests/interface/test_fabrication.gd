@@ -24,6 +24,33 @@ func test_catalogue_illustre_sans_defilement() -> void:
 	cas._demonter()
 
 
+func test_retrait_et_remplacement_verifient_la_piece_affichee() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var p := cas.p
+	p.atelier.pieces = {1: "brassard", 2: "plastron", 3: "tablier"}
+	verifier(p.equiper(1, 1), "brassard porté")
+	cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.ATELIER])
+	var a := cas.panneau.fiche_mon.atelier
+	cas._cliquer(a.boutons.brassard)
+	verifier(not a.retirer.disabled, "retrait proposé pour le brassard")
+	verifier(p.equiper(1, 2, true), "le plastron a remplacé le brassard entre deux gestes")
+	cas._cliquer(a.retirer)
+	verifier_egal(p.equipements(1).corps, 2, "le retrait ne touche pas le plastron")
+	verifier(a.retirer.disabled, "le bouton périmé est désactivé")
+	verifier(cas.panneau.fiche_mon._detail.text.contains("#2"), "le résumé montre aussitôt le plastron")
+	verifier(p.equiper(1, 1, true), "le brassard revient entre deux gestes")
+	cas._cliquer(a.boutons.plastron)
+	verifier(not a.equiper.disabled, "remplacement possible")
+	verifier(p.equiper(1, 3, true), "le tablier remplace le brassard")
+	cas._cliquer(a.equiper)
+	verifier_egal(p.equipements(1).corps, 3, "le remplacement ne déloge pas le tablier")
+	verifier(cas.panneau.fiche_mon._detail.text.contains("#3"), "le résumé montre aussitôt le tablier")
+	cas._cliquer(a.equiper)
+	verifier_egal(p.equipements(1).corps, 2, "le nouveau remplacement confirmé fonctionne")
+	cas._demonter()
+
+
 func test_chaque_achat_par_la_grille_dans_les_trois_langues() -> void:
 	var locale := TranslationServer.get_locale()
 	for langue: String in Langues.CODES:

@@ -85,6 +85,24 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	_fin()
 
 
+func test_centiemes_exacts_du_stock_au_prix_de_fabrication() -> void:
+	_debut()
+	p.ressources.minerai = 1.15
+	e.actualiser()
+	verifier_egal(e._textes.stock.text, "Minerai 1.15 / 12 · Manque 10.85", "stock de la mine")
+	verifier_egal(Panneau.Expedition._quantite(1.11, true), "1.11", "manque exact sans centième ajouté")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
+	var a := vue.fiche_mon.atelier
+	cas._cliquer(a.boutons.brassard)
+	verifier(a.cout.text.contains("1.15/4") and a._manque.text.contains("2.85"), a.cout.text + " · " + a._manque.text)
+	p.ressources.minerai = 4.0 - 1.0 / Partie.PRECISION
+	p.ressources.recolte = 3.0
+	a.actualiser(1)
+	verifier(a.cout.text.contains("3.99/4") and a._manque.text.contains("0.01") and a.fabriquer.disabled,
+		"la dernière fraction avant le prix reste insuffisante")
+	_fin()
+
+
 func test_depart_automatique_et_choix_a_confirmer_sont_distincts() -> void:
 	_debut()
 	for code: String in Langues.CODES:

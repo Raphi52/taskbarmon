@@ -36,6 +36,11 @@ func test_la_selection_windows_couvre_les_lectures_fileaccess() -> void:
 	for nom: String in ["aventure", "competences", "croisement", "equilibrage", "especes", "recettes"]:
 		verifier(inclus.split(",").has("donnees/%s.json" % nom), "JSON explicite " + nom)
 	verifier(inclus.split(",").has("steam/itemdefs.json"), "catalogue")
+	for notice: String in ["assets/polices/OFL.txt", "addons/godotsteam/license.md"]:
+		verifier(inclus.split(",").has(notice), "notice incluse " + notice)
+	var icone: String = config.get_value("preset.0.options", "application/icon", "")
+	verifier(icone.begins_with("res://assets/") and ResourceLoader.exists(icone), "icône Windows du jeu")
+	verifier_egal(icone, ProjectSettings.get_setting("application/config/icon"), "même icône dans la fenêtre et Windows")
 	for nom: String in ["tests/*", "steam/rendre_icones.gd", "steam_appid.txt", "scripts/interface/apercu_panneau.gd",
 			"scenes/interface/apercu_panneau.tscn"]:
 		verifier(exclus.split(",").has(nom), "hors distribution " + nom)

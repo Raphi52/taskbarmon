@@ -9,6 +9,8 @@
 ## Mode démo (« -- --demo », lancer.ps1 -Demo) : temps accéléré, état de démonstration, rien n'est enregistré.
 extends Node2D
 
+signal etat_sauvegarde_change
+
 const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
@@ -48,6 +50,8 @@ var demo: bool = OS.get_cmdline_user_args().has("--demo")
 ## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
 var facteur_temps: float = 1.0
 var chemin_sauvegarde: String = SAUVEGARDE
+var echec_sauvegarde := false
+var _sortie_preparee := false
 
 var _creatures: Node2D = null
 var _visuels: Dictionary = {}
@@ -105,6 +109,9 @@ func _ready() -> void:
 		_preparer_demo()
 	else:
 		var bilan: Dictionary = partie.charger(chemin_sauvegarde, Time.get_unix_time_from_system())
+		if partie.version_future:
+			# Aperçu local uniquement. Aucune victoire d'une partie incompatible ne part en ligne.
+			_service = null
 		if bilan.is_empty():
 			partie.nouvelle()
 		else:
@@ -155,13 +162,13 @@ func _process(delta: float) -> void:
 		if float(effet["age"]) < float(effet["duree"]):
 			vivants.append(effet)
 	_effets = vivants
-	if not demo:
+	if not demo and not partie.sans_ecriture():
 		_attente_sauvegarde -= delta
 		if _attente_sauvegarde <= 0.0:
 			_attente_sauvegarde = _periode_sauvegarde()
-			enregistrer()
+			var enregistre := enregistrer()
 			# Classement Steam (score d'équipe) : le service décide s'il envoie (mode Steam, score monté, période).
-			if _service != null:
+			if enregistre and _service != null:
 				_service.call("envoyer_score_equipe", partie.creatures)
 		elif incubation and partie.reproduction.oeuf.is_empty():
 			# La simulation de cette image est complète. Le score reste périodique.
@@ -170,19 +177,27 @@ func _process(delta: float) -> void:
 	_dessus.queue_redraw()
 
 
-func _notification(quoi: int) -> void:
-	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+func _exit_tree() -> void:
+	# La fermeture Windows aboutit aussi ici. Deux écritures remplaceraient
+	# le secours par la partie qu'on vient tout juste d'enregistrer.
+	if not _sortie_preparee:
 		enregistrer()
 
 
-func _exit_tree() -> void:
-	enregistrer()
+func preparer_sortie() -> bool:
+	_sortie_preparee = demo or partie.sans_ecriture() or enregistrer()
+	return _sortie_preparee
 
 
 ## Écrit la partie (rien en démo, rien avant que la partie soit chargée).
-func enregistrer() -> void:
-	if partie != null and not demo:
-		partie.sauvegarder(chemin_sauvegarde, Time.get_unix_time_from_system())
+func enregistrer() -> bool:
+	if partie == null or demo or partie.sans_ecriture():
+		return false
+	var echec := not partie.sauvegarder(chemin_sauvegarde, Time.get_unix_time_from_system())
+	if echec_sauvegarde != echec:
+		echec_sauvegarde = echec
+		etat_sauvegarde_change.emit()
+	return not echec
 
 
 func _periode_sauvegarde() -> float:
@@ -643,7 +658,8 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 		# changement survient entre deux contrôles périodiques du service.
 		_inventaire()
 		partie.steam.victoire(partie, espece, _service.compte_progression())
-	enregistrer()
+	if not enregistrer():
+		return
 	if _service != null and not partie.steam.compte.is_empty() and _service.demander_tirage_boss(espece, true):
 		_tirage = {"espece": espece, "compte": partie.steam.compte}
 

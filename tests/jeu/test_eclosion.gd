@@ -21,6 +21,86 @@ func test_sans_ressources_la_couveuse_attend() -> void:
 	partie.avancer(60.0, true)
 	verifier(partie.oeuf.is_empty(), "pas d'œuf sans ressources")
 	verifier_egal(partie.avancement_oeuf(), -1.0, "couveuse vide")
+	verifier_egal(partie.secondes_avant_eclosion(true), -1, "aucun délai sans œuf")
+
+
+func test_le_compte_a_rebours_annonce_la_seconde_de_la_naissance() -> void:
+	var p := _partie_riche()
+	p.oeuf = {"espece": "capioche", "avancement": 3.75, "duree": 11.0}
+	var naissances: Array[String] = []
+	p.creature_ajoutee.connect(func(_c: Dictionary, origine: String) -> void: naissances.append(origine))
+	verifier_egal(p.secondes_avant_eclosion(false), 8, "hors ligne arrondi à la seconde supérieure")
+	var restant := p.secondes_avant_eclosion(true)
+	verifier_egal(restant, 3, "vitesse de la couveuse en jeu")
+	p.avancer(restant - 0.1, true)
+	verifier(naissances.is_empty() and p.secondes_avant_eclosion(true) == 1, "dernière seconde")
+	p.avancer(0.1, true)
+	verifier_egal(naissances, ["eclosion"], "une seule naissance au moment annoncé")
+
+
+func test_hors_ligne_l_oeuf_attend_le_dernier_ingredient() -> void:
+	var p := _partie_riche()
+	# Il faut exactement 45 s au mineur pour réunir le prix du premier œuf.
+	verifier(p.deplacer(1, "mine"), "affectation à la mine")
+	var debit := p.production_par_seconde(p.trouver(1))
+	verifier(debit > 0.0, "mineur affecté")
+	p.ressources.minerai = p.reglages.couveuse.cout.minerai - debit * 45.0
+	var suite := Partie.new()
+	suite.depuis_dict(p.vers_dict())
+	p.simuler_hors_ligne(60.0)
+	suite.simuler_hors_ligne(45.0)
+	suite.simuler_hors_ligne(15.0)
+	verifier_egal(p.oeuf.get("avancement"), 15.0, "seules les secondes après le paiement comptent")
+	verifier_egal(suite.oeuf.get("avancement"), 15.0, "même progression après deux absences")
+	verifier_egal(p.ressources, suite.ressources, "un seul paiement")
+
+
+func test_la_couveuse_tient_compte_du_niveau_gagne_pendant_l_absence() -> void:
+	var p := _partie_riche()
+	verifier(p.deplacer(1, "mine"), "mineur affecté")
+	var mineur := p.trouver(1)
+	mineur.xp = p.xp_pour_niveau(1) - p.reglages.travail.xp_par_heure * 30.0 / 3600.0
+	p.ressources.minerai = p.reglages.couveuse.cout.minerai - p.production_par_seconde(mineur) * 50.0
+	var suite := Partie.new()
+	suite.depuis_dict(p.vers_dict())
+	p.simuler_hors_ligne(60.0)
+	suite.simuler_hors_ligne(30.0)
+	suite.simuler_hors_ligne(30.0)
+	verifier_egal(mineur.niveau, 2, "le mineur a changé de niveau")
+	verifier_egal(p.oeuf.get("avancement"), suite.oeuf.get("avancement"), "même heure de paiement")
+	verifier_egal(p.ressources.minerai, suite.ressources.minerai, "le nouveau rendement vaut dès le niveau gagné")
+
+
+func test_oeuf_termine_par_un_clic_avant_la_fermeture() -> void:
+	var p := _partie_riche()
+	p.oeuf = {"espece": "capioche", "avancement": 10799.0, "duree": 10800.0}
+	verifier(p.rechauffer_oeuf(), "le dernier clic a suffi")
+	var bilan := p.simuler_hors_ligne(30.0)
+	verifier_egal(bilan.naissances, 1, "une seule naissance")
+	verifier_egal(p.oeuf.get("avancement"), 30.0, "tout le temps revient à l'œuf suivant")
+
+
+func test_eclosion_acceleree_en_cours_de_seconde() -> void:
+	var p := _partie_riche()
+	p.oeuf = {"espece": "capioche", "avancement": 10799.0, "duree": 10800.0}
+	p.avancer(1.0, true)
+	verifier_egal(p.creatures.size(), 4, "une seule naissance")
+	verifier_egal(p.oeuf.get("avancement"), p.reglages.couveuse.acceleration_jeu_ouvert - 1.0,
+		"le temps après l'éclosion revient à l'œuf suivant")
+	verifier_egal(p.ressources.recolte, 100.0 - p.reglages.couveuse.cout.recolte, "nouvel œuf payé une fois")
+
+
+func test_le_paiement_libere_de_la_place_dans_un_stock_plein() -> void:
+	for attente: float in [0.0, 45.0]:
+		var p := _partie_riche()
+		verifier(p.deplacer(1, "mine") and p.deplacer(2, "ferme"), "deux travailleurs en poste")
+		var debit := p.production_par_seconde(p.trouver(1))
+		p.ressources.minerai = p.reglages.plafond_stock
+		p.ressources.recolte = p.reglages.couveuse.cout.recolte - p.production_par_seconde(p.trouver(2)) * attente
+		p.simuler_hors_ligne(60.0)
+		var attendu: float = p.reglages.plafond_stock - p.reglages.couveuse.cout.minerai + debit * (60.0 - attente)
+		verifier_egal(p.ressources.minerai, Partie._quantite(attendu), "le mineur produit dès le paiement à %s s" % attente)
+		verifier_egal(p.oeuf.get("avancement"), 60.0 - attente, "même instant de départ pour l'œuf")
 
 
 func test_l_oeuf_consomme_les_ressources_puis_eclot_en_heures_reelles() -> void:

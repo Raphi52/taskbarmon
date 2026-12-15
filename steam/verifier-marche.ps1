@@ -98,7 +98,12 @@ function Assert-Distribution {
         }
         $prevus += "$image.import", $texture
     }
-    $bruts = @{ 'steam/itemdefs.json' = $catalogue }
+    # Godot garde aussi le PNG d'origine de l'icône de fenêtre dans le paquet.
+    $icone = 'assets/creatures/bouloche/stade1.png'
+    $bruts = @{ 'steam/itemdefs.json' = $catalogue; $icone = (Join-Path $racine $icone) }
+    foreach ($notice in 'addons/godotsteam/license.md','assets/polices/OFL.txt') {
+        $bruts[$notice] = Join-Path $racine $notice
+    }
     foreach ($nom in 'aventure','competences','croisement','equilibrage','especes','recettes') {
         $bruts["donnees/$nom.json"] = "$racine\donnees\$nom.json"
     }
@@ -122,7 +127,7 @@ function Assert-Distribution {
         if ($f.LastWriteTimeUtc -le $derniere.LastWriteTimeUtc) { throw "$nom périmé par rapport à $($derniere.Name)." }
         Write-Output "$nom $($f.LastWriteTime.ToString('s')) SHA256 $((Get-FileHash -LiteralPath $f.FullName).Hash)"
     }
-    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, sept JSON identiques. DLL et sonde conformes."
+    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, sept JSON et deux notices identiques. DLL et sonde conformes."
 }
 
 if ($reel -and (!$AppId -or $AppId -eq '480' -or !$BaseHttps)) {

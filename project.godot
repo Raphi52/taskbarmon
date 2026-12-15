@@ -5,6 +5,7 @@ config_version=5
 [application]
 
 config/name="Taskbar Mon"
+config/icon="res://assets/creatures/bouloche/stade1.png"
 config/description="Des créatures qui vivent et travaillent sur la barre des tâches."
 run/main_scene="res://scenes/bande.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

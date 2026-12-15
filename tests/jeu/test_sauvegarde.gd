@@ -23,7 +23,7 @@ func test_sauvegarde_puis_rechargement_redonne_la_meme_partie() -> void:
 	verifier(not partie.oeuf.is_empty(), "un œuf couve au moment de la sauvegarde")
 	verifier(partie.creatures.size() >= 4, "une équipe agrandie (%d)" % partie.creatures.size())
 	verifier(partie.sauvegarder(CHEMIN, MAINTENANT), "écrite")
-	verifier(not FileAccess.file_exists(CHEMIN + ".tmp"), "aucun fichier provisoire laissé")
+	verifier(not FileAccess.file_exists(CHEMIN + ".%d.tmp" % OS.get_process_id()), "aucun fichier provisoire laissé")
 	var relue: Partie = Partie.new()
 	var bilan: Dictionary = relue.charger(CHEMIN, MAINTENANT)
 	verifier_egal(float(bilan.get("secondes", -1.0)), 0.0, "relue aussitôt : rien à rattraper")
@@ -53,15 +53,196 @@ func test_le_temps_passe_jeu_ferme_est_rattrape_au_rechargement() -> void:
 
 
 func test_une_sauvegarde_illisible_ne_casse_rien() -> void:
-	var fichier: FileAccess = FileAccess.open(CHEMIN, FileAccess.WRITE)
+	var chemin := "user://tests/illisible_sans_secours.json"
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	var fichier: FileAccess = FileAccess.open(chemin, FileAccess.WRITE)
 	fichier.store_string("{ pas du json")
 	fichier.close()
 	var partie: Partie = Partie.new()
 	partie.nouvelle()
 	var avant: Dictionary = partie.vers_dict()
-	verifier(partie.charger(CHEMIN, MAINTENANT).is_empty(), "illisible : rien chargé")
+	verifier(partie.charger(chemin, MAINTENANT).is_empty(), "illisible : rien chargé")
 	verifier_egal(partie.vers_dict(), avant, "la partie reste telle quelle")
 	verifier(Partie.new().charger("user://tests/aucune.json", MAINTENANT).is_empty(), "absente : rien chargé")
+
+
+func test_reprise_sans_equipe_valide_ne_vide_pas_la_partie() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	var chemin := "user://tests/incomplete_sans_secours.json"
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	for contenu: String in ['{"version":2}', '{"creatures":[]}', '{"creatures":[{"espece":"inconnue"}]}',
+			'{"creatures":[{"espece":"bouloche"}],"atelier":{"file":[null]}}']:
+		var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+		fichier.store_string(contenu)
+		fichier.close()
+		verifier(p.charger(chemin, MAINTENANT).is_empty(), "partie incomplète refusée " + contenu)
+		verifier_egal(p.aventuriers, [1, 2, 3], "le trio reste jouable")
+
+
+func _preparer_secours(chemin: String, p: Partie) -> void:
+	verifier(p.sauvegarder(chemin, MAINTENANT), "partie écrite")
+	verifier_egal(DirAccess.rename_absolute(chemin, chemin + ".bak"), OK, "seule la copie de secours subsiste")
+
+
+func test_une_version_plus_recente_ne_peut_pas_etre_retrogradee() -> void:
+	var chemin := "user://tests/version_future.json"
+	var p := Partie.new()
+	p.nouvelle()
+	var futur := p.vers_dict()
+	futur.version = Partie.VERSION_SAUVEGARDE + 1
+	futur.nouveaute = "à conserver"
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	for suffixe: String in ["", ".bak"]:
+		var fichier := FileAccess.open(chemin + suffixe, FileAccess.WRITE)
+		fichier.store_string(JSON.stringify(futur))
+		fichier.close()
+	var empreinte := FileAccess.get_sha256(chemin)
+	verifier(p.charger(chemin, MAINTENANT).is_empty(), "aucune interprétation d'une version future")
+	verifier(not p.sauvegarder(chemin, MAINTENANT), "pas de réécriture en version ancienne")
+	verifier_egal(FileAccess.get_sha256(chemin), empreinte, "fichier futur intact")
+	verifier_egal(FileAccess.get_sha256(chemin + ".bak"), empreinte, "secours futur intact")
+
+
+func test_deux_fenetres_preservent_la_progression_plus_recente() -> void:
+	var chemin := "user://tests/deux_parties.json"
+	var a := Partie.new()
+	a.nouvelle()
+	verifier(a.sauvegarder(chemin, MAINTENANT), "départ commun")
+	var b := Partie.new()
+	b.charger(chemin, MAINTENANT)
+	a.crediter("minerai", 15)
+	verifier(a.sauvegarder(chemin, MAINTENANT + 10), "mise à jour par la première fenêtre")
+	var empreinte := FileAccess.get_sha256(chemin)
+	verifier(not b.sauvegarder(chemin, MAINTENANT + 11), "seconde fenêtre périmée refusée")
+	verifier_egal(FileAccess.get_sha256(chemin), empreinte, "progression plus récente intacte")
+	b.charger(chemin, MAINTENANT + 11)
+	verifier(b.sauvegarder(chemin, MAINTENANT + 12), "réécriture possible après relecture")
+
+
+func test_reprise_si_seul_le_secours_subsiste() -> void:
+	var chemin := "user://tests/secours_seul.json"
+	var p := _partie_avancee()
+	_preparer_secours(chemin, p)
+	var relue := Partie.new()
+	var bilan := relue.charger(chemin, MAINTENANT)
+	verifier_egal(bilan.get("secondes"), 0.0, "secours retrouvé en l'absence du fichier principal")
+	verifier_egal(relue.creatures.size(), p.creatures.size(), "collection conservée")
+	verifier_egal(relue.oeuf, p.oeuf, "couveuse conservée")
+
+
+func test_relecture_partielle_ne_perd_pas_les_mons_du_secours() -> void:
+	var chemin := "user://tests/equipe_incomplete.json"
+	var p := Partie.new()
+	p.nouvelle()
+	p.avancer(75.0, true)
+	_preparer_secours(chemin, p)
+	for defaut: Dictionary in [{"espece": null}, {"espece": ""}, {"boss": null}]:
+		var etat := p.vers_dict()
+		etat.creatures[1].merge(defaut, true)
+		var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+		fichier.store_string(JSON.stringify(etat, "", true, true))
+		fichier.close()
+		var reprise := Partie.new()
+		var bilan := reprise.charger(chemin, MAINTENANT)
+		verifier_egal(bilan.get("secondes"), 0.0, "secours chargé malgré " + str(defaut))
+		verifier_egal(reprise.creatures.size(), p.creatures.size(), "aucun Mon perdu " + str(defaut))
+		verifier_egal(reprise.aventuriers, p.aventuriers, "équipe complète " + str(defaut))
+		verifier_egal(reprise.aventure.boss_vaincus, p.aventure.boss_vaincus, "captures conservées")
+
+
+func test_sans_secours_les_fiches_lisibles_et_le_stock_restent_jouables() -> void:
+	var chemin := "user://tests/equipe_partielle.json"
+	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
+	var p := Partie.new()
+	p.nouvelle()
+	p.crediter("outils", 7)
+	var etat := p.vers_dict()
+	etat.creatures[1].espece = null
+	var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+	fichier.store_string(JSON.stringify(etat))
+	fichier.close()
+	var empreinte := FileAccess.get_sha256(chemin)
+	var reprise := Partie.new()
+	verifier(not reprise.charger(chemin, MAINTENANT).is_empty(), "reprise même sans copie")
+	verifier_egal(reprise.aventuriers, [1, 3], "les deux fiches lisibles sont restées en place")
+	verifier_egal(reprise.ressources, p.ressources, "stock conservé")
+	verifier(reprise.sauvegarder(chemin, MAINTENANT), "sauvegarde après récupération partielle")
+	verifier(FileAccess.file_exists(chemin + ".illisible-" + empreinte), "original endommagé archivé")
+
+
+func test_reprise_sans_recu_affichable_conserve_le_combat_et_le_stock() -> void:
+	var chemin := "user://tests/recu_incomplet.json"
+	var p := Partie.new()
+	p.nouvelle()
+	p.avancer(75.0, true)
+	var donnees := p.vers_dict()
+	donnees.aventure.repos = 3
+	for recu: Dictionary in [{}, {"type": "boss"}, {"type": "ennemi", "defaite": false, "niveau": 999,
+			"etape": 74, "poste": "mine", "id_rencontre": 1, "xp": 1, "quantite": 2, "espece": "inconnue",
+			"vie": 30, "restant": 3, "capture": false}]:
+		donnees.aventure.dernier_gain = recu
+		var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+		fichier.store_string(JSON.stringify(donnees, "", true, true))
+		fichier.close()
+		var relue := Partie.new()
+		verifier(not relue.charger(chemin, MAINTENANT).is_empty(), "la partie reste jouable")
+		verifier_egal(relue.aventure.dernier_gain, {}, "aucun reçu illisible à afficher")
+		verifier_egal(relue.aventure.repos, 0, "pas de bilan sans cible ou sans points de vie")
+		verifier_egal(relue.aventure.id_rencontre, p.aventure.id_rencontre, "même rencontre")
+		verifier_egal(relue.ressources, p.ressources, "stock gardé sans recréditer le butin")
+
+
+func test_reprise_si_un_champ_est_inexploitable() -> void:
+	var chemin := "user://tests/secours_champ.json"
+	var p := _partie_avancee()
+	_preparer_secours(chemin, p)
+	for fragment: Dictionary in [{"ressources": {"minerai": null}}, {"horodatage": []},
+			{"creatures": [{"espece": "bouloche"}, {"espece": "patatou", "niveau": null}]},
+			{"creatures": [{"espece": "bouloche", "potentiel": []}]},
+			{"oeuf": {"espece": "capioche", "duree": null}}, {"aventure": {"dernier_gain": null}},
+			{"atelier": {"file": [{"id": null, "recette": "brassard"}]}}]:
+		var donnees := {"creatures": [{"espece": "bouloche"}]}
+		donnees.merge(fragment, true)
+		var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+		fichier.store_string(JSON.stringify(donnees))
+		fichier.close()
+		var relue := Partie.new()
+		var bilan := relue.charger(chemin, MAINTENANT)
+		verifier_egal(bilan.get("secondes"), 0.0, "secours disponible pour %s" % fragment)
+		verifier_egal(relue.creatures.size(), p.creatures.size(), "équipe entière pour %s" % fragment)
+		verifier_egal(relue.ressources, p.ressources, "stocks intacts pour %s" % fragment)
+
+
+func test_reprise_du_dernier_enregistrement_intact_apres_coupure() -> void:
+	var chemin := "user://tests/reprise_coupure.json"
+	var p := Partie.new()
+	p.nouvelle()
+	p.avancer(75.25, true)
+	var avant := p.vers_dict()
+	verifier(p.sauvegarder(chemin, MAINTENANT), "premier enregistrement")
+	p.avancer(12.0, true)
+	verifier(p.sauvegarder(chemin, MAINTENANT + 12), "deuxième enregistrement")
+	var relue := Partie.new()
+	relue.charger(chemin, MAINTENANT + 12)
+	verifier_egal(relue.vers_dict(), p.vers_dict(), "la version complète la plus récente est prioritaire")
+	var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+	fichier.store_string('{"version":2,"creatures":[')
+	fichier.close()
+	var empreinte := FileAccess.get_sha256(chemin)
+	var reprise := Partie.new()
+	var bilan := reprise.charger(chemin, MAINTENANT + 60)
+	verifier_egal(bilan.get("secondes", -1), 60.0, "temps mesuré depuis la sauvegarde de secours")
+	verifier_egal(reprise.aventuriers, [1, 2, 3], "trio restauré après coupure")
+	verifier_egal(reprise.aventure.niveau, avant.aventure.niveau, "carte conservée")
+	verifier_egal(reprise.aventure.boss_vaincus, avant.aventure.boss_vaincus, "captures conservées")
+	if not bilan.is_empty():
+		verifier(reprise.sauvegarder(chemin, MAINTENANT + 60), "enregistrement après récupération")
+		verifier_egal(FileAccess.get_sha256(chemin + ".illisible-" + empreinte), empreinte,
+			"fichier endommagé conservé à l'identique")
+		verifier_egal(Partie.lire_json(chemin + ".bak").get("horodatage"), MAINTENANT, "secours intact")
+		relue.charger(chemin, MAINTENANT + 60)
+		verifier_egal(relue.vers_dict(), reprise.vers_dict(), "reprise enregistrée sans second rattrapage")
 
 
 func test_migration_v1_sans_perdre_uid_rare_oeuf_ni_stocks() -> void:

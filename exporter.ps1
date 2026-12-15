@@ -36,7 +36,9 @@ $Modeles = Join-Path $PSScriptRoot ".outils\export_templates\$Version"
 $portables = Join-Path (Split-Path (Split-Path $Godot)) "export_templates\$Version"
 if (Test-Path -LiteralPath "$portables\windows_release_x86_64.exe" -PathType Leaf) { $Modeles = $portables }
 $Modele = Join-Path $Modeles 'windows_release_x86_64.exe'
-$Sortie = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie).TrimEnd('\')
+# %TEMP% peut utiliser le nom court Windows (8.3). Comparer les deux chemins
+# sous la même forme avant de vérifier les limites de build et du dossier temporaire.
+$Sortie = [IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Sortie)).TrimEnd('\')
 $build = Join-Path $PSScriptRoot 'build'
 $local = $Sortie -eq (Join-Path $build 'windows')
 if (!$local -and ($Sortie -eq $build -or $Sortie.StartsWith("$build\", 'OrdinalIgnoreCase'))) {
@@ -122,7 +124,8 @@ try {
     $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
     if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
     foreach ($entree in $entrees) {
-        if ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$') { continue }
+        if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt') -and
+            ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$')) { continue }
         $source = Join-Path $PSScriptRoot $entree
         $parent = Split-Path (Join-Path $copie $entree)
         [void][IO.Directory]::CreateDirectory($parent)

@@ -117,13 +117,26 @@ func nombre_rares_possibles() -> int:
 
 func relire(chemin_fichier: String) -> void:
 	chemin = chemin_fichier
-	if chemin == "" or not FileAccess.file_exists(chemin):
+	if chemin == "":
 		return
-	var lecteur := JSON.new()
-	if lecteur.parse(FileAccess.get_file_as_string(chemin)) != OK or not lecteur.data is Dictionary:
-		push_warning("%s illisible : collection repartie de l'équipe" % chemin)
-		return
-	var donnees: Dictionary = lecteur.data
+	# Une étoile reste acquise après une vente. Un fichier lisible mais incomplet
+	# ne doit donc pas effacer l'historique déjà présent dans l'autre copie.
+	_fusionner(_lire_historique(chemin))
+	_fusionner(_lire_historique(chemin + ".bak"))
+
+
+static func _lire_historique(fichier: String) -> Dictionary:
+	var donnees := Partie.lire_json(fichier)
+	for cle: String in ["vues", "obtenues", "rares"]:
+		if not donnees.get(cle, []) is Array:
+			return {}
+		for valeur: Variant in donnees.get(cle, []):
+			if not valeur is String:
+				return {}
+	return donnees if donnees.has("obtenues") else {}
+
+
+func _fusionner(donnees: Dictionary) -> void:
 	for id: Variant in donnees.get("vues", []):
 		vues[str(id)] = true
 	for id: Variant in donnees.get("obtenues", []):
@@ -136,14 +149,11 @@ func relire(chemin_fichier: String) -> void:
 func enregistrer() -> bool:
 	if chemin == "":
 		return false
-	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
-	var fichier: FileAccess = FileAccess.open(chemin, FileAccess.WRITE)
-	if fichier == null:
-		push_warning("Collection non écrite (%s) : %s" % [chemin, error_string(FileAccess.get_open_error())])
-		return false
-	fichier.store_string(JSON.stringify({"vues": vues.keys(), "obtenues": obtenues.keys(), "rares": rares.keys()}, "\t"))
-	fichier.close()
-	return true
+	# Les découvertes sont cumulatives, y compris celles d'une autre fenêtre.
+	var actuel := _lire_historique(chemin)
+	_fusionner(actuel)
+	var historique := {"vues": vues.keys(), "obtenues": obtenues.keys(), "rares": rares.keys()}
+	return actuel == historique or Partie.ecrire_json(chemin, historique, actuel.has_all(historique.keys()))
 
 
 func _noter_obtenue(espece_id: String, variante: int) -> bool:

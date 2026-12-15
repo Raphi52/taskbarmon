@@ -532,11 +532,38 @@ func relire_parcours(d: Dictionary) -> void:
 		verifier = verifier.bind(-1, _attaques_gisement.call())
 	carnet.depuis_dict(d.get("carnet"), verifier)
 	dernier_gain = d.get("dernier_gain", {}).duplicate(true)
+	repos = clampi(int(d.get("repos", 0)), 0, secondes_par_coup * 3)
+	# Le butin est déjà dans le stock. Un reçu incomplet ne doit ni refaire
+	# la rencontre ni envoyer l'affichage sur une cible qui n'existe pas.
+	if not _recu_affichable(dernier_gain):
+		dernier_gain = {}
+		repos = 0
+		return
 	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "xp", "quantite", "obtenu",
 			"temps_parcours", "recolte_parcours"]:
 		if dernier_gain.has(cle):
 			dernier_gain[cle] = int(dernier_gain[cle])
-	if dernier_gain.has("quantite"):
-		dernier_gain.obtenu = dernier_gain.get("obtenu", dernier_gain.quantite)
-		dernier_gain.credite = float(dernier_gain.get("credite", dernier_gain.quantite))
-	repos = clampi(int(d.get("repos", 0)), 0, secondes_par_coup * 3)
+	dernier_gain.obtenu = dernier_gain.get("obtenu", dernier_gain.quantite)
+	dernier_gain.credite = float(dernier_gain.get("credite", dernier_gain.quantite))
+
+
+func _recu_affichable(gain: Dictionary) -> bool:
+	if not gain.get("defaite") is bool or not gain.get("capture") is bool \
+			or not _entier(gain.get("xp")) or not _entier(gain.get("quantite")) \
+			or not gain.get("poste") is String or gain.get("type") not in ["boss", "ennemi", "ressource"]:
+		return false
+	# Les premiers reçus de récolte n'avaient pas encore de vie ni de numéro de carte.
+	if repos == 0:
+		return true
+	for cle: String in ["niveau", "etape", "vie", "restant", "id_rencontre"]:
+		if not _entier(gain.get(cle)):
+			return false
+	if gain.niveau < 1 or gain.niveau > niveaux.size() or gain.etape < 0 or gain.etape >= etapes.size():
+		return false
+	var carte: Dictionary = niveaux[int(gain.niveau) - 1]
+	var index := int(gain.etape)
+	if gain.type != etapes[index].type or gain.poste != _poste(carte, index):
+		return false
+	if gain.type == "boss":
+		return gain.get("espece") == carte.boss
+	return gain.type == "ennemi" and gain.get("espece") == carte.ennemis[index >> 1]

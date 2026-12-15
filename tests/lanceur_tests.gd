@@ -21,6 +21,14 @@ func _initialize() -> void:
 func _jouer() -> void:
 	var fichiers: Array[String] = []
 	_chercher("res://tests", fichiers)
+	var arguments := OS.get_cmdline_user_args()
+	if not arguments.is_empty():
+		var cible := "res://" + arguments[0]
+		if arguments.size() != 1 or cible not in fichiers:
+			printerr("Test introuvable dans tests/ : ", arguments[0])
+			quit(1)
+			return
+		fichiers.assign([cible])
 	fichiers.sort()
 	var reussis: int = 0
 	var rates: Array[String] = []

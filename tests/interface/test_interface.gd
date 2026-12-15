@@ -18,7 +18,8 @@ var _bande: Node2D = null
 
 
 func _monter() -> Interface:
-	for fichier: String in ["sauvegarde.json", "reglages.cfg", "collection.json"]:
+	effacer_partie_de_test()
+	for fichier: String in ["reglages.cfg", "collection.json", "collection.json.bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tests/" + fichier))
 	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
@@ -228,6 +229,129 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	verifier_egal(relue.trouver(uid).poste, "mine", "boss toujours à la mine")
 	verifier_egal(relue.porteur(1), 3, "brassard relu sur le troisième Mon sans sauvegarde périodique")
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "toute la partie rejouable")
+	_demonter()
+
+
+func test_les_etoiles_de_collection_survivent_a_une_coupure() -> void:
+	var ui := _monter()
+	var chemin := ui.collection.chemin
+	_jeu().partie.ajouter_rare("capioche", 2)
+	ui.collection.noter_vue("ornisoc")
+	_demonter()
+	var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+	fichier.store_string('{"vues":')
+	fichier.close()
+	var relue := Interface.Collection.new()
+	relue.relire(chemin)
+	verifier(relue.a_la_rare("capioche", 2), "étoile historique retrouvée sans possession Steam")
+	verifier(relue.est_obtenue("capioche"), "espèce conservée dans la vitrine")
+
+
+func test_la_collection_reunit_les_decouvertes_des_deux_copies() -> void:
+	var ui := _monter()
+	var chemin := ui.collection.chemin
+	_jeu().partie.ajouter_rare("capioche", 2)
+	ui.collection.noter_vue("ornisoc")
+	_demonter()
+	var fichier := FileAccess.open(chemin, FileAccess.WRITE)
+	fichier.store_string('{"vues":["ornisoc"],"obtenues":["bouloche"]}')
+	fichier.close()
+	var relue := Interface.Collection.new()
+	relue.relire(chemin)
+	verifier(relue.est_vue("ornisoc"), "dernière rencontre conservée")
+	verifier(relue.a_la_rare("capioche", 2), "étoile de la copie de secours retrouvée")
+	verifier(relue.enregistrer(), "les deux historiques sont réunis")
+	var sauvee := Jeu.Partie.lire_json(chemin)
+	verifier("capioche:2" in sauvee.get("rares", []) and "ornisoc" in sauvee.get("vues", []),
+		"le fichier réparé contient les deux découvertes")
+
+
+func test_les_commandes_de_sortie_et_les_notices_sont_accessibles() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	var panneau := ui.panneau()
+	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	for nom: String in ["Quitter", "Licences"]:
+		var bouton := panneau.find_child(nom, true, false) as Button
+		verifier(bouton != null and bouton.is_visible_in_tree(), nom + " accessible depuis les réglages")
+	panneau._licences.pressed.emit()
+	var texte := panneau._notices.text
+	for extrait: String in ["Godot Engine contributors", "GP Garcia", "2014-2021 Adobe", "SIL OPEN FONT LICENSE"]:
+		verifier(texte.contains(extrait), "notice affichée " + extrait)
+	panneau._licences.pressed.emit()
+	verifier(panneau._options.is_visible_in_tree(), "retour aux options")
+	_demonter()
+
+
+func test_sortie_refusee_si_la_partie_vient_de_changer_sur_disque() -> void:
+	var ui := _monter()
+	var jeu := _jeu()
+	verifier(jeu.enregistrer(), "première sauvegarde de la session")
+	ui.ouvrir_panneau()
+	ui.panneau().montrer_onglet(Panneau.Onglet.REGLAGES)
+	ui.panneau()._licences.pressed.emit()
+	var autre := Jeu.Partie.new()
+	autre.charger(jeu.chemin_sauvegarde, Time.get_unix_time_from_system())
+	autre.crediter("outils", 70)
+	verifier(autre.sauvegarder(jeu.chemin_sauvegarde, Time.get_unix_time_from_system()), "autre session")
+	var chemin := jeu.chemin_sauvegarde
+	var reference := FileAccess.get_sha256(chemin)
+	verifier(not jeu.preparer_sortie(), "la première demande de sortie prévient du conflit")
+	verifier(ui.panneau_ouvert() and ui.panneau()._etat_sauvegarde.is_visible_in_tree(), "alerte visible")
+	if ui.panneau_ouvert():
+		verifier_egal(ui.panneau()._quitter.text, "Quit without saving", "choix explicite après alerte")
+	_demonter()
+	verifier_egal(FileAccess.get_sha256(chemin), reference, "la fermeture respecte le fichier plus récent")
+
+
+func test_sortie_apres_modification_du_jeu_garde_le_secours_distinct() -> void:
+	_monter()
+	var jeu := _jeu()
+	var chemin := jeu.chemin_sauvegarde
+	verifier(jeu.enregistrer(), "point de reprise")
+	var empreinte := FileAccess.get_sha256(chemin)
+	jeu.partie.crediter("outils", 70)
+	verifier(jeu.preparer_sortie(), "sortie préparée")
+	_demonter()
+	verifier_egal(Jeu.Partie.lire_json(chemin).ressources.outils, 70.0, "gain de dernière seconde")
+	verifier_egal(FileAccess.get_sha256(chemin + ".bak"), empreinte, "aucune écriture en double à la fermeture")
+
+
+func test_le_guide_ouvre_le_carnet_sans_changer_le_parcours() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	var panneau := ui.panneau()
+	var aide := panneau.find_child("Guide", true, false) as Button
+	verifier(aide != null and aide.is_visible_in_tree(), "guide accessible depuis le premier écran")
+	if aide != null:
+		var avant := _jeu().partie.vers_dict()
+		aide.pressed.emit()
+		var carnet := panneau.find_child("GuideCarnet", true, false) as Button
+		verifier(carnet != null and carnet.is_visible_in_tree(), "action vers le prochain tampon")
+		if carnet != null:
+			carnet.pressed.emit()
+			verifier(panneau.expedition.carnet.is_visible_in_tree(), "la carte est affichée")
+		verifier_egal(_jeu().partie.vers_dict(), avant, "le guide ne dépense rien et ne change pas le trajet")
+	_demonter()
+
+
+func test_activer_le_son_joue_un_signal_et_couper_l_arrete() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	var panneau := ui.panneau()
+	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	panneau._case_son.button_pressed = true
+	var lecteur := ui.get_node_or_null("Sons") as AudioStreamPlayer
+	verifier(lecteur != null and lecteur.playing, "un signal sonore confirme l'activation")
+	if lecteur != null:
+		var apercu := lecteur.stream as AudioStreamWAV
+		verifier(apercu != null and apercu.get_length() > 0.1 and apercu.data.count(0) < apercu.data.size(),
+			"signal non silencieux")
+		_jeu().partie.ajouter_creature("capioche", 1, 0, "eclosion")
+		verifier(lecteur.stream != apercu, "motif d'éclosion distinct")
+		panneau._case_son.button_pressed = false
+		_jeu().partie.ajouter_creature("bouloche", 1, 0, "capture")
+		verifier(not lecteur.playing, "aucun son après désactivation")
 	_demonter()
 
 

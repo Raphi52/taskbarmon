@@ -15,7 +15,7 @@ var _bande: Node2D = null
 
 
 func _monter() -> Jeu:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tests/sauvegarde.json"))
+	effacer_partie_de_test()
 	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
 	var jeu: Jeu = _bande.get_node("Jeu") as Jeu

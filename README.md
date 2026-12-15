@@ -16,13 +16,28 @@ Le mode local conserve la partie. Pour la mettre à jour, fermer le jeu puis lan
 `powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1` sans `-Sortie`.
 Le script prépare les cinq fichiers ensemble et garde la version précédente si la préparation échoue.
 `powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Distribution .\build\windows`
-contrôle ensuite le paquet : contenu, sept JSON, 50 icônes de compétences, et une date plus récente que
+contrôle ensuite le contenu du paquet, dont sept JSON, les notices de licence, l’icône du jeu et les
+50 icônes de compétences. Il exige que les fichiers du jeu soient plus récents que
 toute source. Exporter depuis le dossier où les changements sont réunis, sinon le contrôle de date refuse.
 Le test sans écran `tests\verifier-export.ps1` rejoue deux mises à jour et vérifie deux refus.
 
 ### Premiers gestes
 
-Le jeu démarre en anglais. Pour changer de langue, ouvrir la patte **Team → Settings → Language**.
+Le jeu démarre en anglais. Pour changer de langue, cliquer sur la patte puis sur **Settings → Language**.
+
+Le **?** du panneau ou **F1** ouvre le guide de poche. Il indique la carte du prochain tampon,
+les ressources de la prochaine amélioration et le temps avant l’éclosion, jeu ouvert ou fermé.
+Les raccourcis ouvrent les pages sans rien dépenser. **Échap** rend le clavier à la sélection précédente.
+**Settings → Sound** active le carillon des naissances,
+captures et évolutions, coupé au départ. Les notices se lisent sous **Settings → Licenses**.
+
+La croix referme le panneau. **Settings → Save and quit** enregistre puis quitte le jeu.
+Si le fichier a changé dans une autre session ou vient d’une version plus récente, le jeu le
+préserve et signale le problème dans les réglages. La partie et les découvertes de la collection
+ont chacune une copie de secours locale, dans le fichier de même nom suivi de `.bak`.
+Une équipe endommagée est reprise depuis la copie complète si elle existe. À défaut, le jeu tente
+de récupérer les fiches lisibles et conserve le fichier abîmé sous le suffixe `.illisible-<empreinte>`.
+Les découvertes des deux copies de la collection se cumulent, y compris les étoiles des Mons vendus.
 
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
@@ -67,7 +82,8 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le dernier niveau se répète.
 - **Village et Fabrication** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches, améliorer un bâtiment
   ou commander un équipement. Les résidents produisent en plus de l’équipe en expédition.
-  Six recettes, cinq commandes en attente au maximum, une pièce par porteur. Les stocks sont plafonnés à
+  Douze recettes, cinq commandes en attente au maximum et trois emplacements par Mon (main, corps, tête).
+  Les stocks sont plafonnés à
   9 999 par ressource. Un ancien excédent reste disponible jusqu'à sa dépense.
 - **Couveuse et Nurserie** — La couveuse consomme automatiquement du minerai, des récoltes et des outils.
   La nurserie réserve deux parents disponibles pendant 120 s contre deux plats. Le bébé commun prend l'espèce
@@ -121,6 +137,8 @@ Voir le [catalogue](steam/CATALOGUE.md) et les [contrôles Steam](steam/A-FAIRE-
 ## Rejouer les mesures
 
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1` joue le banc sans écran.
+Pour ne jouer qu’un fichier, ajouter par exemple `-Cible tests/jeu/test_sauvegarde.gd`.
+Chaque lancement utilise son propre dossier temporaire. Une cible absente ou une erreur du moteur fait échouer le contrôle.
 Le [parcours complet](tests/jeu/test_parcours_complet.gd) monte `scenes/bande.tscn` avec une sauvegarde de
 test neuve puis une v1. Les lignes `PARCOURS`, `BOSS`, `TEMPS`, `HERITAGE` et `REJEU` donnent les relevés.
 

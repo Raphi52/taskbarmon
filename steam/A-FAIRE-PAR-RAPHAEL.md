@@ -1,9 +1,23 @@
 # Steam — décisions et preuves privées à réunir
 
-**13 décembre 2026. Aucune publication, aucun objet créé, aucune transaction.**
+**15 décembre 2026. Aucune publication, aucun objet créé, aucune transaction.**
 Le [guide local](LISEZMOI.md) contient les commandes de préparation, de contrôle et de lecture.
 Le contrôle Windows et la sonde de développement sur Spacewar (480) ont réussi. L’AppID du jeu
 et la base d’images publique ne sont pas fournis. Le marché du jeu reste **non vérifié**.
+
+## Avant la revue de la boutique
+
+- [ ] Présenter la version jouable sur Windows avec ses **10 espèces**, ses 10 cartes et ses 30 tampons.
+  Les captures doivent venir du jeu livré. Réserver les mentions du marché, du classement entre amis
+  et de la synchronisation entre PC aux fonctions effectivement testées sur l’application Steam du jeu.
+- [ ] Renseigner les illustrations créées avec l’aide de l’IA dans la partie **Pre-Generated** du
+  [questionnaire de contenu Valve](https://partner.steamgames.com/doc/gettingstarted/contentsurvey).
+  Contrôler les droits de chaque illustration et conserver les justificatifs.
+- [ ] Une fois la version privée autorisée, effectuer une installation neuve depuis Steam. Lancer
+  le jeu avec **Jouer** pendant au moins cinq minutes, passer par les trois langues, quitter avec
+  **Settings → Save and quit** et contrôler la reprise. Suivre la
+  [liste des vérifications de Valve](https://partner.steamgames.com/doc/store/review_process)
+  pour la page et le jeu. Le démarrage local seul ne valide pas cette étape.
 
 ## 1. Obtenir l’accès du jeu
 

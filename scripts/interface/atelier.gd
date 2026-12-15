@@ -2,6 +2,7 @@
 extends VBoxContainer
 
 signal modification
+signal actualisation_demandee
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -28,7 +29,7 @@ var _detail := Label.new()
 var _manque := Label.new()
 var _avancement := ProgressBar.new()
 var _piece := 0
-var _remplacer := false
+var _piece_portee := 0
 
 
 func _init(p: Partie) -> void:
@@ -125,8 +126,8 @@ func _construire_fiche(fiche: VBoxContainer) -> void:
 	for bouton: Button in [equiper, retirer]:
 		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
 		actions.add_child(bouton)
-	equiper.pressed.connect(_equiper)
-	retirer.pressed.connect(_retirer)
+	equiper.pressed.connect(_changer_piece.bind(false))
+	retirer.pressed.connect(_changer_piece.bind(true))
 
 
 func _selectionner(id: String) -> void:
@@ -141,14 +142,20 @@ func _commander() -> void:
 		actualiser(uid)
 
 
-func _equiper() -> void:
-	if partie.equiper(uid, _piece, _remplacer):
+func _changer_piece(retrait: bool) -> void:
+	var place: String = partie.atelier.recettes[recette].emplacement
+	var change := false
+	if partie.equipements(uid).get(place) == _piece_portee:
+		if retrait:
+			change = partie.retirer(uid, place)
+		elif partie.atelier.pieces.get(_piece) == recette:
+			change = partie.equiper(uid, _piece, _piece_portee != 0)
+	if change:
 		modification.emit()
-
-
-func _retirer() -> void:
-	if partie.retirer(uid, partie.atelier.recettes[recette].emplacement):
-		modification.emit()
+	else:
+		# La tenue et ses bonus figurent aussi au bas de la fiche. Les relire
+		# ensemble sans déclencher de sauvegarde sur un clic refusé.
+		actualisation_demandee.emit()
 
 
 func objet_porte(c: Dictionary) -> String:
@@ -188,12 +195,10 @@ func _actualiser_cout(fiche: Dictionary) -> void:
 	for id: String in fiche.cout:
 		var stock: float = partie.ressources[id]
 		var prix := int(fiche.cout[id])
-		# Montrer le centième utile sans annoncer un stock suffisant à 3,999 sur 4.
-		var reserve := floorf(stock * 100.0) / 100.0 if stock < prix else floorf(stock)
-		var disponible := ("%.2f" % reserve).trim_suffix(".00")
+		var disponible := Village.stock(stock).trim_suffix(".00") if stock < prix else str(int(stock))
 		besoins.append("%s %s/%d" % [Langues.ressource(id), disponible, prix])
 		if stock < prix:
-			var manque := "%.2f" % (prix - reserve)
+			var manque := Village.stock(prix - stock, true)
 			manquants.append("%s %s" % [manque.trim_suffix(".00"), Langues.ressource(id)])
 	cout.text = Langues.texte("ATELIER_COUT", ["  ·  ".join(besoins)])
 	_manque.visible = not manquants.is_empty()
@@ -219,8 +224,8 @@ func _actualiser_stock(porte: int) -> void:
 			if _piece == 0:
 				_piece = id
 	var meme_piece: bool = partie.atelier.pieces.get(porte) == recette
-	_remplacer = porte != 0 and not meme_piece
-	equiper.text = Langues.texte("ATELIER_REMPLACER" if _remplacer else "ATELIER_EQUIPER")
+	_piece_portee = porte
+	equiper.text = Langues.texte("ATELIER_REMPLACER" if porte != 0 and not meme_piece else "ATELIER_EQUIPER")
 	equiper.disabled = meme_piece or _piece == 0
 	retirer.text = Langues.texte("ATELIER_RETIRER")
 	retirer.disabled = not meme_piece

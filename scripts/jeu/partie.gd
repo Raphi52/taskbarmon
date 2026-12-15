@@ -66,6 +66,10 @@ var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 var steam := ProprieteSteam.new()
 var demonstration := false
+var version_future := false
+var conflit_sauvegarde := false
+var _chemin_lu := ""
+var _empreinte_lue := ""
 
 
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
@@ -138,8 +142,7 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 	var pas: int = floori(total)
 	fraction_seconde = _quantite(total - pas)
 	for i: int in pas:
-		_travailler(1.0)
-		_couver(1.0, true)
+		_travailler_et_couver(1.0, true)
 		_incuber(1.0)
 		prochain_sauvage = _quantite(prochain_sauvage - 1.0)
 		if prochain_sauvage <= 0.0:
@@ -201,15 +204,21 @@ func _rattraper(duree: float, pas: float) -> void:
 	_hors_ligne = true
 	atelier.avancer(duree)
 	affecter()
+	var xp_seconde := _xp_travail_par_seconde()
+	var maximum := _niveau_max()
 	while duree > 0.0:
 		var morceau: float = minf(pas, duree)
-		# Une éclosion entre deux pas rend le temps restant à l'œuf suivant.
-		if not oeuf.is_empty() and oeuf.avancement < oeuf.duree:
-			morceau = minf(morceau, float(oeuf.duree) - float(oeuf.avancement))
+		# La production et les postes peuvent changer à chaque niveau.
+		if xp_seconde > 0.0:
+			for c: Dictionary in creatures:
+				if c.poste != "" and c.niveau < maximum:
+					var manque := _quantite(xp_pour_niveau(c.niveau) - c.xp)
+					if manque > 0.0:
+						morceau = minf(morceau, manque / xp_seconde)
+		# Dès la naissance à la nurserie, les parents peuvent retravailler.
 		if not reproduction.oeuf.is_empty() and reproduction.oeuf.restant > 0.0:
 			morceau = minf(morceau, reproduction.oeuf.restant)
-		_travailler(morceau)
-		_couver(morceau, false)
+		_travailler_et_couver(morceau, false)
 		_incuber(morceau)
 		duree -= morceau
 	_hors_ligne = false
@@ -246,15 +255,26 @@ func _appliquer_gain(gain: Dictionary, avant: float) -> float:
 	return apres
 
 
+func _xp_travail_par_seconde() -> float:
+	return float(_regle("travail", "xp_par_heure", 30.0)) / 3600.0
+
+
 func _travailler(secondes: float) -> void:
-	var xp_seconde: float = float(_regle("travail", "xp_par_heure", 30.0)) / 3600.0
+	if secondes <= 0.0:
+		return
+	var xp := _xp_travail_par_seconde() * secondes
+	var reorganiser := false
 	for creature: Dictionary in creatures:
 		var poste: String = creature["poste"]
 		if poste == "":
 			continue
 		var ressource: String = ressource_du_poste(poste)
 		crediter(ressource, production_par_seconde(creature) * secondes)
-		gagner_xp(creature, xp_seconde * secondes)
+		if _ajouter_xp(creature, xp, true):
+			reorganiser = true
+	# Tous ont travaillé le même intervalle sur leur poste de départ.
+	if reorganiser:
+		affecter()
 
 
 func stats(creature: Dictionary) -> Dictionary:
@@ -642,17 +662,74 @@ func _verifier_evolution(creature: Dictionary) -> bool:
 
 # --- Couveuse ------------------------------------------------------------------------------------------------
 
-func _couver(secondes: float, ouvert: bool) -> void:
+## Le dernier ingrédient fixe l'instant où la couveuse peut payer. Mesurer
+## les quantités avec la même précision que le stock, y compris au seuil.
+func _attente_couveuse(cout: Dictionary) -> float:
+	var taux := revenus()
+	var attente := 0.0
+	for poste: Dictionary in postes():
+		var nom: String = poste.ressource
+		var manque := _quantite(float(cout.get(nom, 0.0)) - float(ressources.get(nom, 0.0)))
+		if manque <= 0.0:
+			continue
+		var debit := _quantite(taux[poste.id] / 3600.0)
+		if debit <= 0.0:
+			return INF
+		attente = maxf(attente, manque / debit)
+	return attente
+
+
+func _vitesse_couveuse(ouvert: bool) -> float:
+	return float(_regle("couveuse", "acceleration_jeu_ouvert", 3)) if ouvert else 1.0
+
+
+## Le village progresse à la seconde entière en jeu et en continu pendant l'absence.
+func secondes_avant_eclosion(ouvert: bool) -> int:
+	var vitesse := _vitesse_couveuse(ouvert)
+	if oeuf.is_empty() or vitesse <= 0.0:
+		return -1
+	var restant := maxf(0.0, oeuf.duree - oeuf.avancement)
+	if not ouvert:
+		return ceili(restant)
+	var prochain_pas := maxi(1, ceili(restant / vitesse))
+	var facteur := float(_regle("demo", "facteur_temps", 60)) if demonstration else 1.0
+	return ceili((prochain_pas - fraction_seconde) / facteur)
+
+
+func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
+	# Un clic peut avoir achevé l'œuf avant le début de ce pas.
+	if not oeuf.is_empty() and oeuf.avancement >= oeuf.duree:
+		_eclore()
 	var regles: Dictionary = reglages.get("couveuse", {})
-	if oeuf.is_empty():
-		var cout: Dictionary = regles.get("cout", {})
-		if especes.is_empty() or not payer(cout):
+	var vitesse := _vitesse_couveuse(ouvert)
+	while secondes > 0.0:
+		if oeuf.is_empty():
+			var cout: Dictionary = regles.get("cout", {})
+			var duree := float(regles.get("duree_heures", 3)) * 3600.0
+			if not peut_payer(cout):
+				var attente := minf(secondes, _attente_couveuse(cout))
+				_travailler(attente)
+				secondes -= attente
+			# Payer avant la production suivante libère de la place même au plafond.
+			if especes.is_empty() or duree <= 0.0 or not payer(cout):
+				_travailler(secondes)
+				return
+			oeuf = {"espece": _espece_au_hasard(), "avancement": 0.0, "duree": duree}
+			oeuf_commence.emit(oeuf)
+		if secondes <= 0.0 or vitesse <= 0.0:
+			_travailler(secondes)
 			return
-		oeuf = {"espece": _espece_au_hasard(), "avancement": 0.0, "duree": float(regles.get("duree_heures", 3)) * 3600.0}
-		oeuf_commence.emit(oeuf)
-	oeuf["avancement"] = _quantite(float(oeuf["avancement"]) + secondes * (float(regles.get("acceleration_jeu_ouvert", 3)) if ouvert else 1.0))
-	if float(oeuf["avancement"]) < float(oeuf["duree"]):
-		return
+		var restant: float = (oeuf.duree - oeuf.avancement) / vitesse
+		var travail := minf(secondes, restant)
+		_travailler(travail)
+		oeuf.avancement = _quantite(oeuf.avancement + travail * vitesse)
+		if travail < restant and oeuf.avancement < oeuf.duree:
+			return
+		secondes -= travail
+		_eclore()
+
+
+func _eclore() -> void:
 	var espece: String = oeuf["espece"]
 	oeuf = {}
 	ajouter_creature(espece, 1, 0, "eclosion")
@@ -1232,31 +1309,169 @@ func depuis_dict(donnees: Dictionary) -> void:
 		affecter(true)
 
 
-## Écrit la partie (JSON) avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage :
-## un arrêt brutal pendant l'écriture ne casse pas la sauvegarde précédente.
+## Le JSON peut être lisible sans que les conversions de depuis_dict soient possibles.
+## Vérifier avant toute mutation. Les champs absents des anciennes versions restent facultatifs.
+static func _nombres_valides(bloc: Variant, cles: Array = []) -> bool:
+	if not bloc is Dictionary:
+		return false
+	for cle: String in (bloc.keys() if cles.is_empty() else cles):
+		var valeur: Variant = bloc.get(cle, 0)
+		if not (valeur is int or valeur is float) or not is_finite(valeur):
+			return false
+	return true
+
+
+static func _filiation_valide(bloc: Variant) -> bool:
+	if not _nombres_valides(bloc, ["gain", "duree", "restant"]) or not _nombres_valides(bloc.get("cout", {})):
+		return false
+	for id: String in Reproduction.PARENTS:
+		var parent: Variant = bloc.get(id, {})
+		if not _nombres_valides(parent, ["uid"]) or not _nombres_valides(parent.get("potentiel", {})):
+			return false
+	return true
+
+
+func _fiche_valide(fiche: Variant) -> bool:
+	return _nombres_valides(fiche, ["uid", "niveau", "xp", "variante", "rang"]) \
+		and especes.has(fiche.get("espece")) and fiche.get("boss", false) is bool \
+		and _nombres_valides(fiche.get("potentiel", {})) \
+		and (not fiche.has("ascendance") or _filiation_valide(fiche.ascendance))
+
+
+func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
+	var donnees := lire_json(chemin)
+	var version: Variant = donnees.get("version", 1)
+	if (version is float or version is int) and version > VERSION_SAUVEGARDE:
+		version_future = true
+		return {}
+	if not donnees.get("creatures") is Array or not _nombres_valides(donnees,
+			["version", "horodatage", "prochain_uid", "prochain_sauvage", "fraction_seconde"]):
+		return {}
+	if recuperer_fiches:
+		donnees.creatures = donnees.creatures.filter(_fiche_valide)
+	elif not donnees.creatures.all(_fiche_valide):
+		return {}
+	if donnees.creatures.is_empty():
+		return {}
+	if donnees.has("etat_hasard") and not str(donnees.etat_hasard).is_valid_int():
+		return {}
+	for cle: String in ["ressources", "village"]:
+		if not _nombres_valides(donnees.get(cle, {})):
+			return {}
+	if not _nombres_valides(donnees.get("oeuf", {}), ["avancement", "duree"]) \
+			or not _filiation_valide(donnees.get("reproduction", {})):
+		return {}
+	var suivi: Variant = donnees.get("steam", {})
+	if not _nombres_valides(suivi, ["remplacant"]) or not suivi.get("suivi", []) is Array \
+			or not suivi.get("suivi", []).all(_fiche_valide):
+		return {}
+	var parcours: Variant = donnees.get("aventure", {})
+	if not _nombres_valides(parcours, ["niveau", "niveau_debloque", "id_rencontre", "etape", "restant", "vie",
+			"secondes", "plafond_gisement", "carte_ciblee", "niveau_progression", "repos"]):
+		return {}
+	if not _nombres_valides(parcours.get("dernier_gain", {}), ["id_rencontre", "niveau", "etape", "vie",
+			"restant", "xp", "quantite", "obtenu", "credite", "temps_parcours", "recolte_parcours"]):
+		return {}
+	var fabrication: Variant = donnees.get("atelier", {})
+	if not _nombres_valides(fabrication, ["prochain_id"]):
+		return {}
+	for groupe: String in ["pieces", "file"]:
+		var objets: Variant = fabrication.get(groupe, [])
+		if not objets is Array:
+			return {}
+		for objet: Variant in objets:
+			if not _nombres_valides(objet, ["id", "reste"]):
+				return {}
+	return donnees
+
+
+## Conserver le dernier fichier jouable jusqu'au remplacement complet du suivant.
+## Une partie illisible garde sa propre copie, sans évincer la sauvegarde de secours.
+static func _mettre_a_l_abri(chemin: String, valide: bool) -> Error:
+	if not FileAccess.file_exists(chemin):
+		return OK
+	if not valide:
+		var archive := chemin + ".illisible-" + FileAccess.get_sha256(chemin)
+		return DirAccess.copy_absolute(chemin, archive)
+	var secours := chemin + ".bak"
+	var copie := secours + ".%d.tmp" % OS.get_process_id()
+	var erreur := DirAccess.copy_absolute(chemin, copie)
+	if erreur != OK:
+		return erreur
+	return DirAccess.rename_absolute(copie, secours)
+
+
+static func _empreinte(chemin: String) -> String:
+	return FileAccess.get_sha256(chemin) if FileAccess.file_exists(chemin) else ""
+
+
+func sans_ecriture() -> bool:
+	return demonstration or version_future or conflit_sauvegarde
+
+
+## Écrit la partie avec l'heure de l'écriture, d'abord dans un fichier à côté puis par renommage.
 func sauvegarder(chemin: String, maintenant: float) -> bool:
-	if demonstration:
+	if sans_ecriture():
+		return false
+	if chemin == _chemin_lu and _empreinte(chemin) != _empreinte_lue:
+		conflit_sauvegarde = true
+		return false
+	var valide := not _lire_partie(chemin).is_empty()
+	if version_future:
 		return false
 	var donnees: Dictionary = vers_dict()
 	donnees["horodatage"] = maintenant
 	# Texte décimal : le lecteur JSON convertit les nombres en flottants et perdrait des bits.
 	donnees["etat_hasard"] = str(hasard.state)
+	if not ecrire_json(chemin, donnees, valide):
+		return false
+	_chemin_lu = chemin
+	_empreinte_lue = _empreinte(chemin)
+	conflit_sauvegarde = false
+	return true
+
+
+## Même protection pour la partie et l'historique de collection. Chaque processus
+## prépare son propre fichier, sans tronquer le fichier en cours de lecture.
+static func ecrire_json(chemin: String, donnees: Dictionary, valide: bool) -> bool:
 	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
-	var provisoire: String = chemin + ".tmp"
+	var provisoire := chemin + ".%d.tmp" % OS.get_process_id()
 	var fichier: FileAccess = FileAccess.open(provisoire, FileAccess.WRITE)
 	if fichier == null:
 		push_error("Sauvegarde impossible (%s) : %s" % [provisoire, error_string(FileAccess.get_open_error())])
 		return false
 	# Pleine précision : une partie relue est exactement celle qui a été écrite.
-	fichier.store_string(JSON.stringify(donnees, "\t", true, true))
+	var ecrit := fichier.store_string(JSON.stringify(donnees, "\t", true, true))
+	fichier.flush()
+	var erreur := fichier.get_error()
 	fichier.close()
-	return DirAccess.rename_absolute(provisoire, chemin) == OK
+	if not ecrit or erreur != OK:
+		push_error("Écriture incomplète de %s" % provisoire)
+		return false
+	erreur = _mettre_a_l_abri(chemin, valide)
+	if erreur == OK:
+		erreur = DirAccess.rename_absolute(provisoire, chemin)
+	if erreur != OK:
+		push_error("Sauvegarde impossible (%s) : %s" % [chemin, error_string(erreur)])
+	return erreur == OK
 
 
 ## Relit la partie, puis rattrape le temps passé depuis sa sauvegarde (hors ligne, plafonné).
 ## Rend le bilan hors ligne, ou {} sans sauvegarde lisible (la partie reste alors telle quelle).
 func charger(chemin: String, maintenant: float) -> Dictionary:
-	var donnees: Dictionary = lire_json(chemin)
+	version_future = false
+	conflit_sauvegarde = false
+	_chemin_lu = chemin
+	_empreinte_lue = _empreinte(chemin)
+	var donnees := _lire_partie(chemin)
+	if donnees.is_empty() and not version_future:
+		donnees = _lire_partie(chemin + ".bak")
+		if not donnees.is_empty():
+			push_warning("Partie absente ou incomplète, reprise depuis %s.bak" % chemin)
+		elif not version_future and not _empreinte_lue.is_empty():
+			# Dernier recours uniquement. La prochaine écriture conservera l'original
+			# comme illisible, sans jamais en faire la copie de secours.
+			donnees = _lire_partie(chemin, true)
 	if donnees.is_empty():
 		return {}
 	depuis_dict(donnees)

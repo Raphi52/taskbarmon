@@ -85,3 +85,17 @@ static func gain(id: String, quantite: float, cle := "GAIN_RECU") -> String:
 static func texte(cle: String, valeurs: Array = []) -> String:
 	var modele: String = str(TranslationServer.translate(cle))
 	return modele % valeurs if not valeurs.is_empty() else modele
+
+
+static func duree(secondes: float) -> String:
+	if secondes < 1:
+		return "< " + texte("VILLAGE_TEMPS", [1])
+	var morceaux := PackedStringArray()
+	if secondes >= 3600:
+		morceaux.append(texte("RETOUR_HEURES", [int(secondes / 3600.0)]))
+	var minutes := int(secondes / 60.0) % 60
+	if minutes > 0:
+		morceaux.append(texte("RETOUR_MINUTES", [minutes]))
+	if int(secondes) % 60 > 0:
+		morceaux.append(texte("VILLAGE_TEMPS", [int(secondes) % 60]))
+	return " ".join(morceaux)

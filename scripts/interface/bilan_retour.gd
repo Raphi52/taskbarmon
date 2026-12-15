@@ -92,27 +92,13 @@ static func _variation(net: float) -> String:
 	return ("+" if net > 0 else "") + montant
 
 
-static func _temps(secondes: float) -> String:
-	if secondes < 1:
-		return "< " + Langues.texte("VILLAGE_TEMPS", [1])
-	var morceaux := PackedStringArray()
-	if secondes >= 3600:
-		morceaux.append(Langues.texte("RETOUR_HEURES", [int(secondes / 3600.0)]))
-	var minutes := int(secondes / 60.0) % 60
-	if minutes > 0:
-		morceaux.append(Langues.texte("RETOUR_MINUTES", [minutes]))
-	if int(secondes) % 60 > 0:
-		morceaux.append(Langues.texte("VILLAGE_TEMPS", [int(secondes) % 60]))
-	return " ".join(morceaux)
-
-
 func traduire() -> void:
 	_titre.text = Langues.texte("RETOUR_TITRE")
 	var limite := float(_partie.reglages.temps.hors_ligne_max_heures) * 3600.0
 	if _bilan.secondes >= limite:
-		_duree.text = Langues.texte("RETOUR_PLAFOND", [_temps(_bilan.secondes)])
+		_duree.text = Langues.texte("RETOUR_PLAFOND", [Langues.duree(_bilan.secondes)])
 	else:
-		_duree.text = Langues.texte("RETOUR_TEMPS", [_temps(_bilan.secondes), _temps(limite)])
+		_duree.text = Langues.texte("RETOUR_TEMPS", [Langues.duree(_bilan.secondes), Langues.duree(limite)])
 	_naissances.text = Langues.texte("RETOUR_NAISSANCES", [_bilan.naissances])
 	for id: String in _ressources:
 		var nom := Langues.ressource(id)

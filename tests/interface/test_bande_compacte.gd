@@ -53,7 +53,7 @@ func _demonter() -> void:
 	racine.size = fenetre_initiale.size
 	racine.position = fenetre_initiale.position
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, original)
-	for fichier: String in ["partie.json", "reglages.cfg", "collection.json"]:
+	for fichier: String in ["partie.json", "partie.json.bak", "reglages.cfg", "collection.json", "collection.json.bak"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin.path_join(fichier)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
 

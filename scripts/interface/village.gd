@@ -43,9 +43,11 @@ static func temps(duree: int) -> String:
 	return Langues.texte("VILLAGE_REPLI") if duree < 0 else Langues.texte("VILLAGE_TEMPS", [duree])
 
 
-## Tronquer les fractions évite d'annoncer un achat possible à 3,999 minerai sur 4.
-static func stock(quantite: float) -> String:
-	return "%.2f" % (floorf(quantite * 100.0) / 100.0)
+## Repartir des unités comptables du jeu : 1,15 × 100 peut tomber juste sous 115.
+## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix.
+static func stock(quantite: float, manque := false) -> String:
+	var centiemes := roundf(quantite * Partie.PRECISION) / (Partie.PRECISION / 100.0)
+	return "%.2f" % ((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
 
 
 ## Éléments communs aux trois pages métier.

@@ -364,7 +364,7 @@ func _actualiser_besoin() -> void:
 static func _quantite(valeur: float, manque := false) -> String:
 	if valeur == floorf(valeur):
 		return str(int(valeur))
-	return "%.2f" % (ceilf(valeur * 100) / 100) if manque else Village.stock(valeur)
+	return Village.stock(valeur, manque)
 
 
 func _actualiser_carte(cible: int) -> void:

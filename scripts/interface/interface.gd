@@ -17,6 +17,7 @@ const Collection := preload("res://scripts/interface/collection.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Infobulle := preload("res://scripts/interface/infobulle.gd")
+const Sons := preload("res://scripts/interface/sons.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
@@ -35,6 +36,7 @@ const ECART := 6
 var reglages: Reglages = Reglages.new()
 var collection: Collection = Collection.new()
 var demarrage: DemarrageWindows = DemarrageWindows.new()
+@onready var _sons := Sons.new()
 
 var _jeu: Jeu = null
 var _creatures: Node2D = null
@@ -79,9 +81,19 @@ func _ready() -> void:
 	_chemin_reglages = "" if demo else dossier.path_join(Reglages.FICHIER)
 	reglages.charger(_chemin_reglages)
 	reglages.appliquer()
+	_sons.name = "Sons"
+	add_child(_sons)
+	_sons.regler(reglages.son)
 	if _jeu != null and _jeu.partie != null:
+		_jeu.partie.creature_ajoutee.connect(_sons.arrivee)
+		_jeu.partie.evolution.connect(_sons.jouer.bind("evolution").unbind(1))
+		_jeu.etat_sauvegarde_change.connect(_signaler_sauvegarde)
+		if _jeu.partie.version_future:
+			_chemin_reglages = ""
+		if _jeu.partie.version_future or _jeu.echec_sauvegarde:
+			_signaler_sauvegarde.call_deferred()
 		_retour_a_lire = not _jeu.bilan_retour.is_empty()
-		collection.relire("" if demo else dossier.path_join(Collection.FICHIER))
+		collection.relire("" if _chemin_reglages.is_empty() else dossier.path_join(Collection.FICHIER))
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 	_appliquer_bande_masquee()
@@ -343,7 +355,10 @@ func ouvrir_panneau() -> void:
 	_fenetre_panneau.content_scale_size = Panneau.TAILLE
 	_fenetre_panneau.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	_panneau = Panneau.new()
-	_panneau.preparer(_jeu.partie, collection, reglages, demarrage, _jeu.bilan_retour)
+	var demarrage_disponible := demarrage if not _chemin_reglages.is_empty() else null
+	_panneau.preparer(_jeu.partie, collection, reglages, demarrage_disponible, _jeu.bilan_retour)
+	_panneau.quitter_demande.connect(_quitter)
+	_panneau.etat_sauvegarde(_jeu.echec_sauvegarde)
 	_panneau.expedition._destination = _carte_en_attente
 	if _retour_a_lire:
 		_panneau.signaler_retour()
@@ -384,6 +399,19 @@ func _contour_panneau() -> void:
 func _sur_retour_consulte() -> void:
 	_retour_a_lire = false
 	queue_redraw()
+
+
+func _signaler_sauvegarde() -> void:
+	if _jeu.partie.version_future or _jeu.echec_sauvegarde:
+		ouvrir_panneau()
+		_panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	if _panneau != null:
+		_panneau.etat_sauvegarde(_jeu.echec_sauvegarde)
+
+
+func _quitter() -> void:
+	if _jeu.preparer_sortie():
+		get_tree().quit()
 
 
 func fermer_panneau() -> void:
@@ -446,6 +474,8 @@ func _sur_reglage_change(cle: String) -> void:
 	match cle:
 		"son", "langue":
 			reglages.appliquer()
+			if cle == "son":
+				_sons.regler(reglages.son, true)
 		"bande_masquee":
 			_appliquer_bande_masquee()
 			get_parent()._mettre_a_jour_clics()

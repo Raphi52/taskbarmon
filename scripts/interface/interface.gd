@@ -371,6 +371,7 @@ func ouvrir_panneau() -> void:
 	_panneau.inventaire.modification.connect(_jeu.enregistrer)
 	_panneau.atelier.modification.connect(_jeu.enregistrer)
 	_panneau.combinateur.modification.connect(_jeu.enregistrer)
+	_panneau.nurserie.modification.connect(_jeu.enregistrer)
 	_panneau.atelier.modification.connect(_actualiser_objectif)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)

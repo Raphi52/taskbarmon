@@ -11,12 +11,11 @@ func _init() -> void:
 	Langues.charger_traductions()
 
 
-func test_verger_et_illustrations_des_trois_pages() -> void:
+func test_verger_et_illustrations_des_pages_metier() -> void:
 	var cas := Souris.new()
 	cas._monter()
 	var vue := cas.panneau
-	var mon := vue.fiche_mon
-	var attendu := {Onglet.VILLAGE: ["mine", "ferme", "atelier", "cuisine"], Onglet.NURSERIE: ["oeuf"]}
+	var attendu := {Onglet.VILLAGE: ["mine", "ferme", "atelier", "cuisine"], Onglet.COLLECTION: ["oeuf"]}
 	cas._cliquer(vue._boutons_onglets[Onglet.ATELIER])
 	for id: String in ["brassard", "casque"]:
 		cas._cliquer(vue.atelier.boutons[id])
@@ -25,9 +24,11 @@ func test_verger_et_illustrations_des_trois_pages() -> void:
 			apercu.texture.resource_path == "res://assets/caravane/%s.png" % id, "peinture de départ " + id)
 	for onglet: int in attendu:
 		cas._cliquer(vue._boutons_onglets[onglet])
+		if onglet == Onglet.COLLECTION:
+			cas._cliquer(vue._vues_collection[Panneau.Vue.NURSERIE])
 		verifier(not vue._feuille.visible, "verger dégagé " + str(onglet))
 		var images: Array[String] = []
-		for enfant: Control in mon.find_children("*", "Control", true, false):
+		for enfant: Control in vue._pages[onglet].find_children("*", "Control", true, false):
 			if not enfant.is_visible_in_tree():
 				continue
 			var image: Texture2D
@@ -53,7 +54,7 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 	var v := f.village
 	var a := vue.atelier
 	var sac := vue.inventaire
-	var n := f.nurserie
+	var n := vue.nurserie
 	var rare := p.ajouter_creature("tricopaga", p.reglages.niveaux.niveau_evolution, 2, "rare")
 	verifier(p.choisir_aventuriers([3]), "parents libérés")
 	for poste: Dictionary in p.postes():
@@ -96,22 +97,27 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 	cas._cliquer(a.boutons.panier)
 	cas._cliquer(a.fabriquer)
 	verifier(not p.atelier.file.is_empty() and p.atelier.file[0].recette == "panier", "panier commandé après le casque")
-	cas._cliquer(vue._boutons_onglets[Onglet.NURSERIE])
-	cas._cliquer(n.choix_a)
-	cas._cliquer(f._boutons[2])
-	cas._cliquer(n.choix_b)
-	verifier_egal([n._premier.uid, n._premier.stade, n._premier.variante, n._second.uid],
+	cas._cliquer(vue._boutons_onglets[Onglet.COLLECTION])
+	cas._cliquer(vue._vues_collection[Panneau.Vue.NURSERIE])
+	for nom: String in ["tricopaga", str(rare.uid)]:
+		cas._cliquer(vue._grille.get_node("Carte_" + nom))
+		cas._disposer(vue)
+	cas._cliquer(vue._retour_collection)
+	cas._disposer(vue)
+	cas._cliquer(vue._grille.get_node("Carte_" + str(p.trouver(2).espece)))
+	var parents := n._portraits
+	verifier_egal([parents[0].uid, parents[0].stade, parents[0].variante, parents[1].uid],
 		[rare.uid, rare.stade, rare.variante, 2], "parents choisis")
 	cas._cliquer(n.lancer)
-	cas._cliquer(f._boutons[3])
+	cas._cliquer(vue._grille.get_node("Carte_" + str(p.trouver(3).espece)))
 	p.avancer(p.reglages.nurserie.duree_secondes / 2.0, true)
 	vue._process(1)
 	verifier(n.progression.visible and is_equal_approx(n.progression.value, 50.0), "mi-incubation")
-	verifier_egal([n._premier.uid, n._second.uid, n._premier.variante], [rare.uid, 2, 2], "parents conservés au changement de sélection")
+	verifier_egal([parents[0].uid, parents[1].uid, parents[0].variante], [rare.uid, 2, 2], "parents conservés après un autre clic")
 	cas._demonter()
 
 
-func test_chaque_page_tient_sur_le_verger_dans_les_trois_langues() -> void:
+func test_le_village_tient_sur_le_verger_dans_les_trois_langues() -> void:
 	var locale := TranslationServer.get_locale()
 	var cas := Souris.new()
 	cas._monter()
@@ -126,26 +132,21 @@ func test_chaque_page_tient_sur_le_verger_dans_les_trois_langues() -> void:
 	for id: int in 5:
 		cas.p.atelier._livrer(id + 1, "panier", 0)
 		verifier(cas.p.equiper(porteurs.pop_front(), id + 1), "porter le panier")
-	f.nurserie.a = 1
-	f.nurserie.b = 2
 	f.temoin = 3
 	f.village.objectif = "mine"
 	for langue: String in Langues.CODES:
 		Langues.choisir(langue)
-		for onglet: Panneau.Onglet in [Onglet.VILLAGE, Onglet.NURSERIE]:
-			vue.montrer_onglet(onglet)
-			cas._disposer(vue)
-			var contexte := langue + " " + f._page.text
-			_dans_le_cadre(f, contexte)
-			for i: int in 7:
-				var ligne: Button = f._liste.get_child(i)
-				verifier(f._defilement.get_global_rect().encloses(ligne.get_global_rect()), "ligne entière " + contexte)
-				verifier(ligne.get_combined_minimum_size().x <= ligne.size.x and not ligne.clip_text, "nom entier " + contexte)
-			if onglet == Onglet.VILLAGE:
-				cas._bouger(f.village.cibles.mine.get_global_rect().get_center())
-				cas._disposer(vue)
-				_dans_le_cadre(f, contexte + " prévision")
-				cas._bouger(Vector2.ZERO)
+		vue.montrer_onglet(Onglet.VILLAGE)
+		cas._disposer(vue)
+		_dans_le_cadre(f, langue)
+		for i: int in 7:
+			var ligne: Button = f._liste.get_child(i)
+			verifier(f._defilement.get_global_rect().encloses(ligne.get_global_rect()), "ligne entière " + langue)
+			verifier(ligne.get_combined_minimum_size().x <= ligne.size.x and not ligne.clip_text, "nom entier " + langue)
+		cas._bouger(f.village.cibles.mine.get_global_rect().get_center())
+		cas._disposer(vue)
+		_dans_le_cadre(f, langue + " prévision")
+		cas._bouger(Vector2.ZERO)
 	cas._demonter()
 	TranslationServer.set_locale(locale)
 

@@ -85,9 +85,11 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   Les stocks sont plafonnés à
   9 999 par ressource. Un ancien excédent reste disponible jusqu'à sa dépense.
 - **Couveuse et Nurserie** — La couveuse consomme automatiquement du minerai, des récoltes et des outils.
-  La nurserie réserve deux parents disponibles pendant 120 s contre deux plats. Le bébé commun prend l'espèce
+  Dans **Collection**, passer de **Stats** à **Nursery** puis cliquer sur deux Mons de la grille : le premier devient
+  le parent A, le second le parent B. Le survol montre ce que donnerait le bébé. **Start incubation** réserve les deux
+  parents pendant 120 s contre deux plats. Le bébé commun prend l'espèce
   du premier parent. Pour chaque potentiel, il hérite de l'un des deux parents au hasard et gagne cinq points,
-  jusqu'à 100. Les sauvages sont attrapées automatiquement par l'équipe quand le jeu est ouvert.
+  jusqu'à 100. Un Mon de l'équipe ou en duel reste grisé, et il n'y a qu'un œuf à la fois. Les sauvages sont attrapées automatiquement par l'équipe quand le jeu est ouvert.
 - **Combinateur** — Dans **Collection**, passer de **Stats** à **Combinator**, choisir une espèce puis cliquer sur trois
   de ses Mons, ou sur **Pick the 3 weakest** : il en sort un seul, de la même espèce et au meilleur niveau des trois.
   Ses cinq potentiels sont tirés au hasard de 0 à 100, sans lien avec les précédents. C’est gratuit et définitif. Les

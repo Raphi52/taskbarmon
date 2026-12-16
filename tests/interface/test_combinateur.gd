@@ -41,7 +41,7 @@ func test_trois_clics_puis_combiner_montrent_le_mon_sorti() -> void:
 	var vue := cas.panneau
 	var machine := vue.combinateur
 	verifier(machine.is_visible_in_tree() and not vue._cadre_portrait.visible, "les trois places à droite de la grille")
-	verifier_egal([vue.onglet, vue._boutons_onglets.size()], [Onglet.COLLECTION, 9], "dans la Collection, sans onglet à part")
+	verifier_egal([vue.onglet, vue._boutons_onglets.size()], [Onglet.COLLECTION, 8], "dans la Collection, sans onglet à part")
 	cas._cliquer(_carte(cas, "ratelou"))
 	cas._disposer(vue)
 	var uids := _uids(cas, "ratelou")

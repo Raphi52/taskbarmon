@@ -765,15 +765,28 @@ func prevoir_reproduction(a: int, b: int) -> Dictionary:
 		offre.objectifs = Reproduction.objectifs(premier, second, offre.gain)
 		var absents := aventuriers.duplicate()
 		absents.append_array([a, b])
-		if aventuriers.has(a) or aventuriers.has(b):
-			offre.refus = "aventure"
-		elif en_duel.is_valid() and (en_duel.call(a) or en_duel.call(b)):
-			offre.refus = "duel"
-		elif not _a_un_travailleur(village.repartir(creatures, absents)):
+		offre.refus = refus_parent(a)
+		if offre.refus == "":
+			offre.refus = refus_parent(b)
+		if offre.refus == "" and not _a_un_travailleur(village.repartir(creatures, absents)):
 			offre.refus = "travail"
-		elif not peut_payer(offre.cout):
+		if offre.refus == "" and not peut_payer(offre.cout):
 			offre.refus = "plats"
 	return offre
+
+
+## Pourquoi ce Mon ne peut pas devenir parent, "" s'il le peut.
+func refus_parent(uid: int) -> String:
+	return "absent" if trouver(uid).is_empty() else _occupation(uid)
+
+
+## Ce qui retient déjà ce Mon ailleurs, "" s'il est libre.
+func _occupation(uid: int) -> String:
+	if reproduction.reserve(uid):
+		return "nurserie"
+	if aventuriers.has(uid):
+		return "aventure"
+	return "duel" if en_duel.is_valid() and en_duel.call(uid) else ""
 
 
 func reproduire(a: int, b: int) -> bool:
@@ -796,13 +809,7 @@ func refus_combinaison(uid: int) -> String:
 	var c := trouver(uid)
 	if steam.liee(uid) or c.get("variante", 0) > 0:
 		return "rare"
-	if c.is_empty():
-		return "absent"
-	if reproduction.reserve(uid):
-		return "nurserie"
-	if aventuriers.has(uid):
-		return "aventure"
-	return "duel" if en_duel.is_valid() and en_duel.call(uid) else ""
+	return "absent" if c.is_empty() else _occupation(uid)
 
 
 ## Les trois Mons libres les plus faibles de l'espèce, [] s'il en manque. Leurs pièces retournent au sac : elles ne

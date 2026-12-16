@@ -55,12 +55,14 @@ func _ready() -> void:
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
 
 
-## Le direct et la préparation partagent l'onglet Expédition.
+## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection.
 static func montrer_vue(panneau: Panneau, nom: String) -> bool:
 	if nom == "aventure":
 		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
 	elif Panneau.Onglet.has(nom.to_upper()):
 		panneau.montrer_onglet(Panneau.Onglet[nom.to_upper()])
+	elif Panneau.Vue.has(nom.to_upper()):
+		panneau.montrer_collection(Panneau.Vue[nom.to_upper()])
 	else:
 		return false
 	return true

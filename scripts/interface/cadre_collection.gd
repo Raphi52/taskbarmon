@@ -1,0 +1,189 @@
+## Le cadre à droite de la grille de la Collection, quand un clic sur une carte y fait entrer le Mon : combinateur et
+## nurserie. Les places en haut, les potentiels sur 100 en colonnes, et dessous ce qui peut en sortir.
+extends Control
+
+signal modification
+signal selection_changee
+
+const Partie := preload("res://scripts/jeu/partie.gd")
+const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
+const Langues := preload("res://scripts/interface/langues.gd")
+const Style := preload("res://scripts/interface/style.gd")
+const Village := preload("res://scripts/interface/village.gd")
+const Pose := preload("res://scripts/interface/pose.gd")
+const CLES := Partie.Caracteristiques.APTITUDES
+const TAILLE := Vector2(329, 349)
+## Le numéro du Mon, puis cinq colonnes égales.
+const MARGE := 34.0
+const COLONNE := 59.0
+## Un Mon seulement survolé, et les cases vides.
+const PALE := 0.55
+
+var partie: Partie
+## Les Mons déjà entrés, dans l'ordre des places.
+var choix: Array[int] = []
+## En dessous de ce nombre de Mons libres, une espèce reste grisée.
+var minimum := 1
+var places: Array[Button] = []
+var resultat: Array[Label] = []
+var _survol := 0
+var _entetes: Array[Label] = []
+var _lignes: Array = []
+var _portraits: Array[Portrait] = []
+## Le Mon sorti, sur son socle.
+var _portrait := Portrait.new()
+var _socle := Style.illustration("socle")
+
+
+func _init(p: Partie) -> void:
+	partie = p
+	size = TAILLE
+	draw.connect(_peindre)
+
+
+# --- Ce que chaque cadre décide ----------------------------------------------------------------------------------
+
+## Pourquoi ce Mon ne peut pas entrer, "" s'il le peut.
+func refus(_uid: int) -> String:
+	return ""
+
+
+## Au-dessus de la grille, devant toutes les espèces ("") ou dans la pile de l'une d'elles.
+func consigne(_pile: String) -> String:
+	return ""
+
+
+## Sous une espèce, devant toutes les espèces.
+func etiquette(libres: int) -> String:
+	return Langues.texte("COMBI_LIBRES", [libres])
+
+
+## Un clic sur la carte : le Mon entre, ou ressort s'il y était.
+func basculer(_uid: int) -> void:
+	pass
+
+
+func actualiser() -> void:
+	pass
+
+
+func _actualiser_notes() -> void:
+	pass
+
+
+# --- Dessin commun -----------------------------------------------------------------------------------------------
+
+## Le Mon survolé s'essaie, pâle, dans la prochaine place libre.
+func survoler(uid: int) -> void:
+	_survol = uid
+	_actualiser_notes()
+
+
+func _retirer(i: int) -> void:
+	if i < choix.size() and choix[i] != 0:
+		basculer(choix[i])
+
+
+func _ajouter_place(x: float) -> void:
+	var i := places.size()
+	var place := Pose.bouton(self, Rect2(x, 0, 101, 112), _retirer.bind(i), 13)
+	place.name = "Place%d" % i
+	place.add_theme_color_override("font_color", Style.CREME)
+	place.add_theme_color_override("font_disabled_color", Style.OR)
+	for etat: String in ["normal", "disabled"]:
+		place.add_theme_stylebox_override(etat, Style.boite(Color("0a162bb5"), Style.OR, 2, 12, 4, 3))
+	for etat: String in ["hover", "pressed"]:
+		place.add_theme_stylebox_override(etat, Style.boite(Style.FAUVE, Style.ROSE, 3, 12, 4, 3))
+	place.add_theme_color_override("font_hover_color", Style.CREME)
+	places.append(place)
+	_portraits.append(_dessin(place, Vector2(50, 84)))
+
+
+## Le numéro passe sous le portrait, le signe d'une place vide reste au milieu.
+func _remplir_place(i: int, c: Dictionary, vide: String, numero: String) -> void:
+	var place := places[i]
+	Village.portrait(partie, _portraits[i], c, 72)
+	place.text = vide if c.is_empty() else numero
+	place.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	place.add_theme_font_size_override("font_size", 34 if c.is_empty() else 13)
+	for etat: String in ["normal", "hover", "pressed", "disabled"]:
+		place.get_theme_stylebox(etat).content_margin_top = 3 if c.is_empty() else 88
+	place.tooltip_text = "" if c.is_empty() else _titre(c)
+	Style.desactiver(place, c.is_empty())
+
+
+func _dessin(parent: Control, pied: Vector2, dessin := Portrait.new()) -> Portrait:
+	dessin.process_mode = PROCESS_MODE_DISABLED
+	dessin.position = pied
+	dessin.hide()
+	parent.add_child(dessin)
+	return dessin
+
+
+func _peindre() -> void:
+	if _portrait.visible:
+		draw_texture_rect(_socle, Rect2(_portrait.position - Vector2(62, 16), Vector2(124, 32)), false)
+
+
+func _ajouter_entetes(y: float) -> void:
+	for i: int in CLES.size():
+		_entetes.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, 16), 13, Style.OR))
+
+
+## Le numéro du Mon, puis ses cinq notes sous les mêmes colonnes.
+func _rangee(y: float, hauteur: float, taille: int) -> Array[Label]:
+	var ligne: Array[Label] = [Pose.texte(self, Rect2(0, y, MARGE, hauteur), taille, Style.OR)]
+	for i: int in CLES.size():
+		ligne.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, hauteur), taille, Style.CREME))
+	return ligne
+
+
+func _ajouter_filet(y: float) -> void:
+	var filet := ColorRect.new()
+	filet.color = Color(Style.OR, 0.5)
+	filet.position = Vector2(4, y)
+	filet.size = Vector2(321, 1)
+	filet.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(filet)
+
+
+func _traduire_entetes() -> void:
+	for i: int in CLES.size():
+		_entetes[i].text = Village.nom(CLES[i])
+	_egaliser(_entetes, 13)
+
+
+## Toute la rangée prend la taille du texte le plus long.
+static func _egaliser(labels: Array[Label], taille: int) -> void:
+	var commune := taille
+	for label: Label in labels:
+		Pose.ajuster(label, taille)
+		commune = mini(commune, label.get_theme_font_size("font_size"))
+	for label: Label in labels:
+		label.add_theme_font_size_override("font_size", commune)
+
+
+static func _noter(label: Label, valeur: int, pale := false) -> void:
+	label.text = str(valeur)
+	label.add_theme_color_override("font_color", Style.VERT.lightened(0.4) if valeur >= 67 else
+		(Style.ROSE.lightened(0.45) if valeur <= 33 else Style.CREME))
+	label.modulate.a = PALE if pale else 1.0
+
+
+## Les cinq potentiels d'un Mon, des tirets sans lui.
+func _noter_ligne(ligne: Array[Label], c: Dictionary, pale: bool) -> void:
+	ligne[0].text = "—" if c.is_empty() else "#%d" % c.uid
+	Pose.ajuster(ligne[0], 14)
+	ligne[0].modulate.a = PALE if pale else 1.0
+	for i: int in CLES.size():
+		if c.is_empty():
+			ligne[i + 1].text = "—"
+			ligne[i + 1].add_theme_color_override("font_color", Style.CREME)
+			ligne[i + 1].modulate.a = PALE
+		else:
+			_noter(ligne[i + 1], c.potentiel[CLES[i]], pale)
+
+
+## Un parent parti ne laisse que son espèce et son numéro : son premier nom.
+func _titre(c: Dictionary) -> String:
+	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.get("stade", 1)), c.uid]

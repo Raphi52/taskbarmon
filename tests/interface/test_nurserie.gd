@@ -4,8 +4,27 @@ extends "res://tests/cas_de_test.gd"
 const Souris := preload("res://tests/interface/test_village.gd")
 const Bande := preload("res://tests/interface/test_interface.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
+const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
+
+
+## Raphaël, 2026-12-16 : « nursery ça doit être dans collection ». Troisième vue, après les stats et le combinateur.
+func _ouvrir(jeu: Souris) -> Nurserie:
+	var vue := jeu.panneau
+	jeu._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
+	jeu._cliquer(vue._vues_collection[Panneau.Vue.NURSERIE])
+	jeu._disposer(vue)
+	return vue.nurserie
+
+
+func _carte(jeu: Souris, id: Variant) -> Panneau.Carte:
+	return jeu.panneau._grille.get_node("Carte_" + str(id)) as Panneau.Carte
+
+
+func _choisir(jeu: Souris, uid: int) -> void:
+	jeu._cliquer(_carte(jeu, jeu.p.trouver(uid).espece))
+	jeu._disposer(jeu.panneau)
 
 
 func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
@@ -17,53 +36,128 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	verifier(p.choisir_aventuriers([3]), "les parents 1 et 2 sont au village")
 	var panneau := jeu.panneau
 	var mon := panneau.fiche_mon
-	var n := mon.nurserie
 	p.ressources.plats = 0.0
 	p.trouver(1).potentiel = {"combat": 96, "mine": 10, "ferme": 22, "atelier": 33, "cuisine": 44}
 	p.trouver(2).potentiel = {"combat": 12, "mine": 98, "ferme": 55, "atelier": 66, "cuisine": 77}
 	p.hasard.seed = 2
-	var onglet := panneau._boutons_onglets[Panneau.Onglet.NURSERIE]
-	jeu._cliquer(onglet)
-	verifier(n.is_visible_in_tree() and n.lancer.disabled, "entrée par l'onglet")
-	jeu._cliquer(mon._boutons[1])
-	jeu._cliquer(n.choix_a)
-	jeu._cliquer(n.choix_b)
-	verifier(n.lancer.disabled and n.aide.text == Langues.texte("NUR_IDENTIQUE"), "même individu")
-	jeu._cliquer(mon._boutons[3])
-	jeu._cliquer(n.choix_b)
-	verifier(n.lancer.disabled and n.aide.text == Langues.texte("NUR_AVENTURE"), "aventurier protégé")
-	jeu._cliquer(mon._boutons[2])
-	jeu._cliquer(n.choix_b)
+	var n := _ouvrir(jeu)
+	verifier_egal(panneau._boutons_onglets.size(), 8, "plus d'onglet à part en haut")
+	verifier(n.is_visible_in_tree() and n.lancer.disabled, "à droite de la grille de la Collection")
+	verifier(not panneau._cadre_portrait.visible and not panneau.combinateur.is_visible_in_tree(), "une seule vue à la fois")
+	_choisir(jeu, 3)
+	verifier_egal(n.choix, [0, 0], "un aventurier n'entre pas")
+	verifier(not _carte(jeu, p.trouver(3).espece).motif.is_empty(), "sa carte est grisée")
+	_choisir(jeu, 1)
+	verifier_egal(n.choix, [1, 0], "le premier clic donne le parent A")
+	verifier(_carte(jeu, p.trouver(1).espece).choisie, "sa carte est marquée")
+	jeu._bouger(_carte(jeu, p.trouver(2).espece).get_global_rect().get_center())
+	verifier_egal(n._lignes[1][2].text, "98", "le survol essaie le parent B")
+	verifier_egal([n.choix, n.resultat[2].text], [[1, 0], "15/100"], "et montre ce que donnerait le bébé")
+	_choisir(jeu, 1)
+	verifier_egal(n.choix, [0, 0], "un deuxième clic le ressort")
+	_choisir(jeu, 1)
+	_choisir(jeu, 2)
+	verifier_egal(n.choix, [1, 2], "les deux parents")
 	verifier(n.lancer.disabled and n.aide.text == Langues.texte("NUR_PLATS"), "manque de nourriture expliqué")
+	jeu._cliquer(n.places[0])
+	verifier_egal(n.choix, [0, 2], "un clic sur la place en sort le Mon, B ne devient pas A")
+	_choisir(jeu, 1)
 	p.ressources.plats = 5.0
 	panneau._process(1.0)
-	verifier(n.a == 1 and n.b == 2 and not n.lancer.disabled, "les mêmes parents une fois le stock atteint")
+	verifier(n.choix == [1, 2] and not n.lancer.disabled, "les mêmes parents une fois le stock atteint")
 	verifier(n.chance.text.contains("25 %") and n.chance.text.contains("96") and n.chance.text.contains("98"),
 		"chance et les deux potentiels affichés")
-	verifier(n.espece.text.contains("Bouloche") and n.cout.text.contains("%d s" % int(p.reglages.nurserie.duree_secondes)),
+	verifier(n.regle.text.contains("Bouloche") and n.cout.text.contains("%d s" % int(p.reglages.nurserie.duree_secondes)),
 		"espèce et durée")
 	jeu._cliquer(n.lancer)
 	verifier(n.progression.visible and not n.lancer.visible, "œuf payé et incubation visible")
 	verifier_egal(p.ressources.plats, 5.0 - p.reglages.nurserie.plats, "coût en plats")
+	verifier(panneau._grille.get_children().all(func(c: Panneau.Carte) -> bool: return not c.motif.is_empty()),
+		"aucune carte à cliquer pendant l'incubation")
 	jeu._cliquer(panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
+	mon.choisir(2)
 	jeu._cliquer(mon.village.cibles.mine)
 	verifier_egal(mon.village.aide.text, Langues.texte("NUR_RESERVE"), "le village explique l'indisponibilité")
-	jeu._cliquer(onglet)
+	jeu._cliquer(panneau._boutons_onglets[Panneau.Onglet.COLLECTION])
+	verifier(n.progression.is_visible_in_tree(), "la Collection rouvre sur la nurserie")
 	p.avancer(p.reproduction.oeuf.duree, true)
 	panneau._process(1.0)
 	jeu._disposer(panneau)
 	verifier(n.fiche.visible and n.aide.text == Langues.texte("NUR_SUCCES"), "hauts potentiels atteints")
+	verifier(_carte(jeu, p.trouver(1).espece).motif.is_empty(), "les cartes redeviennent libres à la naissance")
 	jeu._cliquer(n.fiche)
 	var bebe := p.trouver(mon.uid)
 	verifier(mon.village.visible and bebe.has("ascendance"), "ouverture de la fiche du bon individu")
 	verifier(mon._detail.text.contains(Langues.texte("NUR_PARENTS", [1, 2])), "parents sur la fiche")
 	verifier(mon._stats.mine.tooltip_text.contains("100/100") and mon._stats.mine.tooltip_text.contains("98"),
 		"potentiel et source sur la fiche")
-	jeu._cliquer(onglet)
+	_ouvrir(jeu)
 	jeu._cliquer(n.nouveau)
-	verifier(n.a == 0 and n.b == 0 and n.lancer.disabled, "nouveau duo sans nouvelle dépense")
+	verifier(n.choix == [0, 0] and n.lancer.visible and n.lancer.disabled, "nouveau duo sans nouvelle dépense")
 	jeu._demonter()
 	Langues.choisir(langue)
+
+
+func test_choisir_dans_une_pile_et_remplacer_le_parent_b() -> void:
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	var uids: Array[int] = []
+	for niveau: int in [4, 14, 9]:
+		uids.append(p.ajouter_creature("ratelou", niveau, 0, "capture").uid)
+	var n := _ouvrir(jeu)
+	jeu._cliquer(_carte(jeu, "ratelou"))
+	jeu._disposer(jeu.panneau)
+	verifier_egal(jeu.panneau._pile, "ratelou", "plusieurs Râtelous : la pile s'ouvre pour choisir lequel")
+	for uid: int in uids:
+		jeu._cliquer(_carte(jeu, uid))
+	verifier_egal(n.choix, [uids[0], uids[2]], "un troisième clic remplace B et garde A")
+	verifier_egal(uids.map(func(uid: int) -> bool: return _carte(jeu, uid).choisie), [true, false, true], "cartes marquées")
+	jeu._cliquer(jeu.panneau._retour_collection)
+	jeu._disposer(jeu.panneau)
+	verifier(_carte(jeu, "ratelou").choisie, "leur espèce reste marquée devant toutes les espèces")
+	p.en_duel = func(uid: int) -> bool: return uid == uids[0]
+	jeu.panneau._process(1.1)
+	verifier_egal(n.choix, [0, uids[2]], "un duel reprend le parent A, B garde sa place")
+	p.en_duel = Callable()
+	jeu._cliquer(jeu.panneau._vues_collection[Panneau.Vue.COMBINATEUR])
+	p.creatures.erase(p.trouver(uids[2]))
+	jeu._cliquer(jeu.panneau._vues_collection[Panneau.Vue.NURSERIE])
+	verifier_egal(n.choix, [0, 0], "un Mon combiné entre-temps n'est plus proposé comme parent")
+	jeu._demonter()
+
+
+func test_choisir_les_parents_au_clavier() -> void:
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	p.choisir_aventuriers([3])
+	var n := _ouvrir(jeu)
+	_carte(jeu, p.trouver(1).espece).grab_focus()
+	jeu._touche(KEY_ENTER)
+	verifier_egal(n.choix, [1, 0], "Entrée fait entrer le Mon de la carte")
+	_carte(jeu, p.trouver(2).espece).grab_focus()
+	jeu._touche(KEY_ENTER)
+	verifier_egal(n.choix, [1, 2], "et le second parent")
+	jeu._touche(KEY_ENTER)
+	verifier_egal(n.choix, [1, 0], "Entrée l'en ressort")
+	jeu._demonter()
+
+
+func test_un_parent_parti_pendant_l_incubation_reste_affiche() -> void:
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	p.choisir_aventuriers([3])
+	p.ajouter_creature("baobo", 1, 0, "capture")
+	p.ressources.plats = 5.0
+	verifier(p.reproduire(1, 2), "incubation")
+	var potentiel: int = p.trouver(1).potentiel.combat
+	p.creatures.erase(p.trouver(1))
+	var n := _ouvrir(jeu)
+	verifier_egal(n._lignes[0][1].text, str(potentiel), "potentiel gardé par l'œuf")
+	verifier_egal(n.aide.text, Langues.texte("NUR_DEPART"), "départ expliqué")
+	jeu._demonter()
 
 
 func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() -> void:
@@ -77,8 +171,7 @@ func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() 
 	verifier(not p.trouver(ancien).is_empty(), "ancien Mon en jeu")
 	p.choisir_aventuriers([3])
 	p.crediter("plats", 10)
-	jeu.panneau.ouvrir_fiche(1, Panneau.Onglet.NURSERIE)
-	var n := jeu.panneau.fiche_mon.nurserie
+	var n := _ouvrir(jeu)
 	for i: int in 2:
 		verifier(p.reproduire(1, 2), "incubation")
 		p.avancer(p.reglages.nurserie.duree_secondes, true)
@@ -87,13 +180,13 @@ func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() 
 		verifier(n.fiche.is_visible_in_tree(), "naissance affichée")
 		if i == 0:
 			jeu._cliquer(n.nouveau)
-	var bebe := n._bebe
+	var bebe: int = n._bebe.uid
 	service.fiable = false
 	p.steam.synchroniser(p, service)
 	service.fiable = true
 	p.steam.synchroniser(p, service)
 	verifier_egal(p.creatures.back().uid, ancien, "réinsertion du Mon confirmé en fin de liste")
-	verifier(n.fiche.is_visible_in_tree() and n._bebe == bebe, "la dernière naissance reste consultable")
+	verifier(n.fiche.is_visible_in_tree() and n._bebe.uid == bebe, "la dernière naissance reste consultable")
 	jeu._cliquer(n.fiche)
 	verifier_egal(jeu.panneau.fiche_mon.uid, bebe, "fiche du nouveau-né")
 	jeu._demonter()
@@ -110,11 +203,10 @@ func test_paiement_immediat_dans_la_fenetre_et_reprise_sur_la_vraie_bande() -> v
 	p.ressources.plats = 5.0
 	ui.ouvrir_panneau()
 	var panneau := ui.panneau()
-	var n := panneau.fiche_mon.nurserie
-	panneau.ouvrir_fiche(1, Panneau.Onglet.NURSERIE)
-	n.choix_a.pressed.emit()
-	panneau.fiche_mon.choisir(2)
-	n.choix_b.pressed.emit()
+	var n := panneau.nurserie
+	panneau.montrer_collection(Panneau.Vue.NURSERIE)
+	n.basculer(1)
+	n.basculer(2)
 	n.lancer.pressed.emit()
 	var relue := Partie.new()
 	relue.depuis_dict(Partie.lire_json(bande.chemin_sauvegarde))
@@ -129,8 +221,8 @@ func test_paiement_immediat_dans_la_fenetre_et_reprise_sur_la_vraie_bande() -> v
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "bébé unique et postes libérés sur disque")
 	ui.fermer_panneau()
 	ui.ouvrir_panneau()
-	ui.panneau().montrer_onglet(Panneau.Onglet.NURSERIE)
-	verifier(ui.panneau().fiche_mon.nurserie.fiche.visible, "résultat visible à la réouverture")
+	ui.panneau().montrer_collection(Panneau.Vue.NURSERIE)
+	verifier(ui.panneau().nurserie.fiche.is_visible_in_tree(), "résultat visible à la réouverture")
 	jeu._demonter()
 
 
@@ -153,7 +245,7 @@ func test_la_naissance_hors_ligne_est_ecrite_des_la_reouverture() -> void:
 	bande.free()
 
 
-func test_nurserie_et_dix_vignettes_dans_les_limites_du_panneau() -> void:
+func test_dix_vignettes_dans_les_limites_du_panneau() -> void:
 	var langue := TranslationServer.get_locale()
 	var jeu := Souris.new()
 	jeu._monter()
@@ -185,16 +277,52 @@ func test_nurserie_et_dix_vignettes_dans_les_limites_du_panneau() -> void:
 			var centre := mon.position + Vector2(25.5, -12) * mon.scale
 			var coche := Vector2(v.size.x - 9, 9)
 			verifier(centre.distance_to(coche) > 6.5 * mon.scale.x + 8.0, "poêle loin de la coche")
-	panneau.montrer_onglet(Panneau.Onglet.NURSERIE)
-	var n := panneau.fiche_mon.nurserie
-	n.a = 1
-	n.b = 2
-	for code: String in Langues.CODES:
-		Langues.choisir(code)
-		panneau.rafraichir()
-		jeu._disposer(panneau)
-		for c: Control in [panneau._fermer, n, n.espece, n.chance, n.cout, n.aide, n.lancer, n._table]:
-			verifier(cadre.encloses(c.get_global_rect()), "contenu visible en %s · %s" % [code, c.name])
-		verifier(n.lancer.text == Langues.texte("NUR_LANCER"), "action traduite en %s" % code)
+	jeu._demonter()
+
+
+## Offre refusée, prête, survol, incubation, naissance : chaque texte garde sa place, l'alerte de sauvegarde comprise.
+func test_chaque_etat_tient_dans_le_cadre_et_dans_les_trois_langues() -> void:
+	var langue := TranslationServer.get_locale()
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	var evolue := p.ajouter_creature("tricopaga", p.reglages.niveaux.niveau_evolution, 0, "oeuf")
+	p.choisir_aventuriers([3])
+	var n := _ouvrir(jeu)
+	_verifier_places(jeu, "vide")
+	n.basculer(evolue.uid)
+	_verifier_places(jeu, "un parent")
+	n.basculer(1)
+	p.ressources.plats = 0.0
+	_verifier_places(jeu, "sans plats")
+	p.ressources.plats = 9999.0
+	_verifier_places(jeu, "prêt")
+	jeu._cliquer(n.lancer)
+	verifier(n.progression.visible, "incubation")
+	_verifier_places(jeu, "incubation")
+	p.avancer(p.reproduction.oeuf.duree, true)
+	_verifier_places(jeu, "naissance")
+	verifier(n.fiche.visible, "naissance affichée")
 	jeu._demonter()
 	Langues.choisir(langue)
+
+
+func _verifier_places(jeu: Souris, etat: String) -> void:
+	var vue := jeu.panneau
+	var n := vue.nurserie
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		jeu._disposer(vue)
+		var ou := code + " · " + etat + " · "
+		verifier(vue.get_combined_minimum_size().x <= Panneau.TAILLE.x, ou + "la croix reste dans le cadre")
+		for label: Label in [n.chance, n.cout, vue._guide_collection] + n._entetes + n.resultat + n._lignes[0] + n._lignes[1]:
+			var taille := label.get_theme_font_size("font_size")
+			var largeur := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+			verifier(largeur <= label.size.x and taille >= 10, ou + "« %s » tient, lisible (%d px)" % [label.text, taille])
+		for label: Label in [n.regle, n.aide]:
+			verifier(label.get_line_count() * label.get_line_height() <= label.size.y, ou + "« %s » en entier" % label.text)
+		for bouton: Button in [n.lancer, n.fiche, n.nouveau] + vue._vues_collection:
+			verifier(not bouton.visible or bouton.get_minimum_size().x <= bouton.size.x, ou + "« %s » tient" % bouton.text)
+		for carte: Panneau.Carte in vue._grille.get_children():
+			verifier(carte.get_combined_minimum_size().x <= carte.size.x, ou + "carte " + carte.name)

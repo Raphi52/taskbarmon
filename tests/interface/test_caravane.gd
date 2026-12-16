@@ -77,13 +77,11 @@ func test_nom_du_parent_evolue_et_espece_du_bebe() -> void:
 	var cas := Souris.new()
 	cas._monter()
 	var parent := cas.p.ajouter_creature("tricopaga", cas.p.reglages.niveaux.niveau_evolution, 0, "oeuf")
-	cas.panneau.ouvrir_fiche(parent.uid, Panneau.Onglet.NURSERIE)
-	var nurserie := cas.panneau.fiche_mon.nurserie
-	cas._disposer(cas.panneau)
-	cas._cliquer(nurserie.choix_a)
-	var ligne := nurserie._table.get_child(nurserie._table.columns) as Label
-	verifier(ligne.text.contains("Alpacardigan"), "le nom du parent correspond à son stade")
-	verifier(nurserie.espece.text.contains("Knitpaca"), "le bébé garde le nom du premier stade")
+	var nurserie := cas.panneau.nurserie
+	cas.panneau.montrer_collection(Panneau.Vue.NURSERIE)
+	nurserie.basculer(parent.uid)
+	verifier(nurserie.places[0].tooltip_text.contains("Alpacardigan"), "le nom du parent correspond à son stade")
+	verifier(nurserie.regle.text.contains("Knitpaca"), "le bébé garde le nom du premier stade")
 	cas._demonter()
 	TranslationServer.set_locale(langue)
 

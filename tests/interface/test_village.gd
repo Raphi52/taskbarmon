@@ -140,8 +140,14 @@ func test_propriete_d_un_achat_verrouille_puis_retour_a_l_individu_jouable() -> 
 	verifier(not panneau.inventaire.mons.has(achat.uid), "un achat verrouillé ne s'équipe pas")
 	panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
 	f.choisir(achat.uid)
-	_cliquer(panneau._boutons_onglets[Panneau.Onglet.NURSERIE])
-	verifier(f.nurserie.visible and f.uid == 2, "l'onglet ouvre la nurserie malgré l'achat verrouillé")
+	p.ajouter_creature("capioche", 1, 0, "capture")
+	panneau.montrer_collection(Panneau.Vue.NURSERIE)
+	panneau._voir_pile("capioche")
+	_disposer(panneau)
+	var carte := panneau._grille.get_node("Carte_%d" % achat.uid) as Panneau.Carte
+	_cliquer(carte)
+	verifier_egal(panneau.nurserie.choix, [0, 0], "un achat verrouillé ne devient pas parent")
+	verifier_egal(carte.niveau.text, Langues.texte("STEAM_VERROU"), "sa carte dit pourquoi")
 	_demonter()
 	service.free()
 

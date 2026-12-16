@@ -74,17 +74,16 @@ func test_tab_saute_les_actions_impossibles_du_village() -> void:
 	cas._monter()
 	var vue := cas.panneau
 	var fiche := vue.fiche_mon
-	for onglet: Panneau.Onglet in [Panneau.Onglet.VILLAGE, Panneau.Onglet.NURSERIE]:
-		cas._cliquer(vue._boutons_onglets[onglet])
-		fiche.propriete.grab_focus()
-		for i: int in 40:
-			_touche_collection(cas, KEY_TAB)
-			var actif := cas.vue.gui_get_focus_owner() as BaseButton
-			if actif == fiche.propriete:
-				break
-			if actif != null:
-				verifier(not actif.disabled, "Tab sur une action indisponible " + actif.text)
-		verifier(fiche.propriete.has_focus(), "tour complet " + Panneau.Onglet.keys()[onglet])
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.VILLAGE])
+	fiche.propriete.grab_focus()
+	for i: int in 40:
+		_touche_collection(cas, KEY_TAB)
+		var actif := cas.vue.gui_get_focus_owner() as BaseButton
+		if actif == fiche.propriete:
+			break
+		if actif != null:
+			verifier(not actif.disabled, "Tab sur une action indisponible " + actif.text)
+	verifier(fiche.propriete.has_focus(), "tour complet")
 	cas._demonter()
 
 

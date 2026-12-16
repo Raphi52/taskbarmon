@@ -1,4 +1,4 @@
-## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Nurserie, Ressources, Réglages (son,
+## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -20,7 +20,9 @@ const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
+const CadreCollection := preload("res://scripts/interface/cadre_collection.gd")
 const Combinateur := preload("res://scripts/interface/combinateur.gd")
+const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const Expedition := preload("res://scripts/interface/expedition.gd")
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Inventaire := preload("res://scripts/interface/inventaire.gd")
@@ -37,16 +39,17 @@ const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
+## Ce que montre le cadre à droite de la grille : le Mon choisi, les trois places du combinateur ou les deux parents.
+enum Vue { STATS, COMBINATEUR, NURSERIE }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
-const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
-	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
-## Sur la carte d'un Mon qui ne peut pas entrer dans le combinateur.
+const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES",
+	"ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
+const CLES_COLLECTION := ["COLLECTION_STATS", "COMBI_NOM", "ONGLET_NURSERIE"]
+## Sur la carte d'un Mon qui ne peut pas entrer dans le cadre de droite.
 const CLES_REFUS := {"rare": "INFOBULLE_RARE", "nurserie": "ONGLET_NURSERIE", "aventure": "ONGLET_EQUIPE",
-	"duel": "COMBI_DUEL", "absent": "NUR_ABSENT"}
-## Ce que montre le cadre à droite de la grille : le Mon choisi, ou les trois places du combinateur.
-const CLES_COLLECTION := ["COLLECTION_STATS", "COMBI_NOM"]
+	"duel": "COMBI_DUEL", "occupe": "NUR_ATTENDRE"}
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -61,6 +64,7 @@ var atelier: Atelier
 var aventure: Aventure
 var fiche_mon: FicheMon
 var combinateur: Combinateur
+var nurserie: Nurserie
 var bilan_retour: BilanRetour
 var _repere_retour: Panel
 
@@ -82,7 +86,9 @@ var _selection := ""
 var _active: Carte
 var _cadre_portrait := Panel.new()
 var _cadre_combinateur := Panel.new()
-var _combine := false
+var _cadre_nurserie := Panel.new()
+## Où un clic sur une carte fait entrer le Mon, null devant les stats.
+var _machine: CadreCollection
 var _vues_collection: Array[Button] = []
 var _portrait := Vignette.new()
 var _stats_collection := GridContainer.new()
@@ -130,7 +136,8 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	_construire()
 	collection.changee.connect(_remplir_collection)
 	partie.niveau_gagne.connect(_niveau_collection)
-	partie.propriete_changee.connect(fiche_mon.actualiser_propriete.unbind(1))
+	partie.propriete_changee.connect(fiche_mon.rafraichir.unbind(1))
+	partie.propriete_changee.connect(nurserie.actualiser.unbind(1))
 	partie.propriete_changee.connect(_actualiser_groupe.unbind(1))
 	partie.propriete_changee.connect(inventaire.actualiser.unbind(1))
 	montrer_onglet(Onglet.EXPEDITION, true)
@@ -155,15 +162,21 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_basculer_licences()
 	if onglet == Onglet.REGLAGES:
 		_relire_demarrage()
-	if onglet in [Onglet.VILLAGE, Onglet.NURSERIE]:
-		fiche_mon.montrer(onglet == Onglet.NURSERIE)
+	if onglet == Onglet.VILLAGE:
+		fiche_mon.montrer()
 	rafraichir(aventure.visible)
 
 
-func _montrer_combinateur(actif: bool) -> void:
-	_combine = actif
-	_cadre_portrait.visible = not actif
-	_cadre_combinateur.visible = actif
+func montrer_collection(vue: Vue) -> void:
+	if onglet != Onglet.COLLECTION:
+		montrer_onglet(Onglet.COLLECTION)
+	_machine = [null, combinateur, nurserie][vue]
+	var cadres: Array[Panel] = [_cadre_portrait, _cadre_combinateur, _cadre_nurserie]
+	for i: int in cadres.size():
+		cadres[i].visible = i == vue
+		_vues_collection[i].set_pressed_no_signal(i == vue)
+	if _machine != null:
+		_machine.actualiser()
 	_remplir_collection()
 
 
@@ -208,8 +221,8 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func ouvrir_fiche(uid: int, cible: Onglet = Onglet.VILLAGE) -> void:
-	montrer_onglet(cible)
+func ouvrir_fiche(uid: int) -> void:
+	montrer_onglet(Onglet.VILLAGE)
 	fiche_mon.choisir(uid)
 
 
@@ -257,6 +270,7 @@ func rafraichir(reprise := false) -> void:
 	for i: int in _vues_collection.size():
 		_vues_collection[i].text = Langues.texte(CLES_COLLECTION[i])
 	combinateur.actualiser()
+	nurserie.actualiser()
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		(_stats_collection.get_node("Nom_" + cle) as Label).text = FicheMon.Village.nom(cle)
 	_remplir_collection()
@@ -305,7 +319,7 @@ func _notification(quoi: int) -> void:
 
 func _process(delta: float) -> void:
 	var guide_ouvert := _guide != null and _guide.visible
-	var immobile := aventure.visible or onglet == Onglet.REGLAGES or (onglet == Onglet.COLLECTION and not _combine)
+	var immobile := aventure.visible or onglet == Onglet.REGLAGES or (onglet == Onglet.COLLECTION and _machine == null)
 	if not is_visible_in_tree() or (not guide_ouvert and immobile):
 		return
 	_attente -= delta
@@ -324,7 +338,7 @@ func _process(delta: float) -> void:
 		elif onglet == Onglet.ATELIER:
 			atelier.actualiser()
 		elif onglet == Onglet.COLLECTION:
-			_suivre_combinateur()
+			_suivre_machine()
 		else:
 			fiche_mon.rafraichir()
 
@@ -389,7 +403,6 @@ func _construire() -> void:
 	aventure.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pages.add_child(aventure)
 	fiche_mon = FicheMon.new(partie)
-	fiche_mon.nurserie.ouvrir_fiche.connect(ouvrir_fiche)
 	mon_equipe = MonEquipe.new(partie)
 	mon_equipe.voir_fiche.connect(ouvrir_fiche)
 	mon_equipe.voir_competences.connect(func(uid: int) -> void:
@@ -412,9 +425,13 @@ func _construire() -> void:
 	expedition.objectif_change.connect(reglage_change.emit.bind("objectif"))
 	expedition.voir_fiche.connect(ouvrir_fiche)
 	combinateur = Combinateur.new(partie)
-	combinateur.selection_changee.connect(_marquer_choisies)
 	combinateur.modification.connect(_mons_combines)
-	for page: Control in [_page_collection(), fiche_mon, atelier, fiche_mon, _page_ressources(), _page_reglages(),
+	nurserie = Nurserie.new(partie)
+	nurserie.modification.connect(_mons_occupes)
+	nurserie.ouvrir_fiche.connect(ouvrir_fiche)
+	for machine: CadreCollection in [combinateur, nurserie]:
+		machine.selection_changee.connect(_marquer_choisies)
+	for page: Control in [_page_collection(), fiche_mon, atelier, _page_ressources(), _page_reglages(),
 			expedition, mon_equipe, inventaire]:
 		if page.get_parent() == null:
 			if page == expedition:
@@ -524,14 +541,16 @@ func _page_collection() -> Control:
 	_grille.add_theme_constant_override("v_separation", 11)
 	_grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	defilement.add_child(_grille)
-	for cadre: Panel in [_cadre_portrait, _cadre_combinateur]:
+	for cadre: Panel in [_cadre_portrait, _cadre_combinateur, _cadre_nurserie]:
 		cadre.position = Vector2(802, 140)
 		cadre.size = Vector2(345, 365)
 		cadre.add_theme_stylebox_override("panel", Style.cuir())
 		page.add_child(cadre)
-	combinateur.position = Vector2(8, 8)
 	_cadre_combinateur.add_child(combinateur)
-	_cadre_combinateur.hide()
+	_cadre_nurserie.add_child(nurserie)
+	for machine: CadreCollection in [combinateur, nurserie]:
+		machine.position = Vector2(8, 8)
+		(machine.get_parent() as Panel).hide()
 	_cadre_portrait.gui_input.connect(_clic_portrait)
 	var contenu := VBoxContainer.new()
 	contenu.position = Vector2(8, 8)
@@ -577,10 +596,10 @@ func _page_collection() -> Control:
 		Style.onglet(vue)
 		vue.button_group = groupe
 		vue.button_pressed = i == 0
-		vue.position = Vector2([894, 987][i], 100)
-		vue.size = Vector2([85, 160][i], 34)
+		vue.position = Vector2([802, 881, 1036][i], 100)
+		vue.size = Vector2([74, 150, 111][i], 34)
 		vue.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		vue.pressed.connect(_montrer_combinateur.bind(i == 1))
+		vue.pressed.connect(montrer_collection.bind(i))
 		page.add_child(vue)
 		_vues_collection.append(vue)
 	return page
@@ -854,14 +873,14 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		_grille.remove_child(ancienne)
 		ancienne.queue_free()
 	var exemplaires: Array = groupes.get(_pile, [])
-	if not _pile.is_empty() and exemplaires.size() < (Combinateur.MONS if _combine else 2):
+	if not _pile.is_empty() and exemplaires.size() < (Combinateur.MONS if _machine == combinateur else 2):
 		_pile = ""
 		(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
 	_retour_collection.visible = not _pile.is_empty()
 	_retour_collection.text = Langues.texte("COLLECTION_RETOUR")
-	# La consigne se centre entre le retour et les deux vues du cadre de droite.
+	# La consigne se centre entre le retour et les vues du cadre de droite.
 	_guide_collection.position = Vector2(29 if _pile.is_empty() else 235, 102)
-	_guide_collection.size = Vector2(884 - _guide_collection.position.x, 29)
+	_guide_collection.size = Vector2(792 - _guide_collection.position.x, 29)
 	combinateur.espece = _pile
 	if _pile.is_empty():
 		_remplir_vitrine(ids, groupes, nombre_steam)
@@ -882,28 +901,32 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int) -> void:
 	_guide_collection.text = Langues.texte("FICHE_GUIDE", [nombre_steam]) if partie.steam.fiable \
 		else Langues.texte("COLLECTION_HISTORIQUE")
-	if _combine:
-		_guide_collection.text = Langues.texte("COMBI_ESPECE", [Combinateur.MONS])
+	if _machine != null:
+		_guide_collection.text = _machine.consigne("")
 	_grille.columns = COLONNES
 	for id: String in ids:
 		var groupe: Array = groupes.get(id, [])
 		var fiche := collection.fiche(id)
 		if not groupe.is_empty() and not fiche.has("portrait"):
 			fiche = collection.fiche_exemplaire(groupe[0])
-		if _combine:
-			groupe = groupe.filter(func(c: Dictionary) -> bool: return partie.refus_combinaison(c.uid) == "")
+		if _machine != null:
+			groupe = groupe.filter(func(c: Dictionary) -> bool: return _machine.refus(c.uid) == "")
+			# Un seul Mon libre : la carte est la sienne, un clic le fait entrer.
+			if groupe.size() == 1:
+				fiche = collection.fiche_exemplaire(groupe[0])
 		var carte := _carte(fiche, groupe.size())
 		_espece_en_vitrine(carte)
 		_grille.add_child(carte)
 		if _selection.is_empty() and collection.est_obtenue(id):
 			_selection = id
+	_marquer_choisies()
 
 
 func _remplir_pile(exemplaires: Array) -> void:
 	_guide_collection.text = Langues.texte("COLLECTION_CHOISIR",
 		[Langues.nom_espece(partie.especes[_pile]), exemplaires.size()])
-	if _combine:
-		_guide_collection.text = Langues.texte("COMBI_CHOISIR", [Langues.nom_espece(partie.especes[_pile]), Combinateur.MONS])
+	if _machine != null:
+		_guide_collection.text = _machine.consigne(_pile)
 	_grille.columns = mini(COLONNES, exemplaires.size())
 	for c: Dictionary in exemplaires:
 		var carte := _carte(collection.fiche_exemplaire(c), 1)
@@ -914,14 +937,21 @@ func _remplir_pile(exemplaires: Array) -> void:
 		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
 		carte.niveau.add_theme_color_override("font_color", Style.OR)
 		carte.boite.add_child(carte.niveau)
-		if _combine:
-			carte.choisie = combinateur.choix.has(c.uid)
-			carte.refus = partie.refus_combinaison(c.uid)
+		if _machine != null:
+			carte.refus = _machine.refus(c.uid)
 			if carte.refus != "":
-				_bloquer(carte, Langues.texte(CLES_REFUS[carte.refus]))
+				_bloquer(carte, _motif(carte))
 		carte.actualiser_niveau(c)
 		_numero(carte, "#%d" % c.uid)
 		_grille.add_child(carte)
+	_marquer_choisies()
+
+
+## Un rare acheté se consulte avant de pouvoir servir.
+func _motif(carte: Carte) -> String:
+	if carte.refus == "absent":
+		return Langues.texte("STEAM_VERROU" if partie.steam.confirmee(carte.uid) else "STEAM_DOUTE")
+	return Langues.texte(CLES_REFUS[carte.refus])
 
 
 func _bloquer(carte: Carte, motif: String) -> void:
@@ -931,32 +961,46 @@ func _bloquer(carte: Carte, motif: String) -> void:
 	carte.mouse_default_cursor_shape = CURSOR_ARROW
 
 
+## Devant toutes les espèces, la marque reste sur celle d'un Mon déjà entré.
 func _marquer_choisies() -> void:
-	if _combine and not _pile.is_empty():
-		for carte: Carte in _grille.get_children():
-			carte.choisie = combinateur.choix.has(carte.uid)
+	if _machine == null:
+		return
+	var especes := _machine.choix.map(func(uid: int) -> String: return partie.fiche(uid).get("espece", ""))
+	for carte: Carte in _grille.get_children():
+		carte.choisie = especes.has(carte.fiche.id) if _pile.is_empty() else _machine.choix.has(carte.uid)
 
 
 ## Un duel se termine, un œuf éclot : la même grille doit suivre sans recharger la page.
-func _suivre_combinateur() -> void:
-	combinateur.actualiser()
+func _suivre_machine() -> void:
+	_machine.actualiser()
+	_marquer_choisies()
 	if not _pile.is_empty():
 		for carte: Carte in _grille.get_children():
-			if carte.refus != partie.refus_combinaison(carte.uid):
+			if carte.refus != _machine.refus(carte.uid):
 				_remplir_collection()
 				return
 
 
-## Les trois Mons n'existent plus : chaque page qui pouvait les montrer relit la partie.
+## Les trois Mons n'existent plus.
 func _mons_combines() -> void:
 	_remplir_collection()
 	var carte := _grille.get_node_or_null("Carte_%d" % combinateur.sorti.uid) as Carte
 	if carte != null:
 		_agrandir(carte)
 		(_grille.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(carte)
+	_relire_autres_pages()
+
+
+func _mons_occupes() -> void:
+	_remplir_collection()
+	_relire_autres_pages()
+
+
+## Chaque page qui pouvait montrer ces Mons, ou leur poste, relit la partie.
+func _relire_autres_pages() -> void:
 	_actualiser_groupe()
 	inventaire.actualiser()
-	fiche_mon.actualiser_propriete()
+	fiche_mon.rafraichir()
 
 
 func _etat(id: String) -> Etat:
@@ -980,8 +1024,8 @@ func _agrandir(carte: Carte) -> void:
 	_ouvrir.visible = carte.uid != 0
 	_actualiser_stats_collection(partie.fiche(carte.uid) if carte.uid != 0 else {})
 	_portrait.get_parent().mouse_default_cursor_shape = carte.mouse_default_cursor_shape
-	if _combine:
-		combinateur.survoler(carte.uid if not _pile.is_empty() and carte.motif.is_empty() else 0)
+	if _machine != null:
+		_machine.survoler(carte.uid if carte.nombre == 1 and carte.motif.is_empty() else 0)
 
 
 ## Le portrait peut rester dans l'historique après la vente du dernier exemplaire.
@@ -1011,8 +1055,8 @@ func _revenir_au_choix() -> void:
 	var choix := get_viewport().gui_get_focus_owner() as Carte if is_inside_tree() else null
 	if choix != null:
 		_agrandir(choix)
-	elif _combine:
-		combinateur.survoler(0)
+	elif _machine != null:
+		_machine.survoler(0)
 
 
 ## Une carte par espèce dans la vitrine, une par numéro dans la pile.
@@ -1060,7 +1104,7 @@ func _numero(carte: Carte, texte: String) -> void:
 
 
 func _espece_en_vitrine(carte: Carte) -> void:
-	if _combine:
+	if _machine != null:
 		_libres_en_vitrine(carte)
 		return
 	var obtenues: Array[bool] = []
@@ -1082,10 +1126,10 @@ func _libres_en_vitrine(carte: Carte) -> void:
 	var libres := Label.new()
 	_texte_clair(libres, Style.TAILLE_TEXTE)
 	libres.add_theme_color_override("font_color", Style.OR)
-	libres.text = Langues.texte("COMBI_LIBRES", [carte.nombre])
+	libres.text = _machine.etiquette(carte.nombre)
 	carte.boite.add_child(libres)
 	carte.tooltip_text = "%s\n%s" % [carte.titre, libres.text]
-	if carte.nombre < Combinateur.MONS:
+	if carte.nombre < _machine.minimum:
 		_bloquer(carte, libres.text)
 
 
@@ -1101,8 +1145,8 @@ func _clic_carte(evenement: InputEvent, carte: Carte) -> void:
 		return
 	if carte.nombre > 1:
 		_voir_pile(carte.fiche.id)
-	elif _combine:
-		combinateur.basculer(carte.uid)
+	elif _machine != null:
+		_machine.basculer(carte.uid)
 	elif entree:
 		_ouvrir_exemplaire(carte.uid)
 
@@ -1127,7 +1171,7 @@ func _remplir_ressources() -> void:
 		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [gains[ligne.poste]])
 	var taux := partie.avancement_oeuf()
 	_oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if taux < 0 else Langues.texte("RESSOURCES_OEUF", [int(taux * 100)])
-	_oeuf.tooltip_text = fiche_mon.nurserie.etat_automatique()
+	_oeuf.tooltip_text = Langues.texte("NUR_AUTO", [_oeuf.text])
 	_oeuf.mouse_filter = MOUSE_FILTER_STOP
 
 
@@ -1198,7 +1242,7 @@ class Carte:
 	var boite := VBoxContainer.new()
 	var vignette: Vignette
 	var niveau: Label
-	## Combinateur : déjà dans une place, ou pourquoi il n'y entre pas (code, puis texte montré à la place du niveau).
+	## Déjà dans le cadre de droite, ou pourquoi il n'y entre pas (code, puis texte montré à la place du niveau).
 	var choisie := false:
 		set(valeur):
 			choisie = valeur

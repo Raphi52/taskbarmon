@@ -1,5 +1,5 @@
 ## La sélection reste individuelle, même pour deux Mons de même espèce.
-## Le village et la nurserie partagent le même sélecteur. Porter une pièce se fait dans l'inventaire.
+## Porter une pièce se fait dans l'inventaire, choisir des parents dans la Collection.
 extends MarginContainer
 
 signal selection_changee(uid: int)
@@ -12,7 +12,6 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
-const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const LIGNES := 7
 const HAUTEUR_LIGNE := 59
@@ -24,7 +23,6 @@ var partie: Partie
 var uid := 0
 var temoin := 0
 var village: Village
-var nurserie: Nurserie
 var competences := Button.new()
 var arbre: Arbre
 var service: Service
@@ -40,7 +38,6 @@ var _commerce := PanelContainer.new()
 var _details := false
 var _dernier_jouable := 0
 var _erreur_lien := false
-var _elevage := false
 
 var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
@@ -87,14 +84,12 @@ func _init(p: Partie) -> void:
 	droite.add_theme_constant_override("separation", 5)
 	colonnes.add_child(droite)
 	village = Village.new(p)
-	nurserie = Nurserie.new(p)
 	_construire_bandeau()
 	droite.add_child(_bandeau)
 	visibility_changed.connect(_sur_visibilite)
-	for page: Control in [village, nurserie]:
-		page.size_flags_vertical = SIZE_EXPAND_FILL
-		droite.add_child(page)
-		page.connect("modification", _apres_action)
+	village.size_flags_vertical = SIZE_EXPAND_FILL
+	droite.add_child(village)
+	village.modification.connect(_apres_action)
 	_entete.add_theme_stylebox_override("panel", Village.cuir(18, 7))
 	droite.add_child(_entete)
 	var fiche := HBoxContainer.new()
@@ -138,8 +133,6 @@ func _init(p: Partie) -> void:
 	for bouton: Button in [inventaire, marche]:
 		bouton.pressed.connect(_ouvrir.bind(bouton == marche))
 		liens.add_child(bouton)
-	nurserie.actualiser(uid)
-	nurserie.hide()
 	rafraichir()
 	if uid != 0:
 		_informations(partie.fiche(uid))
@@ -164,7 +157,7 @@ func _construire_bandeau() -> void:
 		survol.content_margin_left = 18
 		survol.content_margin_right = 18
 		competences.add_theme_stylebox_override(etat, survol)
-	for info: Control in [village.tout_auto, nurserie.parents, competences]:
+	for info: Button in [village.tout_auto, competences]:
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
 		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
@@ -173,14 +166,11 @@ func _construire_bandeau() -> void:
 		fond.content_margin_left = 18
 		fond.content_margin_right = 18
 		info.add_theme_stylebox_override("normal", fond)
-		if info is Label:
-			info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ligne.add_child(info)
 
 
-func montrer(elevage: bool) -> void:
+func montrer() -> void:
 	_fermer_arbre()
-	_elevage = elevage
 	_details = false
 	_erreur_lien = false
 	if partie.trouver(uid).is_empty() and not partie.creatures.is_empty():
@@ -218,20 +208,16 @@ func _pages() -> void:
 	_commerce.visible = _details or bloque
 	if _commerce.visible:
 		_fermer_arbre()
-	nurserie.visible = _elevage and not _commerce.visible
-	_entete.visible = not nurserie.visible
-	_comparer.visible = not nurserie.visible and not _commerce.visible
-	village.visible = not _elevage and not _commerce.visible and arbre == null
+	_comparer.visible = not _commerce.visible
+	village.visible = not _commerce.visible and arbre == null
 	_bandeau.visible = not _commerce.visible
-	competences.visible = not _elevage and not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_OUVRIR")
 	if arbre != null:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
-		_page.text = Langues.texte("ONGLET_NURSERIE" if _elevage else "ONGLET_VILLAGE")
+		_page.text = Langues.texte("ONGLET_VILLAGE")
 	village.tout_auto.visible = village.visible
-	nurserie.parents.visible = nurserie.visible
 	propriete.text = Langues.texte("CARNET_RETOUR" if _commerce.visible else "STEAM_FICHE")
 
 
@@ -265,14 +251,6 @@ func _action_propriete() -> void:
 func montrer_propriete() -> void:
 	_details = not _details and not partie.trouver(uid).is_empty()
 	_erreur_lien = false
-	rafraichir()
-
-
-func actualiser_propriete() -> void:
-	if partie.fiche(nurserie.a).is_empty():
-		nurserie.a = 0
-	if partie.fiche(nurserie.b).is_empty():
-		nurserie.b = 0
 	rafraichir()
 
 
@@ -429,9 +407,6 @@ func rafraichir() -> void:
 		_erreur_lien = false
 	_pages()
 	_relire_liste()
-	if nurserie.visible:
-		nurserie.actualiser(uid)
-		return
 	var c := partie.fiche(uid)
 	if _commerce.visible:
 		_informations(c)

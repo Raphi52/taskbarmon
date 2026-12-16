@@ -167,8 +167,9 @@ func test_achat_bloque_puis_vente_exacte_et_erreur_sans_perte() -> void:
 	_vaincre()
 	faux.run_callbacks()
 	verifier_egal(p.creatures.size(), 6, "les deux exemplaires deviennent jouables")
-	fiche.nurserie.a = premier.uid
-	fiche.nurserie.b = second.uid
+	for uid: int in [premier.uid, second.uid]:
+		panneau.nurserie.basculer(uid)
+	verifier_egal(panneau.nurserie.choix, [premier.uid, second.uid], "les deux peuvent devenir parents")
 	verifier(p.choisir_aventuriers([premier.uid]), "le premier part seul")
 	p.atelier.pieces[1] = "brassard"
 	p.atelier.pieces[2] = "brassard"
@@ -179,13 +180,16 @@ func test_achat_bloque_puis_vente_exacte_et_erreur_sans_perte() -> void:
 	faux._livrer(faux.derniere_poignee, {"statut": 2})
 	verifier(not p.steam.confirmee(second.uid) and not fiche.marche.visible, "lecture périmée sans droit")
 	verifier_egal(p.steam.fiches().size(), 2, "erreur sans suppression")
+	verifier_egal(panneau.nurserie.choix, [premier.uid, second.uid], "le doute de Steam n'oublie aucun parent")
+	verifier_egal([panneau.nurserie.lancer.disabled, panneau.nurserie._portraits[1].visible], [true, true], "gardé mais pas utilisable")
 	faux.automatique = true
 	_lecture()
 	verifier_egal([p.porteur(1), p.porteur(2), p.aventuriers], [premier.uid, second.uid, [premier.uid]], "rôles et pièces retrouvés")
+	verifier_egal(panneau.nurserie.choix, [0, second.uid], "le doute levé, celui de l'équipe n'est plus libre")
 	faux.inventaire.remove_at(0)
 	_lecture()
 	verifier(p.fiche(premier.uid).is_empty() and not fiche._boutons.has(premier.uid), "seul le premier a disparu")
-	verifier_egal([fiche.nurserie.a, fiche.nurserie.b], [0, second.uid], "seul le parent vendu quitte la sélection")
+	verifier_egal(panneau.nurserie.choix, [0, second.uid], "la vente du premier ne touche pas l'autre parent")
 	verifier_egal([p.porteur(1), p.porteur(2), p.trouver(second.uid).xp], [0, second.uid, 5.0], "pièce rendue, voisin intact")
 	verifier(not p.aventuriers.is_empty() and not p.aventuriers.has(premier.uid), "remplaçant immédiat")
 	verifier(not jeu._visuels.has(premier.uid), "ancien visuel retiré")

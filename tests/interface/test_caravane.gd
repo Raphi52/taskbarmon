@@ -200,6 +200,76 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 	TranslationServer.set_locale(langue)
 
 
+func _verifier_stats_collection(cas: Souris, c: Dictionary) -> void:
+	var vue := cas.panneau
+	cas._disposer(vue)
+	var stats := vue.find_child("StatsCollection", true, false) as Control
+	verifier(stats != null and stats.is_visible_in_tree(), "statistiques visibles sous le portrait #%d" % c.uid)
+	if stats == null:
+		return
+	var zone := stats.get_global_rect()
+	verifier(zone.position.y >= vue._variantes.get_global_rect().end.y and zone.end.y <= vue._ouvrir.get_global_rect().position.y
+		and (vue._portrait.get_parent() as Control).get_global_rect().encloses(vue._ouvrir.get_global_rect()),
+		"les statistiques tiennent entre les détails du portrait et l'accès à la fiche")
+	var valeurs := cas.p.stats(c)
+	for cle: String in Panneau.Partie.Caracteristiques.APTITUDES:
+		var nom := stats.get_node_or_null("Nom_" + cle) as Label
+		var valeur := stats.get_node_or_null(cle) as Label
+		verifier(nom != null and valeur != null, "nom et valeur de " + cle)
+		if nom != null and valeur != null:
+			verifier_egal(nom.text, Panneau.FicheMon.Village.nom(cle), "aptitude traduite")
+			verifier_egal(valeur.text, "%.1f" % valeurs[cle], "%s du Mon #%d" % [cle, c.uid])
+			verifier(nom.is_visible_in_tree() and valeur.is_visible_in_tree()
+				and zone.encloses(nom.get_global_rect()) and zone.encloses(valeur.get_global_rect())
+				and nom.get_global_rect().end.y <= valeur.get_global_rect().position.y, cle + " lisible")
+
+
+func test_collection_stats_en_vitrine_puis_espece_sans_exemplaire() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var mon := cas.p.ajouter_creature("tricopaga", 2, 1, "rare")
+	cas._disposer(vue)
+	var carte := vue._grille.get_node("Carte_tricopaga") as Control
+	cas._bouger(carte.get_global_rect().get_center())
+	_verifier_stats_collection(cas, mon)
+	cas.p.gagner_xp(mon, cas.p.xp_pour_niveau(mon.niveau))
+	_verifier_stats_collection(cas, mon)
+	var stats := vue.find_child("StatsCollection", true, false) as Control
+	if stats != null:
+		cas._cliquer(stats)
+		verifier(vue.fiche_mon.is_visible_in_tree() and vue.fiche_mon.uid == mon.uid, "les stats ouvrent la bonne fiche")
+		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
+	cas._bouger(vue._grille.get_node("Carte_ornisoc").get_global_rect().get_center())
+	verifier_egal(vue._active.uid, 0, "espèce sans exemplaire")
+	verifier(stats != null and not stats.is_visible_in_tree(), "aucun chiffre hérité du Mon précédent")
+	cas._demonter()
+
+
+## Raphaël, 2026-12-16 : cliquer un Mon de la collection montre ses stats, sans partir au village.
+func test_collection_clic_montre_les_stats_et_garde_le_choix() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var mon := cas.p.ajouter_creature("ratelou", 4, 0, "capture")
+	cas._disposer(vue)
+	cas._cliquer(vue._grille.get_node("Carte_ratelou"))
+	verifier_egal(vue.onglet, Panneau.Onglet.COLLECTION, "le clic reste dans la collection")
+	_verifier_stats_collection(cas, mon)
+	verifier(vue._variantes.text.begins_with(Panneau.Langues.texte("FICHE_NIVEAU", [mon.niveau])), "niveau du Mon choisi")
+	cas.p.gagner_xp(mon, cas.p.xp_pour_niveau(mon.niveau))
+	verifier(vue._variantes.text.begins_with(Panneau.Langues.texte("FICHE_NIVEAU", [5])), "niveau gagné sous les yeux du joueur")
+	var voisine := vue._grille.get_node("Carte_bouloche") as Control
+	cas._bouger(voisine.get_global_rect().get_center())
+	verifier_egal(vue._active.fiche.id, "bouloche", "le survol montre un autre Mon")
+	# Le chemin vers la fiche traverse d'autres cartes. Le Mon choisi doit revenir.
+	cas._bouger(vue._portrait.get_global_rect().get_center())
+	_verifier_stats_collection(cas, mon)
+	cas._cliquer(vue._ouvrir)
+	verifier(vue.fiche_mon.is_visible_in_tree() and vue.fiche_mon.uid == mon.uid, "la fiche du Mon choisi")
+	cas._demonter()
+
+
 func test_collection_ouvrir_une_pile_choisir_un_mon_et_revenir() -> void:
 	var cas := Souris.new()
 	cas._monter()
@@ -224,9 +294,17 @@ func test_collection_ouvrir_une_pile_choisir_un_mon_et_revenir() -> void:
 			var c := p.fiche(uid)
 			verifier_egal([mon.espece_id, mon.uid, mon.stade, mon.variante],
 				["tricopaga", uid, c.stade, c.variante], "chaque portrait correspond à son exemplaire")
+			_verifier_stats_collection(cas, c)
+		# La progression d'un autre Mon de la pile ne doit pas remplacer les stats du portrait.
+		p.gagner_xp(rare, p.xp_pour_niveau(rare.niveau))
+		_verifier_stats_collection(cas, autre)
 		p.gagner_xp(autre, p.xp_pour_niveau(autre.niveau))
 		verifier_egal(vue._variantes.text, Panneau.Langues.texte("FICHE_NIVEAU", [4]), "niveau actualisé dans la pile")
+		_verifier_stats_collection(cas, autre)
 		cas._cliquer(vue._grille.get_node("Carte_%d" % autre.uid))
+		verifier_egal([vue.onglet, vue._pile], [Panneau.Onglet.COLLECTION, "tricopaga"], "choisir un Mon garde la pile ouverte")
+		_verifier_stats_collection(cas, autre)
+		cas._cliquer(vue._ouvrir)
 		verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == autre.uid, "la fiche du doublon choisi")
 		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
 		var suivant := p.ajouter_creature("tricopaga", 2, 0, "capture")
@@ -274,6 +352,7 @@ func test_collection_grande_pile_defilable_dans_les_trois_langues() -> void:
 		verifier(defilement.get_global_rect().encloses(fin.get_global_rect()), "dernier Mon visible " + code)
 		cas._bouger(fin.get_global_rect().get_center())
 		verifier_egal(vue._portrait._creature.uid, dernier.uid, "dernier exemplaire accessible " + code)
+		_verifier_stats_collection(cas, dernier)
 	cas._cliquer(vue._retour_collection)
 	verifier_egal(defilement.scroll_vertical, 0, "la vitrine revient en haut")
 	cas._demonter()

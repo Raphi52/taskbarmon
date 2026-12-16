@@ -180,7 +180,8 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	var fiche := panneau.fiche_mon
 	var boss: int = p.aventure.boss_vaincus.tricopaga
 	_cliquer(panneau._grille.get_node("Carte_tricopaga"))
-	verifier(fiche.visible and fiche.uid == boss, "la carte ouvre la bonne fiche")
+	_cliquer(panneau._ouvrir)
+	verifier(fiche.visible and fiche.uid == boss, "la carte mène à la bonne fiche")
 	var village := fiche.village
 	var taux: Label = village.lignes.mine.taux
 	var depart: Button = fiche._boutons[boss]

@@ -128,7 +128,7 @@ COLLECTION_ETAT_INCONNUE,Unseen,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
 COLLECTION_RETOUR,← All species,← Toutes les espèces,← 全部种类
 COLLECTION_PILE,View all %d Mons,Voir les %d Mons,查看全部 %d 只伙伴
-COLLECTION_CHOISIR,%s ×%d · Select a Mon to open its profile,%s ×%d · Choisis un Mon pour ouvrir sa fiche,%s ×%d · 选择伙伴查看档案
+COLLECTION_CHOISIR,%s ×%d · Select a Mon to see its stats,%s ×%d · Choisis un Mon pour voir ses stats,%s ×%d · 选择伙伴查看属性
 RESSOURCE_MINERAI,Ore,Minerai,矿石
 RESSOURCE_RECOLTE,Crops,Récolte,作物
 RESSOURCE_OUTILS,Tools,Outils,工具
@@ -205,7 +205,7 @@ ONGLET_VILLAGE,Village,Village,村庄
 ONGLET_ATELIER,Crafting,Fabrication,制作
 FICHE_OUVRIR,Open profile,Ouvrir la fiche,打开档案
 FICHE_GUIDE,Stars mark rare variants you’ve found · %d owned on Steam · Select a Mon,Étoiles des découvertes · %d sur Steam · Choisis un Mon,星星记录发现 · Steam 持有 %d 只 · 选择伙伴
-COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon for details.,Les étoiles gardent tes découvertes · Choisis un Mon pour voir son statut,星星记录曾经的发现 · 选择伙伴查看状态
+COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon to see its stats.,Les étoiles gardent tes découvertes · Choisis un Mon pour voir ses stats,星星记录曾经的发现 · 选择伙伴查看属性
 SHINY_DEMO,Demo,Démo,演示
 SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
 STEAM_FICHE,Ownership & trading,Propriété et échange,归属与交易

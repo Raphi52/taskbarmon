@@ -74,8 +74,10 @@ var _pile := ""
 var _selection := ""
 var _active: Carte
 var _portrait := Vignette.new()
+var _stats_collection := GridContainer.new()
 var _nom := Label.new()
 var _statut := Label.new()
+var _ouvrir := Button.new()
 var _variantes := Label.new()
 ## Ressource → {nom, quantite, rythme} (Labels).
 var _lignes_ressources: Dictionary = {}
@@ -234,6 +236,8 @@ func rafraichir(reprise := false) -> void:
 		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
 		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
 		bilan_retour.traduire()
+	for cle: String in Partie.Caracteristiques.APTITUDES:
+		(_stats_collection.get_node("Nom_" + cle) as Label).text = FicheMon.Village.nom(cle)
 	_remplir_collection()
 	_remplir_ressources()
 	if aventure.visible:
@@ -499,21 +503,34 @@ func _page_collection() -> Control:
 	cadre.add_theme_stylebox_override("panel", Style.cuir())
 	cadre.gui_input.connect(_clic_portrait)
 	page.add_child(cadre)
-	_portrait.position = Vector2(8, 8)
-	_portrait.size = Vector2(329, 248)
+	var contenu := VBoxContainer.new()
+	contenu.position = Vector2(8, 8)
+	contenu.size = cadre.size - 2 * contenu.position
+	contenu.add_theme_constant_override("separation", 3)
+	cadre.add_child(contenu)
 	Style.verger(_portrait)
-	cadre.add_child(_portrait)
-	_texte_clair(_nom, 28)
-	_texte_clair(_variantes, 21)
+	_texte_clair(_nom, 25)
+	_texte_clair(_variantes, 16)
 	_texte_clair(_statut, 16)
 	_statut.add_theme_color_override("font_color", Style.OR)
-	var y := 260
-	for label: Label in [_nom, _variantes, _statut]:
-		label.position = Vector2(8, y)
-		label.size = Vector2(329, 32)
-		label.mouse_filter = MOUSE_FILTER_IGNORE
-		cadre.add_child(label)
-		y += 31
+	_ouvrir.name = "OuvrirFiche"
+	# Sans focus : le clavier reste sur la carte, où Entrée ouvre déjà la fiche.
+	_ouvrir.focus_mode = FOCUS_NONE
+	_ouvrir.custom_minimum_size.y = 34
+	_ouvrir.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_ouvrir.add_theme_stylebox_override("normal", Style.dore())
+	_ouvrir.pressed.connect(_ouvrir_active)
+	_stats_collection.name = "StatsCollection"
+	_stats_collection.columns = Partie.Caracteristiques.APTITUDES.size()
+	_stats_collection.add_theme_constant_override("v_separation", 0)
+	for cle: String in Partie.Caracteristiques.APTITUDES:
+		_case_stat("Nom_" + cle, 13, Style.OR)
+	for cle: String in Partie.Caracteristiques.APTITUDES:
+		_case_stat(cle, 18, Style.CREME)
+	for element: Control in [_portrait, _nom, _variantes, _stats_collection, _statut]:
+		element.mouse_filter = MOUSE_FILTER_IGNORE
+		contenu.add_child(element)
+	contenu.add_child(_ouvrir)
 	_texte_clair(_guide_collection, 15)
 	_guide_collection.position = Vector2(29, 102)
 	_guide_collection.size = Vector2(1118, 29)
@@ -527,6 +544,15 @@ func _page_collection() -> Control:
 	_retour_collection.pressed.connect(_voir_pile.bind(""))
 	page.add_child(_retour_collection)
 	return page
+
+
+func _case_stat(id: String, taille: int, couleur: Color) -> void:
+	var label := Label.new()
+	label.name = id
+	_texte_clair(label, taille)
+	label.add_theme_color_override("font_color", couleur)
+	label.size_flags_horizontal = SIZE_EXPAND_FILL
+	_stats_collection.add_child(label)
 
 
 ## Le point est dans le bouton existant. Il ne prend ni place ni clic.
@@ -739,12 +765,15 @@ func _voir_pile(id: String) -> void:
 
 
 func _niveau_collection(c: Dictionary) -> void:
-	if _pile == c.espece and onglet == Onglet.COLLECTION:
-		var carte := _grille.get_node_or_null("Carte_%d" % c.uid) as Carte
-		if carte != null:
-			carte.actualiser_niveau(c)
-			if carte == _active:
-				_variantes.text = carte.detail
+	if onglet != Onglet.COLLECTION:
+		return
+	var carte := _grille.get_node_or_null("Carte_" + (str(c.espece) if _pile.is_empty() else str(c.uid))) as Carte
+	if carte == null or carte.uid != c.uid:
+		return
+	carte.actualiser_niveau(c)
+	if carte == _active:
+		_variantes.text = carte.detail
+		_actualiser_stats_collection(c)
 
 
 func _remplir_collection(reprendre_clavier := false) -> void:
@@ -831,7 +860,6 @@ func _remplir_pile(exemplaires: Array) -> void:
 		if exemplaires.size() <= COLONNES:
 			carte.custom_minimum_size.y = _grille.get_parent().size.y
 		carte.titre += " #%d" % c.uid
-		carte.statut = Langues.texte("FICHE_OUVRIR")
 		carte.niveau = Label.new()
 		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
 		carte.niveau.add_theme_color_override("font_color", Style.OR)
@@ -857,13 +885,40 @@ func _agrandir(carte: Carte) -> void:
 	_nom.text = carte.titre
 	_variantes.text = carte.detail
 	_statut.text = carte.statut
+	_statut.visible = carte.uid == 0
+	_ouvrir.text = Langues.texte("FICHE_OUVRIR")
+	_ouvrir.visible = carte.uid != 0
+	_actualiser_stats_collection(partie.fiche(carte.uid) if carte.uid != 0 else {})
 	_portrait.get_parent().mouse_default_cursor_shape = carte.mouse_default_cursor_shape
+
+
+## Le portrait peut rester dans l'historique après la vente du dernier exemplaire.
+func _actualiser_stats_collection(c: Dictionary) -> void:
+	_stats_collection.visible = not c.is_empty()
+	if c.is_empty():
+		return
+	var valeurs := partie.stats(c)
+	for cle: String in Partie.Caracteristiques.APTITUDES:
+		(_stats_collection.get_node(cle) as Label).text = "%.1f" % valeurs[cle]
 
 
 func _clic_portrait(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT and _active != null:
+	if clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT:
+		_ouvrir_active()
+
+
+func _ouvrir_active() -> void:
+	if _active != null:
 		_ouvrir_exemplaire(_active.uid)
+
+
+## Le survol n'est qu'un aperçu. En quittant une carte, le portrait revient au Mon choisi au clic ou au clavier,
+## sinon les cartes traversées jusqu'au bouton de la fiche prendraient sa place.
+func _revenir_au_choix() -> void:
+	var choix := get_viewport().gui_get_focus_owner() as Carte if is_inside_tree() else null
+	if choix != null:
+		_agrandir(choix)
 
 
 ## Une carte par espèce dans la vitrine, une par numéro dans la pile.
@@ -877,6 +932,7 @@ func _carte(fiche: Dictionary, nombre: int) -> Carte:
 	carte.custom_minimum_size = Vector2(114, 159)
 	carte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	carte.mouse_entered.connect(_agrandir.bind(carte))
+	carte.mouse_exited.connect(_revenir_au_choix)
 	carte.focus_entered.connect(_agrandir.bind(carte))
 	carte.gui_input.connect(_clic_carte.bind(carte))
 	if carte.uid != 0:
@@ -914,26 +970,29 @@ func _espece_en_vitrine(carte: Carte) -> void:
 	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
 		obtenues.append(collection.a_la_rare(carte.fiche.id, variante))
 	carte.boite.add_child(Etoiles.new(obtenues))
-	carte.detail = Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
+	carte.variantes = Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
+	carte.detail = carte.variantes
 	carte.statut = Langues.texte(CLES_ETATS[carte.etat])
-	if carte.uid != 0:
-		carte.statut += " · " + Langues.texte("FICHE_OUVRIR")
-	var action := carte.statut
 	if carte.nombre > 1:
 		_numero(carte, "×%d" % carte.nombre)
-		action = Langues.texte("COLLECTION_PILE", [carte.nombre])
-	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.detail, action]
+		carte.statut = Langues.texte("COLLECTION_PILE", [carte.nombre])
+	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.variantes, carte.statut]
+	if carte.uid != 0:
+		carte.actualiser_niveau(partie.fiche(carte.uid))
 
 
+## Un clic choisit le Mon et montre ses stats à côté. Au clavier, la flèche l'a déjà choisi : Entrée ouvre sa fiche.
 func _clic_carte(evenement: InputEvent, carte: Carte) -> void:
 	var clic := evenement as InputEventMouseButton
-	if (clic != null and clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT) or evenement.is_action_pressed("ui_accept"):
-		carte.accept_event()
-		_agrandir(carte)
-		if carte.nombre > 1:
-			_voir_pile(carte.fiche.id)
-		else:
-			_ouvrir_exemplaire(carte.uid)
+	var entree := evenement.is_action_pressed("ui_accept")
+	if not entree and (clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_LEFT):
+		return
+	carte.accept_event()
+	_agrandir(carte)
+	if carte.nombre > 1:
+		_voir_pile(carte.fiche.id)
+	elif entree:
+		_ouvrir_exemplaire(carte.uid)
 
 
 func _ouvrir_exemplaire(uid: int) -> void:
@@ -1022,6 +1081,7 @@ class Carte:
 	var etat: Etat
 	var titre: String
 	var detail: String
+	var variantes: String
 	var statut: String
 	var boite := VBoxContainer.new()
 	var vignette: Vignette
@@ -1041,10 +1101,14 @@ class Carte:
 
 	func actualiser_niveau(mon: Dictionary) -> void:
 		detail = Langues.texte("FICHE_NIVEAU", [mon.niveau])
+		if niveau == null:
+			# La vitrine garde le compte des rares de l'espèce, déjà dans son infobulle.
+			detail += " · " + variantes
+			return
 		if mon.variante > 0:
 			detail += " · " + Langues.texte("INFOBULLE_RARE")
 		niveau.text = detail
-		tooltip_text = "%s\n%s\n%s" % [titre, detail, statut]
+		tooltip_text = "%s\n%s" % [titre, detail]
 
 	func activer(active: bool) -> void:
 		_active = active

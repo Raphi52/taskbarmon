@@ -603,7 +603,7 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 			_effet("eclosion", depart, 1.4)
 		"capture":
 			depart = _sauvage.position.x if _sauvage != null else -1.0
-		"boss":
+		"boss", "combinaison":
 			if v != null:
 				v.sauter()
 				_effet("coeurs", v.position.x, 2.0)

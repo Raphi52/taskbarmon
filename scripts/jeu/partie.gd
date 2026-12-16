@@ -8,7 +8,7 @@
 ## Le village et l'aventure partagent la même équipe, les stocks, les niveaux et la sauvegarde.
 extends RefCounted
 
-## origine : "depart", "eclosion", "reproduction", "capture", "boss" ou "rare".
+## origine : "depart", "eclosion", "reproduction", "combinaison", "capture", "boss" ou "rare".
 signal creature_ajoutee(creature: Dictionary, origine: String)
 ## Une fois par boss vaincu, même en rejeu. La capture est alors vide. Jamais pendant le rattrapage.
 signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
@@ -35,6 +35,7 @@ const Atelier := preload("res://scripts/jeu/atelier.gd")
 const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
 const Competences := preload("res://scripts/jeu/competences.gd")
 const Reproduction := preload("res://scripts/jeu/reproduction.gd")
+const Combinateur := preload("res://scripts/jeu/combinateur.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
@@ -59,6 +60,7 @@ var creatures: Array[Dictionary] = []
 ## {} = couveuse vide ; sinon {espece, avancement, duree} en secondes « réelles » (jeu ouvert : plus vite).
 var oeuf: Dictionary = {}
 var reproduction := Reproduction.new()
+var combinateur := Combinateur.new()
 var en_duel: Callable
 ## Secondes de jeu ouvert avant la prochaine sauvage.
 var prochain_sauvage: float = 0.0
@@ -114,6 +116,7 @@ func nouvelle() -> void:
 	creatures.clear()
 	oeuf = {}
 	reproduction.depuis_dict({}, especes)
+	combinateur.depuis_dict({}, especes, _niveau_max())
 	prochain_uid = 1
 	ressources = {}
 	for poste: Dictionary in postes():
@@ -382,7 +385,8 @@ func _attaques_gisement() -> Dictionary:
 	for mon: Dictionary in creatures:
 		if not steam.liee(mon.uid):
 			candidats.append(mon)
-	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size())
+	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size() - combinateur.nombre())
+	candidats.append_array(combinateur.anciens())
 	if vendus > 0:
 		candidats.append_array(_anciens_porteurs(historique.victoires))
 	# Même stock pour tous les candidats, sans les commandes en cours.
@@ -787,6 +791,54 @@ func _incuber(secondes: float) -> void:
 		ajouter_creature(naissance.a.espece, 1, 0, "reproduction", naissance)
 
 
+## Pourquoi ce Mon ne peut pas entrer dans le combinateur, "" s'il le peut. Un rare ne s'y perd jamais.
+func refus_combinaison(uid: int) -> String:
+	var c := trouver(uid)
+	if steam.liee(uid) or c.get("variante", 0) > 0:
+		return "rare"
+	if c.is_empty():
+		return "absent"
+	if reproduction.reserve(uid):
+		return "nurserie"
+	if aventuriers.has(uid):
+		return "aventure"
+	return "duel" if en_duel.is_valid() and en_duel.call(uid) else ""
+
+
+func prevoir_combinaison(uids: Array[int]) -> String:
+	if uids.size() != Combinateur.MONS:
+		return "choix"
+	for i: int in uids.size():
+		var refus := refus_combinaison(uids[i])
+		if refus != "":
+			return refus
+		if uids.find(uids[i]) != i:
+			return "identique"
+		if trouver(uids[i]).espece != trouver(uids[0]).espece:
+			return "espece"
+	return ""
+
+
+## Leurs pièces retournent au sac d'elles-mêmes : seules les tenues des Mons présents font foi.
+func combiner(uids: Array[int]) -> Dictionary:
+	if prevoir_combinaison(uids) != "":
+		return {}
+	var meilleur := trouver(uids[0])
+	var boss := false
+	for uid: int in uids:
+		var c := trouver(uid)
+		boss = boss or c.boss
+		if c.niveau > meilleur.niveau or (c.niveau == meilleur.niveau and c.xp > meilleur.xp):
+			meilleur = c
+		combinateur.noter(c)
+		creatures.erase(c)
+	# La victoire se prouve par le boss capturé. Le Mon sorti en devient le porteur.
+	if boss:
+		aventure.boss_vaincus[meilleur.espece] = prochain_uid
+	return ajouter_creature(meilleur.espece, meilleur.niveau, 0, "combinaison", {},
+		{"boss": boss, "xp": meilleur.xp, "potentiel": Combinateur.tirer(hasard)})
+
+
 func peut_payer(cout: Dictionary) -> bool:
 	for nom: String in cout:
 		var prix := float(cout[nom])
@@ -1086,7 +1138,8 @@ func _niveau_sauvage() -> int:
 
 # --- Équipe ------------------------------------------------------------------------------------------------
 
-func ajouter_creature(espece: String, niveau: int, variante: int, origine: String, ascendance: Dictionary = {}) -> Dictionary:
+func ajouter_creature(espece: String, niveau: int, variante: int, origine: String, ascendance: Dictionary = {},
+		herite: Dictionary = {}) -> Dictionary:
 	if variante < 0 or variante > 3:
 		return {}
 	if variante != 0 and not demonstration and not ProjectSettings.get_setting(ProprieteSteam.Service.REGLAGE_SANS_STEAM, false):
@@ -1098,6 +1151,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		"consigne": Village.AUTO, "equipements": Atelier.TENUE_VIDE.duplicate(), "priorite": _priorite(espece),
 		"stade": 1, "variante": variante, "poste": "", "boss": origine == "boss",
 		"potentiel": Caracteristiques.potentiel(prochain_uid, espece) if ascendance.is_empty() else Reproduction.potentiel(ascendance)}
+	creature.merge(herite, true)
 	if not ascendance.is_empty():
 		creature.ascendance = ascendance
 	if demonstration and variante != 0:
@@ -1113,7 +1167,8 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 	if not ascendance.is_empty() and aventuriers.is_empty():
 		_equipe_initiale()
 	else:
-		affecter()
+		# Les trois Mons combinés quittent la bande même si personne ne change de poste.
+		affecter(origine == "combinaison")
 	creature_ajoutee.emit(creature, origine)
 	return creature
 
@@ -1361,7 +1416,7 @@ func vers_dict() -> Dictionary:
 		if creature.has("ascendance"):
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
-		"reproduction": reproduction.oeuf.duplicate(true), "steam": steam.vers_dict(aventuriers),
+		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(aventuriers),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
@@ -1387,6 +1442,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	village.depuis_dict(donnees.get("village", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
+	combinateur.depuis_dict(donnees.get("fondus"), especes, _niveau_max())
 	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
 	ressources = {}
 	for poste: Dictionary in postes():

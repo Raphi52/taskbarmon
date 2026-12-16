@@ -22,6 +22,7 @@ jour ; on ne retarde pas le reste pour lui.
 | Évolution | Niveaux gagnés en travaillant ; une évolution (2 stades). Pas d'élevage au lancement |
 | Compétences | **Arbre par espèce, façon TBH** (Raphaël, 2026-12-14) : 2 attaques spéciales qui partent seules en combat (la 2e au stade 2) + 3 passifs à 3 rangs ; 1 point par niveau gagné ; points placés seuls par défaut, réinitialisation gratuite ; branche peinte dans la fiche du Mon. Duels inchangés (niveau et stade) |
 | Équipement | **Bases connues, bien faites** (Raphaël, 2026-12-15) : sac à cases façon Minecraft / Diablo, 5 qualités aux couleurs habituelles, 3 pièces identiques = 1 de la qualité suivante (Archero), fabrication en nombre avec file d'attente. Un seul écran pour équiper : **Inventaire**. Aucune qualité ne s'achète, rien ne part sur le marché Steam |
+| Combinateur | **3 Mons de la même espèce en donnent 1 de cette espèce, stats tirées au hasard** (Raphaël, 2026-12-16) : meilleur niveau gardé, gratuit, définitif. Jamais un rare, ni en entrée ni en sortie |
 | Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
 | Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
 | Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA |

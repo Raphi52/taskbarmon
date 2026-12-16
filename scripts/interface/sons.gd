@@ -23,7 +23,7 @@ func regler(audible: bool, confirmer := false) -> void:
 
 
 func arrivee(_mon: Dictionary, origine: String) -> void:
-	if origine in ["eclosion", "reproduction"]:
+	if origine in ["eclosion", "reproduction", "combinaison"]:
 		jouer("naissance")
 	elif origine in ["boss", "capture", "rare"]:
 		jouer("capture")

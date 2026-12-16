@@ -365,3 +365,13 @@ NUR_FICHE,View #%d,Voir la fiche nº %d,查看 #%d 档案
 NUR_NOUVEAU,New pair,Nouveau duo,重新配对
 NUR_SUCCES,Both targets reached,Deux objectifs atteints,两项目标均达成
 NUR_ECART,Targets met: %d/2,Objectifs atteints · %d/2,达成目标 · %d/2
+ONGLET_COMBINATEUR,Combinator,Combinateur,融合
+COMBI_ESPECE,Pick a species with at least %d free Mons,Choisis une espèce avec au moins %d Mons libres,选择至少有 %d 只空闲伙伴的种类
+COMBI_CHOISIR,%s · Click the %d Mons to put in,%s · Clique sur les %d Mons à mettre dedans,%s · 点击要放入的 %d 只伙伴
+COMBI_LIBRES,%d free,Libres : %d,空闲：%d
+COMBI_DUEL,In a duel,En duel,对战中
+COMBI_REGLE,"3 Mons in, 1 of the same species out. Each stat is drawn from 0 to 100. The best level is kept.","3 Mons entrent, 1 de la même espèce sort. Chaque stat est tirée de 0 à 100. Le meilleur niveau est gardé.",放入3只，得到1只同种伙伴。每项属性在0至100间随机，保留最高等级。
+COMBI_PRET,These 3 Mons will be gone for good. Their gear goes back to your bag.,Ces 3 Mons disparaîtront pour de bon. Leurs pièces retournent dans ton sac.,这3只伙伴将永久消失，它们的装备会回到背包。
+COMBI_LANCER,Combine,Combiner,融合
+COMBI_SUITE,Not happy with it? Combine it with 2 others to draw again.,Pas convaincu ? Combine-le avec 2 autres pour retenter ta chance.,不满意？再和另外2只融合一次吧。
+COMBI_ENCORE,New combination,Nouvelle combinaison,重新融合

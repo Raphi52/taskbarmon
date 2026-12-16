@@ -88,6 +88,10 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
   La nurserie réserve deux parents disponibles pendant 120 s contre deux plats. Le bébé commun prend l'espèce
   du premier parent. Pour chaque potentiel, il hérite de l'un des deux parents au hasard et gagne cinq points,
   jusqu'à 100. Les sauvages sont attrapées automatiquement par l'équipe quand le jeu est ouvert.
+- **Combinateur** — Ouvrir **Combinator**, choisir une espèce puis cliquer sur trois de ses Mons : il en sort un seul,
+  de la même espèce et au meilleur niveau des trois. Ses cinq potentiels sont tirés au hasard de 0 à 100, sans lien avec
+  les précédents. C’est gratuit et définitif. Les pièces portées retournent au sac. Un Mon de l’équipe, en duel ou à la
+  nurserie reste grisé, un rare aussi. Combiner un boss garde son titre, son bonus et les records du carnet.
 - **Retour** — Sauvegarde locale toutes les 30 s, lors des actions du panneau, des victoires de boss,
   des naissances de la nurserie et à la fermeture. Le village, les œufs et la fabrication avancent pendant
   huit heures d'absence au maximum. Le combat attend le retour. Aucune sauvage ni tirage de rare pendant l'absence.

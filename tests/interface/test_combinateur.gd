@@ -11,7 +11,10 @@ func _ouvert() -> Souris:
 	cas._monter()
 	for niveau: int in [4, 14, 9, 2]:
 		cas.p.ajouter_creature("ratelou", niveau, 0, "capture")
-	cas._cliquer(cas.panneau._boutons_onglets[Onglet.COMBINATEUR])
+	cas._cliquer(cas.panneau._boutons_onglets[Onglet.COLLECTION])
+	cas._disposer(cas.panneau)
+	verifier(cas.panneau._cadre_portrait.visible and not cas.panneau._cadre_combinateur.visible, "la Collection s'ouvre sur les stats")
+	cas._cliquer(cas.panneau._vues_collection[1])
 	cas._disposer(cas.panneau)
 	return cas
 
@@ -38,7 +41,7 @@ func test_trois_clics_puis_combiner_montrent_le_mon_sorti() -> void:
 	var vue := cas.panneau
 	var machine := vue.combinateur
 	verifier(machine.is_visible_in_tree() and not vue._cadre_portrait.visible, "les trois places à droite de la grille")
-	verifier_egal(vue._titres[Onglet.COLLECTION].text, vue._boutons_onglets[Onglet.COMBINATEUR].text, "titre de la page")
+	verifier_egal([vue.onglet, vue._boutons_onglets.size()], [Onglet.COLLECTION, 9], "dans la Collection, sans onglet à part")
 	cas._cliquer(_carte(cas, "ratelou"))
 	cas._disposer(vue)
 	var uids := _uids(cas, "ratelou")
@@ -95,9 +98,33 @@ func test_un_mon_occupe_est_grise_et_une_espece_trop_rare_ne_s_ouvre_pas() -> vo
 	cas.p.en_duel = Callable()
 	vue._process(1.1)
 	verifier_egal(_carte(cas, uids[1]).refus, "", "libre après le duel")
-	cas._cliquer(vue._boutons_onglets[Onglet.COLLECTION])
-	verifier(vue._cadre_portrait.visible and not machine.is_visible_in_tree(), "la Collection retrouve son portrait")
-	verifier(_carte(cas, uids[0]).motif.is_empty() and vue._resume[0].visible, "et ses cartes normales")
+	cas._cliquer(vue._vues_collection[0])
+	verifier(vue._cadre_portrait.visible and not machine.is_visible_in_tree(), "les stats du Mon reviennent à droite")
+	verifier(_carte(cas, uids[0]).motif.is_empty() and vue._pile == "ratelou", "et les cartes normales de la même espèce")
+	cas._demonter()
+
+
+func test_un_clic_place_les_trois_plus_faibles_sans_toucher_a_l_equipe() -> void:
+	var cas := _ouvert()
+	var vue := cas.panneau
+	var machine := vue.combinateur
+	verifier(machine.faibles.disabled, "aucune espèce choisie")
+	var uids := _uids(cas, "ratelou")
+	cas.p.ajouter_creature("ratelou", 20, 0, "capture")
+	verifier(cas.p.choisir_aventuriers([uids[3]]), "le plus faible des Râtelous, niveau 2, part dans l'équipe")
+	vue.rafraichir()
+	cas._disposer(vue)
+	cas._cliquer(_carte(cas, "ratelou"))
+	cas._disposer(vue)
+	cas._cliquer(_carte(cas, _uids(cas, "ratelou")[4]))
+	var avant := cas.p.creatures.size()
+	cas._cliquer(machine.faibles)
+	verifier_egal(machine.choix, [uids[0], uids[2], uids[1]], "niveaux 4, 9 et 14, à la place du choix fait à la main")
+	verifier(uids.slice(0, 3).all(func(uid: int) -> bool: return _carte(cas, uid).choisie), "leurs cartes sont marquées")
+	verifier(not machine.lancer.disabled and cas.p.creatures.size() == avant, "prêts, rien n'est encore combiné")
+	cas._cliquer(machine.lancer)
+	verifier_egal(machine.sorti.niveau, 14, "le Mon sorti")
+	verifier(machine.faibles.disabled, "il ne reste que deux Râtelous libres")
 	cas._demonter()
 
 
@@ -116,6 +143,10 @@ func _verifier_places(cas: Souris) -> void:
 			var taille := label.get_theme_font_size("font_size")
 			var largeur := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 			verifier(largeur <= label.size.x, "%s : « %s » tient dans sa colonne" % [code, label.text])
+		for bouton: Button in [machine.faibles, machine.lancer] + vue._vues_collection:
+			verifier(bouton.get_minimum_size().x <= bouton.size.x and bouton.get_combined_minimum_size().y <= bouton.size.y,
+				"%s : « %s » tient dans son bouton" % [code, bouton.text])
+		verifier(vue._guide_collection.get_minimum_size().x <= vue._guide_collection.size.x, "%s : la consigne tient à côté" % code)
 		verifier(machine.regle.get_line_count() * machine.regle.get_line_height() <= machine.regle.size.y,
 			"%s : « %s » en entier" % [code, machine.regle.text])
 

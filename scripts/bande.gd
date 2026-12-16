@@ -25,6 +25,7 @@ var _barre: Dictionary = {}
 var _contour_a_mesurer := true
 
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
+const Session := preload("res://scripts/session.gd")
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 
 ## Hauteur du grand format.
@@ -38,7 +39,7 @@ const POSITION_MASQUEE := Vector2i(-32000, -32000)
 ## Nœuds de ce groupe (scripts/jeu/jeu.gd) : intervalles_clic() donne leurs zones visibles et cliquables en plus
 ## des créatures (postes, couveuse, sauvage), car hors de la région de la fenêtre rien n'est dessiné.
 const GROUPE_ZONES := &"zones_de_clic"
-## Toutes les secondes : plein écran ? zone utile changée (barre des tâches déplacée, autre résolution) ?
+## Toutes les secondes : plein écran ? zone utile changée (barre des tâches déplacée, autre résolution) ? jeu relancé ?
 const PERIODE_SURVEILLANCE := 1.0
 
 @onready var _creatures: Node2D = $Creatures
@@ -285,6 +286,8 @@ func _process(delta: float) -> void:
 		_barre = etat.get("barre", {})
 		_masquer(PleinEcran.est_plein_ecran(etat))
 		replacer()
+		if Session.repondre():
+			$Interface.ouvrir_panneau()
 	if _montrer_zones and not _masquee and not _compacte:
 		_mettre_a_jour_clics()
 

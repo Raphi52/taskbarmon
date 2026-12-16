@@ -20,10 +20,16 @@ const MARGE := 34.0
 const COLONNE := 59.0
 
 var partie: Partie
+## L'espèce ouverte dans la grille, "" devant toutes les espèces.
+var espece := "":
+	set(valeur):
+		espece = valeur
+		_actualiser_faibles()
 var choix: Array[int] = []
 ## Le dernier Mon sorti, jusqu'au choix suivant. Les notes de ceux qui l'ont donné restent affichées à côté.
 var sorti := {}
 var places: Array[Button] = []
+var faibles: Button
 var lancer: Button
 var regle: Label
 var nom: Label
@@ -71,7 +77,10 @@ func _init(p: Partie) -> void:
 	resultat[0].text = "="
 	regle = Pose.texte(self, Rect2(4, 237, 321, 58), 13, Style.CREME, false)
 	regle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lancer = Pose.bouton(self, Rect2(0, 301, 329, 46), _lancer, 19, Style.OR)
+	faibles = Pose.bouton(self, Rect2(0, 301, 122, 46), _placer_faibles, 14)
+	faibles.name = "PlusFaibles"
+	faibles.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lancer = Pose.bouton(self, Rect2(130, 301, 199, 46), _lancer, 19, Style.OR)
 	lancer.name = "Combiner"
 	draw.connect(_peindre)
 	actualiser()
@@ -132,6 +141,14 @@ func survoler(uid: int) -> void:
 func _retirer(i: int) -> void:
 	if i < choix.size():
 		basculer(choix[i])
+
+
+## Remplace le choix en cours. Rien n'est combiné : les trois se voient et se changent avant.
+func _placer_faibles() -> void:
+	vider()
+	choix = partie.plus_faibles(espece)
+	actualiser()
+	selection_changee.emit()
 
 
 func _lancer() -> void:
@@ -206,8 +223,16 @@ func actualiser() -> void:
 	lancer.text = Langues.texte("COMBI_ENCORE") if fini else Langues.texte("COMBI_LANCER")
 	if not fini and not pret:
 		lancer.text += "  %d/%d" % [choix.size(), MONS]
+	Pose.ajuster_bouton(lancer, 19)
 	Style.desactiver(lancer, not fini and not pret)
+	_actualiser_faibles()
 	queue_redraw()
+
+
+func _actualiser_faibles() -> void:
+	faibles.text = Langues.texte("COMBI_FAIBLES", [MONS])
+	faibles.tooltip_text = Langues.texte("COMBI_FAIBLES_AIDE")
+	Style.desactiver(faibles, partie.plus_faibles(espece).is_empty())
 
 
 func _titre(c: Dictionary) -> String:

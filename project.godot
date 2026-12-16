@@ -7,7 +7,7 @@ config_version=5
 config/name="Taskbar Mon"
 config/icon="res://assets/creatures/bouloche/stade1.png"
 config/description="Des créatures qui vivent et travaillent sur la barre des tâches."
-run/main_scene="res://scenes/bande.tscn"
+run/main_scene="res://scenes/demarrage.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 ; Tâche de fond : moins de 1 % de processeur visé. Images par seconde basses, rien n'est redessiné sans besoin.
 run/low_processor_mode=true

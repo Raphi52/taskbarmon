@@ -6,8 +6,8 @@ const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 
 
 func test_la_scene_principale_porte_la_boucle_de_jeu_et_plus_de_creature_provisoire() -> void:
-	verifier_egal(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/bande.tscn", "scène principale")
-	var bande: Node = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
+	verifier_egal(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/demarrage.tscn", "première scène")
+	var bande: Node = (load(preload("res://scripts/demarrage.gd").JEU) as PackedScene).instantiate()
 	verifier(bande.get_node_or_null("Jeu") != null, "la boucle de jeu est sur la bande")
 	verifier_egal(bande.get_node("Creatures").get_child_count(), 0, "plus de créature posée à la main : le jeu met les siennes")
 	bande.free()

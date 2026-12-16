@@ -805,6 +805,21 @@ func refus_combinaison(uid: int) -> String:
 	return "duel" if en_duel.is_valid() and en_duel.call(uid) else ""
 
 
+## Les trois Mons libres les plus faibles de l'espèce, [] s'il en manque. Leurs pièces retournent au sac : elles ne
+## comptent pas dans leur force.
+func plus_faibles(espece: String) -> Array[int]:
+	var forces := {}
+	for c: Dictionary in creatures:
+		if c.espece == espece and refus_combinaison(c.uid) == "":
+			var nu := c.duplicate()
+			nu.equipements = Atelier.TENUE_VIDE
+			forces[c.uid] = stats(nu).values().reduce(func(a: float, b: float) -> float: return a + b)
+	var uids: Array[int] = []
+	uids.assign(forces.keys())
+	uids.sort_custom(func(a: int, b: int) -> bool: return forces[a] < forces[b])
+	return uids.slice(0, Combinateur.MONS) if uids.size() >= Combinateur.MONS else [] as Array[int]
+
+
 func prevoir_combinaison(uids: Array[int]) -> String:
 	if uids.size() != Combinateur.MONS:
 		return "choix"

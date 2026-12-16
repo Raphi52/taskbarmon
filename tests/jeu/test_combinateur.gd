@@ -130,3 +130,20 @@ func test_un_record_survit_a_la_combinaison_de_ses_auteurs() -> void:
 		triche.fondus = abime
 		p.depuis_dict(triche)
 		verifier(p.combinateur.fondus.is_empty(), "mémoire abîmée ignorée : %s" % [abime])
+
+
+func test_les_trois_plus_faibles_sont_choisis_parmi_les_mons_libres() -> void:
+	var p := _partie()
+	verifier_egal([p.trouver(1).espece, p.trouver(1).niveau, p.aventuriers.has(1)], ["bouloche", 1, true], "le plus faible est dans l'équipe")
+	verifier_egal(p.plus_faibles("bouloche"), [4, 6, 5] as Array[int], "du plus faible au plus fort, sans l'équipe")
+	p.ajouter_creature("bouloche", 4, 0, "capture")
+	p.trouver(4).potentiel = Partie.Caracteristiques.potentiel(4, "bouloche", {"combat": 90, "mine": 90, "ferme": 90, "atelier": 90, "cuisine": 90})
+	p.trouver(7).potentiel = Partie.Caracteristiques.potentiel(7, "bouloche", {"combat": 89, "mine": 89, "ferme": 89, "atelier": 89, "cuisine": 89})
+	verifier_egal(p.plus_faibles("bouloche"), [7, 4, 6] as Array[int], "à niveau égal, les stats départagent")
+	p.atelier.pieces[1] = "brassard"
+	verifier(p.equiper(7, 1), "le plus faible porte une pièce")
+	verifier_egal(p.plus_faibles("bouloche"), [7, 4, 6] as Array[int], "sa pièce retourne au sac, elle ne compte pas")
+	p.en_duel = func(uid: int) -> bool: return uid == 7
+	verifier_egal(p.plus_faibles("bouloche"), [4, 6, 5] as Array[int], "un Mon en duel est laissé")
+	p.en_duel = func(uid: int) -> bool: return uid in [6, 7]
+	verifier_egal(p.plus_faibles("bouloche"), [] as Array[int], "moins de trois libres : rien")

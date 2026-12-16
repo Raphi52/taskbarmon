@@ -1,4 +1,4 @@
-## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Nurserie, Combinateur, Ressources, Réglages (son,
+## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Nurserie, Ressources, Réglages (son,
 ## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
@@ -37,14 +37,16 @@ const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE, COMBINATEUR }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, NURSERIE, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
 enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_NURSERIE",
-	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE", "ONGLET_COMBINATEUR"]
+	"ONGLET_RESSOURCES", "ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
 ## Sur la carte d'un Mon qui ne peut pas entrer dans le combinateur.
 const CLES_REFUS := {"rare": "INFOBULLE_RARE", "nurserie": "ONGLET_NURSERIE", "aventure": "ONGLET_EQUIPE",
 	"duel": "COMBI_DUEL", "absent": "NUR_ABSENT"}
+## Ce que montre le cadre à droite de la grille : le Mon choisi, ou les trois places du combinateur.
+const CLES_COLLECTION := ["COLLECTION_STATS", "COMBI_NOM"]
 const CLES_ETATS := ["COLLECTION_ETAT_INCONNUE", "COLLECTION_ETAT_VUE", "COLLECTION_ETAT_OBTENUE"]
 
 var partie: Partie = null
@@ -80,6 +82,8 @@ var _selection := ""
 var _active: Carte
 var _cadre_portrait := Panel.new()
 var _cadre_combinateur := Panel.new()
+var _combine := false
+var _vues_collection: Array[Button] = []
 var _portrait := Vignette.new()
 var _stats_collection := GridContainer.new()
 var _nom := Label.new()
@@ -144,8 +148,6 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
 	_feuille.visible = expedition.visible
-	_cadre_portrait.visible = onglet != Onglet.COMBINATEUR
-	_cadre_combinateur.visible = not _cadre_portrait.visible
 	if onglet == Onglet.RESSOURCES and _repere_retour != null and _repere_retour.visible:
 		_repere_retour.hide()
 		retour_consulte.emit()
@@ -156,6 +158,13 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if onglet in [Onglet.VILLAGE, Onglet.NURSERIE]:
 		fiche_mon.montrer(onglet == Onglet.NURSERIE)
 	rafraichir(aventure.visible)
+
+
+func _montrer_combinateur(actif: bool) -> void:
+	_combine = actif
+	_cadre_portrait.visible = not actif
+	_cadre_combinateur.visible = actif
+	_remplir_collection()
 
 
 func _ouvrir_carnet(numero: int) -> void:
@@ -177,7 +186,7 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	if retour:
 		if _notices != null and _notices.is_visible_in_tree():
 			_basculer_licences()
-		elif onglet in [Onglet.COLLECTION, Onglet.COMBINATEUR] and not _pile.is_empty():
+		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
 			_voir_pile("")
 		elif fiche_mon.is_visible_in_tree():
 			var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
@@ -245,9 +254,8 @@ func rafraichir(reprise := false) -> void:
 		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
 		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
 		bilan_retour.traduire()
-	# La grille des Mons est commune à la Collection et au combinateur.
-	if onglet == Onglet.COMBINATEUR:
-		_titres[Onglet.COLLECTION].text = _boutons_onglets[onglet].text
+	for i: int in _vues_collection.size():
+		_vues_collection[i].text = Langues.texte(CLES_COLLECTION[i])
 	combinateur.actualiser()
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		(_stats_collection.get_node("Nom_" + cle) as Label).text = FicheMon.Village.nom(cle)
@@ -297,7 +305,8 @@ func _notification(quoi: int) -> void:
 
 func _process(delta: float) -> void:
 	var guide_ouvert := _guide != null and _guide.visible
-	if not is_visible_in_tree() or (not guide_ouvert and (aventure.visible or onglet in [Onglet.COLLECTION, Onglet.REGLAGES])):
+	var immobile := aventure.visible or onglet == Onglet.REGLAGES or (onglet == Onglet.COLLECTION and not _combine)
+	if not is_visible_in_tree() or (not guide_ouvert and immobile):
 		return
 	_attente -= delta
 	if _attente <= 0.0:
@@ -314,7 +323,7 @@ func _process(delta: float) -> void:
 			inventaire.actualiser()
 		elif onglet == Onglet.ATELIER:
 			atelier.actualiser()
-		elif onglet == Onglet.COMBINATEUR:
+		elif onglet == Onglet.COLLECTION:
 			_suivre_combinateur()
 		else:
 			fiche_mon.rafraichir()
@@ -326,7 +335,7 @@ func _construire() -> void:
 	add_child(colonne)
 	var entete := HBoxContainer.new()
 	entete.custom_minimum_size.y = 33
-	entete.add_theme_constant_override("separation", 4)
+	entete.add_theme_constant_override("separation", 5)
 	colonne.add_child(entete)
 	var groupe := ButtonGroup.new()
 	Style.onglet(_direct)
@@ -345,7 +354,6 @@ func _construire() -> void:
 	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
 	entete.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
 	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
-	entete.move_child(_boutons_onglets[Onglet.COMBINATEUR], _boutons_onglets[Onglet.NURSERIE].get_index() + 1)
 	_aide.name = "Guide"
 	_aide.text = "?"
 	_aide.custom_minimum_size = Vector2(33, 33)
@@ -406,9 +414,8 @@ func _construire() -> void:
 	combinateur = Combinateur.new(partie)
 	combinateur.selection_changee.connect(_marquer_choisies)
 	combinateur.modification.connect(_mons_combines)
-	var mons := _page_collection()
-	for page: Control in [mons, fiche_mon, atelier, fiche_mon, _page_ressources(), _page_reglages(),
-			expedition, mon_equipe, inventaire, mons]:
+	for page: Control in [_page_collection(), fiche_mon, atelier, fiche_mon, _page_ressources(), _page_reglages(),
+			expedition, mon_equipe, inventaire]:
 		if page.get_parent() == null:
 			if page == expedition:
 				page.position = Vector2(168, 0)
@@ -524,6 +531,7 @@ func _page_collection() -> Control:
 		page.add_child(cadre)
 	combinateur.position = Vector2(8, 8)
 	_cadre_combinateur.add_child(combinateur)
+	_cadre_combinateur.hide()
 	_cadre_portrait.gui_input.connect(_clic_portrait)
 	var contenu := VBoxContainer.new()
 	contenu.position = Vector2(8, 8)
@@ -554,8 +562,6 @@ func _page_collection() -> Control:
 		contenu.add_child(element)
 	contenu.add_child(_ouvrir)
 	_texte_clair(_guide_collection, 15)
-	_guide_collection.position = Vector2(29, 102)
-	_guide_collection.size = Vector2(1118, 29)
 	_guide_collection.add_theme_color_override("font_outline_color", Style.CONTOUR)
 	_guide_collection.add_theme_constant_override("outline_size", 6)
 	page.add_child(_guide_collection)
@@ -565,6 +571,18 @@ func _page_collection() -> Control:
 	_retour_collection.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_retour_collection.pressed.connect(_voir_pile.bind(""))
 	page.add_child(_retour_collection)
+	var groupe := ButtonGroup.new()
+	for i: int in CLES_COLLECTION.size():
+		var vue := Button.new()
+		Style.onglet(vue)
+		vue.button_group = groupe
+		vue.button_pressed = i == 0
+		vue.position = Vector2([894, 987][i], 100)
+		vue.size = Vector2([85, 160][i], 34)
+		vue.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		vue.pressed.connect(_montrer_combinateur.bind(i == 1))
+		page.add_child(vue)
+		_vues_collection.append(vue)
 	return page
 
 
@@ -736,17 +754,6 @@ func etat_sauvegarde(echec: bool) -> void:
 	_quitter.text = Langues.texte("JEU_QUITTER" if partie.sans_ecriture() else "JEU_SAUVER_QUITTER")
 	_licences.text = Langues.texte("JEU_LICENCES" if _options.visible else "CARNET_RETOUR")
 	_boutons_onglets[Onglet.REGLAGES].text = ("! " if alerte else "") + Langues.texte("ONGLET_REGLAGES")
-	_ajuster_onglets()
-
-
-## Onze onglets sur une ligne : la plus grande police qui garde la croix dans le cadre, dans chaque langue.
-func _ajuster_onglets() -> void:
-	var entete := _fermer.get_parent() as Control
-	for taille: int in [17, 16, 15]:
-		for bouton: Button in _boutons_onglets + [_direct]:
-			bouton.add_theme_font_size_override("font_size", taille)
-		if entete.get_combined_minimum_size().x <= TAILLE.x - 24:
-			return
 
 
 func _basculer_licences() -> void:
@@ -798,7 +805,7 @@ func _voir_pile(id: String) -> void:
 
 
 func _niveau_collection(c: Dictionary) -> void:
-	if onglet not in [Onglet.COLLECTION, Onglet.COMBINATEUR]:
+	if onglet != Onglet.COLLECTION:
 		return
 	var carte := _grille.get_node_or_null("Carte_" + (str(c.espece) if _pile.is_empty() else str(c.uid))) as Carte
 	if carte == null or carte.uid != c.uid:
@@ -829,11 +836,6 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 	_resume[0].text = Langues.texte("COLLECTION_VUES", [collection.vues.size(), collection.nombre_especes()])
 	_resume[1].text = Langues.texte("COLLECTION_OBTENUES", [collection.obtenues.size(), collection.nombre_especes()])
 	_resume[2].text = Langues.texte("COLLECTION_RARES", [rares, collection.nombre_rares_possibles()])
-	var combine := onglet == Onglet.COMBINATEUR
-	_resume[0].visible = not combine
-	_resume[2].visible = not combine
-	if combine:
-		_resume[1].text = "%d → 1" % Combinateur.MONS
 
 	var uid := _active.uid if _active != null else 0
 	# Une naissance ou une évolution peut remplacer les cartes sous le guide ouvert.
@@ -852,11 +854,15 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		_grille.remove_child(ancienne)
 		ancienne.queue_free()
 	var exemplaires: Array = groupes.get(_pile, [])
-	if not _pile.is_empty() and exemplaires.size() < (Combinateur.MONS if combine else 2):
+	if not _pile.is_empty() and exemplaires.size() < (Combinateur.MONS if _combine else 2):
 		_pile = ""
 		(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
 	_retour_collection.visible = not _pile.is_empty()
 	_retour_collection.text = Langues.texte("COLLECTION_RETOUR")
+	# La consigne se centre entre le retour et les deux vues du cadre de droite.
+	_guide_collection.position = Vector2(29 if _pile.is_empty() else 235, 102)
+	_guide_collection.size = Vector2(884 - _guide_collection.position.x, 29)
+	combinateur.espece = _pile
 	if _pile.is_empty():
 		_remplir_vitrine(ids, groupes, nombre_steam)
 	else:
@@ -876,7 +882,7 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int) -> void:
 	_guide_collection.text = Langues.texte("FICHE_GUIDE", [nombre_steam]) if partie.steam.fiable \
 		else Langues.texte("COLLECTION_HISTORIQUE")
-	if onglet == Onglet.COMBINATEUR:
+	if _combine:
 		_guide_collection.text = Langues.texte("COMBI_ESPECE", [Combinateur.MONS])
 	_grille.columns = COLONNES
 	for id: String in ids:
@@ -884,7 +890,7 @@ func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int
 		var fiche := collection.fiche(id)
 		if not groupe.is_empty() and not fiche.has("portrait"):
 			fiche = collection.fiche_exemplaire(groupe[0])
-		if onglet == Onglet.COMBINATEUR:
+		if _combine:
 			groupe = groupe.filter(func(c: Dictionary) -> bool: return partie.refus_combinaison(c.uid) == "")
 		var carte := _carte(fiche, groupe.size())
 		_espece_en_vitrine(carte)
@@ -896,7 +902,7 @@ func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int
 func _remplir_pile(exemplaires: Array) -> void:
 	_guide_collection.text = Langues.texte("COLLECTION_CHOISIR",
 		[Langues.nom_espece(partie.especes[_pile]), exemplaires.size()])
-	if onglet == Onglet.COMBINATEUR:
+	if _combine:
 		_guide_collection.text = Langues.texte("COMBI_CHOISIR", [Langues.nom_espece(partie.especes[_pile]), Combinateur.MONS])
 	_grille.columns = mini(COLONNES, exemplaires.size())
 	for c: Dictionary in exemplaires:
@@ -908,7 +914,7 @@ func _remplir_pile(exemplaires: Array) -> void:
 		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
 		carte.niveau.add_theme_color_override("font_color", Style.OR)
 		carte.boite.add_child(carte.niveau)
-		if onglet == Onglet.COMBINATEUR:
+		if _combine:
 			carte.choisie = combinateur.choix.has(c.uid)
 			carte.refus = partie.refus_combinaison(c.uid)
 			if carte.refus != "":
@@ -926,7 +932,7 @@ func _bloquer(carte: Carte, motif: String) -> void:
 
 
 func _marquer_choisies() -> void:
-	if onglet == Onglet.COMBINATEUR and not _pile.is_empty():
+	if _combine and not _pile.is_empty():
 		for carte: Carte in _grille.get_children():
 			carte.choisie = combinateur.choix.has(carte.uid)
 
@@ -974,7 +980,7 @@ func _agrandir(carte: Carte) -> void:
 	_ouvrir.visible = carte.uid != 0
 	_actualiser_stats_collection(partie.fiche(carte.uid) if carte.uid != 0 else {})
 	_portrait.get_parent().mouse_default_cursor_shape = carte.mouse_default_cursor_shape
-	if onglet == Onglet.COMBINATEUR:
+	if _combine:
 		combinateur.survoler(carte.uid if not _pile.is_empty() and carte.motif.is_empty() else 0)
 
 
@@ -1005,7 +1011,7 @@ func _revenir_au_choix() -> void:
 	var choix := get_viewport().gui_get_focus_owner() as Carte if is_inside_tree() else null
 	if choix != null:
 		_agrandir(choix)
-	elif onglet == Onglet.COMBINATEUR:
+	elif _combine:
 		combinateur.survoler(0)
 
 
@@ -1054,7 +1060,7 @@ func _numero(carte: Carte, texte: String) -> void:
 
 
 func _espece_en_vitrine(carte: Carte) -> void:
-	if onglet == Onglet.COMBINATEUR:
+	if _combine:
 		_libres_en_vitrine(carte)
 		return
 	var obtenues: Array[bool] = []
@@ -1095,7 +1101,7 @@ func _clic_carte(evenement: InputEvent, carte: Carte) -> void:
 		return
 	if carte.nombre > 1:
 		_voir_pile(carte.fiche.id)
-	elif onglet == Onglet.COMBINATEUR:
+	elif _combine:
 		combinateur.basculer(carte.uid)
 	elif entree:
 		_ouvrir_exemplaire(carte.uid)

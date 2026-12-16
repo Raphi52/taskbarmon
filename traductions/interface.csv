@@ -365,7 +365,10 @@ NUR_FICHE,View #%d,Voir la fiche nº %d,查看 #%d 档案
 NUR_NOUVEAU,New pair,Nouveau duo,重新配对
 NUR_SUCCES,Both targets reached,Deux objectifs atteints,两项目标均达成
 NUR_ECART,Targets met: %d/2,Objectifs atteints · %d/2,达成目标 · %d/2
-ONGLET_COMBINATEUR,Combinator,Combinateur,融合
+COLLECTION_STATS,Stats,Stats,属性
+COMBI_NOM,Combinator,Combinateur,融合
+COMBI_FAIBLES,Pick the %d weakest,Prendre les %d plus faibles,选最弱的%d只
+COMBI_FAIBLES_AIDE,"Never takes a Mon from your team, in a duel or in the nursery.","Ne prend jamais un Mon de ton équipe, en duel ou à la nurserie.",不会选择队伍中、对战中或育幼室里的伙伴。
 COMBI_ESPECE,Pick a species with at least %d free Mons,Choisis une espèce avec au moins %d Mons libres,选择至少有 %d 只空闲伙伴的种类
 COMBI_CHOISIR,%s · Click the %d Mons to put in,%s · Clique sur les %d Mons à mettre dedans,%s · 点击要放入的 %d 只伙伴
 COMBI_LIBRES,%d free,Libres : %d,空闲：%d

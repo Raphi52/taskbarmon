@@ -160,8 +160,9 @@ exigent les [preuves privées](A-FAIRE-PAR-RAPHAEL.md).
 [Le schéma Valve](https://partner.steamgames.com/doc/features/inventory/schema) décrit le fichier
 `{ "appid": 480, "items": [...] }`, ses propriétés et la grammaire des générateurs.
 [Le catalogue](itemdefs.json) contient 33 objets possédables et dix `playtimegenerator`.
-Les champs propres au jeu sont `boss` sur les générateurs, `espece` et `variante` sur les rares,
-`cosmetique` sur les accessoires. Les noms utilisent l’anglais par défaut, puis les suffixes
+Les générateurs désignent leur espèce par `espece` ou, pour les dix premiers, le champ historique
+`boss`. Une espèce peut avoir un générateur sans niveau de boss. Les rares portent les champs
+`espece` et `variante`. Les accessoires portent `cosmetique`. Les noms utilisent l’anglais par défaut, puis les suffixes
 `_french` et `_schinese`. L’ordre des niveaux et celui des lignes du fichier ne changent aucun identifiant.
 
 | Boss | Générateur | `bundle` des trois variantes I, II et III |
@@ -185,16 +186,18 @@ Les anciens tarifs du fichier de développement sont supprimés à la préparati
 
 Dans **Community → Inventory Service → Playtime Item Grants**, régler sur l’application du jeu
 un intervalle de **60 minutes de jeu** et une fenêtre activée de **10 080 minutes** avec **3 gains
-au maximum par compte**, tous boss confondus. Ces valeurs sont des cibles à vérifier sur Steamworks.
+au maximum par compte**, boss et couveuse confondus. Ces valeurs sont des cibles à vérifier sur Steamworks.
 La section [Playtime Item Drops](https://partner.steamgames.com/doc/features/inventory/schema#PlaytimeDrops)
 précise que la seule présence de `drop_interval`, `use_drop_window`, `drop_window` ou
 `drop_max_per_window` crée un compteur indépendant pour le générateur. **Omettre les quatre clés**,
 même vides ou à faux, y compris sur le 100.
 
 [Steam Inventory Service](https://partner.steamgames.com/doc/features/inventory) explique le partage
-des responsabilités. Le client demande l’évaluation à chaque victoire de boss en jeu ouvert, rejeux compris.
+des responsabilités. En jeu ouvert, une victoire de boss (rejeux compris) ou une éclosion de couveuse
+peut déclencher [TriggerItemDrop](https://partner.steamgames.com/doc/api/ISteamInventory#TriggerItemDrop)
+pour son espèce. Le premier événement accepté garde la demande jusqu’à sa résolution, sans file d’attente.
 Steam compte le temps, applique ses règles de fréquence et peut ne rien donner. **Sans serveur de
-confiance, Steam ne certifie ni la victoire ni le choix du boss.** Un client modifié peut demander
+confiance, Steam ne certifie ni la victoire, ni la naissance, ni le choix de l’espèce.** Un client modifié peut demander
 un générateur de son choix. Les vérifications locales de progression restent utiles pour le jeu,
 sans constituer une preuve pour Steam.
 
@@ -224,11 +227,10 @@ ne suffit jamais. Le faux Steam injecte son propre catalogue en mémoire.
    Identifier l’exemplaire par `objet` et séparer les sauvegardes par compte. Garder les deux
    identifiants en **chaînes décimales**, y compris en JSON. Deux objets de même définition restent
    distincts. L’empilement automatique est désactivé par défaut. Une pile éventuelle reste une
-   instance avec sa quantité. Seule la collection complète établit la propriété. Le jeu exige une victoire personnelle pour
-   jouer le boss acquis. Les victoires locales antérieures sont reprises pour le premier compte.
-   Seules espèce et variante déterminent les garanties de combat et métier (I 100/90, II 95/95,
-   III 90/100), également accessibles par élevage. XP, équipement, ascendance, ressources et bébés restent
-   locaux. Boss et variantes partagent une place en duel et au classement, sans bonus de rareté.
+   instance avec sa quantité. Seule la collection complète établit la propriété. Une apparence se
+   porte sur un Mon local de la même espèce, sans ajouter de créature ni changer ses caractéristiques,
+   son métier, sa puissance ou sa place en duel. Le numéro négatif de la fiche d’apparence reste
+   distinct du numéro positif du Mon.
 3. Chaque victoire en jeu ouvert peut demander une fois `demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool`.
    Faux signifie refus immédiat (hors ligne, espèce inconnue, session non vérifiée, autre tirage
    en cours ou requête invalide). Aucun rappel dans ce cas. Une demande acceptée reçoit
@@ -237,6 +239,13 @@ ne suffit jamais. Le faux Steam injecte son propre catalogue en mémoire.
    signifie résultat inexploitable. Ce signal sert à l’annonce. **Ne pas ajouter une créature sur
    ce signal**. Réconcilier la collection par identifiant sur
    `inventaire_lu`. Aucun tirage de rattrapage hors ligne.
+4. La couveuse sauvegarde le nouveau Mon commun et la consommation de l’œuf avant toute demande.
+   Avec un inventaire fiable, `demander_tirage_espece(espece: String, jeu_ouvert: bool) -> bool`
+   partage les limites du boss. Le signal `tirage_confirme(espece: String, succes: bool, objet: Dictionary)`
+   exige le bon compte et une nouvelle instance de la bonne espèce en un seul exemplaire.
+   L’inventaire complet doit confirmer cette instance exacte. « Voir fiche » ouvre la fiche du nouveau-né.
+   Refus, erreur ou expiration laissent le Mon commun. Aucune demande à la nurserie, en 480, au
+   chargement ou à la reconnexion.
 
 Le service lance `getAllItems()` à la connexion, puis toutes les cinq minutes pour repérer les
 ventes externes. Il groupe sur trois secondes les changements signalés, les gains et la fermeture

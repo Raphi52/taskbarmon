@@ -4,7 +4,7 @@
 ## produisent des ressources ; la couveuse les consomme et fait éclore des œufs ; une créature sauvage passe de
 ## temps en temps, jeu ouvert seulement, et l'équipe tente de l'attraper seule (chance selon sa force) ; les
 ## niveaux se gagnent en travaillant, et un niveau fixé fait évoluer au stade 2.
-## Les captures locales sont immédiates. Jeu relaie les seules victoires de boss à Steam.
+## Les captures et naissances sont immédiates. Jeu relaie les victoires et éclosions en jeu ouvert à Steam.
 ## Le village et l'aventure partagent la même équipe, les stocks, les niveaux et la sauvegarde.
 extends RefCounted
 
@@ -50,6 +50,7 @@ var atelier: Atelier
 var aventuriers: Array[int] = []
 var fraction_seconde := 0.0
 var _hors_ligne := false
+var _uid_eclosion_ouverte := 0
 
 ## donnees/equilibrage.json.
 var reglages: Dictionary = {}
@@ -709,7 +710,7 @@ func secondes_avant_eclosion(ouvert: bool) -> int:
 func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 	# Un clic peut avoir achevé l'œuf avant le début de ce pas.
 	if not oeuf.is_empty() and oeuf.avancement >= oeuf.duree:
-		_eclore()
+		_eclore(ouvert)
 	var regles: Dictionary = reglages.get("couveuse", {})
 	var vitesse := _vitesse_couveuse(ouvert)
 	while secondes > 0.0:
@@ -736,13 +737,24 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 		if travail < restant and oeuf.avancement < oeuf.duree:
 			return
 		secondes -= travail
-		_eclore()
+		_eclore(ouvert)
 
 
-func _eclore() -> void:
+func _eclore(ouvert: bool) -> void:
 	var espece: String = oeuf["espece"]
 	oeuf = {}
+	_uid_eclosion_ouverte = prochain_uid if ouvert and not demonstration else 0
 	ajouter_creature(espece, 1, 0, "eclosion")
+	_uid_eclosion_ouverte = 0
+
+
+## Seulement pendant le signal de cette couveuse. Ni un ajout manuel, ni une
+## relecture du signal ou de la sauvegarde ne peut recréer la demande.
+func prendre_eclosion(uid: int) -> bool:
+	if uid <= 0 or uid != _uid_eclosion_ouverte:
+		return false
+	_uid_eclosion_ouverte = 0
+	return true
 
 
 ## Toutes les espèces peuvent se croiser. Le village prête ses travailleurs pour

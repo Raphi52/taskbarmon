@@ -1,5 +1,5 @@
 ## Couveuse (scripts/jeu/partie.gd) : elle consomme des ressources, l'œuf éclot en heures réelles, plus vite jeu
-## ouvert ; même accélérée une naissance reste commune.
+## ouvert. Seule la vraie naissance en jeu ouvert permet une demande d'apparence.
 extends "res://tests/cas_de_test.gd"
 
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -123,7 +123,27 @@ func test_l_oeuf_consomme_les_ressources_puis_eclot_en_heures_reelles() -> void:
 	verifier_egal(int(partie.creatures[0]["variante"]), 0, "une naissance normale n'est pas rare")
 
 
-func test_jeu_ouvert_l_oeuf_eclot_plus_vite_sans_tirage() -> void:
+func test_une_seule_demande_possible_pendant_la_naissance_meme_apres_un_clic() -> void:
+	for clic: bool in [true, false]:
+		var p := _partie_riche()
+		var demandes: Array[int] = []
+		var observer := func(mon: Dictionary, _origine: String) -> void:
+			if p.prendre_eclosion(mon.uid):
+				demandes.append(mon.uid)
+			verifier(not p.prendre_eclosion(mon.uid), "impossible de consommer deux fois la naissance")
+		p.creature_ajoutee.connect(observer)
+		p.oeuf = {"espece": "capioche", "avancement": 10799.0, "duree": 10800.0}
+		if clic:
+			verifier(p.rechauffer_oeuf(), "œuf terminé par le clic")
+		var uid := p.prochain_uid
+		p.avancer(1.0, true)
+		p.ajouter_creature("capioche", 1, 0, "eclosion")
+		verifier_egal(demandes, [uid], "seule la couveuse, jamais l'origine déclarée par un ajout")
+		verifier(not p.prendre_eclosion(uid), "aucune file à rejouer")
+		p.creature_ajoutee.disconnect(observer)
+
+
+func test_jeu_ouvert_l_oeuf_eclot_plus_vite_sans_tirage_local() -> void:
 	var partie: Partie = _partie_riche()
 	var duree: float = float(partie.reglages["couveuse"]["duree_heures"]) * 3600.0
 	var acceleration: float = float(partie.reglages["couveuse"]["acceleration_jeu_ouvert"])

@@ -21,6 +21,10 @@ class Decouverte:
 
 	## L'annonce d'un gain peut devancer l'inventaire. Ne jamais substituer un autre exemplaire.
 	func exemplaire(partie: Partie) -> int:
+		if uid > 0 and not objet.is_empty():
+			var aspect := partie.steam.portee(uid)
+			return uid if compte == partie.steam.compte and aspect.get("objet_steam") == objet \
+				and aspect.espece == espece and aspect.variante == variante else 0
 		if not objet.is_empty():
 			if compte == partie.steam.compte:
 				for mon: Dictionary in partie.steam.fiches():
@@ -80,7 +84,8 @@ func _init(partie: Partie, decouverte: Decouverte) -> void:
 	portrait.configurer(fiche, {"variante": rang, "stade": 1}, partie.decalage_teinte(fiche, rang), false)
 	portrait.scale = Vector2.ONE * (334.0 / CreatureJeu.HAUTEUR_IMAGE)
 	add_child(portrait)
-	var titre := Langues.texte("REVELATION_RARE" if rang else "REVELATION_ECLOSION")
+	var naissance_rare := decouverte.uid > 0 and not decouverte.objet.is_empty()
+	var titre := Langues.texte("REVELATION_NAISSANCE_RARE" if naissance_rare else ("REVELATION_RARE" if rang else "REVELATION_ECLOSION"))
 	_legende(titre, 9, 28, Style.CREME)
 	_legende(Langues.nom_espece(fiche), 387, 44, Style.CREME)
 	var detail := Langues.texte("REVELATION_VARIANTE", [RANGS[rang - 1]]) if rang else Langues.texte("REVELATION_ESPECE")

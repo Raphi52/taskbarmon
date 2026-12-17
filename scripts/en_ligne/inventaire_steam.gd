@@ -20,8 +20,12 @@ func _init(schema: Dictionary) -> void:
 		var id: int = int(item["itemdefid"])
 		if item["type"] == "item" and item.has("espece") and item.has("variante"):
 			_variantes[id] = {"espece": item["espece"], "variante": int(item["variante"])}
-		elif item["type"] == "playtimegenerator" and item.has("boss"):
-			_generateurs[item["boss"]] = id
+		elif item["type"] == "playtimegenerator":
+			# « boss » est le champ historique des dix premiers générateurs.
+			# Aucun calcul depuis le niveau, la position ou le numéro de l'espèce.
+			var espece: String = item.get("espece", item.get("boss", ""))
+			if not espece.is_empty():
+				_generateurs[espece] = id
 
 
 ## Le catalogue survit à la session. Ni les exemplaires ni l'historique de tirage ne la suivent.
@@ -106,14 +110,14 @@ func remplacer(lecture: Dictionary, horodatage: int) -> void:
 
 
 ## Retourne un résultat de tirage, jamais une seconde attribution du même exemplaire.
-func gain(boss: String, objets: Array, possedes_avant: Array) -> Dictionary:
+func gain(espece: String, objets: Array, possedes_avant: Array) -> Dictionary:
 	if objets.is_empty():
 		return {"objet": {}}
 	var details: Dictionary = analyser(objets)
 	if objets.size() != 1 or details.is_empty() or details.rares.size() != 1:
 		return {}
 	var rare: Dictionary = details.rares[0]
-	if rare.espece != boss or rare.quantite != 1 or _annonces.has(rare.objet) or possedes_avant.has(rare.objet):
+	if rare.espece != espece or rare.quantite != 1 or _annonces.has(rare.objet) or possedes_avant.has(rare.objet):
 		return {}
 	_annonces[rare.objet] = true
 	return {"objet": rare}

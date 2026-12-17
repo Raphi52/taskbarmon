@@ -68,6 +68,16 @@ func porter(p: Partie, apparence: int, uid: int) -> bool:
 	return true
 
 
+## Seule l'instance du tirage peut habiller ce nouveau-né. Ne jamais déplacer
+## une tenue choisie entre-temps ni retrouver une autre capture par son espèce.
+func habiller_naissance(p: Partie, mon: Dictionary, gain: Dictionary) -> bool:
+	if not fiable or not is_same(p.trouver(mon.uid), mon) or gain.get("quantite") != 1 \
+			or gain.get("espece") != mon.espece or not portee(mon.uid).is_empty():
+		return false
+	var c: Dictionary = _instances.get(compte + "/" + gain.objet, {})
+	return not c.is_empty() and c.porteur == 0 and c.variante == gain.variante and porter(p, c.uid, mon.uid)
+
+
 func retirer(p: Partie, uid: int) -> bool:
 	if not _portees.has(uid):
 		return false

@@ -12,8 +12,8 @@ func test_le_service_est_un_autoload_du_projet() -> void:
 
 func test_sans_steam_aucune_simulation_en_partie_normale() -> void:
 	var service := Service.new()
-	verifier(not service.has_method("demander_tirage_rare") and not service.has_signal("rare_obtenue"),
-		"aucun tirage d'œuf ni attribution de secours")
+	verifier(not service.demander_tirage_espece("tricopaga", true) and not service.has_signal("rare_obtenue"),
+		"aucun tirage d'œuf ni attribution de secours sans Steam")
 	verifier(not service.demander_tirage_boss("tricopaga", true), "pas de tirage local")
 	verifier_egal(service.tirages_demandes, 0, "aucune demande acceptée")
 	verifier(not service.etat_inventaire().fiable, "aucune propriété présumée")

@@ -36,7 +36,7 @@ var heros: Dictionary = {}
 var adversaire := CreatureJeu.new()
 var revelation := CreatureJeu.new()
 var _duree_revelation := 0.0
-var _demo := false
+var _origine_revelation := ""
 var largeur := 0.0
 var compacte := false
 var bandeau := false
@@ -105,7 +105,7 @@ func reveler(espece: String, variante: int, demo: bool, uid: int = 0, objet: Str
 	_effacer_coup()
 	var fiche: Dictionary = partie.especes[espece]
 	revelation.configurer(fiche, {"uid": 0, "stade": 1, "variante": variante}, partie.decalage_teinte(fiche, variante))
-	_demo = demo
+	_origine_revelation = "SHINY_DEMO" if demo else ("SHINY_ECLOSION" if uid > 0 else "SHINY_GAIN")
 	_duree_revelation = 5.0
 	revelation.show()
 	animer(0.0)
@@ -801,7 +801,7 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 		statut = Langues.texte("EXP_REPOS", [a.repos, a.niveau]).get_slice(" · ", 0)
 	if revelation.visible:
 		nom = Langues.nom_espece(partie.especes[revelation.espece_id])
-		statut = Langues.texte("SHINY_DEMO" if _demo else "SHINY_GAIN") + " · " + Langues.texte(
+		statut = Langues.texte(_origine_revelation) + " · " + Langues.texte(
 			"SHINY_TYPE", [["I", "II", "III"][revelation.variante - 1]])
 	var haut := cadre.grow_individual(-5, -2, -5, 0)
 	var jauge := haut

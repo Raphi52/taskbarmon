@@ -1,7 +1,7 @@
 ## Tout ce qui est en ligne passe par ici (autoload ServiceEnLigne, project.godot) : le jeu n'appelle jamais Steam.
 ##
-## Le service expose uniquement les lectures complètes du compte vérifié. Le tirage d'un boss
-## signale le résultat de l'action, sans attribuer une deuxième fois la créature. Voir steam/LISEZMOI.md.
+## Le service expose uniquement les lectures complètes du compte vérifié. Boss et couveuse
+## partagent les mêmes générateurs et une seule demande en vol. Voir steam/LISEZMOI.md.
 ## Croisement des barres (scripts/croisement/), sans serveur à soi : l'équipe-fantôme du joueur est un petit fichier
 ## (scripts/croisement/equipe_fantome.gd) écrit dans Steam Cloud, partagé, puis attaché à son entrée du classement
 ## « team_score » ; les entrées des amis sur ce classement donnent leur score (classement des amis) et leur fichier
@@ -18,6 +18,8 @@ signal inventaire_indisponible()
 signal inventaire_en_verification()
 ## Une demande acceptée donne une seule réponse. Succès avec objet vide = aucun gain.
 signal tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)
+## Une apparence à porter exige en plus sa présence dans l'inventaire complet.
+signal tirage_confirme(espece: String, succes: bool, objet: Dictionary)
 ## Réponse à demander_fantomes : les équipes-fantômes des amis, [{nom, score, equipe: [{espece, variante, niveau}]}].
 signal fantomes_recus(fantomes: Array[Dictionary])
 ## Réponse à demander_fantomes : le classement des amis, joueur compris, [{rang, nom, score, moi}] (nom vide pour moi).
@@ -82,7 +84,7 @@ var _zero_abandonne := false
 var _lecture_demandee: int = 0
 var _lecture_traitee: int = 0
 var _lecture_avant_retour: int = 0
-var _boss_en_cours: String = ""
+var _tirage := {}
 var _prochaine_verification: float = 0.0
 var _prochaine_lecture: float = 0.0
 var _confirmation_vide: bool = false
@@ -306,11 +308,8 @@ func _session_valide() -> bool:
 	else:
 		return true
 	mode = "local"
-	var boss := _boss_en_cours
 	_liberer_demandes()
 	_echec_lecture()
-	if not boss.is_empty():
-		tirage_boss_termine.emit(boss, false, {})
 	return false
 
 
@@ -380,14 +379,35 @@ func actualiser_inventaire() -> bool:
 
 
 func demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool:
+	return _demander_tirage(espece, jeu_ouvert, false)
+
+
+func demander_tirage_espece(espece: String, jeu_ouvert: bool) -> bool:
+	# Il faut savoir quels exemplaires étaient déjà présents avant la naissance.
+	return _inventaire.fiable and _demander_tirage(espece, jeu_ouvert, true)
+
+
+## https://partner.steamgames.com/doc/api/ISteamInventory#TriggerItemDrop
+## https://partner.steamgames.com/doc/features/inventory/schema#PlaytimeDrops
+## Les générateurs sans réglage individuel partagent le plafond de l'application.
+func _demander_tirage(espece: String, jeu_ouvert: bool, confirmer: bool) -> bool:
 	var generateur: int = _inventaire.generateur(espece)
-	if not jeu_ouvert or generateur <= 0 or not _boss_en_cours.is_empty() or not tirage_par_steam():
+	if not jeu_ouvert or generateur <= 0 or not _tirage.is_empty() or not tirage_par_steam():
 		return false
 	if not _suivre(int(_steam.call("triggerItemDrop", generateur)), espece):
 		return false
-	_boss_en_cours = espece
+	_tirage = {"espece": espece, "confirmer": confirmer}
 	tirages_demandes += 1
 	return true
+
+
+func _terminer_tirage(succes: bool, objet: Dictionary = {}) -> void:
+	var demande := _tirage
+	_tirage = {}
+	if demande.confirmer:
+		tirage_confirme.emit(demande.espece, succes, objet)
+	else:
+		tirage_boss_termine.emit(demande.espece, succes, objet)
 
 
 func _chercher_classement() -> void:
@@ -509,19 +529,19 @@ func _prevoir_lecture(date_changement: int = 0) -> void:
 	_prochaine_lecture = minf(_prochaine_lecture, 3.0)
 
 
-func _suivre(poignee: int, boss: String) -> bool:
+func _suivre(poignee: int, espece: String) -> bool:
 	# Valve invalide -1. Sur 480, la première lecture reçoit réellement 0.
 	# https://partner.steamgames.com/doc/api/ISteamInventory#GetResultStatus
 	# GodotSteam utilise aussi 0 pour le dernier résultat. Ne suivre ce numéro que
 	# sur une première lecture identifiable, jamais sur une demande concurrente ou un tirage.
 	if poignee < 0 or _attentes.has(poignee):
 		return false
-	if poignee == 0 and (not boss.is_empty() or not _attentes.is_empty() or not _liberes.is_empty() \
+	if poignee == 0 and (not espece.is_empty() or not _attentes.is_empty() or not _liberes.is_empty() \
 			or int(_steam.call("getResultStatus", 0)) not in [RESULTAT_EN_ATTENTE, RESULTAT_OK]):
 		return false
 	_liberes.erase(poignee)
-	_attentes[poignee] = {"boss": boss, "expiration": Time.get_ticks_msec() + 60000}
-	if not boss.is_empty():
+	_attentes[poignee] = {"espece": espece, "expiration": Time.get_ticks_msec() + 60000}
+	if not espece.is_empty():
 		_attentes[poignee].possedes = _inventaire.instances()
 		_attentes[poignee].date_min = _inventaire.date
 	return true
@@ -545,7 +565,8 @@ func _liberer_demandes() -> void:
 	for poignee: int in _attentes.keys():
 		_liberer(poignee)
 	_lecture_traitee = _lecture_demandee
-	_boss_en_cours = ""
+	if not _tirage.is_empty():
+		_terminer_tirage(false)
 
 
 func _echec_lecture() -> void:
@@ -554,6 +575,8 @@ func _echec_lecture() -> void:
 	# Une erreur n'annule pas la première lecture vide validée pour ce compte.
 	# Steam ne renvoie pas inventory_full_update tant que l'inventaire est inchangé.
 	_prochaine_lecture = 60.0
+	if _tirage.has("objet"):
+		_terminer_tirage(false)
 	inventaire_indisponible.emit()
 
 
@@ -576,34 +599,42 @@ func _sur_resultat_inventaire(resultat: int, poignee: int) -> void:
 	if (poignee == 0 and not _attentes.has(0)) or _liberes.has(poignee):
 		return  # Perte de session pendant la vérification.
 	var demande: Dictionary = _attentes.get(poignee, {})
-	var boss: String = demande.get("boss", "")
+	var espece: String = demande.get("espece", "")
 	var numero: int = demande.get("lecture", 0)
 	var lecture: bool = numero > _lecture_traitee
-	var valide: bool = session and resultat == RESULTAT_OK and int(_steam.call("getResultStatus", poignee)) == RESULTAT_OK \
+	# run_callbacks précède le contrôle périodique. Une réponse arrivée après
+	# l'échéance reste périmée même si elle est la première de cette image.
+	var expiree: bool = not demande.is_empty() and demande.expiration <= Time.get_ticks_msec()
+	var valide: bool = session and not expiree and resultat == RESULTAT_OK \
+		and int(_steam.call("getResultStatus", poignee)) == RESULTAT_OK \
 		and bool(_steam.call("checkResultSteamID", _compte, poignee))
 	var date: int = int(_steam.call("getResultTimestamp", poignee)) if valide else 0
 	# Un inventaire plus récent peut avoir déjà livré le gain de cette demande.
 	# Il reste l'autorité : le rappel ne peut alors qu'illustrer un objet identique.
-	var tardif := not boss.is_empty() and date < _inventaire.date
+	var tardif := not espece.is_empty() and date < _inventaire.date
 	valide = date > 0 and date >= int(demande.get("date_min", _inventaire.date))
 	var objets: Array = []
-	if valide and (lecture or not boss.is_empty()):
+	if valide and (lecture or not espece.is_empty()):
 		objets = _steam.call("getResultItems", poignee)
 	_liberer(poignee, resultat != 0)  # 0 comme résultat est l'expiration simulée par _process.
 	if demande.is_empty():
 		if valide:
 			# Achat, échange, etc. Jeu seul propriétaire des résultats. Aucune fusion partielle.
 			_changement_externe(date)
-	elif not boss.is_empty():
-		_boss_en_cours = ""
+	elif not espece.is_empty():
 		if tardif:
 			var details := _inventaire.analyser(objets)
 			valide = valide and _inventaire.fiable and details.get("rares", []).size() == 1 \
 				and _inventaire.rares().has(details.rares[0])
-		var gain: Dictionary = _inventaire.gain(boss, objets, demande.possedes) if valide else {}
-		if not tardif and not gain.get("objet", {}).is_empty():
+		var gain: Dictionary = _inventaire.gain(espece, objets, demande.possedes) if valide else {}
+		var objet: Dictionary = gain.get("objet", {})
+		if not tardif and not objet.is_empty():
 			_prevoir_lecture(date)
-		tirage_boss_termine.emit(boss, not gain.is_empty(), gain.get("objet", {}))
+		if _tirage.confirmer and not objet.is_empty() and not tardif:
+			# Le prochain inventaire doit contenir exactement cette instance, quantité comprise.
+			_tirage.objet = objet
+		else:
+			_terminer_tirage(not gain.is_empty(), objet)
 	elif lecture:
 		_lecture_traitee = numero
 		_appliquer_lecture(objets, date, valide, demande.get("mise_a_jour", false))
@@ -635,6 +666,9 @@ func _appliquer_lecture(objets: Array, date: int, valide: bool, mise_a_jour: boo
 	_confirmation_vide = false
 	_inventaire.remplacer(lecture, date)
 	inventaire_lu.emit(_inventaire.rares())
+	if _tirage.has("objet"):
+		var confirme: bool = _inventaire.fiable and lecture.rares.has(_tirage.objet)
+		_terminer_tirage(confirme, _tirage.objet if confirme else {})
 
 
 func _sur_classement_trouve(poignee: int, trouve: int) -> void:

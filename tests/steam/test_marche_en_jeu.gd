@@ -30,6 +30,9 @@ var chemin := "":
 
 func _ouvrir(neuve: bool = true) -> void:
 	if neuve:
+		if not is_instance_valid(service):
+			faux = Faux.new()
+			service = ServiceObserve.new(Faux.schema_du_jeu())
 		_chemin_local = "user://tests/marche-%d/partie.json" % Time.get_ticks_usec()
 		verifier(service.brancher_steam(faux, Faux.APP_DU_JEU), "session de test")
 		faux.run_callbacks()
@@ -61,17 +64,29 @@ func _vaincre() -> void:
 	verifier(p.aventure.boss_vaincus.has(BOSS), "premier boss vaincu sur la bande")
 
 
-func test_une_victoire_une_demande_pas_un_oeuf() -> void:
+func _eclore(espece := BOSS, ouvert := true) -> Dictionary:
+	var p := jeu.partie
+	var uid := p.prochain_uid
+	p.oeuf = {"espece": espece, "duree": 1.0, "avancement": 0.0}
+	p.avancer(1, ouvert)
+	var bebe := p.trouver(uid)
+	verifier_egal([bebe.get("espece"), bebe.get("variante"), bebe.get("boss")],
+		[espece, 0, false], "la naissance locale est immédiate")
+	return bebe
+
+
+func test_une_victoire_une_demande_meme_apres_une_eclosion_sans_gain() -> void:
 	_ouvrir()
 	var p := jeu.partie
-	p.oeuf = {"espece": BOSS, "duree": 1.0, "avancement": 0.0}
-	p.avancer(1, true)
-	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun tirage à l'éclosion")
+	var bebe := _eclore("capioche")
+	faux.run_callbacks()
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 1, "une seule évaluation à l'éclosion")
+	verifier(p.steam.portee(bebe.uid).is_empty(), "réponse vide, commune")
 	_vaincre()
 	p.victoire_boss.emit(BOSS, p.aventure.dernier_gain.id_rencontre, {})
 	verifier_egal(service.demandes, [BOSS], "une seule demande au service même si le signal est répété")
 	verifier_egal(faux.appels.filter(func(a: Array) -> bool: return a[0] == "triggerItemDrop"),
-		[["triggerItemDrop", 106]], "seul le générateur de Tricopaga, steam/LISEZMOI.md")
+		[["triggerItemDrop", 102], ["triggerItemDrop", 106]], "les générateurs de Capioche puis de Tricopaga")
 	verifier(p.trouver(p.aventure.boss_vaincus[BOSS]).boss, "capture commune immédiate")
 	_fermer()
 
@@ -90,6 +105,252 @@ func _instance(id: int) -> Dictionary:
 		if c.objet_steam == String.num_uint64(id):
 			return c
 	return {}
+
+
+func test_eclosion_confirmee_une_seule_decouverte_et_fiche_du_bebe() -> void:
+	_ouvrir()
+	var p := jeu.partie
+	faux.prochain_objet = service.rare_vers_objet(BOSS, 2)
+	var bebe := _eclore()
+	var appel := faux.derniere_poignee
+	var reference := _mesure()
+	var locaux := p.creatures.duplicate(true)
+	verifier_egal([faux.nombre_appels("triggerItemDrop"), p.creatures.size(), p.prochain_uid],
+		[1, 4, 5], "un appel et un seul Mon")
+	verifier(ui._decouvertes.is_empty(), "pas de première éclosion commune prématurée")
+	faux.run_callbacks()
+	verifier(not jeu.affichage.revelation.visible and p.steam.portee(bebe.uid).is_empty()
+		and ui._decouvertes.is_empty(), "la notification seule ne prouve rien")
+	service._process(4.0)
+	faux.run_callbacks()
+	faux.inventory_result_ready.emit(1, appel)
+	p.creature_ajoutee.emit(bebe, "eclosion")
+	_lecture()
+	verifier_egal([p.creatures, _mesure()], [locaux, reference], "aucun bonus, aucun rôle ni UID supplémentaire")
+	verifier_egal([p.steam.fiches().size(), p.steam.portee(bebe.uid).get("objet_steam"),
+		p.steam.portrait(bebe).variante, faux.nombre_appels("triggerItemDrop")],
+		[1, "9000001", 2, 1], "l'instance exacte portée une fois")
+	verifier(jeu.affichage.revelation.visible and jeu.affichage.revelation.espece_id == BOSS
+		and jeu.affichage.revelation.variante == 2, "le bon portrait sur la bande")
+	verifier_egal(ui._decouvertes.size(), 1, "une seule annonce")
+	if not ui._decouvertes.is_empty():
+		var avis: Interface.RevelationRare.Decouverte = ui._decouvertes.front()
+		verifier_egal([avis.uid, avis.variante, avis.objet, avis.exemplaire(p)],
+			[bebe.uid, 2, "9000001", bebe.uid], "Voir fiche mène au nouveau-né")
+	_fermer()
+
+
+func test_eclosion_et_victoire_meme_espece_une_seule_demande_en_vol() -> void:
+	for oeuf_avant: bool in [true, false]:
+		_ouvrir()
+		var p := jeu.partie
+		faux.prochain_objet = service.rare_vers_objet(BOSS, 3)
+		var bebe: Dictionary
+		if oeuf_avant:
+			bebe = _eclore()
+		_vaincre()
+		if not oeuf_avant:
+			bebe = _eclore()
+		faux.run_callbacks()
+		service._process(4.0)
+		faux.run_callbacks()
+		var boss: int = p.aventure.boss_vaincus[BOSS]
+		verifier_egal([p.creatures.size(), faux.nombre_appels("triggerItemDrop"), p.steam.fiches().size()],
+			[5, 1, 1], "naissance et capture garanties, un seul tirage simultané")
+		verifier_egal(p.steam.portrait(bebe).variante, 3 if oeuf_avant else 0, "le premier événement garde la réponse")
+		verifier(p.steam.portee(boss).is_empty(), "aucun transfert au boss homonyme")
+		verifier_egal(ui._decouvertes.size(), 1, "une seule découverte")
+		_fermer()
+
+
+func test_derniere_seconde_du_boss_et_de_la_couveuse_identique() -> void:
+	_ouvrir()
+	var p := jeu.partie
+	var temoin := Jeu.Partie.new()
+	temoin.depuis_dict(p.vers_dict())
+	var secondes := 0
+	while secondes < 180 and not temoin.aventure.boss_vaincus.has(BOSS):
+		temoin.avancer(1, true)
+		secondes += 1
+	p.avancer(secondes - 1, true)
+	verifier(p.aventure.boss_vaincus.is_empty(), "le dernier coup reste à donner")
+	faux.prochain_objet = service.rare_vers_objet("capioche", 1)
+	var bebe := _eclore("capioche")
+	verifier(p.aventure.boss_vaincus.has(BOSS), "la même seconde donne aussi le boss")
+	faux.run_callbacks()
+	service._process(4.0)
+	faux.run_callbacks()
+	verifier_egal([service.demandes, faux.nombre_appels("triggerItemDrop"), p.creatures.size(),
+		p.steam.portrait(bebe).variante, jeu.affichage.revelation.espece_id],
+		[[BOSS], 1, 5, 1, "capioche"], "la victoire ne remplace ni la demande ni le portrait de l'œuf")
+	_fermer()
+
+
+func test_eclosion_repoussee_identite_quantite_et_propriete_obligatoires() -> void:
+	for cause: String in ["vide", "refus", "erreur", "compte", "autre", "quantite", "vente", "lecture", "expiration"]:
+		_ouvrir()
+		var p := jeu.partie
+		faux.automatique = false
+		if cause == "refus":
+			faux.prochaine_poignee_invalide = -1
+		elif cause != "vide":
+			faux.prochain_objet = service.rare_vers_objet(BOSS, 2)
+		var bebe := _eclore()
+		var appel := faux.derniere_poignee
+		match cause:
+			"expiration":
+				service._attentes[appel].expiration = 0
+				service._process(2)
+				faux.inventory_result_ready.emit(1, appel)
+			"erreur":
+				faux._livrer(appel, {"statut": 2})
+			"compte":
+				faux._livrer(appel, {"compte": faux.mon_id + 1})
+			_:
+				faux._livrer(appel)
+		match cause:
+			"autre", "quantite", "vente", "lecture":
+				if cause == "autre":
+					faux.inventaire = [_item(9000002)]
+				elif cause == "quantite":
+					faux.inventaire[0].quantity = 2
+				elif cause == "vente":
+					faux.inventaire.clear()
+				service._process(4.0)
+				faux._livrer(faux.derniere_poignee, {"statut": 2} if cause == "lecture" else {})
+		verifier_egal([faux.nombre_appels("triggerItemDrop"), p.creatures.size(), p.steam.portrait(bebe).variante,
+			jeu.affichage.revelation.visible, ui._decouvertes.size()], [1, 4, 0, false, 1], cause)
+		if not ui._decouvertes.is_empty():
+			verifier_egal([ui._decouvertes.front().uid, ui._decouvertes.front().variante], [bebe.uid, 0], cause)
+		faux.inventaire = [_item(9000001)]
+		faux.automatique = true
+		_lecture()
+		verifier(not jeu.eclosion_en_attente(bebe.uid) and p.steam.portee(bebe.uid).is_empty()
+			and ui._decouvertes.size() == 1, "pas de rattrapage après " + cause)
+		_fermer()
+
+
+func test_reponse_expiree_deja_en_file_avant_le_controle_periodique() -> void:
+	for etape: String in ["tirage", "confirmation"]:
+		_ouvrir()
+		faux.prochain_objet = service.rare_vers_objet(BOSS, 2)
+		var bebe := _eclore()
+		if etape == "confirmation":
+			service._process(4.0)
+		var appel := faux.derniere_poignee
+		service._attentes[appel].expiration = 0
+		# La réponse est déjà prête quand Godot traite les rappels de cette image.
+		service._process(4.0)
+		faux.run_callbacks()
+		_lecture()
+		verifier_egal([faux.detruits.count(appel), faux.nombre_appels("triggerItemDrop"),
+			jeu.partie.steam.portrait(bebe).variante, jeu.eclosion_en_attente(bebe.uid),
+			jeu.affichage.revelation.visible, ui._decouvertes.size()],
+			[1, 1, 0, false, false, 1], "réponse hors délai ignorée dès réception, " + etape)
+		_fermer()
+
+
+func test_eclosion_inventaire_avant_tirage_et_autre_bebe_de_meme_espece() -> void:
+	_ouvrir()
+	var p := jeu.partie
+	faux.automatique = false
+	faux.prochain_objet = service.rare_vers_objet(BOSS, 1)
+	var premier := _eclore()
+	var appel := faux.derniere_poignee
+	var second := _eclore()
+	service.actualiser_inventaire()
+	faux._livrer(faux.derniere_poignee)
+	verifier(ui._decouvertes.is_empty() and p.steam.portee(premier.uid).is_empty(), "la seule lecture ne suffit pas")
+	faux._livrer(appel)
+	verifier_egal([faux.nombre_appels("triggerItemDrop"), p.steam.portrait(premier).variante,
+		p.steam.portrait(second).variante, ui._decouvertes.size()], [1, 1, 0, 1], "le premier né reste la cible")
+	verifier(jeu.enregistrer(), "naissances et apparence sauvegardées")
+	bande.free()
+	_ouvrir(false)
+	p = jeu.partie
+	faux.automatique = true
+	_lecture()
+	verifier_egal([p.creatures.size(), p.steam.portee(premier.uid).get("objet_steam"),
+		ui._decouvertes.size(), faux.nombre_appels("triggerItemDrop")], [5, "9000001", 0, 1], "aucun rejeu au retour")
+	_fermer()
+
+
+func test_couveuse_hors_ligne_et_480_sans_rattrapage() -> void:
+	_ouvrir()
+	var absent := _eclore(BOSS, false)
+	faux.connecte = false
+	service._process(2)
+	var coupe := _eclore()
+	faux.connecte = true
+	service._process(2)
+	faux.run_callbacks()
+	var p := jeu.partie
+	verifier_egal([p.steam.portrait(absent).variante, p.steam.portrait(coupe).variante,
+		faux.nombre_appels("triggerItemDrop")], [0, 0, 0], "ni absence ni coupure rattrapée")
+	_fermer()
+	service = ServiceObserve.new()
+	faux = Faux.new()
+	_chemin_local = "user://tests/480-%d/partie.json" % Time.get_ticks_usec()
+	verifier(service.brancher_steam(faux, 480), "client fictif 480")
+	_ouvrir(false)
+	faux.prochain_objet = service.rare_vers_objet(BOSS, 2)
+	_eclore()
+	faux.run_callbacks()
+	verifier_egal([faux.nombre_appels("triggerItemDrop"), faux.nombre_appels("getAllItems"),
+		jeu.partie.creatures.size(), ui._decouvertes.size()], [0, 0, 4, 1], "480 reste local")
+	_fermer()
+
+
+func test_reponse_d_une_ancienne_session_meme_uid_sans_transfert() -> void:
+	for bascule: bool in [true, false]:
+		_ouvrir()
+		faux.prochain_objet = service.rare_vers_objet(BOSS, 2)
+		var ancien := jeu.partie
+		var bebe := _eclore()
+		var tardif := faux._differer_rappels()
+		var appel := faux.derniere_poignee
+		var sauvegarde := Jeu.Partie.lire_json(jeu.chemin_sauvegarde)
+		verifier_egal(sauvegarde.creatures.back().uid, bebe.uid, "le Mon est déjà sur disque")
+		if bascule:
+			faux.mon_id += 1
+			faux.inventaire.clear()
+		else:
+			faux.connecte = false
+		service._process(2)
+		if not bascule:
+			faux.connecte = true
+			service._process(2)
+		faux.run_callbacks()
+		if bascule:
+			verifier(ancien != jeu.partie, "nouveau profil")
+			ui = bande.get_node("Interface")
+			var autre := _eclore(BOSS, false)
+			verifier_egal(autre.uid, bebe.uid, "deux profils peuvent avoir le même UID")
+		tardif.call()
+		faux.inventory_result_ready.emit(1, appel)
+		_lecture()
+		verifier_egal([faux.detruits.count(appel), faux.nombre_appels("triggerItemDrop"), jeu.partie.creatures.size(),
+			jeu.partie.steam.portee(bebe.uid), jeu.affichage.revelation.visible], [1, 1, 4, {}, false], "aucun transfert")
+		verifier_egal(ui._decouvertes.size(), 1, "la naissance commune reste annoncée une seule fois")
+		_fermer()
+
+
+func test_sauvegarde_pendant_la_confirmation_sans_rejouer_la_naissance() -> void:
+	_ouvrir()
+	faux.prochain_objet = service.rare_vers_objet(BOSS, 3)
+	var bebe := _eclore()
+	faux.run_callbacks()
+	verifier(jeu.eclosion_en_attente(bebe.uid), "inventaire attendu")
+	_fermer()
+	service = ServiceObserve.new(Faux.schema_du_jeu())
+	verifier(service.brancher_steam(faux, Faux.APP_DU_JEU), "nouvelle session")
+	_ouvrir(false)
+	faux.run_callbacks()
+	var p := jeu.partie
+	verifier_egal([p.creatures.size(), p.steam.fiches().size(), p.steam.portee(bebe.uid),
+		ui._decouvertes.size(), faux.nombre_appels("triggerItemDrop")], [4, 1, {}, 0, 1],
+		"seule l'apparence possédée revient, sans recréer de tirage ni d'annonce")
+	_fermer()
 
 
 func _mesure() -> Dictionary:
@@ -111,9 +372,6 @@ func test_zero_un_deux_achats_avant_et_apres_le_boss() -> void:
 	for apres: bool in [false, true]:
 		var reference := {}
 		for nombre: int in 3:
-			if not is_instance_valid(service):
-				faux = Faux.new()
-				service = ServiceObserve.new(Faux.schema_du_jeu())
 			_ouvrir()
 			var p := jeu.partie
 			p.hasard.seed = 2705
@@ -309,7 +567,7 @@ func test_parent_local_et_derniere_vente_confirmee() -> void:
 	var bebe: Dictionary = p.creatures.filter(func(m: Dictionary) -> bool: return m.has("ascendance")).front()
 	verifier_egal([bebe.ascendance.a.uid, bebe.variante, p.porteur(1)], [uid, 0, uid], "filiation locale")
 	verifier(not bebe.has("objet_steam") and bebe.uid > uid, "ni objet ni recyclage de l'UID")
-	verifier_egal(faux.nombre_appels("triggerItemDrop"), 1, "aucun tirage hors ligne ou à la naissance")
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 1, "aucun tirage hors ligne ou à la nurserie")
 	verifier(ui.collection.a_la_rare(BOSS, 2) and p.steam.fiches().is_empty(), "historique seul après la vente")
 	_fermer()
 

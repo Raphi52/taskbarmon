@@ -29,6 +29,57 @@ func _ids(service: Service) -> Array:
 	return service.rares_possedees.map(func(rare: Dictionary) -> String: return rare.objet)
 
 
+func test_espece_sans_niveau_de_boss_et_plafond_partage() -> void:
+	var schema := FauxSteam.schema_du_jeu()
+	schema.items.append({"type": "playtimegenerator", "itemdefid": 747, "espece": "temoin", "bundle": "8001"})
+	schema.items.append({"type": "item", "itemdefid": 8001, "espece": "temoin", "variante": 3})
+	var service := Service.new(schema)
+	service.tirage_confirme.connect(func(e: String, ok: bool, objet: Dictionary) -> void: tirages.append([e, ok, objet]))
+	verifier(service.brancher_steam(faux, FauxSteam.APP_DU_JEU), "catalogue simulé")
+	verifier(not service.demander_tirage_espece("temoin", true), "inventaire initial inconnu")
+	faux.run_callbacks()
+	verifier(not service.demander_tirage_espece("temoin", false), "jeu fermé")
+	verifier(not service.demander_tirage_espece("absente", true), "espèce non inscrite")
+	faux.prochain_objet = 8001
+	verifier(service.demander_tirage_espece("temoin", true), "générateur inscrit sans boss")
+	verifier_egal(faux.appels.back(), ["triggerItemDrop", 747], "aucune déduction depuis un niveau")
+	faux.run_callbacks()
+	verifier(tirages.is_empty() and not service.demander_tirage_boss("bouloche", true),
+		"aucune annonce ou seconde demande pendant la confirmation")
+	service._process(4.0)
+	faux.run_callbacks()
+	verifier_egal(tirages, [["temoin", true, {"espece": "temoin", "variante": 3, "definition": 8001,
+		"quantite": 1, "objet": "9000001"}]], "un gain confirmé, indépendant de l'aventure")
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 1, "un seul appel")
+	service.free()
+
+
+func test_eclosion_rejette_gain_incoherent_deja_possede_ou_rejoue() -> void:
+	faux.inventaire = [_item(50)]
+	var service := _ouvrir()
+	service.tirage_confirme.connect(func(e: String, ok: bool, objet: Dictionary) -> void: tirages.append([e, ok, objet]))
+	faux._livrer(1)
+	var cas := [[_item(50)], [_item(51, 1022)], [_item(51, 1011, 2)], [_item(51, 1011, 0)],
+		[_item(51, 1011, 1, 256)], [_item(51), _item(51)], [_item(51), _item(52)], [_item(-1)]]
+	for objets: Array in cas:
+		verifier(service.demander_tirage_espece("bouloche", true), "demande recevable")
+		var appel := faux.derniere_poignee
+		faux._livrer(appel, {"objets": objets})
+		faux.inventory_result_ready.emit(1, appel)
+		verifier_egal(tirages.back(), ["bouloche", false, {}], "réponse incohérente refusée")
+	verifier_egal(tirages.size(), cas.size(), "un résultat par demande, aucun signal de boss ni doublon")
+	verifier(service.demander_tirage_espece("bouloche", true), "nouveau tirage")
+	faux._livrer(faux.derniere_poignee, {"objets": [_item(51)]})
+	service.actualiser_inventaire()
+	faux._livrer(faux.derniere_poignee)
+	verifier_egal(tirages.back(), ["bouloche", false, {}], "gain absent de l'inventaire")
+	verifier(service.demander_tirage_espece("bouloche", true), "autre œuf")
+	faux._livrer(faux.derniere_poignee, {"objets": [_item(51)]})
+	verifier_egal(tirages.size(), cas.size() + 2, "le même objet ne peut pas être annoncé une deuxième fois")
+	verifier_egal(_ids(service), ["50"], "l'objet déjà présent ne change pas")
+	service.free()
+
+
 func test_instances_uint64_quantites_et_abonnement_tardif() -> void:
 	faux.inventaire = [_item(9007199254740992), _item(9007199254740993), _item(9007199254740992),
 		_item(-2, 1012, 3, 1), _item(55, 1012, 0), _item(56, 1012, 1, 256), _item(57, 1012, 1, 512),

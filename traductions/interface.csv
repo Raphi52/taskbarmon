@@ -221,12 +221,14 @@ FICHE_GUIDE,%d Steam looks · Open a look to wear it on the same species,Apparen
 COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon to see its stats.,Les étoiles gardent tes découvertes · Choisis un Mon pour voir ses stats,星星记录曾经的发现 · 选择伙伴查看属性
 SHINY_DEMO,Demo,Démo,演示
 SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
+SHINY_ECLOSION,Hatched,Éclosion,孵化
 STEAM_FICHE,Looks & trades,Apparences et échanges,外观与交易
 STEAM_VERROU,Steam look,Apparence Steam,Steam 外观
 STEAM_DOUTE,Unverified,À vérifier,未验证
 STEAM_SUR_PC,Local,Local,本地
 SHINY_TYPE,Shiny %s,Shiny %s,闪光 %s
 REVELATION_RARE,Rare discovery,Une découverte rare,稀有发现
+REVELATION_NAISSANCE_RARE,Rare hatch,Une éclosion rare,稀有孵化
 REVELATION_ECLOSION,First hatch,Première éclosion,首次孵化
 REVELATION_ESPECE,New species,Nouvelle espèce,新物种
 REVELATION_VARIANTE,Variant %s,Variante %s,变体 %s

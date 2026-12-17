@@ -186,7 +186,17 @@ func _unhandled_input(evenement: InputEvent) -> void:
 
 func _naissance(mon: Dictionary, origine: String) -> void:
 	if origine in ["eclosion", "reproduction"] and not collection.est_obtenue(mon.espece):
+		if _jeu.eclosion_en_attente(mon.uid):
+			# Le carnet enregistre la naissance tout de suite. Seule la toute
+			# première annonce attend le résultat, pour ne jamais en montrer deux.
+			_jeu.eclosion_resolue.connect(_premiere_eclosion.bind(mon), CONNECT_ONE_SHOT)
+			return
 		_annoncer(mon.espece, mon.variante, _jeu.demo, mon.uid, "")
+
+
+func _premiere_eclosion(rare: bool, mon: Dictionary) -> void:
+	if not rare and is_same(_jeu.partie.trouver(mon.uid), mon):
+		_annoncer(mon.espece, 0, false, mon.uid, "")
 
 
 func _annoncer(espece: String, variante: int, demo: bool, uid: int, objet: String) -> void:

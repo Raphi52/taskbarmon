@@ -45,12 +45,16 @@ func test_ni_sauvage_ni_rare_hors_ligne() -> void:
 	var sauvages: Array[int] = [0]
 	partie.sauvage_apparue.connect(func(_s: Dictionary) -> void: sauvages[0] += 1)
 	var rares: Array[int] = [0]
+	var naissances: Array[int] = []
+	partie.creature_ajoutee.connect(func(mon: Dictionary, _origine: String) -> void: naissances.append(mon.uid))
 	partie.victoire_boss.connect(func(_e: String, _id: int, _c: Dictionary) -> void: rares[0] += 1)
 	partie.ressources = {"minerai": 1000.0, "recolte": 1000.0, "outils": 1000.0, "plats": 0.0}
 	partie.simuler_hors_ligne(HUIT_HEURES)
 	verifier_egal(sauvages[0], 0, "aucune sauvage ne passe jeu fermé")
 	verifier_egal(rares[0], 0, "aucune rare jeu fermé, même avec des éclosions")
-	verifier(partie.creatures.size() > 3, "les œufs éclosent quand même hors ligne")
+	verifier(not naissances.is_empty() and partie.creatures.size() == 3 + naissances.size(), "les œufs éclosent hors ligne")
+	for uid: int in naissances:
+		verifier(not partie.prendre_eclosion(uid) and partie.trouver(uid).variante == 0, "rien à rattraper")
 
 
 func test_une_horloge_qui_recule_ne_fait_rien_gagner() -> void:

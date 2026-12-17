@@ -10,6 +10,7 @@
 extends Node2D
 
 signal etat_sauvegarde_change
+signal eclosion_resolue(rare: bool)
 
 const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
@@ -107,6 +108,7 @@ func _ready() -> void:
 		_service.inventaire_indisponible.connect(_inventaire)
 		_service.inventaire_en_verification.connect(_inventaire)
 		_service.tirage_boss_termine.connect(_sur_tirage)
+		_service.tirage_confirme.connect(_sur_tirage_eclosion)
 		_compte = _service.compte_progression()
 	_ouvrir_partie()
 
@@ -666,6 +668,8 @@ func _sur_creature_ajoutee(creature: Dictionary, origine: String) -> void:
 	var depart: float = -1.0
 	match origine:
 		"eclosion", "reproduction":
+			if origine == "eclosion" and partie.prendre_eclosion(creature.uid):
+				_sur_eclosion(creature)
 			depart = centre_couveuse()
 			# La nurserie peut livrer un bébé alors que la couveuse contient encore son œuf.
 			if origine == "reproduction" and not partie.oeuf.is_empty() and v != null:
@@ -706,6 +710,33 @@ func _compte_actif() -> bool:
 		and _service.compte_progression() == _compte
 
 
+func _sur_eclosion(mon: Dictionary) -> void:
+	# Sauver l'œuf consommé et le Mon avant tout appel. La demande vit seulement
+	# dans cette session et ne retarde ni le travail ni la prochaine couvée.
+	if not enregistrer() or not _compte_actif() or partie.steam.compte != _compte or not partie.steam.fiable:
+		return
+	if _service.demander_tirage_espece(mon.espece, true):
+		_tirage = {"espece": mon.espece, "compte": _compte, "bebe": mon}
+
+
+func eclosion_en_attente(uid: int) -> bool:
+	return _tirage.has("bebe") and _tirage.bebe.uid == uid
+
+
+func _sur_tirage_eclosion(espece: String, succes: bool, objet: Dictionary) -> void:
+	if not _tirage.has("bebe") or _tirage.espece != espece:
+		return
+	var demande := _tirage
+	_tirage = {}
+	var bebe: Dictionary = demande.bebe
+	var rare: bool = succes and not objet.is_empty() and _compte_actif() and demande.compte == partie.steam.compte \
+		and partie.steam.habiller_naissance(partie, bebe, objet)
+	if rare:
+		enregistrer()
+		affichage.reveler(espece, objet.variante, false, bebe.uid, objet.objet)
+	eclosion_resolue.emit(rare)
+
+
 func _inventaire(_objets: Array[Dictionary] = []) -> void:
 	if _compte.is_empty() or _sortie_preparee or partie.version_future:
 		return
@@ -744,7 +775,7 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 ## L'annonce ne crée aucun Mon. Même si l'aventure a déjà changé de niveau,
 ## on montre le boss de la demande, jamais l'adversaire courant.
 func _sur_tirage(espece: String, succes: bool, objet: Dictionary) -> void:
-	if _tirage.is_empty() or _tirage.espece != espece or not _compte_actif():
+	if _tirage.is_empty() or _tirage.has("bebe") or _tirage.espece != espece or not _compte_actif():
 		return
 	var demande := _tirage
 	_tirage = {}

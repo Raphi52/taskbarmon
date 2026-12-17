@@ -19,7 +19,30 @@
         "fr": "Boulodozer",
         "zh": "毛球挖机"
       },
-      "metier": "mine"
+      "metier": "mine",
+      "images": {
+        "stade1": "res://assets/creatures/bouloche/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/bouloche/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "turquoise",
+          "brillante": false,
+          "stade1": "res://assets/creatures/bouloche/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/bouloche/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "escarwagon",
@@ -33,7 +56,30 @@
         "fr": "Escargemme",
         "zh": "宝石矿车蜗"
       },
-      "metier": "mine"
+      "metier": "mine",
+      "images": {
+        "stade1": "res://assets/creatures/escarwagon/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/escarwagon/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "rose",
+          "brillante": false,
+          "stade1": "res://assets/creatures/escarwagon/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/escarwagon/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "capioche",
@@ -47,7 +93,30 @@
         "fr": "Capiqueur",
         "zh": "水豚钻"
       },
-      "metier": "mine"
+      "metier": "mine",
+      "images": {
+        "stade1": "res://assets/creatures/capioche/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/capioche/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "violet",
+          "brillante": false,
+          "stade1": "res://assets/creatures/capioche/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/capioche/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "patatou",
@@ -61,7 +130,30 @@
         "fr": "Tractatou",
         "zh": "土豆拖拉机"
       },
-      "metier": "ferme"
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/patatou/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/patatou/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "violet",
+          "brillante": false,
+          "stade1": "res://assets/creatures/patatou/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/patatou/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "ornisoc",
@@ -75,7 +167,30 @@
         "fr": "Ornilabour",
         "zh": "大鸭嘴犁"
       },
-      "metier": "ferme"
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/ornisoc/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "rose",
+          "brillante": false,
+          "stade1": "res://assets/creatures/ornisoc/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/ornisoc/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/ornisoc/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "ratelou",
@@ -89,7 +204,30 @@
         "fr": "Moissoulou",
         "zh": "收割熊"
       },
-      "metier": "ferme"
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/ratelou/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/ratelou/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "violet",
+          "brillante": false,
+          "stade1": "res://assets/creatures/ratelou/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/ratelou/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "tricopaga",
@@ -103,7 +241,30 @@
         "fr": "Couturpaga",
         "zh": "缝纫驼"
       },
-      "metier": "atelier"
+      "metier": "atelier",
+      "images": {
+        "stade1": "res://assets/creatures/tricopaga/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/tricopaga/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/tricopaga/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/tricopaga/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "bricolin",
@@ -117,7 +278,30 @@
         "fr": "Soudolin",
         "zh": "焊工鼠"
       },
-      "metier": "atelier"
+      "metier": "atelier",
+      "images": {
+        "stade1": "res://assets/creatures/bricolin/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/bricolin/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "turquoise",
+          "brillante": false,
+          "stade1": "res://assets/creatures/bricolin/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/bricolin/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "baobo",
@@ -131,7 +315,30 @@
         "fr": "Wokbao",
         "zh": "炒锅包"
       },
-      "metier": "cuisine"
+      "metier": "cuisine",
+      "images": {
+        "stade1": "res://assets/creatures/baobo/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/baobo/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "rose",
+          "brillante": false,
+          "stade1": "res://assets/creatures/baobo/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/baobo/stade1-v3.png"
+        }
+      ]
     },
     {
       "id": "poelpe",
@@ -145,7 +352,30 @@
         "fr": "Octopoêle",
         "zh": "章鱼大厨"
       },
-      "metier": "cuisine"
+      "metier": "cuisine",
+      "images": {
+        "stade1": "res://assets/creatures/poelpe/stade1.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/poelpe/stade1-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/poelpe/stade1-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/poelpe/stade1-v3.png"
+        }
+      ]
     }
   ]
 }

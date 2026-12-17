@@ -650,8 +650,8 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 	if demo:
 		if not capture.is_empty():
 			var variante := partie.hasard.randi_range(1, 3)
-			partie.ajouter_rare(espece, variante)
-			affichage.reveler(espece, variante, true)
+			var rare := partie.ajouter_rare(espece, variante)
+			affichage.reveler(espece, variante, true, rare.uid)
 		return
 	if _service != null:
 		# Vérifier le compte avant de lui attribuer cette victoire, même si le
@@ -672,7 +672,7 @@ func _sur_tirage(espece: String, succes: bool, objet: Dictionary) -> void:
 	var demande := _tirage
 	_tirage = {}
 	if succes and objet.get("espece") == espece and demande.compte == _service.etat_inventaire().compte:
-		affichage.reveler(espece, objet.variante, false)
+		affichage.reveler(espece, objet.variante, false, 0, objet.objet)
 
 
 func service_inventaire() -> Service:

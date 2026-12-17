@@ -1,6 +1,9 @@
 ## À droite du village, entre la couveuse et la patte. La simulation reste dans Partie.
 extends Node2D
 
+## L'alerte sur la patte survit à l'aperçu de cinq secondes, même dans la vue village.
+signal rare_revelee(espece: String, variante: int, demo: bool, uid: int, objet: String)
+
 const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -98,7 +101,7 @@ func _ready() -> void:
 	add_child(revelation)
 
 
-func reveler(espece: String, variante: int, demo: bool) -> void:
+func reveler(espece: String, variante: int, demo: bool, uid: int = 0, objet: String = "") -> void:
 	_effacer_coup()
 	var fiche: Dictionary = partie.especes[espece]
 	revelation.configurer(fiche, {"uid": 0, "stade": 1, "variante": variante}, partie.decalage_teinte(fiche, variante))
@@ -106,6 +109,7 @@ func reveler(espece: String, variante: int, demo: bool) -> void:
 	_duree_revelation = 5.0
 	revelation.show()
 	animer(0.0)
+	rare_revelee.emit(espece, variante, demo, uid, objet)
 
 
 func effacer_revelation() -> void:

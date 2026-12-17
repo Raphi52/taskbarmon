@@ -52,7 +52,7 @@ qu'elle ; le contour, les yeux et le métal gris ne bougent pas.
 | Corps | rare 1 | rare 2 | brillante |
 |---|---|---|---|
 | coloré | teinte + 120° | teinte + 240° | **or**, contour brun |
-| déjà doré (teinte 30-60°) | teinte + 120° | teinte + 240° | **platine** (argent bleuté) |
+| déjà doré (teinte 30-60°), ou dont une rare tombe dans ce jaune | teinte + 120° | teinte + 240° | **platine** (argent bleuté) |
 | blanc ou gris clair | teinté **bleu** | teinté **rose** | **or**, contour brun |
 
 Le nom de la teinte obtenue (rouge, orange, jaune, vert, turquoise, bleu, violet, rose, or, platine) est écrit dans

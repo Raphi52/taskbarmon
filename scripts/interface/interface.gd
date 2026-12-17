@@ -16,6 +16,7 @@ const Reglages := preload("res://scripts/interface/reglages.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
+const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Sons := preload("res://scripts/interface/sons.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -49,6 +50,7 @@ var _souris := 0
 var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
+var _decouvertes: Array[RevelationRare.Decouverte] = []
 ## La fenêtre est détruite à chaque fermeture. Seule la destination non lancée
 ## attend dans la bande, le groupe est toujours relu depuis la partie.
 var _carte_en_attente := -1
@@ -95,6 +97,10 @@ func _ready() -> void:
 			_signaler_sauvegarde.call_deferred()
 		_retour_a_lire = not _jeu.bilan_retour.is_empty()
 		collection.relire("" if _chemin_reglages.is_empty() else dossier.path_join(Collection.FICHIER))
+		# Consulter le carnet avant qu'il n'inscrive la nouvelle espèce.
+		_jeu.partie.creature_ajoutee.connect(_naissance)
+		_jeu.affichage.rare_revelee.connect(_annoncer)
+		_jeu.partie.propriete_changee.connect(_verifier_compte.unbind(1))
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 		_jeu.partie.niveau_gagne.connect(_sur_niveau_gagne)
@@ -149,9 +155,49 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	if clic.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		basculer_panneau()
+		if panneau_ouvert() and not _decouvertes.is_empty():
+			_panneau.revelation_lue.connect(_acquitter)
+			_panneau.reveler(_decouvertes.front())
 	elif clic.button_index == MOUSE_BUTTON_RIGHT and not reglages.bande_masquee and _jeu != null and _jeu.croisement != null:
 		get_viewport().set_input_as_handled()
 		_jeu.croisement.montrer_classement()
+
+
+func _naissance(mon: Dictionary, origine: String) -> void:
+	if origine in ["eclosion", "reproduction"] and not collection.est_obtenue(mon.espece):
+		_annoncer(mon.espece, mon.variante, _jeu.demo, mon.uid, "")
+
+
+func _annoncer(espece: String, variante: int, demo: bool, uid: int, objet: String) -> void:
+	var nouvelle := RevelationRare.Decouverte.new()
+	nouvelle.espece = espece
+	nouvelle.variante = variante
+	nouvelle.demo = demo
+	nouvelle.uid = uid
+	nouvelle.objet = objet
+	nouvelle.compte = _jeu.partie.steam.compte
+	_decouvertes.append(nouvelle)
+	queue_redraw()
+
+
+func _verifier_compte() -> void:
+	for annonce: RevelationRare.Decouverte in _decouvertes.duplicate():
+		if annonce.objet != "" and annonce.compte != _jeu.partie.steam.compte:
+			if annonce == _decouvertes.front() and panneau_ouvert() and _panneau.revelation != null:
+				fermer_panneau()
+			_decouvertes.erase(annonce)
+			queue_redraw()
+
+
+func _acquitter(uid: int) -> void:
+	_decouvertes.pop_front()
+	queue_redraw()
+	if uid != 0:
+		_panneau.ouvrir_fiche(uid)
+	elif not _decouvertes.is_empty():
+		_panneau.reveler(_decouvertes.front())
+	else:
+		fermer_panneau()
 
 
 func annuler_geste() -> void:
@@ -301,6 +347,12 @@ func _draw() -> void:
 		var point := c + Vector2(9, -9)
 		Lisse.cercle(self, point, 4.5, Bande.ENCRE)
 		Lisse.cercle(self, point, 3.2, Panneau.Style.VERT)
+	if not _decouvertes.is_empty():
+		# Dans le contour cliquable de la patte, à l'opposé du point de retour.
+		var badge := c + Vector2(-7, -7)
+		Lisse.cercle(self, badge, 7.5, Bande.ENCRE)
+		Lisse.cercle(self, badge, 6.3, Panneau.Style.ORANGE)
+		Lisse.polygone(self, Panneau.Etoiles.etoile(badge, 5), Bande.ENCRE)
 	if not reglages.bande_masquee:
 		var etiquette := Langues.texte("BANDE_EQUIPE")
 		var cadre := _cadre_equipe()

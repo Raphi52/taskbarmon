@@ -31,6 +31,53 @@ var _guidee: bool = false
 var _temps: float = 0.0
 var _chevrons := false
 var _etincelles: Etincelles
+var _repli: ShaderMaterial
+var _materiau_initial: Material
+static var _shader_portrait: Shader
+
+
+## Un seul passage pour l'encre de la bande et la rotation HSV des dessins manquants.
+## Le shader est partagé, ses paramètres restent propres à chaque matériau.
+static func materiau_portrait(encrer: bool, rotation_hsv: float) -> ShaderMaterial:
+	if _shader_portrait == null:
+		_shader_portrait = Shader.new()
+		_shader_portrait.code = """
+shader_type canvas_item;
+uniform float rotation_hsv = 0.0;
+uniform bool encrer = false;
+
+vec3 tourner_teinte(vec3 rgb) {
+	float v = max(rgb.r, max(rgb.g, rgb.b));
+	float minimum = min(rgb.r, min(rgb.g, rgb.b));
+	float chroma = v - minimum;
+	if (chroma < 0.00001) { return rgb; }
+	float h = (v == rgb.r) ? (rgb.g - rgb.b) / chroma :
+		(v == rgb.g) ? 2.0 + (rgb.b - rgb.r) / chroma : 4.0 + (rgb.r - rgb.g) / chroma;
+	vec3 secteurs = mod(vec3(h + rotation_hsv * 6.0) + vec3(0.0, 4.0, 2.0), 6.0);
+	// Garder le minimum et le chroma conserve V et S = chroma / V.
+	return minimum + chroma * clamp(abs(secteurs - 3.0) - 1.0, 0.0, 1.0);
+}
+
+void fragment() {
+	if (TEXTURE_PIXEL_SIZE.x < 1.0) {
+		if (rotation_hsv != 0.0) { COLOR.rgb = tourner_teinte(COLOR.rgb); }
+		if (encrer) {
+			vec2 pas = fwidth(UV) * 0.85;
+			vec2 dx = vec2(pas.x, 0.0);
+			vec2 dy = vec2(0.0, pas.y);
+			float bord = max(max(texture(TEXTURE, UV + dx).a, texture(TEXTURE, UV - dx).a),
+			                 max(texture(TEXTURE, UV + dy).a, texture(TEXTURE, UV - dy).a));
+			COLOR.rgb = mix(vec3(0.18, 0.085, 0.065), COLOR.rgb, smoothstep(0.10, 0.72, COLOR.a));
+			COLOR.a = max(COLOR.a, bord * 0.92);
+		}
+	}
+}
+"""
+	var rendu := ShaderMaterial.new()
+	rendu.shader = _shader_portrait
+	rendu.set_shader_parameter(&"encrer", encrer)
+	rendu.set_shader_parameter(&"rotation_hsv", rotation_hsv)
+	return rendu
 
 
 func _init() -> void:
@@ -39,7 +86,7 @@ func _init() -> void:
 
 
 ## Habille la créature : `fiche` de especes.json, `creature` de la partie, `decalage_teinte` de sa variante.
-func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float) -> void:
+func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float, scintiller := true) -> void:
 	# Une fiche de Collection précise l'exemplaire à représenter sur la vignette de l'espèce.
 	if fiche.has("portrait"):
 		creature = fiche.portrait
@@ -59,20 +106,29 @@ func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float)
 		couleur = _decaler_teinte(couleur, decalage_teinte)
 		accent = _decaler_teinte(accent, decalage_teinte)
 	texture = charger_image(fiche, stade, variante)
-	self_modulate = Color.WHITE
+	if _repli != null:
+		if material == _repli:
+			material = _materiau_initial
+		_repli = null
+		_materiau_initial = null
 	_chevrons = false
 	if texture != null:
 		var chemin := texture.resource_path
 		_chevrons = stade == 2 and chemin != chemin_image(fiche, 2, 0) and chemin != chemin_image(fiche, 2, variante)
 		var stade_dessine := 1 if _chevrons else stade
 		if variante > 0 and chemin != chemin_image(fiche, stade_dessine, variante):
-			self_modulate = _decaler_teinte(Color(1.0, 0.8, 0.8), decalage_teinte)
-	if variante > 0 and _etincelles == null:
+			_materiau_initial = material
+			var encre := material as ShaderMaterial
+			_repli = materiau_portrait(encre != null and encre.shader == _shader_portrait
+				and encre.get_shader_parameter(&"encrer"), decalage_teinte)
+			material = _repli
+	var etoiles := scintiller and variante > 0
+	if etoiles and _etincelles == null:
 		_etincelles = Etincelles.new()
 		add_child(_etincelles)
 	if _etincelles != null:
-		_etincelles.visible = variante > 0
-		_etincelles.set_process(variante > 0)
+		_etincelles.visible = etoiles
+		_etincelles.set_process(etoiles)
 	scale = Vector2.ONE * (ECHELLE_STADE2 if stade == 2 else 1.0)
 	queue_redraw()
 

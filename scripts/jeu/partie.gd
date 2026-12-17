@@ -1375,7 +1375,8 @@ func decalage_teinte(fiche: Dictionary, variante: int) -> float:
 	if variante <= 0:
 		return 0.0
 	for v: Variant in fiche.get("variantes", []):
-		if v is Dictionary and int(v.get("indice", 0)) == variante and v.has("teinte"):
+		# La chaîne d'art nomme les couleurs (« or », « vert »…). Seule une valeur numérique est un angle.
+		if v is Dictionary and int(v.get("indice", 0)) == variante and (v.get("teinte") is float or v.get("teinte") is int):
 			return float(v.teinte)
 	var teintes: Array = _regle("rares", "teintes", [0.33, 0.55, 0.8])
 	return float(teintes[(variante - 1) % teintes.size()])

@@ -8,6 +8,7 @@ extends PanelContainer
 signal fermeture_demandee
 signal quitter_demande
 signal retour_consulte
+signal revelation_lue(uid: int)
 ## "son", "demarrage", "bande_masquee" ou "langue".
 signal reglage_change(cle: String)
 
@@ -15,6 +16,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Guide := preload("res://scripts/interface/guide.gd")
 const BilanRetour := preload("res://scripts/interface/bilan_retour.gd")
+const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -66,6 +68,8 @@ var fiche_mon: FicheMon
 var combinateur: Combinateur
 var nurserie: Nurserie
 var bilan_retour: BilanRetour
+var revelation: RevelationRare
+var _contenu := VBoxContainer.new()
 var _repere_retour: Panel
 
 var _direct := Button.new()
@@ -191,6 +195,11 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	if touche == null or not touche.pressed:
 		return
 	var retour := touche.keycode in [KEY_ESCAPE, KEY_BACKSPACE]
+	if revelation != null:
+		if retour and not touche.echo:
+			get_viewport().set_input_as_handled()
+			_revelation_lue(0)
+		return
 	if touche.keycode == KEY_F1 or (retour and _guide != null and _guide.visible):
 		if not touche.echo:
 			_basculer_guide()
@@ -219,6 +228,21 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	var suivant := actif.get_parent().get_child(index) as Button
 	suivant.pressed.emit()
 	get_viewport().set_input_as_handled()
+
+
+func reveler(decouverte: RevelationRare.Decouverte) -> void:
+	_contenu.hide()
+	revelation = RevelationRare.new(partie, decouverte)
+	revelation.lue.connect(_revelation_lue)
+	add_child(revelation)
+
+
+func _revelation_lue(uid: int) -> void:
+	revelation.hide()
+	revelation.queue_free()
+	revelation = null
+	_contenu.show()
+	revelation_lue.emit(uid)
 
 
 func ouvrir_fiche(uid: int) -> void:
@@ -344,7 +368,7 @@ func _process(delta: float) -> void:
 
 
 func _construire() -> void:
-	var colonne := VBoxContainer.new()
+	var colonne := _contenu
 	colonne.add_theme_constant_override("separation", 8)
 	add_child(colonne)
 	var entete := HBoxContainer.new()

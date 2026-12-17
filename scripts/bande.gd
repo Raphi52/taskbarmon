@@ -27,6 +27,7 @@ var _contour_a_mesurer := true
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
 const Session := preload("res://scripts/session.gd")
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
+const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 
 ## Hauteur du grand format.
 const HAUTEUR := 64
@@ -208,22 +209,7 @@ static func police() -> Font:
 ## étoiles, à la teinte des rares ou aux portraits des autres fenêtres.
 static func encrage() -> ShaderMaterial:
 	if _encrage == null:
-		_encrage = ShaderMaterial.new()
-		_encrage.shader = Shader.new()
-		_encrage.shader.code = """
-shader_type canvas_item;
-void fragment() {
-	if (TEXTURE_PIXEL_SIZE.x < 1.0) {
-		vec2 pas = fwidth(UV) * 0.85;
-		vec2 dx = vec2(pas.x, 0.0);
-		vec2 dy = vec2(0.0, pas.y);
-		float bord = max(max(texture(TEXTURE, UV + dx).a, texture(TEXTURE, UV - dx).a),
-		                 max(texture(TEXTURE, UV + dy).a, texture(TEXTURE, UV - dy).a));
-		COLOR.rgb = mix(vec3(0.18, 0.085, 0.065), COLOR.rgb, smoothstep(0.10, 0.72, COLOR.a));
-		COLOR.a = max(COLOR.a, bord * 0.92);
-	}
-}
-"""
+		_encrage = CreatureJeu.materiau_portrait(true, 0.0)
 	return _encrage
 
 

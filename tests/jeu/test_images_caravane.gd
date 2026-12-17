@@ -42,17 +42,20 @@ func test_dix_especes_deux_stades_trois_rares_et_retour_a_la_commune() -> void:
 			"réduction lissée dans la fenêtre secondaire " + id)
 		vignette.free()
 		for stade: int in [1, 2]:
-			var couleurs: Array[Color] = []
+			var dessins: Array[Texture2D] = []
 			for variante: int in [1, 2, 3, 0]:
 				mon.configurer(fiche, {"stade": stade, "variante": variante}, partie.decalage_teinte(fiche, variante))
 				var cas := "%s stade %d variante %d" % [id, stade, variante]
-				verifier(mon.texture == base, "même dessin HD " + cas)
+				var evolue := stade == 2 and ResourceLoader.exists("res://assets/creatures/%s/stade2.png" % id)
+				var chemin := "res://assets/creatures/%s/stade%d%s.png" % [
+					id, 2 if evolue else 1, "-v%d" % variante if variante else ""]
+				verifier(mon.texture == _importee(chemin), "dessin HD dédié " + cas)
 				verifier_egal(mon.scale.x > 1.0, stade == 2, "taille " + cas)
-				verifier_egal(mon._chevrons, stade == 2, "évolution identifiable à taille égale " + cas)
-				verifier_egal(mon.self_modulate == Color.WHITE, variante == 0, "teinte " + cas)
-				verifier(not couleurs.has(mon.self_modulate), "couleur distincte " + cas)
+				verifier_egal(mon._chevrons, stade == 2 and not evolue, "évolution identifiable " + cas)
+				verifier(mon.self_modulate == Color.WHITE and mon.material == null, "sans double teinte " + cas)
+				verifier(not dessins.has(mon.texture), "texture distincte " + cas)
 				verifier_egal(mon._etincelles != null and mon._etincelles.visible, variante > 0, "étoiles " + cas)
-				couleurs.append(mon.self_modulate)
+				dessins.append(mon.texture)
 	mon.free()
 
 
@@ -65,7 +68,7 @@ func test_neuf_illustrations_communes() -> void:
 
 func test_dessin_dedie_prioritaire_sans_double_teinte() -> void:
 	var essai := "res://tests/donnees/creature_essai.png"
-	var fiche := {"id": "bouloche", "variantes": [{"indice": 1, "stade1": essai}]}
+	var fiche := {"id": "essai", "variantes": [{"indice": 1, "stade1": essai}]}
 	var mon := CreatureJeu.new()
 	var rare := {"stade": 2, "variante": 1}
 	mon.configurer(fiche, rare, 0.33)
@@ -74,7 +77,8 @@ func test_dessin_dedie_prioritaire_sans_double_teinte() -> void:
 	fiche.images = {"stade2": essai}
 	mon.configurer(fiche, rare, 0.33)
 	verifier(mon.texture == load(essai) and not mon._chevrons, "le second dessin prime")
-	verifier(mon.self_modulate != Color.WHITE, "le second dessin commun reçoit la teinte")
+	verifier(mon.self_modulate == Color.WHITE and mon.material is ShaderMaterial
+		and is_equal_approx(mon.material.get_shader_parameter("rotation_hsv"), 0.33), "rotation HSV sur le second dessin")
 	mon.free()
 
 
@@ -92,8 +96,10 @@ func test_portrait_de_collection_suit_les_exemplaires_presents_et_garde_les_etoi
 		var portrait := carte._creature
 		verifier_egal([portrait.uid, portrait.stade, portrait.variante], [choix.uid, choix.stade, choix.variante],
 			"portrait du meilleur exemplaire encore présent")
-		verifier(portrait.texture != null and portrait._chevrons == (choix.stade == 2), "dessin HD et grade")
-		verifier_egal(portrait.self_modulate == Color.WHITE, choix.variante == 0, "couleur du portrait")
+		var evolue: bool = choix.stade == 2 and ResourceLoader.exists("res://assets/creatures/bouloche/stade2.png")
+		verifier(portrait.texture != null and portrait._chevrons == (choix.stade == 2 and not evolue), "dessin HD et grade")
+		verifier_egal(portrait.texture.resource_path, CreatureJeu.chemin_image(partie.especes.bouloche,
+			2 if evolue else 1, choix.variante), "couleur du portrait")
 		verifier(collection.a_la_rare("bouloche", 3), "la découverte ne dépend pas du portrait affiché")
 		carte.free()
 		partie.creatures.erase(choix)

@@ -5,13 +5,14 @@ const Rendu := preload("res://steam/rendre_icones.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 
 
-func test_les_trente_portraits_emploient_la_teinte_du_jeu() -> void:
+func test_les_120_portraits_emploient_la_teinte_du_jeu() -> void:
 	var jeu := Jeu.new()
 	jeu.partie = Jeu.Partie.new()
+	var textures: Dictionary = {}
 	var couleurs: Dictionary = {}
 	var schema := Jeu.Partie.lire_json("res://steam/itemdefs.json")
 	for item: Dictionary in schema.items:
-		if not item.has("espece"):
+		if item.type != "item" or not item.has("espece"):
 			continue
 		var fiche: Dictionary = jeu.partie.especes[item.espece]
 		var reference := Jeu.CreatureJeu.new()
@@ -23,11 +24,19 @@ func test_les_trente_portraits_emploient_la_teinte_du_jeu() -> void:
 		verifier_egal(portrait.forme, reference.forme, item.name)
 		verifier_egal(portrait.outil, reference.outil, item.name)
 		verifier_egal(portrait.poele, reference.poele, item.name)
-		couleurs[portrait.couleur.to_html()] = true
+		textures[portrait.texture.resource_path] = true
+		if int(item.itemdefid) <= 1103:
+			couleurs[portrait.couleur.to_html()] = true
 		portrait.free()
 		reference.free()
 	jeu.free()
-	verifier_egal(couleurs.size(), 30, "30 teintes distinctes")
+	verifier_egal(couleurs.size(), 30, "30 teintes historiques distinctes")
+	verifier_egal(textures.size(), 120, "120 illustrations distinctes")
+
+
+func test_la_planche_reserve_une_case_par_variante() -> void:
+	verifier_egal(Rendu.taille_planche(120), Vector2i(1332, 5000), "vingt rangées de six")
+	verifier_egal(Rendu.taille_planche(121), Vector2i(1332, 5250), "dernière rangée incomplète")
 
 
 func test_refus_des_images_non_exploitables_et_des_doublons() -> void:

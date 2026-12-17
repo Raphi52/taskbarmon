@@ -140,6 +140,29 @@ func test_eclosion_confirmee_une_seule_decouverte_et_fiche_du_bebe() -> void:
 	_fermer()
 
 
+func test_naissances_des_trois_series_sans_boss_ni_bonus() -> void:
+	_ouvrir()
+	var p := jeu.partie
+	var rang := 0
+	for espece: String in ["geobon", "poulio", "moussel"]:
+		rang += 1
+		faux.prochain_objet = service.rare_vers_objet(espece, rang)
+		var bebe := _eclore(espece)
+		var avant := p.creatures.duplicate(true)
+		var mesure := _mesure()
+		faux.run_callbacks()
+		verifier(p.steam.portee(bebe.uid).is_empty(), "notification sans propriété " + espece)
+		service._process(4.0)
+		faux.run_callbacks()
+		_lecture()
+		verifier_egal([p.creatures, _mesure()], [avant, mesure], "aucune puissance " + espece)
+		verifier_egal([p.steam.portrait(bebe).variante, bebe.variante, bebe.boss], [rang, 0, false], espece)
+		verifier(ui.collection.a_la_rare(espece, rang), "variante découverte " + espece)
+		verifier(p.aventure.boss_vaincus.is_empty(), "aucun boss requis")
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 3, "un tirage par œuf")
+	_fermer()
+
+
 func test_eclosion_et_victoire_meme_espece_une_seule_demande_en_vol() -> void:
 	for oeuf_avant: bool in [true, false]:
 		_ouvrir()

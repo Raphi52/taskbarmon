@@ -9,30 +9,36 @@ const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 var parcours := Parcours.new()
 
 
-func test_trente_textures_rares_referencees_et_distinctes() -> void:
+func test_320_portraits_importes_et_distincts() -> void:
 	var partie := Jeu.Partie.new()
 	var dessins := {}
 	for id: String in partie.especes:
 		var fiche: Dictionary = partie.especes[id]
-		var racine := "res://assets/creatures/%s/stade1" % id
-		verifier_egal(fiche.get("images", {}).get("stade1"), racine + ".png", "original " + id)
 		verifier_egal(fiche.get("variantes", []).size(), 3, "trois variantes " + id)
-		var original := (load(racine + ".png") as Texture2D).get_image()
-		for v: Dictionary in fiche.get("variantes", []):
-			var chemin := racine + "-v%d.png" % v.indice
-			verifier_egal(v.stade1, chemin, "référence " + chemin)
-			verifier_egal(v.brillante, v.indice == 3, "brillante " + chemin)
-			verifier(partie.decalage_teinte(fiche, v.indice) > 0, "teinte de repli " + chemin)
-			var texture := CreatureJeu.charger_image(fiche, 1, v.indice)
-			verifier_egal(texture.resource_path, chemin, "PNG réellement choisi")
-			var image := texture.get_image()
-			verifier_egal(image.get_size(), Vector2i(512, 512), chemin)
-			verifier(image.has_mipmaps() and image.detect_alpha() != Image.ALPHA_NONE, "alpha et lissage")
-			verifier_egal(image.get_used_rect(), original.get_used_rect(), "cadrage " + chemin)
-			var pixels := image.get_data()
-			verifier(pixels != original.get_data(), "différente du commun " + chemin)
-			dessins[hash(pixels)] = true
-	verifier_egal(dessins.size(), 30, "trente dessins distincts")
+		for stade: int in [1, 2]:
+			var cle := "stade%d" % stade
+			var racine := "res://assets/creatures/%s/%s" % [id, cle]
+			var original := (load(racine + ".png") as Texture2D).get_image()
+			for indice: int in 4:
+				var chemin := racine + ("" if indice == 0 else "-v%d" % indice) + ".png"
+				var source: Dictionary = fiche.images if indice == 0 else fiche.variantes[indice - 1]
+				verifier_egal(source[cle], chemin, "référence " + chemin)
+				if indice > 0:
+					verifier_egal([int(source.indice), source.brillante], [indice, indice == 3], chemin)
+					verifier(partie.decalage_teinte(fiche, indice) > 0, "teinte de repli " + chemin)
+				var texture := CreatureJeu.charger_image(fiche, stade, indice)
+				verifier_egal(texture.resource_path, chemin, "PNG réellement choisi")
+				var image := texture.get_image()
+				verifier_egal(image.get_size(), Vector2i(512, 512), chemin)
+				verifier(image.has_mipmaps() and image.detect_alpha() != Image.ALPHA_NONE, "alpha et lissage")
+				verifier_egal(image.get_used_rect(), original.get_used_rect(), "cadrage " + chemin)
+				var h := HashingContext.new()
+				h.start(HashingContext.HASH_SHA256)
+				h.update(image.get_data())
+				var empreinte := h.finish().hex_encode()
+				verifier(not dessins.has(empreinte), "pixels identiques " + chemin)
+				dessins[empreinte] = true
+	verifier_egal(dessins.size(), 320, "40 espèces × 2 stades × 4 dessins")
 
 
 ## Une rare ternie (corps gris, olive ou kaki) ne vaut rien : couleur franche, ou platine clair.

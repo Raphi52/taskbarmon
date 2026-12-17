@@ -230,7 +230,7 @@ func _texte_entier(b: Button, contexte: String) -> void:
 	verifier(largeur + marges <= b.size.x, "%s · %s requiert %d px dans %d" % [contexte, b.text, largeur + marges, b.size.x])
 
 
-func test_les_cinq_places_et_les_infobulles_des_dix_especes_en_trois_langues() -> void:
+func test_les_cinq_places_et_les_infobulles_des_40_especes_en_trois_langues() -> void:
 	var locale := TranslationServer.get_locale()
 	var cas := Souris.new()
 	var mon := _ouvrir(cas, 12)

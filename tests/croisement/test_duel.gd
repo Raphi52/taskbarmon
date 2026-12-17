@@ -99,7 +99,7 @@ func test_petite_recompense_selon_l_issue() -> void:
 	verifier(total.call(victoire) <= 30.0, "petite : moins qu'un œuf (couveuse : 80 ressources)")
 
 
-func test_les_trente_types_de_shiny_font_egalite_sans_bonus_au_classement() -> void:
+func test_les_120_apparences_font_egalite_sans_bonus_au_classement() -> void:
 	var p := preload("res://scripts/jeu/partie.gd").new()
 	var service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 	var total := 0
@@ -115,4 +115,4 @@ func test_les_trente_types_de_shiny_font_egalite_sans_bonus_au_classement() -> v
 			verifier_egal(resultat.vainqueur, Duel.EGALITE, "égalité avec une commune de même niveau")
 			verifier_egal(service.score_equipe([shiny]), service.score_equipe([ordinaire]), "score identique")
 			total += 1
-	verifier_egal(total, 30, "les dix espèces et leurs trois variantes")
+	verifier_egal(total, 120, "les 40 espèces et leurs trois variantes")

@@ -246,7 +246,7 @@ func test_la_naissance_hors_ligne_est_ecrite_des_la_reouverture() -> void:
 	bande.free()
 
 
-func test_dix_vignettes_dans_les_limites_du_panneau() -> void:
+func test_quarante_vignettes_dans_les_limites_du_panneau() -> void:
 	var langue := TranslationServer.get_locale()
 	var jeu := Souris.new()
 	jeu._monter()
@@ -256,7 +256,7 @@ func test_dix_vignettes_dans_les_limites_du_panneau() -> void:
 		jeu.p.ajouter_creature(id, 1, 0, "capture")
 	panneau.rafraichir()
 	jeu._disposer(panneau)
-	verifier_egal(panneau._grille.get_child_count(), 10, "collection entière")
+	verifier_egal(panneau._grille.get_child_count(), 40, "collection entière")
 	for carte: Control in panneau._grille.get_children():
 		var v := carte.get_child(0).get_child(0) as Panneau.Vignette
 		var mon := v._creature

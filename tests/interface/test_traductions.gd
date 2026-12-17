@@ -151,7 +151,7 @@ func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
 
 func test_les_especes_ont_leurs_noms_dans_les_trois_langues() -> void:
 	var especes: Array = _especes()
-	verifier(especes.size() >= 10, "espèces lues (%d)" % especes.size())
+	verifier(especes.size() == 40, "espèces lues (%d)" % especes.size())
 	for fiche: Variant in especes:
 		var f: Dictionary = fiche
 		for champ: String in ["noms", "noms_stade2"]:

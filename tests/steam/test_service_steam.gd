@@ -23,14 +23,14 @@ func test_correspondance_objets_variantes_dans_les_deux_sens() -> void:
 	for item: Dictionary in _schema()["items"]:
 		var definition: int = int(item["itemdefid"])
 		var rare: Dictionary = service.objet_vers_rare(definition)
-		if item.has("espece"):
+		if item.type == "item" and item.has("espece"):
 			rares += 1
 			verifier_egal(rare, {"espece": item["espece"], "variante": int(item["variante"])}, "objet %d" % definition)
 			verifier_egal(service.rare_vers_objet(str(item["espece"]), int(item["variante"])), definition,
 				"%s variante %d -> objet" % [item["espece"], item["variante"]])
 		else:
 			verifier(rare.is_empty(), "objet %d (%s) n'est pas une rare" % [definition, item["type"]])
-	verifier(rares > 0, "des rares dans le schéma")
+	verifier_egal(rares, 120, "toutes les rares dans le schéma")
 	verifier(service.objet_vers_rare(424242).is_empty(), "objet inconnu : pas une rare")
 	verifier_egal(service.rare_vers_objet("bouloche", 0), 0, "la variante normale n'a pas d'objet")
 	verifier_egal(service.rare_vers_objet("inconnue", 1), 0, "espèce inconnue : pas d'objet")
@@ -138,17 +138,52 @@ func test_tirage_par_le_generateur_de_steam() -> void:
 	service.free()
 
 
-func test_chaque_boss_declenche_son_propre_generateur() -> void:
+func test_chaque_espece_declenche_son_propre_generateur_et_les_boss_le_partagent() -> void:
 	var faux := FauxSteam.new()
 	var service: Service = _service_steam(faux)
 	faux.run_callbacks()
 	for item: Dictionary in _schema().items:
 		if item.type != "playtimegenerator":
 			continue
-		verifier(service.demander_tirage_boss(item.boss, true), item.boss)
-		verifier_egal(faux.appels.back(), ["triggerItemDrop", int(item.itemdefid)], "générateur %s" % item.boss)
+		var espece: String = item.get("espece", item.get("boss"))
+		verifier(service.demander_tirage_espece(espece, true), espece)
+		verifier_egal(faux.appels.back(), ["triggerItemDrop", int(item.itemdefid)], "œuf " + espece)
 		faux.run_callbacks()
-	verifier_egal(faux.nombre_appels("triggerItemDrop"), 10, "les dix boss")
+		if not item.has("boss"):
+			verifier(not service.demander_tirage_boss(espece, true), "pas de victoire sur " + espece)
+		else:
+			verifier(service.demander_tirage_boss(espece, true), espece)
+			verifier_egal(faux.appels.back(), ["triggerItemDrop", int(item.itemdefid)], "boss " + espece)
+			faux.run_callbacks()
+	verifier_egal(faux.nombre_appels("triggerItemDrop"), 50, "40 œufs et les dix boss")
+	service.free()
+
+
+func test_120_apparences_portables_sans_boss_et_sans_puissance() -> void:
+	var p := preload("res://scripts/jeu/partie.gd").new()
+	p.nouvelle()
+	var porteurs := {}
+	for espece: String in p.especes:
+		porteurs[espece] = p.ajouter_creature(espece, 10, 0, "capture")
+	var faux := FauxSteam.new()
+	for item: Dictionary in _schema().items:
+		if item.type == "item" and item.has("variante"):
+			faux.inventaire.append({"item_id": 90000 + int(item.itemdefid), "item_definition": int(item.itemdefid),
+				"quantity": 1, "flags": 0})
+	var locaux := p.creatures.duplicate(true)
+	var revenus := p.revenus()
+	var force_avant := p.force_equipe()
+	var service := _service_steam(faux)
+	faux.run_callbacks()
+	verifier(p.steam.synchroniser(p, service) and p.steam.fiable, "lecture des apparences")
+	verifier_egal(p.steam.fiches().size(), 120, "toutes possédées sans achat de puissance")
+	for tenue: Dictionary in p.steam.fiches():
+		var c: Dictionary = porteurs[tenue.espece]
+		verifier(tenue.uid < 0 and p.steam.porter(p, tenue.uid, c.uid), tenue.espece)
+		var portrait := p.steam.portrait(c)
+		verifier_egal([portrait.variante, portrait.stade, c.variante, c.boss], [tenue.variante, 2, 0, false], tenue.espece)
+	verifier_egal([p.creatures, p.revenus(), p.force_equipe()], [locaux, revenus, force_avant], "aucun avantage")
+	verifier(p.aventure.boss_vaincus.is_empty(), "les apparences ne valident aucune victoire")
 	service.free()
 
 

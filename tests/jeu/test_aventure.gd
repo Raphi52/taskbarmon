@@ -103,8 +103,9 @@ func test_dix_boss_sans_clic_et_gain_reel_de_chaque_specialite() -> void:
 		gains += 1
 	verifier_egal(gains, 10, "dix premières captures au travail")
 	verifier_egal(a.niveau_debloque, 10, "dix niveaux accessibles sans clic")
-	for espece: String in p.especes:
-		verifier(a.boss_vaincus.has(espece), "boss vaincu %s" % espece)
+	verifier_egal(a.boss_vaincus.size(), 10, "aucune autre espèce ne devient boss")
+	for niveau: Dictionary in a.niveaux:
+		verifier(p.especes.has(niveau.boss) and a.boss_vaincus.has(niveau.boss), "boss vaincu " + niveau.boss)
 	print("Aventure : %d boss différents après %d s, %d victoires." % [gains, secondes, ids.size()])
 	var nombre: int = p.creatures.size()
 	var avant: int = ids.size()

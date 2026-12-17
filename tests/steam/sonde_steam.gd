@@ -91,7 +91,7 @@ class Lecture extends Service:
 static func compatible(schema: Dictionary, app: int, test: bool) -> bool:
 	if app <= 0 or app >= 4294967295 or app == 4000000 or (app == Service.APP_TEST) != test:
 		return false
-	if schema.get("appid") != app or not schema.get("items") is Array or schema.items.size() != 43:
+	if schema.get("appid") != app or not schema.get("items") is Array or schema.items.size() != 163:
 		return false
 	var ids := {}
 	for item: Variant in schema.items:

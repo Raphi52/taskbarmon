@@ -17,11 +17,28 @@ func _relire(p: Partie) -> Partie:
 	return suite
 
 
-func test_cinquante_fiches_et_placement_des_29_points() -> void:
+func test_noms_distincts_aux_deux_stades_et_dans_les_arbres() -> void:
+	var p := _neuve()
+	for langue: String in ["en", "fr", "zh"]:
+		var mons := {}
+		var talents := {}
+		for espece: String in p.especes:
+			for champ: String in ["noms", "noms_stade2"]:
+				var nom: String = p.especes[espece][champ][langue].strip_edges().to_lower()
+				verifier(not nom.is_empty() and not mons.has(nom), "%s : %s / %s" % [nom, mons.get(nom, ""), espece])
+				mons[nom] = espece
+			for fiche: Dictionary in p.competences.arbre(espece):
+				var titre: String = fiche.noms[langue].strip_edges().to_lower()
+				verifier(not talents.has(titre), "%s : %s / %s" % [titre, talents.get(titre, ""), fiche.id])
+				talents[titre] = fiche.id
+		verifier_egal([mons.size(), talents.size()], [80, 200], "noms distincts en " + langue)
+
+
+func test_fiches_et_placement_des_29_points() -> void:
 	var p := _neuve()
 	var c := p.competences
 	var ids := {}
-	verifier_egal(p.especes.size(), 10, "les dix espèces du jeu")
+	verifier_egal(p.especes.size(), 40, "les quatre séries de dix espèces")
 	for espece: String in p.especes:
 		var arbre := c.arbre(espece)
 		var metiers := 0
@@ -58,8 +75,8 @@ func test_cinquante_fiches_et_placement_des_29_points() -> void:
 				[n >= 2, n >= 10], "attaques à leur niveau")
 		for f: Dictionary in arbre:
 			verifier_egal(c.rang(mon, f.id), int(f.rangs), f.id + " au maximum")
-	verifier_egal(ids.size(), 50, "50 identifiants distincts")
-	print("COMPÉTENCES ", ids.size(), " fiches en/fr/zh, 10 espèces × 30 niveaux")
+	verifier_egal(ids.size(), 200, "200 identifiants distincts")
+	print("COMPÉTENCES ", ids.size(), " fiches en/fr/zh, ", p.especes.size(), " espèces × 30 niveaux")
 
 
 ## Lu dans la fiche à chaque rang, comme arbre_competences.gd le formate : jamais « 1 extra resources » ni
@@ -76,7 +93,7 @@ func test_descriptions_justes_au_singulier_a_chaque_rang() -> void:
 						{"valeur": int(f.valeurs[rang - 1]), "periode": int(f.get("periode", 0))})
 					lues += 1
 					verifier(pluriel.search(texte) == null and not texte.contains("{"), "%s rang %d en %s : %s" % [f.id, rang, langue, texte])
-	verifier_egal(lues, 10 * (2 * 10 + 3 * 3) * 3, "toutes les descriptions lues")
+	verifier_egal(lues, 40 * (2 * 10 + 3 * 3) * 3, "toutes les descriptions lues")
 
 
 func test_placement_manuel_controle_reset_gratuit_et_retour_auto() -> void:

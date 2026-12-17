@@ -68,7 +68,7 @@ func test_bond_sur_les_deux_speciales_et_partie_inchangee() -> void:
 		echecs.append_array(essai.echecs)
 
 
-func test_les_vingt_attaques_sur_leur_cible_et_sortie_avant_la_marche() -> void:
+func test_les_80_attaques_sur_leur_cible_et_sortie_avant_la_marche() -> void:
 	var essai := Essai.new()
 	essai._monter_neuve()
 	essai._vue("aventure", 320)
@@ -94,7 +94,7 @@ func test_les_vingt_attaques_sur_leur_cible_et_sortie_avant_la_marche() -> void:
 				verifier_egal(effets[0].valeur, 1, "seul le PV manquant est annoncé")
 			jeu._process(0.6)
 			verifier(vue._marche > 0 and vue._speciales.is_empty() and not vue._etourdi, "fin avant la marche " + f.id)
-	verifier_egal(annonces.size(), 20, "deux attaques par espèce")
+	verifier_egal(annonces.size(), 80, "deux attaques par espèce")
 	essai._demonter()
 	echecs.append_array(essai.echecs)
 

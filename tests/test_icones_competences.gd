@@ -20,7 +20,7 @@ func _ids() -> Array[String]:
 
 func test_une_icone_par_competence_et_rien_de_plus() -> void:
 	var ids := _ids()
-	verifier_egal(ids.size(), 50, "50 compétences dans donnees/competences.json")
+	verifier_egal(ids.size(), 200, "200 compétences dans donnees/competences.json")
 	var attendus: Array[String] = []
 	for id: String in ids:
 		attendus.append(id + ".png")

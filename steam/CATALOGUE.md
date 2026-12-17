@@ -16,8 +16,8 @@ Le dossier est ignoré par Git. Une copie de travail sans moteur peut ajouter
 
 | Fichier dans le dossier | Utilité |
 |---|---|
-| `planche.png` | 5 lignes de 6 miniatures, chacune avec son identifiant et son nom anglais. |
-| `icones/<itemdefid>-200.png` et `icones/<itemdefid>-2048.png` | 60 PNG transparents, seuls fichiers destinés à un éventuel hébergement. |
+| `planche.png` | 20 lignes de 6 miniatures, chacune avec son identifiant et son nom anglais. |
+| `icones/<itemdefid>-200.png` et `icones/<itemdefid>-2048.png` | 240 PNG transparents, seuls fichiers destinés à un éventuel hébergement. |
 | `rendu.json` | Empreintes SHA-256 des fichiers PNG et de la planche pour détecter les modifications. |
 | `apercu.hors-ligne.json` | AppID 480 et liens relatifs au dossier. Uniquement pour inspection locale. |
 | `itemdefs.json` | Créé uniquement en mode réel avec l’AppID du jeu et des liens HTTPS. |
@@ -68,8 +68,8 @@ Le lot 8 doit conserver la source de développement et exclure l’outil de pré
 Le [schéma Steamworks](https://partner.steamgames.com/doc/features/inventory/schema) définit les propriétés,
 les tailles recommandées, les traductions et les générateurs. L’outil lit directement le catalogue du lot 2.
 
-- Les dix générateurs 100 à 109 gardent chacun trois variantes de leur boss, à poids égal, sans compteur individuel.
-- Les 30 shinies sont seuls échangeables et vendables dans le schéma. Les textes anglais, français et chinois
+- Les générateurs 100 à 139 servent les œufs des 40 espèces. Les dix premiers servent aussi les victoires sur les boss. Chaque tirage propose trois variantes à poids égal, sans compteur individuel. [Liste des identifiants](LISEZMOI.md#catalogue-et-tirage-commun).
+- Les 120 apparences rares sont seuls échangeables et vendables dans le schéma. Les textes anglais, français et chinois
   simplifié reprennent les champs de base, `_french` et `_schinese`. Les contrôles recoupent les noms avec les
   espèces, les rangs avec les variantes et les trois descriptions avec le métier. Les générateurs ont un nom
   dans les trois langues.

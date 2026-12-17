@@ -1,4 +1,4 @@
-# Steam — inventaire des boss et réglages avant activation
+# Steam — inventaire des espèces et réglages avant activation
 
 **Version Windows jouable** — `build\windows\TaskbarMon.exe`. Utiliser [la procédure de mise à jour](#refaire-le-contrôle-local).
 
@@ -145,7 +145,7 @@ La [sonde](../tests/steam/sonde_steam.gd) charge le paquet vérifié avec le mot
 son extension de diagnostic dans un répertoire temporaire, sans démarrer la scène. L’autoload reste
 local. Une instance de ServiceEnLigne initialise la session une seule fois, sans reconnexion automatique.
 Le mode Sonde exige le bon AppID, le même compte connecté, une lecture d’inventaire validée, les
-43 identifiants de définitions et le classement `team_score`. Le mode Sonde480 lit l’inventaire de test
+163 identifiants de définitions et le classement `team_score`. Le mode Sonde480 lit l’inventaire de test
 et des scores de « Quickest Win ». Aucun tirage, envoi de score, partage, création, achat ou vente.
 Le pilote filtre les sorties natives. Garder les journaux bruts privés.
 
@@ -159,13 +159,13 @@ exigent les [preuves privées](A-FAIRE-PAR-RAPHAEL.md).
 
 [Le schéma Valve](https://partner.steamgames.com/doc/features/inventory/schema) décrit le fichier
 `{ "appid": 480, "items": [...] }`, ses propriétés et la grammaire des générateurs.
-[Le catalogue](itemdefs.json) contient 33 objets possédables et dix `playtimegenerator`.
+[Le catalogue](itemdefs.json) contient 123 objets possédables et 40 `playtimegenerator`.
 Les générateurs désignent leur espèce par `espece` ou, pour les dix premiers, le champ historique
 `boss`. Une espèce peut avoir un générateur sans niveau de boss. Les rares portent les champs
 `espece` et `variante`. Les accessoires portent `cosmetique`. Les noms utilisent l’anglais par défaut, puis les suffixes
 `_french` et `_schinese`. L’ordre des niveaux et celui des lignes du fichier ne changent aucun identifiant.
 
-| Boss | Générateur | `bundle` des trois variantes I, II et III |
+| Espèce | Générateur | `bundle` des trois variantes I, II et III |
 |---|---:|---|
 | bouloche | 100 | `1011;1012;1013` |
 | escarwagon | 101 | `1021;1022;1023` |
@@ -177,10 +177,40 @@ Les générateurs désignent leur espèce par `espece` ou, pour les dix premiers
 | bricolin | 107 | `1081;1082;1083` |
 | baobo | 108 | `1091;1092;1093` |
 | poelpe | 109 | `1101;1102;1103` |
+| mirelou | 110 | `1111;1112;1113` |
+| geobon | 111 | `1121;1122;1123` |
+| boulot | 112 | `1131;1132;1133` |
+| goutyl | 113 | `1141;1142;1143` |
+| vrilli | 114 | `1151;1152;1153` |
+| serrile | 115 | `1161;1162;1163` |
+| blairelle | 116 | `1171;1172;1173` |
+| pliato | 117 | `1181;1182;1183` |
+| trufine | 118 | `1191;1192;1193` |
+| cricuit | 119 | `1201;1202;1203` |
+| poulio | 120 | `1211;1212;1213` |
+| oursel | 121 | `1221;1222;1223` |
+| raizo | 122 | `1231;1232;1233` |
+| loutis | 123 | `1241;1242;1243` |
+| heriz | 124 | `1251;1252;1253` |
+| nacline | 125 | `1261;1262;1263` |
+| craboc | 126 | `1271;1272;1273` |
+| pelou | 127 | `1281;1282;1283` |
+| macrou | 128 | `1291;1292;1293` |
+| algumi | 129 | `1301;1302;1303` |
+| tamisou | 130 | `1311;1312;1313` |
+| mottine | 131 | `1321;1322;1323` |
+| arroki | 132 | `1331;1332;1333` |
+| plumail | 133 | `1341;1342;1343` |
+| volin | 134 | `1351;1352;1353` |
+| lumite | 135 | `1361;1362;1363` |
+| filili | 136 | `1371;1372;1373` |
+| pistoupi | 137 | `1381;1382;1383` |
+| edelune | 138 | `1391;1392;1393` |
+| moussel | 139 | `1401;1402;1403` |
 
 Chaque variante a le même poids (1 par défaut). Le générateur **100** est réaffecté à Bouloche.
-L’ancien tirage couvrant toutes les espèces disparaît. Les dix générateurs ont `tradable` et
-`marketable` à `false`. Seules les 30 variantes ont ces deux indicateurs à `true` dans le catalogue préparé.
+L’ancien tirage couvrant toutes les espèces disparaît. Les 40 générateurs ont `tradable` et
+`marketable` à `false`. Seules les 120 variantes ont ces deux indicateurs à `true` dans le catalogue préparé.
 Les cosmétiques 5001–5003 y sont cachés, réservés au jeu, non échangeables et invendables.
 Les anciens tarifs du fichier de développement sont supprimés à la préparation. Aucun prix direct. Aucune créature commune, ressource ou progression personnelle dans le catalogue.
 

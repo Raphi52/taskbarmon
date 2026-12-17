@@ -44,7 +44,7 @@ $prefixe = Get-BaseCatalogue Reel $id "$base/"
 if ($prefixe -cne "$base/") { throw 'Base modifiée' }
 function New-ExempleCatalogue([scriptblock]$Mutation) {
     $entree = $source | ConvertFrom-Json
-    $rare = @($entree.items | Where-Object espece)[0]
+    $rare = @($entree.items | Where-Object variante)[0]
     $tirage = @($entree.items | Where-Object boss)[0]
     $reserve = @($entree.items | Where-Object cosmetique)[0]
     & $Mutation
@@ -67,18 +67,24 @@ Assert-Refus { New-ExempleCatalogue { $rare.display_type_schinese = $rare.displa
 Assert-Refus { New-ExempleCatalogue { $rare.tradable = $false } } 'éligible'
 Assert-Refus { New-ExempleCatalogue { $rare | Add-Member hidden $true } } 'inattendu'
 Assert-Refus { New-ExempleCatalogue { $tirage.bundle = '1011;1012;1023' } } 'générateur'
-Assert-Refus { New-ExempleCatalogue { $tirage | Add-Member drop_interval 5 } } 'inattendu'
+foreach ($champ in 'drop_interval','use_drop_window','drop_window','drop_max_per_window','use_drop_limit','drop_limit') {
+    Assert-Refus { New-ExempleCatalogue { $tirage | Add-Member $champ 0 } } 'inattendu'
+    Assert-Refus { New-ExempleCatalogue { ($entree.items | Where-Object itemdefid -eq 139) | Add-Member $champ 0 } } 'inattendu'
+}
+Assert-Refus { New-ExempleCatalogue { $tirage | Add-Member espece 'mirelou' } } 'inattendu'
+Assert-Refus { New-ExempleCatalogue { ($entree.items | Where-Object itemdefid -eq 139).espece = 'mirelou' } } 'générateur'
+Assert-Refus { New-ExempleCatalogue { ($entree.items | Where-Object itemdefid -eq 1403).variante = 2 } } 'variante'
 Assert-Refus { New-ExempleCatalogue { $tirage.tradable = $true } } 'générateur'
 Assert-Refus { New-ExempleCatalogue { $reserve.itemdefid = 5004 } } 'réservé'
 Assert-Refus { New-ExempleCatalogue { $reserve.cosmetique = 'autre' } } 'réservé'
-Assert-Refus { New-ExempleCatalogue { $entree.items = @($entree.items | Select-Object -Skip 1) } } '43'
+Assert-Refus { New-ExempleCatalogue { $entree.items = @($entree.items | Select-Object -Skip 1) } } '163'
 $schema = New-ExempleCatalogue {}
 $fichier = Join-Path $temp 'synthetique.json'
 Write-SchemaCatalogue $schema $fichier
 $lu = Get-Content -Raw -Encoding UTF8 -LiteralPath $fichier | ConvertFrom-Json
-if ($lu.appid -ne [int]$id -or $lu.items.Count -ne 43) { throw 'AppID ou nombre de définitions' }
+if ($lu.appid -ne [int]$id -or $lu.items.Count -ne 163) { throw 'AppID ou nombre de définitions' }
 foreach ($i in $lu.items) {
-    $eligible = [bool]$i.espece
+    $eligible = $i.type -ceq 'item' -and [bool]$i.espece
     if ($i.marketable -ne $eligible -or $i.tradable -ne $eligible -or $i.PSObject.Properties['price'] -or
         $i.PSObject.Properties['price_category']) { throw "Droits de $($i.itemdefid)" }
     if ($eligible) {
@@ -89,7 +95,7 @@ foreach ($i in $lu.items) {
 }
 Assert-Refus { Write-SchemaCatalogue $schema $fichier } 'existe'
 Write-SchemaCatalogue $schema $fichier -Verifier
-$exemple = @($lu.items | Where-Object espece)[0]
+$exemple = @($lu.items | Where-Object variante)[0]
 $lien = $exemple.icon_url
 $exemple.icon_url = 'icones/absente.png'
 Assert-Refus { Write-SchemaCatalogue $lu $fichier -Verifier } 'différent'

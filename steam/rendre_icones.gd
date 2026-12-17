@@ -11,7 +11,10 @@ const ZOOM := 3
 const MARGE := (GRANDE - SOURCE * ZOOM) >> 1
 const CASE := Vector2i(222, 250)
 const COLONNES := 6
-const PLANCHE := Vector2i(CASE.x * COLONNES, CASE.y * 5)
+
+
+static func taille_planche(nombre: int) -> Vector2i:
+	return Vector2i(CASE.x * COLONNES, CASE.y * ceili(float(nombre) / COLONNES))
 
 
 func _initialize() -> void:
@@ -41,12 +44,13 @@ func _lancer() -> void:
 			return
 	var jeu := Jeu.new() # Jamais ajouté à la scène : aucune lecture ni écriture de sauvegarde.
 	jeu.partie = Jeu.Partie.new()
+	var nombre := jeu.partie.especes.size() * 3
 	var erreur := await _traiter(jeu, dossier, rendu)
 	jeu.free()
 	if not erreur.is_empty():
 		_echec(erreur)
 		return
-	print("CATALOGUE_OK 30 variantes, 60 PNG et planche")
+	print("CATALOGUE_OK %d variantes, %d PNG et planche" % [nombre, 2 * nombre])
 	quit(0)
 
 
@@ -123,9 +127,11 @@ static func defaut(image: Image, taille: int, vus: Dictionary) -> String:
 
 func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 	var items: Array = Jeu.Partie.lire_json("res://steam/itemdefs.json").get("items", [])
-	var rares: Array = items.filter(func(i: Dictionary) -> bool: return i.has("espece"))
-	if rares.size() != 30 or jeu.partie.reglages.get("rares", {}).get("teintes", []).size() != 3:
-		return "30 variantes et trois teintes attendues"
+	var rares: Array = items.filter(func(i: Dictionary) -> bool: return i.type == "item" and i.has("espece"))
+	if rares.is_empty() or rares.size() != 3 * jeu.partie.especes.size() or jeu.partie.reglages.get("rares", {}).get("teintes", []).size() != 3:
+		return "Trois variantes par espèce et trois teintes attendues"
+	var taille_attendue := taille_planche(rares.size())
+	var variantes := {}
 	rares.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.itemdefid < b.itemdefid)
 	var icones := dossier.path_join("icones")
 	var vus: Dictionary = {}
@@ -133,18 +139,19 @@ func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 	var ids: Dictionary = {}
 	var planche: SubViewport
 	if rendu:
-		planche = _surface(PLANCHE)
+		planche = _surface(taille_attendue)
 		var fond := ColorRect.new()
 		fond.color = Color(rares[0].background_color)
-		fond.size = PLANCHE
+		fond.size = taille_attendue
 		planche.add_child(fond)
 	for index: int in rares.size():
 		var item: Dictionary = rares[index]
-		if ids.has(int(item.itemdefid)) or not Creature.Apparence.ALLURES.has(item.espece) \
+		if ids.has(int(item.itemdefid)) or variantes.has([item.espece, item.variante]) \
 				or not jeu.partie.especes.has(item.espece) \
 				or item.variante not in [1.0, 2.0, 3.0]:
 			return "identifiant en double, espèce ou variante inconnue"
 		ids[int(item.itemdefid)] = true
+		variantes[[item.espece, item.variante]] = true
 		var visuel := portrait(jeu, item)
 		var dessin := Image.new()
 		if visuel.texture == null or dessin.load_png_from_buffer(FileAccess.get_file_as_bytes(visuel.texture.resource_path)) != OK:
@@ -178,8 +185,8 @@ func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 			return "miniature différente du grand format : " + chemin + "200.png"
 		if rendu:
 			_case(planche, index, item, paire[1])
-	if vus.size() != 60 or DirAccess.get_files_at(icones).size() != 60 or not DirAccess.get_directories_at(icones).is_empty():
-		return "60 fichiers exactement attendus dans icones/"
+	if vus.size() != 2 * rares.size() or DirAccess.get_files_at(icones).size() != 2 * rares.size() or not DirAccess.get_directories_at(icones).is_empty():
+		return "%d fichiers exactement attendus dans icones/" % (2 * rares.size())
 	var fichier_planche := dossier.path_join("planche.png")
 	if rendu:
 		planche.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -188,7 +195,7 @@ func _traiter(jeu: Jeu, dossier: String, rendu: bool) -> String:
 			return "écriture de la planche impossible"
 		planche.free()
 	var controle := Image.new()
-	if not FileAccess.file_exists(fichier_planche) or controle.load(fichier_planche) != OK or controle.get_size() != PLANCHE:
+	if not FileAccess.file_exists(fichier_planche) or controle.load(fichier_planche) != OK or controle.get_size() != taille_attendue:
 		return "planche absente ou incorrecte"
 	# Une paire remplacée ensemble ou une planche périmée ne doivent pas passer pour le rendu relu.
 	empreintes["planche.png"] = FileAccess.get_sha256(fichier_planche)
@@ -251,7 +258,13 @@ func _case(planche: SubViewport, index: int, item: Dictionary, image: Image) -> 
 	var texte := Label.new()
 	texte.text = "%d   %s" % [int(item.itemdefid), item.name]
 	texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	texte.add_theme_font_size_override("font_size", 15)
+	var police := texte.get_theme_font("font")
+	var taille := 15
+	while police.get_string_size(texte.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > CASE.x - 8:
+		taille -= 1
+		if taille <= 0:
+			break
+	texte.add_theme_font_size_override("font_size", taille)
 	texte.position = origine + Vector2i(0, 209)
 	texte.size.x = CASE.x
 	planche.add_child(texte)

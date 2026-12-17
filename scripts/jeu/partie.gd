@@ -1194,6 +1194,8 @@ func _niveau_sauvage() -> int:
 
 func ajouter_creature(espece: String, niveau: int, variante: int, origine: String, ascendance: Dictionary = {},
 		herite: Dictionary = {}) -> Dictionary:
+	if origine == "boss" and not aventure.specialites.has(espece):
+		return {}
 	if variante < 0 or variante > 3:
 		return {}
 	if variante != 0 and not demonstration and not ProjectSettings.get_setting(ProprieteSteam.Service.REGLAGE_SANS_STEAM, false):
@@ -1210,7 +1212,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		creature.ascendance = ascendance
 	if demonstration and variante != 0:
 		creature.demo = true
-		creature.boss = true
+		creature.boss = aventure.specialites.has(espece)
 		creature.potentiel = Caracteristiques.shiny(espece, variante, metier(creature), reglages.rares.garanties)
 	prochain_uid += 1
 	creatures.append(creature)
@@ -1525,7 +1527,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 		creatures.append({"uid": uid, "espece": str(f["espece"]),
 			"consigne": consigne, "equipements": atelier.relire_equipements(f, portes),
 			"priorite": _priorite(f.espece, f.get("priorite")),
-			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})), "boss": bool(f.get("boss", false)),
+			"potentiel": Caracteristiques.potentiel(uid, f.espece, f.get("potentiel", {})),
+			"boss": bool(f.get("boss", false)) and aventure.specialites.has(f.espece),
 			"xp": maxf(0.0, float(f.get("xp", 0.0))),
 			"variante": clampi(int(f.get("variante", 0)), 0, 3), "poste": ""})
 		relire_progression(creatures[-1], f)

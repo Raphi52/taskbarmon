@@ -13,6 +13,71 @@ func _partie_riche() -> Partie:
 	return partie
 
 
+func test_les_40_especes_naissent_travaillent_evoluent_et_se_capturent() -> void:
+	var p := Partie.new()
+	var relue := Partie.new()
+	var oeufs := {}
+	var captures := {}
+	var passages: Array[Dictionary] = []
+	p.sauvage_apparue.connect(func(s: Dictionary) -> void: passages.append(s))
+	# Les graines ne choisissent pas l'espèce. Le vrai tirage et les chances de capture
+	# du jeu doivent couvrir les deux voies, sans victoire préalable sur un boss.
+	for graine: int in 2048:
+		if captures.size() == 40 and oeufs.size() == 40:
+			break
+		p.hasard.seed = graine
+		p.nouvelle()
+		p.ressources.merge(p.reglages.couveuse.cout, true)
+		p.prochain_sauvage = 1.0
+		p.avancer(1.0, true)
+		if p.oeuf.is_empty() or passages.is_empty():
+			verifier(false, "un œuf et une rencontre attendus")
+			return
+		var sauvage: Dictionary = passages.pop_back()
+		var espece: String = p.oeuf.espece
+		if not oeufs.has(espece):
+			p.oeuf.avancement = p.oeuf.duree - 1.0
+			var uid := p.prochain_uid
+			p.avancer(1.0, true)
+			var mon := p.trouver(uid)
+			verifier_egal([mon.espece, mon.stade, mon.variante, mon.boss], [espece, 1, 0, false], espece)
+			var poste: String = p.especes[espece].metier
+			verifier_egal(mon.poste, poste, "métier de " + espece)
+			var stock := p.ressource_du_poste(poste)
+			var avant: float = p.ressources[stock]
+			p.avancer(1.0, true)
+			verifier(p.ressources[stock] > avant and mon.xp > 0, "production et expérience de " + espece)
+			for niveau: int in range(1, int(p.reglages.niveaux.niveau_evolution)):
+				p.gagner_xp(mon, p.xp_pour_niveau(niveau))
+			verifier_egal(mon.stade, 2, "évolution de " + espece)
+			relue.depuis_dict(JSON.parse_string(JSON.stringify(p.vers_dict())))
+			var retour := relue.trouver(uid)
+			verifier_egal([retour.espece, retour.stade, retour.niveau, retour.rangs, retour.poste],
+				[espece, 2, mon.niveau, mon.rangs, poste], "reprise de " + espece)
+			oeufs[espece] = true
+		if not captures.has(sauvage.espece) and p.tenter_capture(sauvage):
+			var prise: Dictionary = p.creatures.back()
+			verifier_egal([prise.espece, prise.variante, prise.boss], [sauvage.espece, 0, false], "capture")
+			captures[prise.espece] = true
+	verifier_egal([oeufs.size(), captures.size()], [40, 40], "deux accès aux quatre séries")
+	for id: String in p.especes:
+		verifier(oeufs.has(id) and captures.has(id), "espèce obtenable " + id)
+	print("ACCÈS ", oeufs.size(), " éclosions, métiers, évolutions et reprises, ", captures.size(), " captures distinctes")
+
+
+func test_une_variante_hors_aventure_ne_devient_pas_un_boss() -> void:
+	var p := _partie_riche()
+	verifier(p.ajouter_creature("moussel", 1, 0, "boss").is_empty(), "pas de capture de boss hors carte")
+	var mon := p.ajouter_creature("moussel", 1, 0, "capture")
+	var sauvegarde := p.vers_dict()
+	sauvegarde.creatures.back().boss = true
+	p.depuis_dict(sauvegarde)
+	verifier(not p.trouver(mon.uid).boss, "aucun statut de boss indu à la reprise")
+	p.demonstration = true
+	verifier(not p.ajouter_rare("moussel", 2).boss, "la démo respecte les dix cartes")
+	verifier(p.ajouter_rare("bouloche", 2).boss, "le boss de démo reste disponible")
+
+
 func test_sans_ressources_la_couveuse_attend() -> void:
 	var partie: Partie = Partie.new()
 	partie.nouvelle()

@@ -321,6 +321,35 @@ func test_collection_ouvrir_une_pile_choisir_un_mon_et_revenir() -> void:
 	cas._demonter()
 
 
+func test_les_quatre_series_defilent_jusqua_la_derniere_fiche() -> void:
+	var langue := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var cadre := vue._grille.get_parent() as ScrollContainer
+	var dernier := cas.p.ajouter_creature("moussel", 10, 0, "capture")
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		vue.rafraichir()
+		cadre.get_combined_minimum_size()
+		cas._disposer(vue)
+		var barre := cadre.get_v_scroll_bar()
+		verifier(barre.visible, "défilement " + code)
+		for carte: Control in vue._grille.get_children():
+			cadre.ensure_control_visible(carte)
+			cas._disposer(vue)
+			verifier(cadre.get_global_rect().encloses(carte.get_global_rect()), code + " " + carte.name)
+		var fin := vue._grille.get_child(-1) as Control
+		verifier_egal(fin.name, &"Carte_moussel", "dernière carte " + code)
+		cas._bouger(fin.get_global_rect().get_center())
+		verifier_egal(vue._portrait._creature.uid, dernier.uid, "dernier portrait " + code)
+		cas._cliquer(vue._portrait)
+		verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == dernier.uid, "dernière fiche " + code)
+		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_collection_grande_pile_defilable_dans_les_trois_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	var cas := Souris.new()
@@ -372,8 +401,9 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 	verifier_egal([mon.uid, mon.stade, mon.variante], [rare.uid, rare.stade, rare.variante], "exemplaire sélectionné en grand")
 	verifier_egal(vue._grille.columns, 5, "cinq colonnes")
 	var cadre := vue._grille.get_parent() as ScrollContainer
-	for vignette: Control in vue._grille.get_children():
-		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les dix cartes visibles")
+	verifier_egal(vue._grille.get_child_count(), 40, "quatre séries")
+	for vignette: Control in vue._grille.get_children().slice(0, 10):
+		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les dix premières cartes visibles")
 	cas._cliquer(vue._portrait)
 	verifier_egal(vue.fiche_mon.uid, rare.uid, "le grand portrait ouvre la fiche correspondante")
 	for code: String in Panneau.Langues.CODES:

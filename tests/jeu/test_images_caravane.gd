@@ -4,8 +4,6 @@ extends "res://tests/cas_de_test.gd"
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
-const ESPECES := ["bouloche", "escarwagon", "capioche", "patatou", "ornisoc",
-	"ratelou", "tricopaga", "bricolin", "baobo", "poelpe"]
 const COMMUNES := ["verger", "socle", "oeuf", "mine", "ferme", "atelier", "cuisine", "brassard", "casque"]
 
 
@@ -27,10 +25,11 @@ func _importee(chemin: String) -> Texture2D:
 	return texture
 
 
-func test_dix_especes_deux_stades_trois_rares_et_retour_a_la_commune() -> void:
+func test_quarante_especes_deux_stades_trois_rares_et_retour_a_la_commune() -> void:
 	var partie := Partie.new()
 	var mon := CreatureJeu.new()
-	for id: String in ESPECES:
+	verifier_egal(partie.especes.size(), 40, "toutes les espèces du jeu")
+	for id: String in partie.especes:
 		var fiche: Dictionary = partie.especes.get(id, {})
 		verifier(not fiche.is_empty(), "espèce du jeu " + id)
 		var base := _importee("res://assets/creatures/%s/stade1.png" % id)
@@ -46,12 +45,11 @@ func test_dix_especes_deux_stades_trois_rares_et_retour_a_la_commune() -> void:
 			for variante: int in [1, 2, 3, 0]:
 				mon.configurer(fiche, {"stade": stade, "variante": variante}, partie.decalage_teinte(fiche, variante))
 				var cas := "%s stade %d variante %d" % [id, stade, variante]
-				var evolue := stade == 2 and ResourceLoader.exists("res://assets/creatures/%s/stade2.png" % id)
 				var chemin := "res://assets/creatures/%s/stade%d%s.png" % [
-					id, 2 if evolue else 1, "-v%d" % variante if variante else ""]
+					id, stade, "-v%d" % variante if variante else ""]
 				verifier(mon.texture == _importee(chemin), "dessin HD dédié " + cas)
 				verifier_egal(mon.scale.x > 1.0, stade == 2, "taille " + cas)
-				verifier_egal(mon._chevrons, stade == 2 and not evolue, "évolution identifiable " + cas)
+				verifier(not mon._chevrons, "évolution identifiable " + cas)
 				verifier(mon.self_modulate == Color.WHITE and mon.material == null, "sans double teinte " + cas)
 				verifier(not dessins.has(mon.texture), "texture distincte " + cas)
 				verifier_egal(mon._etincelles != null and mon._etincelles.visible, variante > 0, "étoiles " + cas)
@@ -96,10 +94,9 @@ func test_portrait_de_collection_suit_les_exemplaires_presents_et_garde_les_etoi
 		var portrait := carte._creature
 		verifier_egal([portrait.uid, portrait.stade, portrait.variante], [choix.uid, choix.stade, choix.variante],
 			"portrait du meilleur exemplaire encore présent")
-		var evolue: bool = choix.stade == 2 and ResourceLoader.exists("res://assets/creatures/bouloche/stade2.png")
-		verifier(portrait.texture != null and portrait._chevrons == (choix.stade == 2 and not evolue), "dessin HD et grade")
+		verifier(portrait.texture != null and not portrait._chevrons, "dessin HD et grade")
 		verifier_egal(portrait.texture.resource_path, CreatureJeu.chemin_image(partie.especes.bouloche,
-			2 if evolue else 1, choix.variante), "couleur du portrait")
+			choix.stade, choix.variante), "couleur du portrait")
 		verifier(collection.a_la_rare("bouloche", 3), "la découverte ne dépend pas du portrait affiché")
 		carte.free()
 		partie.creatures.erase(choix)

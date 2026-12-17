@@ -57,7 +57,7 @@ function Assert-TextesCatalogue($Item, $Fiche) {
     if (!$Fiche) { return }
     $n = $Fiche.noms
     if ($Item.type -ceq 'playtimegenerator') {
-        $francais = if ($n.fr -match '^[aeiouy]') { "Tirage d’$($n.fr)" } else { "Tirage de $($n.fr)" }
+        $francais = if ($n.fr -match '^[aeiouyéèêëàâôîïùû]') { "Tirage d’$($n.fr)" } else { "Tirage de $($n.fr)" }
         if ($Item.name -cne "$($n.en) drop" -or $Item.name_french -cne $francais -or
             $Item.name_schinese -cne "$($n.zh)掉落") { throw "Traduction du générateur $($Item.itemdefid)" }
         return
@@ -75,11 +75,12 @@ function Assert-TextesCatalogue($Item, $Fiche) {
 
 function New-SchemaCatalogue($Source, $Especes, $Niveaux, [long]$AppId, [string]$Prefixe) {
     if (($Source.appid -isnot [int] -and $Source.appid -isnot [long]) -or $Source.appid -ne 480 -or
-        $Source.items -isnot [array] -or $Source.items.Count -ne 43) { throw 'Source du lot 2 attendue (480, 43 définitions).' }
+        $Source.items -isnot [array] -or $Source.items.Count -ne 163) { throw 'Source attendue (480, 163 définitions).' }
     $fiches = @{}
     foreach ($e in $Especes) { $fiches.Add($e.id, $e) }
-    if ($fiches.Count -ne 10 -or $Niveaux.Count -ne 10 -or
-        (Compare-Object @($fiches.Keys) @($Niveaux.boss) -CaseSensitive)) { throw 'Espèces et boss différents.' }
+    if ($fiches.Count -ne 40 -or $Niveaux.Count -ne 10 -or
+        @($Niveaux.boss | Sort-Object -Unique).Count -ne 10 -or
+        @($Niveaux.boss | Where-Object { $_ -cnotin $fiches.Keys }).Count) { throw 'Espèces ou boss incorrects.' }
     $index = @{}
     $generateurs = @{}
     foreach ($i in $Source.items) {
@@ -90,18 +91,21 @@ function New-SchemaCatalogue($Source, $Especes, $Niveaux, [long]$AppId, [string]
         $index[$id] = $i
         if ($i.type -isnot [string]) { throw "Type incorrect ($id)" }
         if ($i.type -ceq 'playtimegenerator') {
-            if ($id -notin (100..109) -or $i.boss -isnot [string] -or $i.boss -cnotin $fiches.Keys -or
-                $i.bundle -isnot [string] -or $generateurs.ContainsKey($i.boss)) {
+            # Les dix anciens générateurs conservent leur champ historique.
+            $espece = if ($i.PSObject.Properties['boss']) { $i.boss } else { $i.espece }
+            if ($id -notin (100..139) -or $espece -isnot [string] -or $espece -cnotin $fiches.Keys -or
+                ($i.PSObject.Properties['boss'] -and ($id -gt 109 -or $espece -cnotin $Niveaux.boss)) -or
+                $i.bundle -isnot [string] -or $generateurs.ContainsKey($espece)) {
                 throw "Générateur incorrect ($id)"
             }
             $debut = 1010 + 10 * ($id - 100)
             if ($i.bundle -cne "$($debut+1);$($debut+2);$($debut+3)" -or $i.tradable -ne $false -or $i.marketable -ne $false) {
                 throw "Générateur incorrect ($id)"
             }
-            $generateurs[$i.boss] = $debut
+            $generateurs[$espece] = $debut
         }
     }
-    if ($generateurs.Count -ne 10) { throw 'Dix générateurs attendus.' }
+    if ($generateurs.Count -ne $fiches.Count) { throw 'Un générateur par espèce attendu.' }
     $communs = @('itemdefid','type','name','name_french','name_schinese','tradable','marketable')
     $textes = @('description','description_french','description_schinese','display_type','display_type_french',
                 'display_type_schinese','background_color','name_color')
@@ -114,8 +118,9 @@ function New-SchemaCatalogue($Source, $Especes, $Niveaux, [long]$AppId, [string]
         $fiche = $null
         if ($i.tradable -isnot [bool] -or $i.marketable -isnot [bool]) { throw "Droits incorrects ($id)" }
         if ($i.type -ceq 'playtimegenerator') {
-            $fiche = $fiches[$i.boss]
-            $permis += @('boss','bundle')
+            $champ = if ($i.PSObject.Properties['boss']) { 'boss' } else { 'espece' }
+            $fiche = $fiches[$i.$champ]
+            $permis += @($champ,'bundle')
         } elseif ($i.type -ceq 'item' -and $i.espece) {
             if ($i.espece -isnot [string] -or $i.espece -cnotin $fiches.Keys) { throw "Espèce inconnue ($id)" }
             if (($i.variante -isnot [int] -and $i.variante -isnot [long]) -or $i.variante -notin (1..3) -or
@@ -152,7 +157,7 @@ function New-SchemaCatalogue($Source, $Especes, $Niveaux, [long]$AppId, [string]
             $objet.game_only = $true
             $objet.tradable = $false
             $objet.marketable = $false
-        } elseif ($i.espece) {
+        } elseif ($i.type -ceq 'item' -and $i.espece) {
             $objet.icon_url = "${Prefixe}icones/$id-200.png"
             $objet.icon_url_large = "${Prefixe}icones/$id-2048.png"
         }
@@ -183,7 +188,7 @@ function Invoke-RenduCatalogue {
 
 function Assert-IconesCatalogue([string]$Dossier, $Schema, [string]$Godot, [string]$Prefixe) {
     foreach ($i in $Schema.items) {
-        if (!$i.espece) { continue }
+        if ($i.type -cne 'item' -or !$i.espece) { continue }
         foreach ($taille in 200,2048) {
             $nom = "icones/$($i.itemdefid)-$taille.png"
             $lien = if ($taille -eq 200) { $i.icon_url } else { $i.icon_url_large }
@@ -240,4 +245,4 @@ Assert-IconesCatalogue $Dossier $schema $Godot $prefixe
 $fichier = Join-Path $Dossier $nomFichier
 Write-SchemaCatalogue $schema $fichier -Verifier:($Verifier -or $SortieJeu)
 if ($SortieJeu) { [IO.File]::Copy($fichier, $SortieJeu) }
-Write-Output "$Mode local, AppID $AppId. 10 générateurs, 30 variantes, 60 PNG et 3 cosmétiques masqués. $fichier"
+Write-Output "$Mode local, AppID $AppId. 40 générateurs, 120 variantes, 240 PNG et 3 cosmétiques masqués. $fichier"

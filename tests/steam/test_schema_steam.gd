@@ -1,7 +1,7 @@
 ## Schéma d'inventaire Steam (steam/itemdefs.json) : format ItemDef de Steamworks, recopié de
 ## https://partner.steamgames.com/doc/features/inventory/schema (lu le 2026-12-02, voir steam/LISEZMOI.md).
 ## Chaque variante rare de donnees/especes.json a sa définition ; aucune créature commune ; 3 cosmétiques ;
-## dix générateurs au temps de jeu se partageant l'intervalle et le plafond de l'application.
+## 40 générateurs au temps de jeu se partageant l'intervalle et le plafond de l'application.
 extends "res://tests/cas_de_test.gd"
 
 const TYPES := ["item", "bundle", "generator", "playtimegenerator", "tag_generator"]
@@ -16,8 +16,14 @@ const PROPRIETES_STEAM := ["appid", "name", "description", "display_type", "item
 const LANGUES := ["english", "french", "schinese"]
 ## « Extended Schema » et liste figée des identifiants possédables, indépendante de l'ordre des niveaux.
 const PROPRIETES_DU_JEU := ["espece", "variante", "cosmetique", "boss"]
-const BOSS := ["bouloche", "escarwagon", "capioche", "patatou", "ornisoc", "ratelou", "tricopaga",
-	"bricolin", "baobo", "poelpe"]
+const ESPECES := ["bouloche", "escarwagon", "capioche", "patatou", "ornisoc",
+	"ratelou", "tricopaga", "bricolin", "baobo", "poelpe",
+	"mirelou", "geobon", "boulot", "goutyl", "vrilli",
+	"serrile", "blairelle", "pliato", "trufine", "cricuit",
+	"poulio", "oursel", "raizo", "loutis", "heriz",
+	"nacline", "craboc", "pelou", "macrou", "algumi",
+	"tamisou", "mottine", "arroki", "plumail", "volin",
+	"lumite", "filili", "pistoupi", "edelune", "moussel"]
 const COSMETIQUES := ["casque_chantier", "echarpe_arc_en_ciel", "couveuse_doree"]
 
 
@@ -31,7 +37,7 @@ func _schema() -> Dictionary:
 func _items(genre: String) -> Array:
 	var choisis: Array = []
 	for item: Dictionary in _schema().get("items", []):
-		if (genre == "rare" and item.has("espece")) or (genre == "cosmetique" and item.has("cosmetique")) \
+		if (genre == "rare" and item.type == "item" and item.has("espece")) or (genre == "cosmetique" and item.has("cosmetique")) \
 				or item.get("type") == genre:
 			choisis.append(item)
 	return choisis
@@ -42,8 +48,7 @@ func _variantes_rares() -> Array[Array]:
 	var attendues: Array[Array] = []
 	for espece: Dictionary in especes["especes"]:
 		var indices: Array = (espece.get("variantes", []) as Array).map(func(v: Dictionary) -> int: return int(v["indice"]))
-		if indices.is_empty():
-			indices = [1, 2, 3]  # 3 variantes rares par espèce tant que especes.json ne les liste pas
+		verifier_egal(indices, [1, 2, 3], espece.id + " : trois indices explicites")
 		for indice: int in indices:
 			attendues.append([str(espece["id"]), indice])
 	return attendues
@@ -90,7 +95,7 @@ func test_chaque_variante_rare_a_sa_definition() -> void:
 		verifier(noms.has(item["espece"]), "objet %d : espèce %s de especes.json" % [definition, item["espece"]])
 		verifier_egal(item["type"], "item", "objet %d : un objet d'inventaire" % definition)
 		verifier(item["tradable"] == true and item["marketable"] == true, "objet %d : échangeable et vendable" % definition)
-		verifier_egal(definition, 1010 + 10 * BOSS.find(item["espece"]) + int(item["variante"]), "id stable de la rare")
+		verifier_egal(definition, 1010 + 10 * ESPECES.find(item["espece"]) + int(item["variante"]), "id stable de la rare")
 		verifier(not item.get("auto_stack", false), "une instance distincte par rare")
 		verifier(not item.has("price") and not item.has("price_category"), "pas de vente directe de rare")
 		if noms.has(item["espece"]):
@@ -101,7 +106,7 @@ func test_chaque_variante_rare_a_sa_definition() -> void:
 
 func test_aucune_creature_commune() -> void:
 	for item: Dictionary in _schema()["items"]:
-		if item.has("espece") or item.has("variante"):
+		if item.type == "item" and (item.has("espece") or item.has("variante")):
 			verifier(int(item.get("variante", 0)) >= 1 and int(item.get("variante", 0)) <= 3,
 				"objet %d : seule une variante rare (1..3) a une définition" % int(item["itemdefid"]))
 	verifier_egal(_items("rare").size(), _variantes_rares().size(), "autant de définitions que de variantes rares")
@@ -118,26 +123,27 @@ func test_trois_cosmetiques_echangeables() -> void:
 		verifier_egal(cosmetiques.filter(func(c: Dictionary) -> bool: return c["cosmetique"] == nom).size(), 1, nom)
 
 
-func test_dix_boss_trois_variantes_chacun_un_plafond_commun() -> void:
+func test_par_espece_trois_variantes_un_plafond_commun() -> void:
 	var generateurs: Array = _items("playtimegenerator")
-	verifier_egal(generateurs.size(), 10, "un générateur par boss")
-	verifier_egal(_items("rare").size(), 30, "les trente variantes")
-	verifier_egal((_schema()["items"] as Array).size(), 43, "aucune définition parallèle")
+	verifier_egal(generateurs.size(), 40, "un générateur par espèce")
+	verifier_egal(_items("rare").size(), 120, "toutes les variantes")
+	verifier_egal((_schema()["items"] as Array).size(), 163, "aucune définition parallèle")
 	for item: Dictionary in _schema()["items"]:
 		verifier(not item.has("promo") and not item.has("exchange"), "aucun autre canal de distribution")
-	for i: int in BOSS.size():
-		var selection: Array = generateurs.filter(func(g: Dictionary) -> bool: return g.get("boss") == BOSS[i])
-		verifier_egal(selection.size(), 1, "un seul générateur pour %s" % BOSS[i])
+	for i: int in ESPECES.size():
+		var selection: Array = generateurs.filter(func(g: Dictionary) -> bool: return g.get("espece", g.get("boss")) == ESPECES[i])
+		verifier_egal(selection.size(), 1, "un seul générateur pour %s" % ESPECES[i])
 		if selection.size() != 1:
 			continue
 		var g: Dictionary = selection[0]
-		verifier_egal(int(g["itemdefid"]), 100 + i, "id du générateur de %s" % BOSS[i])
+		verifier(g.has("espece") != g.has("boss") and (i < 10 or g.has("espece")), "espèce sans ambiguïté")
+		verifier_egal(int(g["itemdefid"]), 100 + i, "id du générateur de %s" % ESPECES[i])
 		var base: int = 1010 + 10 * i
 		verifier_egal(g.get("bundle"), "%d;%d;%d" % [base + 1, base + 2, base + 3], "ses trois variantes à poids égal")
 		verifier(g["tradable"] == false and g["marketable"] == false, "générateur non échangeable et invendable")
 		for cle: String in ["drop_interval", "use_drop_window", "drop_window", "drop_max_per_window",
 				"use_drop_limit", "drop_limit", "price", "price_category"]:
-			verifier(not g.has(cle), "%s sans réglage individuel %s, même vide" % [BOSS[i], cle])
+			verifier(not g.has(cle), "%s sans réglage individuel %s, même vide" % [ESPECES[i], cle])
 
 
 func test_steam_appid_de_developpement() -> void:

@@ -25,6 +25,7 @@ signal fantomes_recus(fantomes: Array[Dictionary])
 ## Réponse à demander_fantomes : le classement des amis, joueur compris, [{rang, nom, score, moi}] (nom vide pour moi).
 signal classement_amis_recu(lignes: Array[Dictionary])
 
+const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
 ## Schéma d'inventaire Steam livré avec le jeu.
@@ -70,6 +71,7 @@ var rares_possedees: Array[Dictionary]:
 	get:
 		return _inventaire.rares() if tirage_par_steam() else ([] as Array[Dictionary])
 
+var _boss := PackedStringArray()
 var _especes: PackedStringArray = PackedStringArray()
 var _marche_configure := false
 var _retour_page := false
@@ -114,6 +116,12 @@ func _init(schema_test: Dictionary = {}) -> void:
 		for espece: Variant in (especes as Dictionary).get("especes", []):
 			if espece is Dictionary:
 				_especes.append(str((espece as Dictionary).get("id", "")))
+	# Les œufs utilisent tout le catalogue. Seules les cartes d'aventure définissent les boss.
+	var aventure: Variant = _lire_json(CHEMIN_AVENTURE)
+	if aventure is Dictionary:
+		for niveau: Dictionary in aventure.get("niveaux", []):
+			if niveau.get("boss", "") in _especes:
+				_boss.append(niveau.boss)
 	var equilibrage: Variant = _lire_json(CHEMIN_EQUILIBRAGE)
 	if equilibrage is Dictionary:
 		_niveau_max = int(((equilibrage as Dictionary).get("niveaux", {}) as Dictionary).get("niveau_max", _niveau_max))
@@ -379,7 +387,7 @@ func actualiser_inventaire() -> bool:
 
 
 func demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool:
-	return _demander_tirage(espece, jeu_ouvert, false)
+	return espece in _boss and _demander_tirage(espece, jeu_ouvert, false)
 
 
 func demander_tirage_espece(espece: String, jeu_ouvert: bool) -> bool:

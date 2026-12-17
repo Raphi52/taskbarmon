@@ -41,6 +41,9 @@ func _jouer() -> void:
 			var nom: String = methode["name"]
 			if not nom.begins_with("test_"):
 				continue
+			# Laisser Godot libérer les cartes et vider les rappels de mise en page
+			# entre deux cas, au lieu de cumuler les 40 espèces de tous les écrans.
+			await process_frame
 			var cas: CasDeTest = script.new() as CasDeTest
 			if cas == null:
 				rates.append("%s : n'étend pas tests/cas_de_test.gd" % chemin)

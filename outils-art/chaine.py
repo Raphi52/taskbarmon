@@ -23,6 +23,7 @@ détourer, cadrer à 512 × 512 et changer la teinte du corps pour les variantes
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -783,6 +784,11 @@ PLANCHE_NOMS, PLANCHE_BARRE, PLANCHE_CASE, PLANCHE_ENTETE = 190, 120, 140, 28
 PLANCHE_SPRITE, PLANCHE_EMOJI = 128, 48  # vue « en grand » et vue sur la barre des tâches
 
 
+def police_planche(taille: int) -> ImageFont.FreeTypeFont:
+    """La même police que le jeu, y compris pour les majuscules accentuées."""
+    return ImageFont.truetype(str(RACINE / "assets/polices/NotoSansSC-Regular.otf"), taille)
+
+
 def planche(racine: Path = RACINE, sortie: Path | None = None) -> Path:
     """Toutes les espèces : stade 1 et stade 2 sur une barre sombre à 48 px (la taille du jeu), puis stade 1 et ses 3
     variantes, stade 2 et les siennes, en grand (128 px), même réduction lissée pour toutes."""
@@ -792,7 +798,7 @@ def planche(racine: Path = RACINE, sortie: Path | None = None) -> Path:
     largeur, hauteur = PLANCHE_NOMS + PLANCHE_BARRE + 8 * case, PLANCHE_ENTETE + len(especes) * case
     image = Image.new("RGB", (largeur, hauteur), (0x7a, 0x80, 0x96))
     dessin = ImageDraw.Draw(image)
-    police = ImageFont.load_default(size=14)
+    police = police_planche(14)
     dessin.text((PLANCHE_NOMS + 6, 6), "barre 48 px", fill=(255, 255, 255), font=police)
     titres = ["stade 1", "rare 1", "rare 2", "brillante", "stade 2", "rare 1", "rare 2", "brillante"]
     x0 = PLANCHE_NOMS + PLANCHE_BARRE
@@ -844,7 +850,7 @@ def controler_image(res: str, chemin: Path) -> tuple[list[str], np.ndarray | Non
     return problemes, pixels
 
 
-def verifier(racine: Path = RACINE) -> list[str]:
+def verifier(racine: Path = RACINE, nombre: int = 40) -> list[str]:
     """Ce qui manque ou cloche dans especes.json, ses images et art/ressemblance.md ; liste vide = bon."""
     problemes = []
     try:
@@ -852,8 +858,8 @@ def verifier(racine: Path = RACINE) -> list[str]:
     except (OSError, ValueError) as e:
         return [f"especes.json illisible : {e}"]
     especes = donnees.get("especes", [])
-    if len(especes) < 10:
-        problemes.append(f"{len(especes)} espèces au lieu d'au moins 10")
+    if len(especes) != nombre:
+        problemes.append(f"{len(especes)} espèces au lieu de {nombre}")
     ids = [e.get("id") for e in especes]
     if len(set(ids)) != len(ids):
         problemes.append("identifiants en double")
@@ -869,8 +875,8 @@ def verifier(racine: Path = RACINE) -> list[str]:
         if not re.search(rf"^## .*\b{re.escape(nom)}\b.*$(?s:.*?)^\*\*Avis\*\*", texte_r, re.M):
             problemes.append(f"{nom} : pas d'avis dans art/ressemblance.md")
         images, variantes = e.get("images") or {}, e.get("variantes") or []
-        if len(variantes) < 3 or not any(v.get("brillante") for v in variantes):
-            problemes.append(f"{nom} : moins de 3 variantes rares ou pas de brillante")
+        if [v.get("indice") for v in variantes] != [1, 2, 3] or [v.get("brillante") for v in variantes] != [False, False, True]:
+            problemes.append(f"{nom} : variantes 1 à 3 attendues, troisième brillante")
         for stade in (1, 2):
             chemins = [images.get(f"stade{stade}")] + [v.get(f"stade{stade}") for v in variantes]
             vues = []
@@ -1093,6 +1099,21 @@ def disque_couvert(alpha: np.ndarray) -> float:
     return float((alpha[cercle] >= 128).mean())
 
 
+def verifier_fichiers(dossier: Path, attendus: set[Path]) -> list[str]:
+    """Contrôle du catalogue complet, en plus du cadrage de chaque fichier."""
+    presents = set(dossier.rglob("*.png"))
+    problemes = [f"{p} : PNG inattendu" for p in sorted(presents - attendus)]
+    problemes += [f"{p} : PNG manquant" for p in sorted(attendus - presents)]
+    empreintes = {}
+    for p in sorted(presents & attendus):
+        with Image.open(p) as image:
+            signature = hashlib.sha256(image.tobytes()).digest()
+        if signature in empreintes:
+            problemes.append(f"{p} : mêmes pixels que {empreintes[signature]}")
+        empreintes[signature] = p
+    return problemes
+
+
 def verifier_icones(racine: Path = RACINE) -> list[str]:
     """Ce qui manque ou cloche dans assets/competences : une icône par id, 128² RGBA, fond transparent, même cadrage,
     disque rond sous chaque passif ; liste vide = bon."""
@@ -1133,7 +1154,7 @@ def planche_icones(sortie: Path, filtre: list[str] | None = None, racine: Path =
     image = Image.new("RGB", (PLANCHE_ICONE_NOMS + len(ORDRE_ICONES) * case, len(competences) * haut),
                       (0x7a, 0x80, 0x96))
     dessin = ImageDraw.Draw(image)
-    police = ImageFont.load_default(size=13)
+    police = police_planche(13)
     petite = PLANCHE_ICONE_PETITE
     for ligne, (espece, ids) in enumerate(competences.items()):
         y = ligne * haut
@@ -1203,6 +1224,11 @@ def principal(argv: list[str]) -> int:
         return 0
     if commande == "verifier":
         problemes = verifier()
+        if not problemes:
+            dossier = RACINE / "assets/creatures"
+            attendus = {dossier / e["id"] / f"stade{stade}{suffixe}.png" for e in lire_especes()["especes"]
+                        for stade in (1, 2) for suffixe in ("", "-v1", "-v2", "-v3")}
+            problemes += verifier_fichiers(dossier, attendus)
         print("\n".join(problemes) or "tout est en ordre")
         return 1 if problemes else 0
     if commande == "verifier-eclat":
@@ -1218,6 +1244,12 @@ def principal(argv: list[str]) -> int:
         return 0
     if commande == "verifier-icones":
         problemes = verifier_icones()
+        dossier = RACINE / "assets/competences"
+        attendus = {dossier / f"{e['id']}_{s}.png" for e in lire_especes()["especes"] for s in ORDRE_ICONES}
+        if len(attendus) != 200 or {dossier / f"{i}.png" for ids in lire_competences().values()
+                                    for i in ids.values()} != attendus:
+            problemes.append("200 compétences attendues, cinq par espèce")
+        problemes += verifier_fichiers(dossier, attendus)
         print("\n".join(problemes) or "les icônes sont en ordre")
         return 1 if problemes else 0
     print(__doc__)

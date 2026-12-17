@@ -56,9 +56,9 @@ func test_lectures_de_la_sonde_et_identifiants_stables_de_lexport() -> void:
 	verifier(lecture.avancer() and lecture.erreur.is_empty(), "réponse complète")
 	verifier_egal(client.nombre_appels("getAllItems"), 1, "une seule lecture")
 	verifier(lecture.etat_inventaire().fiable, "lecture du même compte")
-	for i: int in Schema.BOSS.size():
+	for i: int in Schema.ESPECES.size():
 		for rang: int in range(1, 4):
-			verifier_egal(lecture.rare_vers_objet(Schema.BOSS[i], rang), 1010 + i * 10 + rang, "variante stable")
+			verifier_egal(lecture.rare_vers_objet(Schema.ESPECES[i], rang), 1010 + i * 10 + rang, "variante stable")
 	lecture.free()
 	_verifier_lectures(client)
 

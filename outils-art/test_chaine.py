@@ -98,6 +98,23 @@ class Demandes(unittest.TestCase):
         texte = chaine.demande_complete("x", {"x": "a cute round potato with a straw hat"}, "commun")
         self.assertTrue(texte.startswith("commun"))
 
+    def test_legendes_accentuees(self):
+        police = chaine.police_planche(14)
+        absent = bytes(police.getmask("\uffff"))
+        for nom in ("Géobon", "Cricroûte", "Luméole", "Édelune"):
+            self.assertLess(police.getlength(nom) + 8, chaine.PLANCHE_NOMS)
+            for lettre in nom:
+                self.assertNotEqual(bytes(police.getmask(lettre)), absent, nom)
+
+    def test_refus_des_png_en_double_et_hors_catalogue(self):
+        with tempfile.TemporaryDirectory() as temporaire:
+            dossier = Path(temporaire)
+            a, b = dossier / "a.png", dossier / "b.png"
+            for p in (a, b):
+                Image.new("RGBA", (16, 16), "red").save(p)
+            self.assertIn("mêmes pixels", chaine.verifier_fichiers(dossier, {a, b})[0])
+            self.assertIn("inattendu", chaine.verifier_fichiers(dossier, {a})[0])
+
     def test_demandes_du_depot_propres(self):
         demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
         commun = chaine.texte_commun()
@@ -349,7 +366,7 @@ class ChaineComplete(unittest.TestCase):
         for png in (self.racine / "assets" / "creatures").rglob("*.png"):
             with Image.open(png) as image:
                 self.assertEqual((image.size, image.mode), ((512, 512), "RGBA"), png.name)
-        self.assertEqual(chaine.verifier(self.racine), [])
+        self.assertEqual(chaine.verifier(self.racine, nombre=10), [])
         with Image.open(chaine.planche(self.racine)) as planche:
             taille = planche.size
         self.assertEqual(taille, (chaine.PLANCHE_NOMS + chaine.PLANCHE_BARRE + 8 * chaine.PLANCHE_CASE,
@@ -357,14 +374,14 @@ class ChaineComplete(unittest.TestCase):
 
     def test_controle_voit_une_image_manquante(self):
         self.image("essai3", "stade2-v2").unlink()
-        self.assertTrue(any("essai3" in p and "absente" in p for p in chaine.verifier(self.racine)))
+        self.assertTrue(any("essai3" in p and "absente" in p for p in chaine.verifier(self.racine, nombre=10)))
 
     def test_controle_voit_une_mauvaise_taille(self):
         chemin = self.image("essai1", "stade1")
         with Image.open(chemin) as image:
             petite = image.resize((256, 256))
         petite.save(chemin)
-        self.assertTrue(any("essai1/stade1.png" in p and "512" in p for p in chaine.verifier(self.racine)))
+        self.assertTrue(any("essai1/stade1.png" in p and "512" in p for p in chaine.verifier(self.racine, nombre=10)))
 
     def test_controle_voit_un_mauvais_cadrage(self):
         chemin = self.image("essai2", "stade2")
@@ -373,18 +390,18 @@ class ChaineComplete(unittest.TestCase):
             decalee.paste(image, (0, -6))
         decalee.putpixel((1, 1), (200, 0, 0, 255))
         decalee.save(chemin)
-        problemes = [p for p in chaine.verifier(self.racine) if "essai2/stade2.png" in p]
+        problemes = [p for p in chaine.verifier(self.racine, nombre=10) if "essai2/stade2.png" in p]
         self.assertTrue(any("ligne de base" in p for p in problemes), problemes)
         self.assertTrue(any("marge" in p for p in problemes), problemes)
 
     def test_controle_voit_une_variante_identique(self):
         shutil.copyfile(self.image("essai4", "stade1"), self.image("essai4", "stade1-v2"))
-        self.assertIn("essai4 stade 1 : une variante identique à l'image normale", chaine.verifier(self.racine))
+        self.assertIn("essai4 stade 1 : une variante identique à l'image normale", chaine.verifier(self.racine, nombre=10))
 
     def test_controle_voit_un_avis_manquant(self):
         chemin = self.racine / "art" / "ressemblance.md"
         chemin.write_text(chemin.read_text("utf-8").replace("## essai7", "## autre"), "utf-8")
-        self.assertIn("essai7 : pas d'avis dans art/ressemblance.md", chaine.verifier(self.racine))
+        self.assertIn("essai7 : pas d'avis dans art/ressemblance.md", chaine.verifier(self.racine, nombre=10))
 
     def test_source_absente_signalee(self):
         (self.racine / "art" / "sources" / "essai5.png").unlink()

@@ -119,6 +119,63 @@ func test_annuler_rend_tout_ce_qui_n_est_pas_fabrique() -> void:
 	verifier_egal(p.atelier.pieces, {1: "brassard"}, "la pièce finie reste")
 
 
+func test_annuler_chaque_recette_jusqu_au_plafond_exact() -> void:
+	var p := _neuve()
+	for nom: String in p.ressources:
+		p.ressources[nom] = p.reglages.plafond_stock
+	var plein := p.ressources.duplicate()
+	for recette: String in p.atelier.recettes:
+		for nombre: int in [1, 2, p.atelier.quantite_max]:
+			var cas := "%s ×%d" % [recette, nombre]
+			verifier(p.fabriquer(recette, nombre), "commande " + cas)
+			var id: int = p.atelier.file[0].id
+			verifier(p.annuler_commande(id), "plafond exact " + cas)
+			verifier_egal(p.ressources, plein, "tous les coûts rendus " + cas)
+			verifier(p.atelier.file.is_empty(), "commande retirée " + cas)
+	verifier_egal(p.crediter("minerai", 1.0), 0.0, "la production reste plafonnée")
+
+
+func test_annuler_au_milieu_refuse_meme_une_fraction_en_trop() -> void:
+	for trop: float in [1.0 / Partie.PRECISION, 0.25, 1.0, 9.0]:
+		var p := _neuve()
+		verifier(p.fabriquer("casque") and p.fabriquer("brassard", 3) and p.fabriquer("panier"), "trois commandes")
+		p.atelier.avancer(4.5)
+		# Le minerai tient en entier. Il manque de la place pour la seconde ressource.
+		p.ressources.recolte = p.reglages.plafond_stock - 9.0 + trop
+		var stock := p.ressources.duplicate()
+		var atelier := p.atelier.vers_dict()
+		verifier(not p.annuler_commande(2), "dépassement refusé de %.10f" % trop)
+		verifier_egal(p.ressources, stock, "aucun crédit partiel")
+		verifier_egal(p.atelier.vers_dict(), atelier, "les trois commandes restent en ordre, tête entamée comprise")
+
+
+func test_annulation_refusee_puis_reprise_et_remboursement_unique() -> void:
+	var p := _neuve()
+	verifier(p.fabriquer("brassard", 3) and p.fabriquer("casque", 2) and p.fabriquer("panier"), "trois commandes")
+	p.atelier.avancer(13.25)
+	p.crediter("minerai", p.reglages.plafond_stock)
+	var stock := p.ressources.duplicate()
+	var atelier := p.atelier.vers_dict()
+	verifier(not p.annuler_commande(2), "premier ingrédient déjà au plafond")
+	verifier_egal(p.ressources, stock, "tous les soldes intacts")
+	verifier_egal(p.atelier.vers_dict(), atelier, "premier brassard livré et deuxième en cours")
+	verifier(p.sauvegarder(CHEMIN, 1000), "sauvegarde après refus")
+	var suite := Partie.new()
+	suite.charger(CHEMIN, 1000)
+	verifier_egal(suite.ressources, stock, "soldes relus")
+	verifier_egal(suite.atelier.vers_dict(), atelier, "file, avancement et pièces relus")
+	verifier(not suite.annuler_commande(2), "toujours plein à la reprise")
+	verifier(suite.payer({"minerai": 8}), "place libérée pour les deux brassards restants")
+	verifier(suite.annuler_commande(2), "nouvel essai accepté")
+	stock.recolte += 6.0
+	atelier.file.remove_at(0)
+	verifier_egal(suite.ressources, stock, "8 minerais et 6 récoltes rendus")
+	verifier_egal(suite.atelier.vers_dict(), atelier, "seule la tête disparaît")
+	verifier(not suite.annuler_commande(2), "même numéro refusé au second clic")
+	verifier_egal(suite.ressources, stock, "aucun nouveau crédit")
+	verifier_egal(suite.atelier.vers_dict(), atelier, "aucune autre commande annulée")
+
+
 func test_fusion_de_la_piece_portee_et_protections() -> void:
 	var p := _neuve()
 	var ids := _pieces(p, "maillet", [0, 0, 0, 0, 1])

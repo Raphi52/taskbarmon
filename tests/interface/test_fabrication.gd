@@ -130,6 +130,110 @@ func test_quantite_prix_et_annulation() -> void:
 	_fin()
 
 
+func test_annuler_stock_plein_puis_depenser_et_reessayer() -> void:
+	_ouvrir()
+	verifier(p.fabriquer("brassard", 3) and p.fabriquer("casque"), "deux commandes")
+	p.atelier.avancer(18)
+	a.actualiser()
+	var journal := [0]
+	a.modification.connect(func() -> void: journal[0] += 1)
+	var ligne := a.commandes[0]
+	# Le stock se remplit entre l'affichage du bouton et le clic.
+	p.crediter("recolte", p.reglages.plafond_stock)
+	var stock := p.ressources.duplicate()
+	var atelier := p.atelier.vers_dict()
+	cas._cliquer(ligne.annuler)
+	var messages := {"en": "No room", "fr": "Manque de place", "zh_CN": "空间不足"}
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		verifier(ligne.annuler.disabled and ligne.reste.text.contains(messages[code]), "motif visible " + code)
+		verifier(ligne.annuler.tooltip_text.contains("6 " + Langues.ressource("recolte"))
+			and ligne.annuler.accessibility_name.contains(ligne.annuler.tooltip_text), "dépense indiquée " + code)
+		verifier(not a.commandes[1].annuler.disabled, "le casque n'utilise pas de récolte " + code)
+		verifier_egal(debordements(a), [] as Array[String], "place du message " + code)
+		cas._cliquer(ligne.annuler)
+	verifier_egal([p.ressources, p.atelier.vers_dict(), journal[0]], [stock, atelier, 0], "refus sans effet ni sauvegarde")
+	verifier_egal(ligne.jauge.value, 50.0, "la jauge reste à mi-chemin")
+	cas._cliquer(a.boutons.panier)
+	cas._cliquer(a.fabriquer)
+	verifier(not ligne.annuler.disabled and ligne.annuler.tooltip_text == Langues.texte("ATELIER_ANNULER"),
+		"dépenser 6 récoltes réactive aussitôt la croix")
+	atelier = p.atelier.vers_dict()
+	atelier.file.remove_at(0)
+	cas._cliquer(ligne.annuler)
+	stock.minerai += 8.0
+	stock.outils -= 2.0
+	verifier_egal(p.ressources, stock, "panier payé et deux brassards remboursés")
+	verifier_egal(p.atelier.vers_dict(), atelier, "casque puis panier, premier brassard livré")
+	verifier_egal(journal[0], 2, "une fabrication et une annulation")
+	_fin()
+
+
+func test_reessayer_au_clavier_des_que_les_deux_ingredients_tiennent() -> void:
+	_ouvrir(p.reglages.plafond_stock)
+	verifier(p.fabriquer("casque") and p.fabriquer("brassard", 2), "deux commandes")
+	p.crediter("minerai", 6.25)
+	p.crediter("recolte", 3.0)
+	cas.panneau._process(1)
+	var croix: Button = a.commandes[1].annuler
+	verifier(croix.disabled and croix.tooltip_text.contains("1 Minerai + 3 Récolte"), "les deux dépenses en unités entières")
+	verifier(p.payer({"recolte": 3}), "récolte libérée")
+	cas.panneau._process(1)
+	verifier(croix.disabled and not croix.tooltip_text.contains("Récolte"), "un quart de minerai en trop suffit encore")
+	verifier(p.payer({"minerai": 1}), "minerai libéré")
+	cas.panneau._process(1)
+	verifier(not croix.disabled, "réactivée sans refermer l'atelier")
+	var stock := p.ressources.duplicate()
+	stock.minerai += 8.0
+	stock.recolte += 6.0
+	var atelier := p.atelier.vers_dict()
+	atelier.file.remove_at(1)
+	croix.grab_focus()
+	cas._touche(KEY_ENTER)
+	verifier_egal(p.ressources, stock, "le solde fractionnaire est conservé")
+	verifier_egal(p.atelier.vers_dict(), atelier, "seule la deuxième ligne a été annulée")
+	_fin()
+
+
+func test_double_clic_n_annule_pas_la_commande_suivante() -> void:
+	_ouvrir()
+	verifier(p.fabriquer("casque") and p.fabriquer("panier"), "deux annulations possibles")
+	a.actualiser()
+	cas._cliquer(a.commandes[0].annuler)
+	var atelier := p.atelier.vers_dict()
+	var stock := p.ressources.duplicate()
+	verifier_egal(atelier.file.size(), 1, "premier clic accepté")
+	var appui := InputEventMouseButton.new()
+	appui.position = cas.souris
+	appui.global_position = cas.souris
+	appui.button_index = MOUSE_BUTTON_LEFT
+	appui.button_mask = MOUSE_BUTTON_MASK_LEFT
+	appui.pressed = true
+	appui.double_click = true
+	cas.vue.push_input(appui, true)
+	cas._appuyer(false)
+	verifier_egal(p.ressources, stock, "un seul remboursement au double clic")
+	verifier_egal(p.atelier.vers_dict(), atelier, "le panier qui remonte reste en file")
+	_fin()
+
+
+func test_commande_livree_pendant_le_clic_ne_transmet_pas_l_annulation() -> void:
+	_ouvrir()
+	verifier(p.fabriquer("casque") and p.fabriquer("panier"), "deux commandes")
+	a.actualiser()
+	cas._bouger(a.commandes[0].annuler.get_global_rect().get_center())
+	cas._appuyer(true)
+	p.atelier.avancer(18)
+	cas.panneau._process(1)
+	var atelier := p.atelier.vers_dict()
+	var stock := p.ressources.duplicate()
+	cas._appuyer(false)
+	verifier_egal(p.ressources, stock, "le casque est livré, rien à rembourser")
+	verifier_egal(p.atelier.vers_dict(), atelier, "relâcher la croix ne supprime pas le panier")
+	_fin()
+
+
 func test_manque_file_pleine_et_achat_refuse() -> void:
 	_ouvrir()
 	for i: int in p.atelier.capacite:

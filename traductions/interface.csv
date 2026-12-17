@@ -340,6 +340,8 @@ ATELIER_VIDE,Pick a recipe and craft. Your orders line up here and keep going wh
 ATELIER_STOCK,In the bag: %d  ·  Worn: %d,Dans le sac : %d  ·  Portés : %d,背包：%d  ·  已装备：%d
 ATELIER_FILE,Orders %d/%d,Commandes %d/%d,订单 %d/%d
 ATELIER_ANNULER,Cancel and get your resources back,Annuler et récupérer les ressources,取消并退回资源
+ATELIER_PLACE,No room,Manque de place,空间不足
+ATELIER_ANNULER_BLOQUE,Not enough room for the refund. Spend %s and try again.,Pas assez de place pour le remboursement. Dépense %s puis réessaie.,存储空间不足，无法退回资源。请消耗%s后重试。
 ATELIER_CHANCES,Quality you may get,Qualité que tu peux obtenir,可能获得的品质
 ATELIER_MAX,Max,Max,最大
 ATELIER_DERNIERES,Fresh from the workshop,Dernières pièces,最新出品

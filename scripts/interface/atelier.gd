@@ -53,6 +53,7 @@ var _titre_chances: Label
 var _titre_dernieres: Label
 var _possede: Label
 var _vide: Label
+var _commande_appuyee := 0
 
 
 func _init(p: Partie) -> void:
@@ -192,6 +193,11 @@ func _construire_commandes() -> void:
 		ligne.add_child(jauge)
 		var annuler := Pose.bouton(ligne, Rect2(214, 7, 36, 34), _annuler.bind(i), 18)
 		annuler.text = "×"
+		annuler.button_down.connect(func() -> void: _commande_appuyee = commandes[i].id)
+		# Au deuxième appui, la croix peut déjà viser la commande suivante.
+		annuler.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
+				annuler.accept_event())
 		commandes.append({"ligne": ligne, "case": c, "titre": titre, "reste": reste, "jauge": jauge, "annuler": annuler, "id": 0})
 	_titre_dernieres = Pose.texte(self, Rect2(x, 362, 252, 26), 15, Style.OR)
 	for i: int in DERNIERES:
@@ -238,11 +244,12 @@ func _commander() -> void:
 
 
 func _annuler(i: int) -> void:
-	if partie.annuler_commande(commandes[i].id):
-		actualiser()
+	# Une livraison peut changer la ligne entre l'appui et le relâchement.
+	var id: int = commandes[i].id
+	var annule := id == _commande_appuyee and partie.annuler_commande(id)
+	actualiser()
+	if annule:
 		modification.emit()
-	else:
-		actualiser()
 
 
 func _voir_derniere(i: int) -> void:
@@ -352,12 +359,19 @@ func _actualiser_achat(modele: Dictionary) -> void:
 
 
 func _manque(modele: Dictionary) -> String:
-	var manques: PackedStringArray = []
+	var manques := {}
 	for ressource: String in modele.cout:
 		var ecart: float = float(modele.cout[ressource]) - partie.ressources[ressource]
 		if ecart > 0:
-			manques.append("%d %s" % [ceili(ecart), Langues.ressource(ressource)])
-	return " + ".join(manques)
+			manques[ressource] = ecart
+	return _quantites(manques)
+
+
+func _quantites(ressources: Dictionary) -> String:
+	var liste: PackedStringArray = []
+	for nom_ressource: String in ressources:
+		liste.append("%d %s" % [ceili(ressources[nom_ressource]), Langues.ressource(nom_ressource)])
+	return " + ".join(liste)
 
 
 func _actualiser_commandes() -> void:
@@ -380,7 +394,15 @@ func _actualiser_commandes() -> void:
 		vue.jauge.visible = i == 0
 		if i == 0:
 			vue.jauge.value = 100.0 * (1.0 - a.secondes_restantes() / float(a.recettes[commande.recette].secondes))
-		vue.annuler.tooltip_text = Langues.texte("ATELIER_ANNULER")
+		var manque := partie.place_a_liberer(a.prix(commande.recette, commande.nombre))
+		Style.desactiver(vue.annuler, not manque.is_empty())
+		if manque.is_empty():
+			vue.annuler.tooltip_text = Langues.texte("ATELIER_ANNULER")
+		else:
+			vue.reste.text += " · " + Langues.texte("ATELIER_PLACE")
+			vue.annuler.tooltip_text = Langues.texte("ATELIER_ANNULER_BLOQUE", [_quantites(manque)])
+		vue.reste.add_theme_color_override("font_color", Style.OR if manque.is_empty() else MANQUE)
+		Pose.ajuster(vue.reste, 13)
 		vue.annuler.accessibility_name = vue.annuler.tooltip_text + " · " + vue.titre.text
 
 

@@ -64,12 +64,11 @@ func commander(recette: String, payer: Callable, nombre := 1) -> bool:
 
 
 ## La pièce en cours fait partie de la commande : elle est rendue avec les suivantes.
-func annuler(id: int, crediter: Callable) -> bool:
+func annuler(id: int, rembourser: Callable) -> bool:
 	for i: int in file.size():
 		if file[i].id == id:
-			var rendu := prix(file[i].recette, file[i].nombre)
-			for ressource: String in rendu:
-				crediter.call(ressource, float(rendu[ressource]))
+			if not rembourser.call(prix(file[i].recette, file[i].nombre)):
+				return false
 			file.remove_at(i)
 			return true
 	return false

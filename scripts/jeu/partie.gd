@@ -900,7 +900,26 @@ func fabricables(recette: String) -> int:
 
 
 func annuler_commande(id: int) -> bool:
-	return atelier.annuler(id, crediter)
+	return atelier.annuler(id, _rembourser)
+
+
+## Comparer les stocks réels avant tout crédit, même si seule une fraction dépasse.
+func place_a_liberer(rendu: Dictionary) -> Dictionary:
+	var plafond: float = reglages.get("plafond_stock", INF)
+	var manque := {}
+	for nom: String in rendu:
+		var excedent: float = ressources[nom] - (plafond - rendu[nom])
+		if excedent > 0.0:
+			manque[nom] = excedent
+	return manque
+
+
+func _rembourser(rendu: Dictionary) -> bool:
+	if not place_a_liberer(rendu).is_empty():
+		return false
+	for nom: String in rendu:
+		crediter(nom, rendu[nom])
+	return true
 
 
 ## Une copie pour que l'interface ne puisse pas déplacer une pièce en la lisant.

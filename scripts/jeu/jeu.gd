@@ -4,7 +4,7 @@
 ## au travail y est une scripts/jeu/creature_jeu.gd (dans le nœud Creatures de la bande, qui gère ses clics).
 ## Une sauvage traverse la bande, l'équipe saute autour d'elle, puis cœurs (attrapée) ou fuite.
 ## Clics, jamais obligatoires : caresse d'une créature, récolte d'un poste, œuf réchauffé.
-## Sauvegarde : user://sauvegarde.json à chaque action du panneau et naissance de la nurserie,
+## Sauvegarde du profil actif à chaque action du panneau et naissance de la nurserie,
 ## toutes les N secondes et à la fermeture. Rattrapage limité à 8 h, sans rares ni sauvages.
 ## Mode démo (« -- --demo », lancer.ps1 -Demo) : temps accéléré, état de démonstration, rien n'est enregistré.
 extends Node2D
@@ -14,6 +14,7 @@ signal etat_sauvegarde_change
 const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
+const Session := preload("res://scripts/session.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -45,7 +46,7 @@ enum PhaseSauvage { AUCUNE, APPROCHE, SUSPENSE, FUITE }
 var partie: Partie = null
 ## Reçu de cette session uniquement. Les stocks continueront à évoluer après le chargement.
 var bilan_retour := {}
-@onready var affichage := AffichageAventure.new()
+var affichage: AffichageAventure
 var demo: bool = OS.get_cmdline_user_args().has("--demo")
 ## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
 var facteur_temps: float = 1.0
@@ -72,6 +73,8 @@ var _effets: Array[Dictionary] = []
 var _derniers_coups: Dictionary = {}
 var _temps: float = 0.0
 var _service: Service
+var _chemin_local: String
+var _compte: String
 var _derniere_victoire := 0
 var _tirage := {}
 ## Calque au-dessus des créatures : compteurs, bulle de la sauvage, effets (jamais cachés par une créature).
@@ -95,23 +98,34 @@ func _ready() -> void:
 	if bande != null and bande.has_signal("place_changee"):
 		bande.connect("place_changee", _sur_place_changee)
 	_largeur = get_viewport_rect().size.x
+	_chemin_local = str(ProjectSettings.get_setting(REGLAGE_SAUVEGARDE, SAUVEGARDE))
+	if _service == null:
+		_service = get_node_or_null(^"/root/ServiceEnLigne") as Service
+	if not demo and _service != null:
+		_service.compte_verifie.connect(_changer_profil)
+		_service.inventaire_lu.connect(_inventaire)
+		_service.inventaire_indisponible.connect(_inventaire)
+		_service.inventaire_en_verification.connect(_inventaire)
+		_service.tirage_boss_termine.connect(_sur_tirage)
+		_compte = _service.compte_progression()
+	_ouvrir_partie()
+
+
+func _ouvrir_partie() -> void:
+	# Le chemin appartient à cette partie, y compris si Steam change pendant la fermeture.
+	chemin_sauvegarde = Session.chemin_profil(_chemin_local, _compte)
 	partie = Partie.new()
+	affichage = AffichageAventure.new()
 	affichage.name = "Aventure"
 	affichage.partie = partie
 	affichage.z_index = 4
 	affichage.draw.connect(_peindre_caresses)
 	add_child(affichage)
 	affichage.placer(_largeur)
-	if _service == null:
-		_service = get_node_or_null(^"/root/ServiceEnLigne") as Service
-	chemin_sauvegarde = str(ProjectSettings.get_setting(REGLAGE_SAUVEGARDE, SAUVEGARDE))
 	if demo:
 		_preparer_demo()
 	else:
 		var bilan: Dictionary = partie.charger(chemin_sauvegarde, Time.get_unix_time_from_system())
-		if partie.version_future:
-			# Aperçu local uniquement. Aucune victoire d'une partie incompatible ne part en ligne.
-			_service = null
 		if bilan.is_empty():
 			partie.nouvelle()
 		else:
@@ -122,12 +136,7 @@ func _ready() -> void:
 	# Ne pas monter les visuels intermédiaires de la migration, de l'absence ou de la démo.
 	_derniere_victoire = partie.aventure.id_rencontre - 1
 	partie.victoire_boss.connect(_sur_victoire)
-	if not demo and _service != null:
-		_service.inventaire_lu.connect(_inventaire)
-		_service.inventaire_indisponible.connect(_inventaire)
-		_service.inventaire_en_verification.connect(_inventaire)
-		_service.tirage_boss_termine.connect(_sur_tirage)
-		_inventaire()
+	_inventaire()
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
 	partie.postes_changes.connect(_synchroniser)
 	partie.evolution.connect(_sur_evolution)
@@ -141,10 +150,51 @@ func _ready() -> void:
 	add_child(croisement)
 	croisement.ligne_des_stocks_changee.connect(_adapter_hauteur_village)
 	croisement.passage_fini.connect(_adapter_hauteur_village)
-	croisement.brancher(self, _service, _largeur, affichage.position.x)
+	croisement.brancher(self, null if partie.version_future else _service, _largeur, affichage.position.x)
+
+
+## Une coupure garde la partie ouverte. Seule une nouvelle identité vérifiée la remplace.
+## Recréer aussi les vues qui conservent une référence à la partie ou des UID propres à celle-ci.
+func _changer_profil() -> void:
+	var suivant := _service.compte_progression()
+	if suivant.is_empty() or suivant == _compte or _sortie_preparee:
+		return
+	enregistrer()
+	partie.victoire_boss.disconnect(_sur_victoire)
+	partie.creature_ajoutee.disconnect(_sur_creature_ajoutee)
+	partie.postes_changes.disconnect(_synchroniser)
+	partie.evolution.disconnect(_sur_evolution)
+	partie.niveau_gagne.disconnect(_sur_niveau_gagne)
+	partie.sauvage_apparue.disconnect(_sur_sauvage_apparue)
+	partie.en_duel = Callable()
+	var bande := get_parent() as Bande
+	var interface := bande.get_node("Interface")
+	var scene_interface := load(interface.scene_file_path) as PackedScene
+	interface.free()
+	croisement.free()
+	affichage.free()
+	for visuel: CreatureJeu in _visuels.values():
+		visuel.free()
+	_visuels.clear()
+	if _sauvage != null:
+		_sauvage.free()
+	_sauvage_donnees = {}
+	_phase_sauvage = PhaseSauvage.AUCUNE
+	_minuteur_sauvage = 0.0
+	_derniers_coups.clear()
+	_effets.clear()
+	_tirage = {}
+	bilan_retour = {}
+	echec_sauvegarde = false
+	_compte = suivant
+	_ouvrir_partie()
+	bande.add_child(scene_interface.instantiate())
+	bande.replacer(true)
 
 
 func _process(delta: float) -> void:
+	if _sortie_preparee:
+		return
 	_temps += delta
 	var incubation := not partie.reproduction.oeuf.is_empty()
 	partie.avancer(delta * facteur_temps, true)
@@ -168,8 +218,8 @@ func _process(delta: float) -> void:
 			_attente_sauvegarde = _periode_sauvegarde()
 			var enregistre := enregistrer()
 			# Classement Steam (score d'équipe) : le service décide s'il envoie (mode Steam, score monté, période).
-			if enregistre and _service != null:
-				_service.call("envoyer_score_equipe", partie.creatures)
+			if enregistre and _compte_actif():
+				_service.envoyer_score_equipe(partie.creatures)
 		elif incubation and partie.reproduction.oeuf.is_empty():
 			# La simulation de cette image est complète. Le score reste périodique.
 			enregistrer()
@@ -185,13 +235,17 @@ func _exit_tree() -> void:
 
 
 func preparer_sortie() -> bool:
+	if _sortie_preparee:
+		return true
 	_sortie_preparee = demo or partie.sans_ecriture() or enregistrer()
+	if _sortie_preparee:
+		croisement.set_process(false)
 	return _sortie_preparee
 
 
 ## Écrit la partie (rien en démo, rien avant que la partie soit chargée).
 func enregistrer() -> bool:
-	if partie == null or demo or partie.sans_ecriture():
+	if partie == null or demo or _sortie_preparee or partie.sans_ecriture():
 		return false
 	var echec := not partie.sauvegarder(chemin_sauvegarde, Time.get_unix_time_from_system())
 	if echec_sauvegarde != echec:
@@ -632,7 +686,18 @@ func _sur_niveau_gagne(creature: Dictionary) -> void:
 		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
 
 
+func _compte_actif() -> bool:
+	return not _compte.is_empty() and not _sortie_preparee and not partie.sans_ecriture() \
+		and _service.compte_progression() == _compte
+
+
 func _inventaire(_objets: Array[Dictionary] = []) -> void:
+	if _compte.is_empty() or _sortie_preparee or partie.version_future:
+		return
+	# Une identité absente doit suspendre les droits, sans remplacer le propriétaire de la partie.
+	var courant := _service.compte_progression()
+	if not courant.is_empty() and courant != _compte:
+		return
 	if partie.steam.synchroniser(partie, _service) and partie.steam.fiable:
 		enregistrer()
 	if not _tirage.is_empty() and _tirage.compte != partie.steam.compte:
@@ -653,21 +718,20 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 			var rare := partie.ajouter_rare(espece, variante)
 			affichage.reveler(espece, variante, true, rare.uid)
 		return
-	if _service != null:
-		# Vérifier le compte avant de lui attribuer cette victoire, même si le
-		# changement survient entre deux contrôles périodiques du service.
+	if not _compte.is_empty() and not partie.sans_ecriture() and not _sortie_preparee:
+		# La victoire appartient à la partie qui l'a jouée, y compris pendant une coupure.
 		_inventaire()
-		partie.steam.victoire(partie, espece, _service.compte_progression())
+		partie.steam.victoire(partie, espece, _compte)
 	if not enregistrer():
 		return
-	if _service != null and not partie.steam.compte.is_empty() and _service.demander_tirage_boss(espece, true):
+	if _compte_actif() and partie.steam.compte == _compte and _service.demander_tirage_boss(espece, true):
 		_tirage = {"espece": espece, "compte": partie.steam.compte}
 
 
 ## L'annonce ne crée aucun Mon. Même si l'aventure a déjà changé de niveau,
 ## on montre le boss de la demande, jamais l'adversaire courant.
 func _sur_tirage(espece: String, succes: bool, objet: Dictionary) -> void:
-	if _tirage.is_empty() or _tirage.espece != espece:
+	if _tirage.is_empty() or _tirage.espece != espece or not _compte_actif():
 		return
 	var demande := _tirage
 	_tirage = {}
@@ -676,7 +740,7 @@ func _sur_tirage(espece: String, succes: bool, objet: Dictionary) -> void:
 
 
 func service_inventaire() -> Service:
-	return null if demo else _service
+	return null if demo or partie.sans_ecriture() else _service
 
 
 # --- Sauvages --------------------------------------------------------------------------------------------

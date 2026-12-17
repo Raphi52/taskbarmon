@@ -34,6 +34,7 @@ var classements: Dictionary = {}
 ## Chaque appel reçu : [nom, arguments...].
 var appels: Array[Array] = []
 var scores_envoyes: Array[int] = []
+var scores_par_compte: Dictionary = {}
 ## Le compte connecté (getSteamID) et les noms des amis : steam_id -> nom.
 var mon_id: int = 76561190000000001
 var noms_amis: Dictionary = {}
@@ -78,10 +79,16 @@ func loggedOn() -> bool:
 
 
 func run_callbacks() -> void:
+	_differer_rappels().call()
+
+
+## Conserver les événements déjà émis par le client pour les livrer après un changement de compte.
+func _differer_rappels() -> Callable:
 	var rappels: Array[Callable] = _rappels
 	_rappels = []
-	for rappel: Callable in rappels:
-		rappel.call()
+	return func() -> void:
+		for rappel: Callable in rappels:
+			rappel.call()
 
 
 func triggerItemDrop(definition: int) -> int:
@@ -134,6 +141,9 @@ func findLeaderboard(leaderboard_name: String) -> void:
 func uploadLeaderboardScore(score: int, keep_best: bool, details: PackedInt32Array, this_leaderboard: int) -> void:
 	appels.append(["uploadLeaderboardScore", score, keep_best, details, this_leaderboard])
 	scores_envoyes.append(score)
+	if not scores_par_compte.has(mon_id):
+		scores_par_compte[mon_id] = []
+	scores_par_compte[mon_id].append(score)
 	_rappels.append(leaderboard_score_uploaded.emit.bind(true, this_leaderboard,
 		{"score": score, "score_changed": 1, "global_rank_new": 1, "global_rank_prev": 0}))
 

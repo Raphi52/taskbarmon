@@ -20,16 +20,20 @@ var service := ServiceObserve.new(Faux.schema_du_jeu())
 var bande: Node
 var jeu: Jeu
 var ui: Interface
-var chemin := ""
+var _chemin_local := ""
+## Les tests du carnet, de la tenue et du parcours relisent la sauvegarde du jeu même après fermeture.
+var chemin := "":
+	get:
+		return jeu.chemin_sauvegarde if is_instance_valid(jeu) else chemin
 
 
 func _ouvrir(neuve: bool = true) -> void:
 	if neuve:
-		chemin = "user://tests/marche-%d/partie.json" % Time.get_ticks_usec()
+		_chemin_local = "user://tests/marche-%d/partie.json" % Time.get_ticks_usec()
 		verifier(service.brancher_steam(faux, Faux.APP_DU_JEU), "session de test")
 		faux.run_callbacks()
 	var ancien: String = ProjectSettings.get_setting(Jeu.REGLAGE_SAUVEGARDE)
-	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, chemin)
+	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, _chemin_local)
 	bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
 	jeu = bande.get_node("Jeu")
 	jeu._service = service
@@ -41,6 +45,7 @@ func _ouvrir(neuve: bool = true) -> void:
 
 
 func _fermer() -> void:
+	chemin = jeu.chemin_sauvegarde
 	bande.free()
 	service.free()
 
@@ -256,19 +261,23 @@ func test_changement_de_compte_et_reconnexion_sans_transfert() -> void:
 	faux.mon_id += 1
 	service._process(2)
 	faux.run_callbacks()
-	verifier(p.fiche(c.uid).is_empty(), "ancien compte absent")
+	verifier(p != jeu.partie, "une autre partie, même si les UID locaux se recoupent")
+	p = jeu.partie
 	var acheteur := _instance(-2)
-	verifier(acheteur.uid != c.uid and p.trouver(acheteur.uid).is_empty(), "même numéro, autre compte et boss requis")
+	verifier(p.steam.fiches() == [acheteur] and p.atelier.pieces.is_empty(), "seul le nouvel acheteur, aucun équipement")
+	verifier(acheteur.compte != c.compte and p.trouver(acheteur.uid).is_empty(), "même numéro, autre compte et boss requis")
 	verifier_egal([acheteur.niveau, acheteur.xp, acheteur.equipements, acheteur.potentiel],
 		[1, 0.0, Jeu.Partie.Atelier.TENUE_VIDE, c.potentiel],
 		"seule la base est identique")
-	verifier(p.aventure.rejouer(1), "le nouveau propriétaire peut affronter ce boss")
+	verifier(p.aventure.boss_vaincus.is_empty(), "le nouveau propriétaire doit battre lui-même le boss")
 	_vaincre()
 	verifier(not p.trouver(acheteur.uid).is_empty(), "déblocage personnel")
 	faux.mon_id -= 1
 	service._process(2)
 	faux.run_callbacks()
-	verifier_egal(p.trouver(c.uid).xp, 8.0, "le premier compte retrouve son Mon")
+	p = jeu.partie
+	verifier_egal([p.trouver(c.uid).xp, p.porteurs()], [8.0, {1: c.uid, 2: c.uid, 3: 1}],
+		"le premier compte retrouve son Mon et ses trois pièces")
 	_fermer()
 
 
@@ -478,7 +487,7 @@ func test_une_lecture_lancee_avant_le_marche_ne_rend_pas_le_mon_vendu_jouable() 
 func test_connexion_du_client_apres_une_partie_commencee_hors_connexion() -> void:
 	faux.connecte = false
 	faux.inventaire = [_item(83)]
-	chemin = "user://tests/connexion-%d/partie.json" % Time.get_ticks_usec()
+	_chemin_local = "user://tests/connexion-%d/partie.json" % Time.get_ticks_usec()
 	verifier(not service.brancher_steam(faux, Faux.APP_DU_JEU), "client présent, compte hors connexion")
 	_ouvrir(false)
 	_vaincre()
@@ -487,7 +496,10 @@ func test_connexion_du_client_apres_une_partie_commencee_hors_connexion() -> voi
 	verifier(service.is_processing(), "attente du compte sur le client initialisé")
 	service._process(2.0)
 	faux.run_callbacks()
-	verifier(jeu.partie.steam.fiable and jeu.partie.creatures.size() == 5, "première connexion, inventaire synchronisé")
+	verifier(jeu.partie.steam.fiable and jeu.partie.steam.confirmee(_instance(83).uid), "inventaire synchronisé")
+	verifier(jeu.partie.creatures.size() == 3 and jeu.partie.aventure.boss_vaincus.is_empty(),
+		"le compte ne reprend ni le boss local ni sa victoire")
+	verifier(Jeu.Partie.lire_json(_chemin_local).aventure.boss_vaincus.has(BOSS), "la victoire reste dans la partie locale")
 	verifier_egal(faux.nombre_appels("steamInitEx"), 1, "une seule initialisation du client")
 	verifier_egal(faux.nombre_appels("triggerItemDrop"), 0, "aucun rattrapage de tirage")
 	_fermer()

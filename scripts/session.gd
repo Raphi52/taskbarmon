@@ -10,6 +10,15 @@ const APPEL := "user://session.appel"
 static var _verrou: FileAccess
 
 
+## Le chemin fourni par le jeu ou le banc reste celui du mode local. L'ancien fichier
+## peut mêler les progrès de plusieurs joueurs, même s'il ne cite qu'un seul compte.
+## Le dossier sépare aussi collection.json, les secours et les fichiers temporaires.
+static func chemin_profil(local: String, compte_verifie: String) -> String:
+	if compte_verifie.is_empty():
+		return local
+	return (local + ".profils").path_join(compte_verifie.sha256_text()).path_join(local.get_file())
+
+
 ## Vrai si cette session est la seule. Sans dossier accessible en écriture, le jeu s'ouvre quand même : il préviendra
 ## lui-même qu'il ne peut pas enregistrer.
 static func prendre() -> bool:

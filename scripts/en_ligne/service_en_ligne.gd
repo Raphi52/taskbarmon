@@ -11,6 +11,8 @@ extends Node
 const EquipeFantome := preload("res://scripts/croisement/equipe_fantome.gd")
 const InventaireSteam := preload("res://scripts/en_ligne/inventaire_steam.gd")
 
+## L'identité précède toute demande d'objets. Une panne ne désigne jamais un autre joueur.
+signal compte_verifie()
 signal inventaire_lu(rares: Array[Dictionary])
 signal inventaire_indisponible()
 signal inventaire_en_verification()
@@ -87,7 +89,10 @@ var _confirmation_vide: bool = false
 var _classement: int = 0
 var _score_envoye: int = 0
 var _dernier_envoi_ms: int = -PERIODE_SCORE_MS
-var _envoi_en_cours: bool = false
+## Les réponses du classement ne portent pas le compte demandeur. Une seule demande
+## par signal reste en vol, même pendant une bascule A → B → A.
+var _session := 0
+var _rappels: Dictionary[Callable, int] = {}
 ## Plus haut niveau d'une créature (equilibrage.json) : borne les niveaux lus dans le fichier d'un ami.
 var _niveau_max: int = 30
 ## Équipes-fantômes d'exemple (mode local) : [{nom, score, equipe}].
@@ -95,8 +100,6 @@ var _exemples: Array[Dictionary] = []
 ## Octets de l'équipe-fantôme déjà attachée au classement, et ceux en cours de publication.
 var _octets_publies: PackedByteArray = PackedByteArray()
 var _octets_en_cours: PackedByteArray = PackedByteArray()
-var _publication_en_cours: bool = false
-var _lecture_amis_en_cours: bool = false
 ## Fichiers d'amis à télécharger, un à la fois (GodotSteam ne suit qu'un téléchargement) : [{nom, score, fichier}].
 var _a_telecharger: Array[Dictionary] = []
 var _telechargement: Dictionary = {}
@@ -168,21 +171,11 @@ func _process(delta: float) -> void:
 	_steam.call("run_callbacks")
 	_prochaine_verification -= delta
 	_prochaine_lecture -= delta
-	if _prochaine_verification > 0.0:
+	if _prochaine_verification > 0.0 and int(_steam.call("getSteamID")) == _compte:
 		return
 	_prochaine_verification = 1.0
-	if _compte == 0:
-		_connecter_compte()
-		return
 	if not _session_valide():
-		# Une session étrangère ne peut jamais reprendre les résultats, le score ou
-		# les fichiers de l'ancienne. Repartir d'une connexion et d'une lecture neuves.
-		if etat_steam == "indisponible" and _steam.call("loggedOn") and int(_steam.call("getSteamID")) > 0 \
-				and int(_steam.call("getSteamID")) != _compte:
-			var client := _steam
-			var app := _app_id
-			_fermer()
-			brancher_steam(client, app)
+		_connecter_compte()
 		return
 	if etat_steam != "jeu":
 		return
@@ -217,28 +210,29 @@ func _fermer() -> void:
 				source.disconnect(lien.callable)
 		_steam.call("steamShutdown")
 		_steam = null
-		# Une nouvelle connexion peut réutiliser ce nœud avec un autre compte.
-		_inventaire.oublier_compte()
-		_retour_page = false
-		_confirmation_vide = false
+		_oublier_compte()
+		_rappels.clear()
 		_liberes.clear()
 		_zero_abandonne = false
-		_compte = 0
 		_app_id = 0
 		etat_steam = "indisponible"
 		mode = "local"
-		_classement = 0
-		_score_envoye = 0
-		_dernier_envoi_ms = -PERIODE_SCORE_MS
-		_envoi_en_cours = false
-		_publication_en_cours = false
-		_octets_publies.clear()
-		_octets_en_cours.clear()
-		_lecture_amis_en_cours = false
-		_a_telecharger.clear()
-		_telechargement.clear()
-		_fantomes_lus.clear()
 		inventaire_indisponible.emit()
+
+
+func _oublier_compte() -> void:
+	_inventaire.oublier_compte()
+	_retour_page = false
+	_confirmation_vide = false
+	_compte = 0
+	_classement = 0
+	_score_envoye = 0
+	_dernier_envoi_ms = -PERIODE_SCORE_MS
+	_octets_publies.clear()
+	_octets_en_cours.clear()
+	_a_telecharger.clear()
+	_telechargement.clear()
+	_fantomes_lus.clear()
 
 
 ## L'AppID de démarrage (0 pour une version lancée par Steam) n'est jamais une preuve.
@@ -261,6 +255,15 @@ func brancher_steam(steam: Object, app_id: int) -> bool:
 	# Le client est initialisé pour la bonne application. Même hors connexion,
 	# garder cette session pour détecter l'arrivée du compte, sans relancer Steam.
 	_steam = steam
+	steam.connect("inventory_full_update", _sur_mise_a_jour)
+	steam.connect("inventory_result_ready", _sur_resultat_inventaire)
+	steam.connect("overlay_toggled", _sur_overlay)
+	steam.connect("leaderboard_find_result", _sur_classement_trouve)
+	steam.connect("leaderboard_score_uploaded", _sur_score_envoye)
+	steam.connect("file_share_result", _sur_fichier_partage)
+	steam.connect("leaderboard_ugc_set", _sur_fichier_attache)
+	steam.connect("leaderboard_scores_downloaded", _sur_classement_amis)
+	steam.connect("download_ugc_result", _sur_fichier_telecharge)
 	set_process(true)
 	if not _connecter_compte():
 		return _rester_local("aucun compte Steam connecté")
@@ -274,48 +277,41 @@ func _connecter_compte() -> bool:
 	var joueur := int(steam.call("getSteamID"))
 	if joueur <= 0:
 		return false
-	_compte = joueur
+	if joueur != _compte:
+		if _compte != 0:
+			_oublier_compte()
+		_session += 1
+		_compte = joueur
 	etat_steam = "test_480" if _app_id == APP_TEST else "jeu"
 	mode = "steam"
 	raison_local = ""
-	steam.connect("inventory_full_update", _sur_mise_a_jour)
-	steam.connect("inventory_result_ready", _sur_resultat_inventaire)
-	steam.connect("overlay_toggled", _sur_overlay)
-	steam.connect("leaderboard_find_result", _sur_classement_trouve)
-	steam.connect("leaderboard_score_uploaded", _sur_score_envoye)
-	steam.connect("file_share_result", _sur_fichier_partage)
-	steam.connect("leaderboard_ugc_set", _sur_fichier_attache)
-	steam.connect("leaderboard_scores_downloaded", _sur_classement_amis)
-	steam.connect("download_ugc_result", _sur_fichier_telecharge)
 	print("Steam connecté (app %d), état %s." % [_app_id, etat_steam])
 	if etat_steam == "jeu":
+		compte_verifie.emit()
 		inventaire_en_verification.emit()
 		actualiser_inventaire()
-	steam.call("findLeaderboard", CLASSEMENT_EQUIPE)
+	_chercher_classement()
 	return true
 
 
+## Un rappel peut invalider une session, jamais en ouvrir une au milieu d'une action de jeu.
+## Même après une coupure, seule _connecter_compte annonce le profil avant la reprise des échanges.
 func _session_valide() -> bool:
-	if _steam == null or _compte == 0:
+	if _steam == null or mode != "steam":
 		return false
-	var etat: String = "test_480" if _app_id == APP_TEST else "jeu"
 	if int(_steam.call("getAppID")) != _app_id:
-		etat = "app_inattendue"
+		etat_steam = "app_inattendue"
 	elif not _steam.call("loggedOn") or int(_steam.call("getSteamID")) != _compte:
-		etat = "indisponible"
-	if etat != etat_steam:
-		etat_steam = etat
-		if etat == "jeu" or etat == "test_480":
-			mode = "steam"
-			_prochaine_lecture = 0.0
-		else:
-			mode = "local"
-			var boss: String = _boss_en_cours
-			_liberer_demandes()
-			_echec_lecture()
-			if not boss.is_empty():
-				tirage_boss_termine.emit(boss, false, {})
-	return mode == "steam"
+		etat_steam = "indisponible"
+	else:
+		return true
+	mode = "local"
+	var boss := _boss_en_cours
+	_liberer_demandes()
+	_echec_lecture()
+	if not boss.is_empty():
+		tirage_boss_termine.emit(boss, false, {})
+	return false
 
 
 func _session_jeu() -> bool:
@@ -394,6 +390,18 @@ func demander_tirage_boss(espece: String, jeu_ouvert: bool) -> bool:
 	return true
 
 
+func _chercher_classement() -> void:
+	if _classement == 0 and not _rappels.has(_sur_classement_trouve):
+		_rappels[_sur_classement_trouve] = _session
+		_steam.call("findLeaderboard", CLASSEMENT_EQUIPE)
+
+
+func _reponse_actuelle(rappel: Callable) -> bool:
+	var origine: int = _rappels.get(rappel, 0)
+	_rappels.erase(rappel)
+	return origine == _session and _session_valide()
+
+
 ## Même effectif que pour les duels, avant la sélection des cinq meilleurs.
 static func score_equipe(creatures: Array) -> int:
 	var score: int = 0
@@ -407,10 +415,10 @@ static func score_equipe(creatures: Array) -> int:
 func envoyer_score_equipe(creatures: Array) -> void:
 	var score: int = score_equipe(creatures)
 	var maintenant: int = Time.get_ticks_msec()
-	if not _session_jeu() or _classement == 0 or _envoi_en_cours or score <= _score_envoye \
+	if not _session_jeu() or _classement == 0 or _rappels.has(_sur_score_envoye) or score <= _score_envoye \
 			or maintenant - _dernier_envoi_ms < PERIODE_SCORE_MS:
 		return
-	_envoi_en_cours = true
+	_rappels[_sur_score_envoye] = _session
 	_dernier_envoi_ms = maintenant
 	_steam.call("uploadLeaderboardScore", score, true, PackedInt32Array(), _classement)
 	_score_envoye = score
@@ -421,7 +429,7 @@ func envoyer_score_equipe(creatures: Array) -> void:
 ## (il faut donc un score déjà envoyé : envoyer_score_equipe ; sinon Steam refuse et l'essai suivant repart).
 ## Rien ne part si l'équipe résumée n'a pas changé depuis la dernière publication. Mode local : ne fait rien.
 func publier_equipe_fantome(creatures: Array) -> void:
-	if not _session_jeu() or _classement == 0 or _publication_en_cours:
+	if not _session_jeu() or _classement == 0 or _rappels.has(_sur_fichier_partage) or _rappels.has(_sur_fichier_attache):
 		return
 	var octets: PackedByteArray = EquipeFantome.vers_octets(EquipeFantome.resumer(creatures))
 	if octets == _octets_publies:
@@ -429,7 +437,7 @@ func publier_equipe_fantome(creatures: Array) -> void:
 	if not bool(_steam.call("fileWrite", FICHIER_FANTOME, octets, 0)):
 		print("Équipe-fantôme : Steam Cloud refuse l'écriture de %s (quota de l'app ?)." % FICHIER_FANTOME)
 		return
-	_publication_en_cours = true
+	_rappels[_sur_fichier_partage] = _session
 	_octets_en_cours = octets
 	_steam.call("fileShare", FICHIER_FANTOME)
 
@@ -445,9 +453,10 @@ func demander_fantomes(creatures: Array) -> void:
 		classement_amis_recu.emit(_classer(lignes))
 		fantomes_recus.emit(_exemples.duplicate(true))
 		return
-	if _classement == 0 or _lecture_amis_en_cours or not _telechargement.is_empty():
+	if not _session_valide() or _classement == 0 or _rappels.has(_sur_classement_amis) \
+			or _rappels.has(_sur_fichier_telecharge):
 		return
-	_lecture_amis_en_cours = true
+	_rappels[_sur_classement_amis] = _session
 	_steam.call("downloadLeaderboardEntries", 0, 0, DEMANDE_AMIS, _classement)
 
 
@@ -629,6 +638,10 @@ func _appliquer_lecture(objets: Array, date: int, valide: bool, mise_a_jour: boo
 
 
 func _sur_classement_trouve(poignee: int, trouve: int) -> void:
+	if not _reponse_actuelle(_sur_classement_trouve):
+		if _session_valide():
+			_chercher_classement()
+		return
 	if trouve != 0:
 		_classement = poignee
 	else:
@@ -636,25 +649,21 @@ func _sur_classement_trouve(poignee: int, trouve: int) -> void:
 			CLASSEMENT_EQUIPE, _app_id])
 
 
-func _sur_score_envoye(reussi: bool, _poignee: int, _score: Dictionary) -> void:
-	_envoi_en_cours = false
-	if not reussi:
+func _sur_score_envoye(reussi: bool, poignee: int, _score: Dictionary) -> void:
+	if _reponse_actuelle(_sur_score_envoye) and poignee == _classement and not reussi:
 		_score_envoye = 0  # refusé par Steam : le même score repartira à la prochaine période
 
 
 func _sur_fichier_partage(resultat: int, poignee: int, nom: String) -> void:
-	if not _publication_en_cours or nom != FICHIER_FANTOME:
+	if nom != FICHIER_FANTOME or not _reponse_actuelle(_sur_fichier_partage) or resultat != RESULTAT_OK:
 		return
-	if resultat != RESULTAT_OK:
-		_publication_en_cours = false
-		return
+	_rappels[_sur_fichier_attache] = _session
 	_steam.call("attachLeaderboardUGC", poignee, _classement)
 
 
 func _sur_fichier_attache(poignee_classement: int, resultat: int) -> void:
-	if not _publication_en_cours or poignee_classement != _classement:
+	if not _reponse_actuelle(_sur_fichier_attache) or poignee_classement != _classement:
 		return
-	_publication_en_cours = false
 	if resultat == RESULTAT_OK:
 		_octets_publies = _octets_en_cours
 
@@ -662,10 +671,8 @@ func _sur_fichier_attache(poignee_classement: int, resultat: int) -> void:
 ## Entrées des amis (et du joueur) sur « team_score » : {score, steam_id, global_rank, ugc_handle} (GodotSteam 4.24).
 ## Une entrée sans fichier a ugc_handle = k_UGCHandleInvalid (0xFFFFFFFFFFFFFFFF, lu -1) ou 0.
 func _sur_classement_amis(_message: String, poignee: int, entrees: Array) -> void:
-	if not _lecture_amis_en_cours or poignee != _classement:
+	if not _reponse_actuelle(_sur_classement_amis) or poignee != _classement:
 		return
-	_lecture_amis_en_cours = false
-	var moi: int = int(_steam.call("getSteamID"))
 	var lignes: Array[Dictionary] = []
 	_a_telecharger.clear()
 	_fantomes_lus.clear()
@@ -674,7 +681,7 @@ func _sur_classement_amis(_message: String, poignee: int, entrees: Array) -> voi
 			continue
 		var steam_id: int = int((entree as Dictionary).get("steam_id", 0))
 		var score: int = int((entree as Dictionary).get("score", 0))
-		if steam_id == moi:
+		if steam_id == _compte:
 			lignes.append({"nom": "", "score": score, "moi": true})
 			continue
 		var nom: String = str(_steam.call("getFriendPersonaName", steam_id)).left(NOM_MAX)
@@ -692,11 +699,14 @@ func _telecharger_suivant() -> void:
 		fantomes_recus.emit(_fantomes_lus.duplicate(true))
 		return
 	_telechargement = _a_telecharger.pop_front()
+	_rappels[_sur_fichier_telecharge] = _session
 	_steam.call("ugcDownload", _telechargement["fichier"], 0)
 
 
 ## Fichier d'un ami téléchargé : download_data = {handle, app_id, size, filename, owner_id} (GodotSteam 4.24).
 func _sur_fichier_telecharge(resultat: int, donnees: Dictionary) -> void:
+	if not _reponse_actuelle(_sur_fichier_telecharge):
+		return
 	if _telechargement.is_empty() or int(donnees.get("handle", 0)) != int(_telechargement["fichier"]):
 		return
 	var taille: int = int(donnees.get("size", 0))

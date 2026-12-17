@@ -50,18 +50,7 @@ if (!$local -and $Mode -eq 'Apercu' -and !$Sortie.StartsWith([IO.Path]::GetTempP
 }
 if (!$local -and (Test-Path -LiteralPath $Sortie)) { throw "Sortie séparée déjà présente : $Sortie." }
 
-$attendus = 'TaskbarMon.exe','TaskbarMon.pck','sonde_plein_ecran.exe','libgodotsteam.windows.template_release.x86_64.dll','steam_api64.dll'
-function Assert-DossierWindows([string]$Dossier) {
-    $rep = Get-Item -LiteralPath $Dossier -Force
-    if (!$rep.PSIsContainer -or ($rep.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        throw "Dossier Windows attendu sans redirection : $Dossier."
-    }
-    $contenu = Get-ChildItem -LiteralPath $Dossier -Force
-    if (!$contenu -or (Compare-Object $attendus $contenu.Name -CaseSensitive) -or
-        ($contenu | Where-Object { $_.PSIsContainer -or !$_.Length -or ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) })) {
-        throw "Contenu inattendu dans $Dossier. Seuls les cinq fichiers du jeu sont admis."
-    }
-}
+. "$PSScriptRoot\steam\verifier-distribution.ps1"
 
 # 1. Modèle d'export officiel.
 if (-not (Test-Path -LiteralPath $Modele -PathType Leaf)) {
@@ -121,7 +110,10 @@ try {
         -Dossier $DossierCatalogue -Godot $Godot -SortieJeu "$copie\steam\itemdefs.json"
     # Ne pas importer de fichiers personnels ou d'essais placés à côté des sources.
     # Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
-    $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions 'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' 'assets/creatures/*/stade1.png' 'assets/creatures/*/stade1.png.import'
+    $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions `
+        'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' `
+        'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
+        'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import'
     if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
     foreach ($entree in $entrees) {
         if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt') -and
@@ -148,7 +140,8 @@ try {
     New-Item -ItemType Directory -Path $nouveau | Out-Null
     Invoke-GodotExport @('--export-release', 'Windows', (Join-Path $nouveau 'TaskbarMon.exe'))
     Copy-Item -LiteralPath "$PSScriptRoot\natif\sonde_plein_ecran.exe" -Destination $nouveau
-    Assert-DossierWindows $nouveau
+    Assert-Distribution -Distribution $nouveau -Godot $Godot `
+        -Catalogue "$copie\steam\itemdefs.json" -ProjetImporte $copie
 
     # 3. Ne retirer que la version locale reconnue, jamais une sortie externe ou un jeu ouvert.
     if ($local -and (Test-Path -LiteralPath $Sortie)) {

@@ -30,7 +30,6 @@ func _ouvrir(v1: bool = false) -> void:
 	_monter()
 	jeu.partie.hasard.seed = GRAINE
 	if not v1:
-		jeu.partie.programmer_sauvage()
 		verifier_egal(jeu.partie.aventuriers, [1, 2, 3], "choix par défaut")
 		verifier_egal(jeu.partie.creatures.size(), 3, "départ à vide")
 	# Seul l'instant aléatoire du passage est fixé, pas l'issue du duel.
@@ -80,6 +79,9 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 	var temps := 0
 	var defaites := 0
 	var carnet := not v1 and not optimiser
+	var tentatives: Array[bool] = []
+	if carnet:
+		p.sauvage_resolue.connect(func(_s: Dictionary, capturee: bool) -> void: tentatives.append(capturee))
 	var dernier := 0
 	var delai_max := 0
 	while temps < 3600 and a.boss_vaincus.size() < a.niveaux.size():
@@ -88,6 +90,8 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 		var avant := p.revenus() if attaque else {}
 		_seconde()
 		temps += 1
+		if carnet and temps == 90:
+			verifier(jeu._sauvage != null, "la première sauvage entre sur la bande à 90 s")
 		if a.id_rencontre != id:
 			if a.dernier_gain.defaite:
 				defaites += 1
@@ -118,6 +122,7 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 		verifier_egal(p.trouver(89).espece, "capioche", "l'œuf v1 a éclos au bon identifiant")
 		verifier_egal(p.trouver(7).variante, 3, "la variante v1 est toujours locale")
 	if carnet:
+		verifier_egal(tentatives.size(), 1, "une tentative automatique pendant les dix boss")
 		verifier(delai_max <= 600, "aucun palier de plus de dix minutes par défaut")
 		verifier(nurserie > 0, "deux parents éligibles et deux plats produits")
 		verifier(not jeu.croisement.resultat.is_empty() and jeu.croisement.classement.size() == 4, "duel et classement locaux")
@@ -209,8 +214,16 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	bande.free()
 
 
-func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
+## La sauvage passe et s'échappe. Ces scénarios dépendent des identifiants des
+## parents (leur potentiel) ou du nombre exact de créatures après les rejeux.
+func _ouvrir_avec_fuite() -> void:
 	_ouvrir()
+	jeu.partie.reglages.capture.chance_min = 0.0
+	jeu.partie.reglages.capture.chance_max = 0.0
+
+
+func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
+	_ouvrir_avec_fuite()
 	var p := jeu.partie
 	sans_chance(p)
 	for i: int in 1200:
@@ -232,7 +245,8 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 			_seconde()
 		bebe = p.creatures.back()
 		verifier(bebe.has("ascendance") and bebe.espece == a.espece and bebe.variante == 0, "bébé commun local")
-		if bebe.potentiel.combat == 100 and bebe.potentiel[poste] == 100:
+		if bebe.potentiel.combat == 100 and bebe.potentiel[poste] == 100 \
+				and bebe.ascendance.sources.combat != bebe.ascendance.sources[poste]:
 			break
 		if bebe.potentiel[poste] > a.potentiel[poste]:
 			a = bebe
@@ -249,7 +263,7 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 
 
 func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
-	_ouvrir()
+	_ouvrir_avec_fuite()
 	var p := jeu.partie
 	sans_chance(p)
 	var a := p.aventure

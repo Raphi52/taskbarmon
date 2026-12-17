@@ -47,6 +47,7 @@
     "gain_potentiel": 5
   },
   "sauvages": {
+    "premier_passage_secondes": 90,
     "intervalle_min_minutes": 20,
     "intervalle_max_minutes": 40,
     "ecart_niveau": 2,

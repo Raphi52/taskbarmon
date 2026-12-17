@@ -43,6 +43,8 @@ func _fin() -> void:
 
 
 func test_trente_heures_puis_sept_secondes_en_aventure() -> void:
+	# Garantir la production des quatre ressources sans dépendre de l'espèce des éclosions.
+	depart.ajouter_creature("baobo", 1, 0, "capture")
 	_charger(30 * 3600)
 	var jeu := essai.jeu
 	var p := jeu.partie
@@ -55,6 +57,7 @@ func test_trente_heures_puis_sept_secondes_en_aventure() -> void:
 		verifier(not c.boss and c.variante == 0, "aucun boss ni rare")
 	verifier_egal(jeu._service.tirages_demandes, 0, "aucun tirage")
 	for id: String in p.ressources:
+		verifier(b.gains[id] > 0.0, "gain à afficher avec le signe + pour " + id)
 		verifier_egal(b.gains[id], p.ressources[id] - depart.ressources[id], "variation réelle " + id)
 	jeu._process(7.0)
 	verifier(essai.ui._retour_a_lire and not essai.ui.panneau_ouvert(), "signal sans fenêtre après six secondes")

@@ -130,7 +130,7 @@ COLLECTION_ETAT_OBTENUE,Collected,Déjà obtenue,曾获得
 COLLECTION_ETAT_INCONNUE,Unseen,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
 COLLECTION_RETOUR,← All species,← Toutes les espèces,← 全部种类
-COLLECTION_PILE,View all %d Mons,Voir les %d Mons,查看全部 %d 只伙伴
+COLLECTION_PILE,View %d entries,Voir les %d fiches,查看全部 %d 项
 COLLECTION_CHOISIR,%s ×%d · Select a Mon to see its stats,%s ×%d · Choisis un Mon pour voir ses stats,%s ×%d · 选择伙伴查看属性
 RESSOURCE_MINERAI,Ore,Minerai,矿石
 RESSOURCE_RECOLTE,Crops,Récolte,作物
@@ -217,12 +217,12 @@ AVENTURE_REJOUER,Replay %d,Rejouer %d,重玩%d
 ONGLET_VILLAGE,Village,Village,村庄
 ONGLET_ATELIER,Crafting,Fabrication,制作
 FICHE_OUVRIR,Open profile,Ouvrir la fiche,打开档案
-FICHE_GUIDE,Stars mark rare variants you’ve found · %d owned on Steam · Select a Mon,Étoiles des découvertes · %d sur Steam · Choisis un Mon,星星记录发现 · Steam 持有 %d 只 · 选择伙伴
+FICHE_GUIDE,%d Steam looks · Open a look to wear it on the same species,Apparences Steam ×%d · Choisis un Mon de la même espèce dans la fiche,Steam 外观 %d 件 · 打开外观即可给同种伙伴穿戴
 COLLECTION_HISTORIQUE,Stars mark rare variants you’ve found. Select a Mon to see its stats.,Les étoiles gardent tes découvertes · Choisis un Mon pour voir ses stats,星星记录曾经的发现 · 选择伙伴查看属性
 SHINY_DEMO,Demo,Démo,演示
 SHINY_GAIN,Boss drop,Boss vaincu,首领掉落
-STEAM_FICHE,Ownership & trading,Propriété et échange,归属与交易
-STEAM_VERROU,Beat the boss first,Boss à battre,需击败首领
+STEAM_FICHE,Looks & trades,Apparences et échanges,外观与交易
+STEAM_VERROU,Steam look,Apparence Steam,Steam 外观
 STEAM_DOUTE,Unverified,À vérifier,未验证
 STEAM_SUR_PC,Local,Local,本地
 SHINY_TYPE,Shiny %s,Shiny %s,闪光 %s
@@ -233,17 +233,22 @@ REVELATION_VARIANTE,Variant %s,Variante %s,变体 %s
 REVELATION_FICHE,View profile,Voir fiche,查看档案
 REVELATION_SUITE,Continue,Continuer,继续
 REVELATION_ATTENTE,Waiting for Steam inventory,En attente de l’inventaire Steam,等待 Steam 库存
-STEAM_CONFIRME,Owned on Steam · #%s,Possédé sur Steam · n° %s,Steam 已持有 · 编号 %s
-STEAM_JOUABLE,Boss defeated · Ready to join your team,Boss vaincu · Jouable,已击败首领 · 可使用
-STEAM_BOSS,Beat this boss with your team to unlock this Shiny.,Bats ce boss avec ton équipe pour jouer ce shiny.,用自己的队伍击败该首领后即可使用此闪光伙伴。
-STEAM_ATTENTE,This Mon is unavailable until Steam confirms you own it.,Propriété non confirmée. Ce Mon attend la vérification de l'inventaire Steam.,Steam 尚未确认归属。验证库存前无法使用该伙伴。
+STEAM_CONFIRME,Steam look · #%s,Apparence Steam · n° %s,Steam 外观 · 编号 %s
+ASPECT_PILE,%s · Mons ×%d · Steam looks ×%d,%s · Mons ×%d · Apparences Steam ×%d,%s · 伙伴 ×%d · Steam 外观 ×%d
+ASPECT_OBTENIR,Get a %s in game to wear this look.,Obtiens un %s en jeu pour lui donner cette apparence.,在游戏中获得%s后即可穿戴此外观。
+ASPECT_LOCAL,Steam looks are for Mons of the same species only.,Tu peux lui donner une apparence Steam de la même espèce.,该伙伴可以穿戴同种伙伴的 Steam 外观。
+ASPECT_PORTE,%s is wearing %s,%s porte l’apparence %s,%s 已穿戴 %s
+ASPECT_APERCU,%s · Preview of %s,%s · Aperçu de l’apparence %s,%s · 预览 %s
+ASPECT_PORTER,Wear look,Porter l’apparence,穿戴外观
+ASPECT_RETIRER,Remove look,Retirer l’apparence,卸下外观
+ASPECT_DEPLACER,Move look here,Déplacer l’apparence,转移外观
+ASPECT_REMPLACER,Replace look,Remplacer l’apparence,更换外观
+STEAM_ATTENTE,Waiting for Steam to verify this look. Your Mon keeps playing.,Vérification de l’apparence en cours. Ton Mon continue à jouer.,正在等待 Steam 确认外观。伙伴可以照常活动。
 STEAM_DEMO,Demo only · No Steam item · Cannot be traded,Démo · Aucun objet Steam ni échange,仅供演示 · 无 Steam 物品且不可交易
-STEAM_SANS_GARANTIE,No guaranteed stats. Breeding can still raise potential to 100.,Sans garantie Steam · Élevage possible jusqu'à 100.,无 Steam 保底 · 培育也可达到 100。
-STEAM_LOCAL,This Mon is playable here only. It isn’t a Steam item and can’t be traded.,Mon local · Jouable ici. Aucun objet Steam ni échange.,本地伙伴 · 可在此使用。无 Steam 物品且不可交易。
-STEAM_GARANTIES,Guaranteed potential · %s %d · %s %d,Potentiels garantis · %s %d · %s %d,保底潜力 · %s %d · %s %d
-STEAM_TRANSFERT,The buyer gets this species and variant with both guaranteed stats. No advantage in duels or rankings.,L'acquéreur reçoit l'espèce et la variante avec ces deux garanties. Aucun bonus en duel ni au classement.,买家获得物种、变种与两项保底潜力。对决与排名无加成。
-STEAM_RESTE,"XP, gear, ancestry, resources and offspring stay with you.","XP, équipement, ascendance, ressources et bébés restent ici.",经验、装备、血统、资源和幼崽留在本地。
-STEAM_CONDITIONS,Check your Steam inventory to see when you can trade or sell this Mon.,Steam fixe les conditions d'échange et de vente. Consulte ton inventaire.,交易和出售条件以 Steam 库存为准。
+STEAM_LOCAL,You earned this Mon in game. It stays with you.,Tu as obtenu ce Mon en jeu. Il reste avec toi.,这是你在游戏中获得的伙伴。它会一直留在你身边。
+STEAM_TRANSFERT,Only the look can be traded. It adds no Mon or stat bonus.,Seule l’apparence s’échange. Elle ne donne ni Mon ni bonus.,只有外观可以交易。外观不会增加伙伴或提升属性。
+STEAM_RESTE,"Your Mon keeps its level, skills and gear after a sale.","Ton Mon garde son niveau, ses compétences et son équipement après la vente.",售出后伙伴的等级、技能和装备保持不变。
+STEAM_CONDITIONS,Your Steam inventory shows when you can trade or sell this look.,Consulte ton inventaire Steam pour connaître les conditions de vente et d’échange.,请查看 Steam 库存中的外观交易和出售条件。
 STEAM_INVENTAIRE,Steam inventory,Inventaire Steam,Steam 库存
 STEAM_MARCHE,Steam Market,Marché Steam,Steam 市场
 STEAM_INDISPONIBLE,Steam page unavailable.,Page Steam indisponible.,Steam 页面不可用。
@@ -379,7 +384,6 @@ INV_CONFIRMER,Click to confirm,Clique pour confirmer,再次点击确认
 INV_FERMER,Lock,Verrouiller,锁定
 INV_OUVRIR,Unlock,Déverrouiller,解锁
 INV_CADENAS_AIDE,A locked piece is never fused or recycled.,Une pièce verrouillée n’est jamais fusionnée ni recyclée.,锁定的装备不会被合成或回收。
-INV_RESERVE,Kept for a rare Mon waiting for Steam.,Gardée pour un rare en attente de Steam.,为等待Steam确认的稀有伙伴保留。
 INV_AIDE,Click a piece to inspect it. Double-click to equip it or drag it onto a Mon.,Clique une pièce pour la voir. Double-clique pour l’équiper ou glisse-la sur un Mon.,点击查看装备。双击即可装备，也可拖到伙伴身上。
 INV_VIDE,Your bag is empty. Craft your first piece of gear!,Ton sac est vide. Fabrique ta première pièce !,背包空空如也。快去制作第一件装备吧！
 NUR_RESERVE,This parent stays in the nursery until the egg hatches.,Parent réservé à la nurserie jusqu’à la naissance.,孵化期间亲本留在育幼室。

@@ -65,6 +65,7 @@ static func portrait(p: Partie, dessin: Portrait, c: Dictionary, taille: float, 
 	if not dessin.visible:
 		return
 	var stade := int(c.get("stade", 1))
+	c = p.steam.portrait(c)
 	var variante := int(c.get("variante", 0))
 	if dessin.uid != c.uid or dessin.espece_id != c.espece or dessin.stade != stade or dessin.variante != variante:
 		var espece: Dictionary = p.especes[c.espece]

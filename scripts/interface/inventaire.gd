@@ -455,7 +455,7 @@ func groupes(place := "") -> Array[Dictionary]:
 	for id: int in a.pieces:
 		if place != "" and a.emplacement(id) != place:
 			continue
-		var ferme: bool = a.verrous.has(id) or partie.steam.reserve(id)
+		var ferme: bool = a.verrous.has(id)
 		var cle := [a.pieces[id], a.rang(id), ferme, porteurs.get(id, 0)]
 		if not par_cle.has(cle):
 			par_cle[cle] = {"ids": [], "recette": cle[0], "rang": cle[1], "verrou": ferme, "porteur": cle[3]}
@@ -693,8 +693,6 @@ func _actualiser_fiche(c: Dictionary) -> void:
 	detail.text = Objets.detail(groupe.recette)
 	if groupe.porteur != 0 and groupe.porteur != uid:
 		detail.text = Langues.texte("TENUE_PORTE", [_nom_de(partie.fiche(groupe.porteur))]) + "\n" + detail.text
-	elif partie.steam.reserve(piece):
-		detail.text = Langues.texte("INV_RESERVE") + "\n" + detail.text
 	cadenas.text = Langues.texte("INV_OUVRIR" if a.verrous.has(piece) else "INV_FERMER")
 	cadenas.tooltip_text = Langues.texte("INV_CADENAS_AIDE")
 	Pose.ajuster_bouton(cadenas, 13)
@@ -711,8 +709,6 @@ func _actualiser_equiper(c: Dictionary, groupe: Dictionary, place: String) -> vo
 	else:
 		equiper.text = Langues.texte("ATELIER_REMPLACER" if c.equipements[place] != 0 else "ATELIER_EQUIPER")
 	Pose.ajuster_bouton(equiper, 16)
-	# Un rare que Steam n'a pas encore confirmé garde sa pièce.
-	Style.desactiver(equiper, groupe.porteur != 0 and partie.trouver(groupe.porteur).is_empty())
 
 
 func _actualiser_fusion(groupe: Dictionary) -> void:

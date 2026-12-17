@@ -114,8 +114,6 @@ func _nouveau() -> void:
 
 
 func _derniere_naissance() -> Dictionary:
-	# Une vérification Steam peut remettre un ancien Mon en fin de liste.
-	# Lui seul a changé de position, pas l'ordre des naissances locales.
 	for i: int in range(partie.creatures.size() - 1, -1, -1):
 		var c: Dictionary = partie.creatures[i]
 		if c.has("ascendance"):
@@ -134,15 +132,13 @@ func _individu(c: Dictionary) -> Dictionary:
 
 func actualiser() -> void:
 	for i: int in choix.size():
-		# Un duel, une équipe changée ailleurs ou l'œuf lui-même peut reprendre un Mon déjà placé. Un doute de Steam
-		# passe : le parent attend, sauf s'il a vraiment été vendu.
-		if partie.fiche(choix[i]).is_empty() or partie.refus_parent(choix[i]) not in ["", "absent"]:
+		if partie.refus_parent(choix[i]) != "":
 			choix[i] = 0
 	_bebe = {} if _incube() else _derniere_naissance()
 	var dossier := _dossier()
 	var libre := dossier.is_empty()
 	for i: int in NOMS.size():
-		var c := partie.fiche(choix[i]) if libre else _individu(dossier[Partie.Reproduction.PARENTS[i]])
+		var c := partie.trouver(choix[i]) if libre else _individu(dossier[Partie.Reproduction.PARENTS[i]])
 		_remplir_place(i, c, NOMS[i], "%s  #%d" % [NOMS[i], c.get("uid", 0)])
 		if not libre:
 			Style.desactiver(places[i], true)
@@ -216,7 +212,7 @@ func _afficher_offre(offre: Dictionary) -> void:
 	Style.desactiver(lancer, offre.refus != "")
 	regle.text = Langues.texte("NUR_REGLE", [offre.gain])
 	if choix[0] != 0:
-		var espece: Dictionary = partie.especes[partie.fiche(choix[0]).espece]
+		var espece: Dictionary = partie.especes[partie.trouver(choix[0]).espece]
 		regle.text = Langues.texte("NUR_ESPECE", [Langues.nom_espece(espece)]) + "\n" + regle.text
 	_expliquer(Langues.texte(REFUS.get(offre.refus, "NUR_OCCUPE")),
 		Style.CREME if offre.refus in ["", "choix"] else Style.ROSE.lightened(0.55))

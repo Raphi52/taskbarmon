@@ -736,7 +736,6 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 			return false
 		niveau = int(creature["niveau"])
 		stade = int(creature["stade"])
-		variante = int(creature["variante"])
 	if _fenetre_infobulle == null:
 		_fenetre_infobulle = Window.new()
 		_fenetre_infobulle.name = "FenetreInfobulle"

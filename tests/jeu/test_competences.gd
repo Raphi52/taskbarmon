@@ -177,14 +177,17 @@ func test_sauvages_captures_et_sauvegarde_au_plafond_des_29_points() -> void:
 	verifier_egal([p.trouver(2).niveau, p.trouver(2).xp], [29, 12.5], "XP utile conservée")
 
 
-func test_stade_et_seconde_attaque_relus_selon_le_niveau_meme_sur_un_rare_echange() -> void:
+func test_stade_et_seconde_attaque_relus_selon_le_niveau_meme_sous_une_apparence() -> void:
 	var marche := Marche.new()
 	marche._ouvrir()
 	marche._vaincre()
 	marche.faux.inventaire = [marche._item(101)]
 	marche._lecture()
-	var sauvegarde := marche.jeu.partie.vers_dict()
-	var rare: Dictionary = sauvegarde.steam.suivi[0]
+	var partie := marche.jeu.partie
+	var uid: int = partie.aventure.boss_vaincus[marche.BOSS]
+	verifier(partie.steam.porter(partie, marche._instance(101).uid, uid), "habillage")
+	var sauvegarde := partie.vers_dict()
+	var rare: Dictionary = sauvegarde.creatures.back()
 	# Un stade 1 au-delà du niveau d'évolution ne regagnerait jamais de niveau pour évoluer au niveau 30.
 	for niveau: int in [2, 9, 10, 12, 30]:
 		for stade: int in [1, 2]:
@@ -194,6 +197,7 @@ func test_stade_et_seconde_attaque_relus_selon_le_niveau_meme_sur_un_rare_echang
 			var p := Partie.new()
 			p.depuis_dict(sauvegarde)
 			p.steam.synchroniser(p, marche.service)
+			verifier_egal(p.steam.portee(uid).variante, 2, "choix restauré")
 			for mon: Dictionary in [p.trouver(1), p.trouver(rare.uid)]:
 				var id: String = mon.espece + "_a2"
 				var contexte := "%s niveau %d stade %d" % [id, niveau, stade]
@@ -223,12 +227,17 @@ func test_points_exterieurs_ignores_y_compris_sur_un_rare() -> void:
 	marche._lecture()
 	var rare := marche._instance(101)
 	p = marche.jeu.partie
-	verifier_egal([rare.niveau, rare.rangs, p.competences.points(rare)], [1, {}, 0], "aucune progression achetée")
-	p.gagner_xp(rare, p.xp_pour_niveau(1))
-	p.competences.reinitialiser(rare)
-	verifier(p.competences.placer(rare, "tricopaga_p1"), "un seul point local")
-	var suivi: Dictionary = _relire(p).vers_dict().steam.suivi[0]
-	verifier_egal([suivi.auto_competences, suivi.rangs], [false, {"tricopaga_p1": 1}], "choix local de la rare")
+	verifier(not rare.has("niveau") and not rare.has("rangs") and not rare.has("points"), "aucune progression achetée")
+	var mon := p.trouver(p.aventure.boss_vaincus[marche.BOSS])
+	verifier(p.steam.porter(p, rare.uid, mon.uid), "apparence sur le Mon gagné")
+	verifier_egal([mon.niveau, mon.rangs, p.competences.points(mon)], [1, {}, 0], "aucun bonus au porteur")
+	p.gagner_xp(mon, p.xp_pour_niveau(1))
+	p.competences.reinitialiser(mon)
+	verifier(p.competences.placer(mon, "tricopaga_p1"), "un seul point local")
+	var relue := _relire(p)
+	var suivi := relue.trouver(mon.uid)
+	verifier_egal([suivi.auto_competences, suivi.rangs], [false, {"tricopaga_p1": 1}], "choix local conservé")
+	verifier(not relue.vers_dict().steam.suivi[0].has("rangs"), "aucun point sur l'objet")
 	marche._fermer()
 	echecs.append_array(marche.echecs)
 

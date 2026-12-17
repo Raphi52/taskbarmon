@@ -378,20 +378,17 @@ func _anciens_porteurs(victoires: Dictionary) -> Array[Dictionary]:
 	return porteurs
 
 
-## Le carnet ne mémorise pas le trio du record. Un rare suspendu figure déjà
-## dans le suivi. Ne pas compter deux fois ceux qui sont encore présents.
+## Seuls les auteurs possibles à l'époque comptent pour les anciens records.
+## Les apparences achetées aujourd'hui ne peuvent jamais en relever les bornes.
 func _attaques_gisement() -> Dictionary:
 	var attaques: Array[Dictionary] = []
 	var stade := 2
-	var historique := steam.vers_dict(aventuriers)
-	var candidats: Array[Dictionary] = historique.suivi
-	for mon: Dictionary in creatures:
-		if not steam.liee(mon.uid):
-			candidats.append(mon)
+	var candidats := creatures.duplicate()
+	candidats.append_array(steam.anciens)
 	var vendus := mini(Aventure.MAX_AVENTURIERS, prochain_uid - 1 - candidats.size() - combinateur.nombre())
 	candidats.append_array(combinateur.anciens())
 	if vendus > 0:
-		candidats.append_array(_anciens_porteurs(historique.victoires))
+		candidats.append_array(_anciens_porteurs(steam.victoires))
 	# Même stock pour tous les candidats, sans les commandes en cours.
 	var facteurs := {}
 	for poste: String in Caracteristiques.APTITUDES:
@@ -642,7 +639,7 @@ func xp_pour_niveau(niveau: int) -> float:
 
 
 func gagner_xp(creature: Dictionary, xp: float) -> void:
-	if _ajouter_xp(creature, xp, true):
+	if not creature.has("objet_steam") and _ajouter_xp(creature, xp, true):
 		affecter()
 
 
@@ -855,6 +852,7 @@ func combiner(uids: Array[int]) -> Dictionary:
 		boss = boss or c.boss
 		if c.niveau > meilleur.niveau or (c.niveau == meilleur.niveau and c.xp > meilleur.xp):
 			meilleur = c
+		steam.oublier_porteur(uid)
 		combinateur.noter(c)
 		creatures.erase(c)
 	# La victoire se prouve par le boss capturé. Le Mon sorti en devient le porteur.
@@ -927,15 +925,15 @@ func _rembourser(rendu: Dictionary) -> bool:
 
 ## Une copie pour que l'interface ne puisse pas déplacer une pièce en la lisant.
 func equipements(uid: int) -> Dictionary:
-	var c := fiche(uid)
+	var c := trouver(uid)
 	return {} if c.is_empty() else c.equipements.duplicate()
 
 
-## Seules les tenues font foi, y compris celles suspendues sur le compte courant.
+## Seules les tenues des Mons de la partie font foi.
 ## L'atelier peut lire tout le stock en une fois, sans tenir un deuxième inventaire.
 func porteurs() -> Dictionary:
 	var resultat := {}
-	for c: Dictionary in fiches():
+	for c: Dictionary in creatures:
 		for id: int in c.equipements.values():
 			if id != 0:
 				resultat[id] = c.uid
@@ -964,7 +962,6 @@ func equiper(uid: int, piece: int, remplacer: bool = false) -> bool:
 		return false
 	if c.equipements[place] != 0 and not remplacer:
 		return false
-	steam.oublier_piece(place, piece)
 	c.equipements[place] = piece
 	return true
 
@@ -1022,7 +1019,7 @@ func avec_piece(c: Dictionary, place: String, piece: int) -> Dictionary:
 	return essai
 
 
-## Ni une pièce portée ni celle qu'un rare Steam attend pour se rhabiller.
+## Conserver la pièce portée, sauf si le sac offre mieux.
 func meilleure_piece(uid: int, place: String) -> int:
 	var c := trouver(uid)
 	if c.is_empty():
@@ -1030,7 +1027,7 @@ func meilleure_piece(uid: int, place: String) -> int:
 	var choix: int = c.equipements[place]
 	var score := utilite(c)
 	for piece: int in pieces_libres(place):
-		var essai := 0.0 if steam.reserve(piece) else utilite(avec_piece(c, place, piece))
+		var essai := utilite(avec_piece(c, place, piece))
 		if essai > score and not is_equal_approx(essai, score):
 			choix = piece
 			score = essai
@@ -1047,9 +1044,9 @@ func equiper_au_mieux(uid: int) -> int:
 	return changements
 
 
-## Une pièce portée, verrouillée ou attendue par un rare Steam n'est ni fondue ni recyclée.
+## Une pièce portée ou verrouillée n'est ni fondue ni recyclée.
 func consommable(piece: int, portees: Dictionary = porteurs()) -> bool:
-	return atelier.pieces.has(piece) and not portees.has(piece) and not atelier.verrous.has(piece) and not steam.reserve(piece)
+	return atelier.pieces.has(piece) and not portees.has(piece) and not atelier.verrous.has(piece)
 
 
 func matieres(piece: int) -> Array[int]:
@@ -1368,13 +1365,10 @@ func affecter(equipe_changee: bool = false) -> void:
 		postes_changes.emit()
 
 
-## Les écrans peuvent consulter les achats verrouillés. Toute action du jeu
-## passe par trouver(), qui ne renvoie que les créatures jouables.
+## Catalogue de l'interface uniquement. Les actions passent par trouver().
 func fiches() -> Array[Dictionary]:
 	var liste := creatures.duplicate()
-	for c: Dictionary in steam.fiches():
-		if trouver(c.uid).is_empty():
-			liste.append(c)
+	liste.append_array(steam.fiches())
 	return liste
 
 
@@ -1452,8 +1446,6 @@ func recolter_poste(poste_id: String) -> float:
 func vers_dict() -> Dictionary:
 	var equipe: Array[Dictionary] = []
 	for creature: Dictionary in creatures:
-		if steam.liee(creature.uid):
-			continue
 		equipe.append({"uid": creature["uid"], "espece": creature["espece"], "niveau": creature["niveau"],
 			"auto_competences": creature.auto_competences, "rangs": creature.rangs.duplicate(),
 			"consigne": creature.consigne, "equipements": creature.equipements.duplicate(), "priorite": creature.priorite,
@@ -1462,13 +1454,13 @@ func vers_dict() -> Dictionary:
 		if creature.has("ascendance"):
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
-		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(aventuriers),
+		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
 
 
-## Le stade conditionne les rangs autorisés, y compris pour un rare échangé.
+## Le stade conditionne les rangs autorisés, y compris pour les anciens records.
 ## Il se déduit du niveau, comme en jeu : un stade 1 relu au niveau 30 ne
 ## regagnerait jamais de niveau pour évoluer.
 func relire_progression(creature: Dictionary, fiche: Dictionary) -> void:
@@ -1551,13 +1543,16 @@ func depuis_dict(donnees: Dictionary) -> void:
 	if prochain_sauvage <= 0.0:
 		programmer_sauvage()
 	var equipe: Array = donnees.aventuriers if donnees.get("aventuriers") is Array else []
-	# Une place libre est un choix. Garder l'ordre des membres disponibles
-	# et laisser les places Steam en attente jusqu'à la véritable lecture.
+	# Une place libre est un choix. Garder les membres disponibles dans leur ordre.
 	aventuriers = _disponibles(equipe)
 	if not aventuriers.is_empty():
 		affecter(true)
 	elif not equipe.is_empty():
-		steam.remplacer_aventurier(self)
+		# Une ancienne équipe entièrement Steam ne doit pas bloquer l'aventure.
+		for c: Dictionary in creatures:
+			if choisir_aventuriers([c.uid], true):
+				return
+		affecter(true)
 	else:
 		# La v1 n'avait pas de liste. Conserver son départ avec le Mon de
 		# l'atelier si disponible, sans vider les affectations du village.
@@ -1594,7 +1589,7 @@ static func _filiation_valide(bloc: Variant) -> bool:
 
 
 func _fiche_valide(fiche: Variant) -> bool:
-	return _nombres_valides(fiche, ["uid", "niveau", "xp", "variante", "rang"]) \
+	return _nombres_valides(fiche, ["uid", "niveau", "xp", "variante", "rang", "porteur"]) \
 		and especes.has(fiche.get("espece")) and fiche.get("boss", false) is bool \
 		and _nombres_valides(fiche.get("potentiel", {})) \
 		and (not fiche.has("ascendance") or _filiation_valide(fiche.ascendance))
@@ -1626,7 +1621,8 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		return {}
 	var suivi: Variant = donnees.get("steam", {})
 	if not _nombres_valides(suivi, ["remplacant"]) or not suivi.get("suivi", []) is Array \
-			or not suivi.get("suivi", []).all(_fiche_valide):
+			or not suivi.get("suivi", []).all(_fiche_valide) \
+			or not suivi.get("anciens", []) is Array or not suivi.get("anciens", []).all(_fiche_valide):
 		return {}
 	var parcours: Variant = donnees.get("aventure", {})
 	if not _nombres_valides(parcours, ["niveau", "niveau_debloque", "id_rencontre", "etape", "restant", "vie",

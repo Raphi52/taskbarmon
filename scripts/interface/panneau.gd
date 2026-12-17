@@ -1034,7 +1034,7 @@ func _niveau_collection(c: Dictionary) -> void:
 func _remplir_collection(reprendre_clavier := false) -> void:
 	if _grille == null:
 		return
-	# fiches() inclut les achats consultables et compte une seule fois les Mons déjà jouables.
+	# Les apparences ont leur propre fiche et ne comptent pas parmi les Mons libres.
 	var groupes := {}
 	var nombre_steam := 0
 	for c: Dictionary in partie.fiches():
@@ -1111,7 +1111,7 @@ func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int
 			if groupe.size() == 1:
 				fiche = collection.fiche_exemplaire(groupe[0])
 		var carte := _carte(fiche, groupe.size())
-		_espece_en_vitrine(carte)
+		_espece_en_vitrine(carte, _nombre_aspects(groupe))
 		_grille.add_child(carte)
 		if _selection.is_empty() and collection.est_obtenue(id):
 			_selection = id
@@ -1123,12 +1123,19 @@ func _remplir_pile(exemplaires: Array) -> void:
 		[Langues.nom_espece(partie.especes[_pile]), exemplaires.size()])
 	if _machine != null:
 		_guide_collection.text = _machine.consigne(_pile)
+	else:
+		var aspects := _nombre_aspects(exemplaires)
+		if aspects > 0:
+			_guide_collection.text = Langues.texte("ASPECT_PILE", [Langues.nom_espece(partie.especes[_pile]),
+				exemplaires.size() - aspects, aspects])
 	_grille.columns = mini(COLONNES, exemplaires.size())
 	for c: Dictionary in exemplaires:
 		var carte := _carte(collection.fiche_exemplaire(c), 1)
 		if exemplaires.size() <= COLONNES:
 			carte.custom_minimum_size.y = _grille.get_parent().size.y
-		carte.titre += " #%d" % c.uid
+		var aspect := partie.steam.liee(c.uid)
+		if not aspect:
+			carte.titre += " #%d" % c.uid
 		carte.niveau = Label.new()
 		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
 		carte.niveau.add_theme_color_override("font_color", Style.OR)
@@ -1138,12 +1145,12 @@ func _remplir_pile(exemplaires: Array) -> void:
 			if carte.refus != "":
 				_bloquer(carte, _motif(carte))
 		carte.actualiser_niveau(c)
-		_numero(carte, "#%d" % c.uid)
+		_numero(carte, "Steam" if aspect else "#%d" % c.uid)
 		_grille.add_child(carte)
 	_marquer_choisies()
 
 
-## Un rare acheté se consulte avant de pouvoir servir.
+## Une apparence se consulte sans être un parent ni un ingrédient.
 func _motif(carte: Carte) -> String:
 	if carte.refus == "absent":
 		return Langues.texte("STEAM_VERROU" if partie.steam.confirmee(carte.uid) else "STEAM_DOUTE")
@@ -1216,7 +1223,7 @@ func _agrandir(carte: Carte) -> void:
 	_variantes.text = carte.detail
 	_statut.text = carte.statut
 	_statut.visible = carte.uid == 0
-	_ouvrir.text = Langues.texte("FICHE_OUVRIR")
+	_ouvrir.text = Langues.texte("STEAM_FICHE" if partie.steam.liee(carte.uid) else "FICHE_OUVRIR")
 	_ouvrir.visible = carte.uid != 0
 	_actualiser_stats_collection(partie.fiche(carte.uid) if carte.uid != 0 else {})
 	_portrait.get_parent().mouse_default_cursor_shape = carte.mouse_default_cursor_shape
@@ -1226,8 +1233,8 @@ func _agrandir(carte: Carte) -> void:
 
 ## Le portrait peut rester dans l'historique après la vente du dernier exemplaire.
 func _actualiser_stats_collection(c: Dictionary) -> void:
-	_stats_collection.visible = not c.is_empty()
-	if c.is_empty():
+	_stats_collection.visible = not c.is_empty() and not partie.steam.liee(c.uid)
+	if not _stats_collection.visible:
 		return
 	var valeurs := partie.stats(c)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
@@ -1291,7 +1298,7 @@ func _numero(carte: Carte, texte: String) -> void:
 	var badge := Label.new()
 	badge.name = "Quantite" if carte.nombre > 1 else "Numero"
 	badge.text = texte
-	_texte_clair(badge, Style.TAILLE_TEXTE)
+	_texte_clair(badge, 11 if carte.nombre > 1 and texte.contains("Steam") else Style.TAILLE_TEXTE)
 	badge.add_theme_color_override("font_color", Style.CONTOUR)
 	badge.add_theme_stylebox_override("normal", Style.boite(Style.OR, Style.CONTOUR, 2, 10, 7, 2))
 	badge.mouse_filter = MOUSE_FILTER_IGNORE
@@ -1299,7 +1306,11 @@ func _numero(carte: Carte, texte: String) -> void:
 	carte.vignette.add_child(badge)
 
 
-func _espece_en_vitrine(carte: Carte) -> void:
+func _nombre_aspects(groupe: Array) -> int:
+	return groupe.filter(func(c: Dictionary) -> bool: return partie.steam.liee(c.uid)).size()
+
+
+func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 	if _machine != null:
 		_libres_en_vitrine(carte)
 		return
@@ -1310,7 +1321,14 @@ func _espece_en_vitrine(carte: Carte) -> void:
 	carte.variantes = Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
 	carte.detail = carte.variantes
 	carte.statut = Langues.texte(CLES_ETATS[carte.etat])
-	if carte.nombre > 1:
+	if aspects > 0:
+		var mons := carte.nombre - aspects
+		var texte := "Steam ×%d" % aspects
+		if mons > 0:
+			texte = "×%d · " % mons + texte
+		_numero(carte, texte)
+		carte.statut = Langues.texte("ASPECT_PILE", [carte.titre, mons, aspects])
+	elif carte.nombre > 1:
 		_numero(carte, "×%d" % carte.nombre)
 		carte.statut = Langues.texte("COLLECTION_PILE", [carte.nombre])
 	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.variantes, carte.statut]
@@ -1527,12 +1545,20 @@ class Carte:
 		add_child(boite)
 
 	func actualiser_niveau(mon: Dictionary) -> void:
+		if mon.has("objet_steam"):
+			detail = Langues.texte("SHINY_TYPE", [["I", "II", "III"][mon.variante - 1]]) + " · Steam"
+			if niveau != null:
+				niveau.text = detail if motif.is_empty() else motif
+			tooltip_text = "%s\n%s\n%s" % [titre, detail, mon.objet_steam]
+			return
 		detail = Langues.texte("FICHE_NIVEAU", [mon.niveau])
 		if niveau == null:
 			# La vitrine garde le compte des rares de l'espèce, déjà dans son infobulle.
 			detail += " · " + variantes
 			return
-		if mon.variante > 0:
+		if fiche.portrait.variante != mon.variante:
+			detail += " · " + Langues.texte("SHINY_TYPE", [["I", "II", "III"][fiche.portrait.variante - 1]])
+		elif mon.variante > 0:
 			detail += " · " + Langues.texte("INFOBULLE_RARE")
 		niveau.text = detail if motif.is_empty() else motif
 		tooltip_text = "%s\n%s" % [titre, detail]

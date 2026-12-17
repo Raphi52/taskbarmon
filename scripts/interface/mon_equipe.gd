@@ -231,6 +231,7 @@ static func portrait(parent: Control, pied: Vector2, taille: float) -> Portrait:
 
 
 func habiller(v: Portrait, c: Dictionary) -> void:
+	c = partie.steam.portrait(c)
 	if v.uid != c.uid or v.stade != c.stade or v.espece_id != c.espece or v.variante != c.variante:
 		var fiche: Dictionary = partie.especes[c.espece]
 		var taille := v.scale

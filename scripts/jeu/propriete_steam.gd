@@ -1,21 +1,20 @@
-## Deux espaces distincts. La progression locale suit (compte, instance) même après
-## redémarrage. Seule la dernière lecture complète du compte courant ouvre les rôles.
+## Une instance Steam est une apparence, jamais un membre de partie.creatures.
+## Les numéros négatifs servent uniquement aux écrans. Les numéros des captures
+## déterminent leur potentiel et ne doivent jamais dépendre d'un inventaire.
 extends RefCounted
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
-const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
 
 var compte := ""
 var fiable := false
 var _instances: Dictionary[String, Dictionary] = {}
 var _par_uid: Dictionary[int, Dictionary] = {}
-var _victoires := {}
-var _remplacant := 0
-
-
-func remplacement_en_cours(equipe: Array) -> bool:
-	return _remplacant > 0 and equipe.size() == 1 and int(equipe[0]) == _remplacant
+var _portees: Dictionary[int, Dictionary] = {}
+var _prochain := -1
+## Historique antérieur aux apparences, uniquement pour relire les records du carnet.
+var victoires := {}
+var anciens: Array[Dictionary] = []
 
 
 func confirmee(uid: int) -> bool:
@@ -26,8 +25,6 @@ func liee(uid: int) -> bool:
 	return _par_uid.has(uid)
 
 
-## Une fiche en attente est consultable sur le même compte mais ne participe
-## ni aux combats, ni à l'élevage, ni au travail, ni au classement.
 func fiche(uid: int) -> Dictionary:
 	var c: Dictionary = _par_uid.get(uid, {})
 	return c if not c.is_empty() and c.compte == compte else {}
@@ -41,187 +38,150 @@ func fiches() -> Array[Dictionary]:
 	return resultat
 
 
-## Une pièce reprise pendant une déconnexion ne doit plus figurer dans
-## l'ancienne tenue, même si on sauvegarde avant le retour de son propriétaire.
-func oublier_piece(emplacement: String, piece: int) -> void:
+func portee(uid: int) -> Dictionary:
+	return _portees.get(uid, {})
+
+
+## La copie ne sert qu'au dessin. Le village, les parents et la sauvegarde
+## continuent de lire la variante de naissance, y compris les anciennes rares locales.
+func portrait(mon: Dictionary) -> Dictionary:
+	var aspect := portee(mon.get("uid", 0))
+	if aspect.is_empty() or aspect.espece != mon.get("espece"):
+		return mon
+	var dessin := mon.duplicate()
+	dessin.variante = aspect.variante
+	return dessin
+
+
+func porter(p: Partie, apparence: int, uid: int) -> bool:
+	var mon := p.trouver(uid)
+	if not confirmee(apparence) or mon.is_empty() or mon.espece != _par_uid[apparence].espece:
+		return false
+	var c := _par_uid[apparence]
+	if c.porteur == uid:
+		return false
+	_detacher(c)
+	_detacher(portee(uid))
+	_portees[uid] = c
+	c.porteur = uid
+	p.propriete_changee.emit(self)
+	return true
+
+
+func retirer(p: Partie, uid: int) -> bool:
+	if not _portees.has(uid):
+		return false
+	_detacher(_portees[uid])
+	p.propriete_changee.emit(self)
+	return true
+
+
+func _detacher(c: Dictionary) -> void:
+	if not c.is_empty() and c.porteur != 0:
+		_portees.erase(c.porteur)
+		c.porteur = 0
+
+
+## Même suspendue, une préférence ne suit pas le résultat d'une combinaison.
+func oublier_porteur(uid: int) -> void:
 	for c: Dictionary in _instances.values():
-		if c.has("a_reequiper") and c.a_reequiper[emplacement] == piece:
-			c.a_reequiper[emplacement] = 0
+		if c.porteur == uid:
+			_detacher(c)
 
 
-## Un rare en attente de confirmation retrouvera cette pièce : elle paraît libre sans l'être tout à fait.
-func reserve(piece: int) -> bool:
-	for c: Dictionary in _instances.values():
-		if c.get("a_reequiper", {}).values().has(piece):
-			return true
-	return false
+func _inscrire(joueur: String, item: Dictionary, porteur := 0) -> void:
+	var c := {"uid": _prochain, "compte": joueur, "objet_steam": item.objet, "espece": item.espece,
+		"variante": int(item.variante), "stade": 1, "porteur": porteur}
+	_instances[joueur + "/" + item.objet] = c
+	_par_uid[_prochain] = c
+	_prochain -= 1
 
 
-func _inscrire(p: Partie, compte_id: String, item: Dictionary, uid: int) -> Dictionary:
-	var c := {"uid": uid, "compte": compte_id, "objet_steam": item.objet, "espece": item.espece,
-		"variante": int(item.variante), "niveau": 1, "xp": 0.0, "stade": 1, "boss": true,
-		"priorite": p._priorite(item.espece),
-		"consigne": Partie.Village.AUTO, "poste": "", "equipements": Partie.Atelier.TENUE_VIDE.duplicate(),
-		"en_nurserie": false}
-	c.potentiel = Caracteristiques.shiny(c.espece, c.variante, p.metier(c), p.reglages.rares.garanties)
-	p.competences.automatique(c)
-	_instances[compte_id + "/" + item.objet] = c
-	_par_uid[uid] = c
-	return c
-
-
-## N'enregistrer que ce qui reste sur le poste. Jamais de preuve de propriété,
-## de droit de vente, de réponse de tirage ou de potentiel importé.
-func vers_dict(equipe: Array[int]) -> Dictionary:
+func vers_dict() -> Dictionary:
 	var suivi: Array[Dictionary] = []
 	for c: Dictionary in _instances.values():
-		suivi.append({"compte": c.compte, "objet": c.objet_steam, "uid": c.uid, "espece": c.espece,
-			"auto_competences": c.auto_competences, "rangs": c.rangs.duplicate(),
-			"variante": c.variante, "niveau": c.niveau, "xp": c.xp, "stade": c.stade, "consigne": c.consigne,
-			"priorite": c.priorite,
-			"equipements": c.get("a_reequiper", c.equipements).duplicate(), "rang": c.get("rang", equipe.find(c.uid))})
-	return {"suivi": suivi, "victoires": _victoires.duplicate(true),
-		"remplacant": _remplacant if remplacement_en_cours(equipe) else 0}
+		suivi.append({"compte": c.compte, "objet": c.objet_steam, "espece": c.espece,
+			"variante": c.variante, "porteur": c.porteur})
+	return {"suivi": suivi, "victoires": victoires.duplicate(true), "anciens": anciens.duplicate(true)}
+
+
+## Jamais de conversion en float ou en entier signé des identifiants Steam.
+static func _identifiant(valeur: Variant) -> bool:
+	return valeur is String and valeur.length() > 0 and valeur.length() <= 20 \
+		and valeur[0] >= "1" and valeur[0] <= "9" and valeur.is_valid_int() \
+		and (valeur.length() < 20 or valeur < "18446744073709551615")
 
 
 func depuis_dict(p: Partie, donnees: Dictionary) -> void:
-	_remplacant = int(donnees.get("remplacant", 0))
-	var victoires: Variant = donnees.get("victoires")
-	if victoires is Dictionary:
-		for id: Variant in victoires:
-			if id is String and id.is_valid_int() and victoires[id] is Array:
-				_victoires[id] = victoires[id].filter(func(nom: Variant) -> bool: return p.aventure.boss_vaincus.has(nom))
-	if not donnees.get("suivi") is Array:
-		return
-	var portes := p.porteurs()
-	for f: Variant in donnees.suivi:
-		if not f is Dictionary or not f.get("compte") is String or not f.get("objet") is String \
-				or not f.compte.is_valid_int() or not f.objet.is_valid_int() or not p.especes.has(f.get("espece")) \
-				or int(f.get("variante", 0)) not in [1, 2, 3] or _instances.has(f.compte + "/" + f.objet):
+	var historique: Variant = donnees.get("victoires")
+	if historique is Dictionary:
+		for id: Variant in historique:
+			if _identifiant(id) and historique[id] is Array:
+				victoires[id] = historique[id].filter(func(nom: Variant) -> bool: return p.aventure.boss_vaincus.has(nom))
+	var vus := {}
+	for groupe: String in ["anciens", "suivi"]:
+		if not donnees.get(groupe) is Array:
 			continue
-		var uid := int(f.get("uid", 0))
-		if uid <= 0 or _par_uid.has(uid) or not p.trouver(uid).is_empty():
-			continue
-		p.prochain_uid = maxi(p.prochain_uid, uid + 1)
-		var c := _inscrire(p, f.compte, f, uid)
-		c.priorite = p._priorite(c.espece, f.get("priorite"))
-		p.relire_progression(c, f)
-		c.xp = clampf(float(f.get("xp", 0.0)), 0.0, p.xp_pour_niveau(c.niveau))
-		# La sauvegarde seule ne prouve pas la propriété. Les pièces ne sont
-		# reprises qu'après confirmation et seulement si elles sont encore libres.
-		c.a_reequiper = p.atelier.relire_equipements(f, portes, "piece")
-		c.rang = clampi(int(f.get("rang", -1)), -1, Partie.Aventure.MAX_AVENTURIERS - 1)
-		var poste := str(f.get("consigne", ""))
-		if p.village.niveaux.has(poste) or poste == Partie.Village.RESERVE:
-			c.consigne = poste
+		for f: Variant in donnees[groupe]:
+			if not f is Dictionary or not p.especes.has(f.get("espece")) or int(f.get("variante", 0)) not in [1, 2, 3]:
+				continue
+			if groupe == "suivi":
+				if not _identifiant(f.get("compte")) or not _identifiant(f.get("objet")) or _instances.has(f.compte + "/" + f.objet):
+					continue
+				_inscrire(f.compte, f, int(f.get("porteur", 0)))
+			# Les anciennes tenues se libèrent dans le stock existant. Ne pas
+			# recopier d'XP, de rang ou de potentiel sur une capture du joueur.
+			var uid := int(f.get("uid", 0))
+			if uid <= 0 or uid >= p.prochain_uid or vus.has(uid) or not p.trouver(uid).is_empty():
+				continue
+			vus[uid] = true
+			var trace := {"uid": uid, "espece": f.espece, "variante": int(f.variante)}
+			p.relire_progression(trace, f)
+			trace.xp = clampf(float(f.get("xp", 0.0)), 0.0, p.xp_pour_niveau(trace.niveau))
+			anciens.append(trace)
 
 
-func _suspendre(p: Partie, c: Dictionary) -> void:
-	# Une panne sur le même compte laisse la tenue sur la fiche en attente.
-	# Un changement de compte libère aussi les pièces d'un Mon déjà suspendu.
-	if compte != c.compte and not c.has("a_reequiper"):
-		c.a_reequiper = c.equipements
-		c.equipements = Partie.Atelier.TENUE_VIDE.duplicate()
-	if p.trouver(c.uid).is_empty():
-		return
-	c.rang = p.aventuriers.find(c.uid)
-	p.creatures.erase(c)
-	c.poste = ""
-	c.en_nurserie = false
-
-
-func _accueillir(p: Partie, c: Dictionary) -> void:
-	p.creatures.append(c)
-	if c.has("a_reequiper"):
-		var tenue: Dictionary = c.a_reequiper
-		c.erase("a_reequiper")
-		for piece: int in tenue.values():
-			if piece != 0:
-				p.equiper(c.uid, piece)
-	if c.get("rang", -1) >= 0 and not p.reproduction.reserve(c.uid):
-		if remplacement_en_cours(p.aventuriers):
-			p.aventuriers.clear()
-		_remplacant = 0
-		if p.aventuriers.size() < Partie.Aventure.MAX_AVENTURIERS:
-			p.aventuriers.insert(mini(c.rang, p.aventuriers.size()), c.uid)
-	c.erase("rang")
-
-
-func _roles(p: Partie) -> void:
-	for uid: int in p.aventuriers.duplicate():
-		if p.trouver(uid).is_empty():
-			p.aventuriers.erase(uid)
-	# Une vérification d'inventaire ne renvoie jamais un héros au village.
-	if p.aventuriers.is_empty():
-		remplacer_aventurier(p)
-	p.affecter(true)
-
-
-func remplacer_aventurier(p: Partie) -> void:
-	_remplacant = 0
-	for c: Dictionary in p.creatures:
-		if p.choisir_aventuriers([c.uid], true):
-			_remplacant = c.uid
-			return
-	p.affecter()
-
-
-## Les victoires d'une ancienne sauvegarde reviennent au premier compte.
-## Un deuxième compte devra battre ses propres boss, même sur le même PC.
-func victoire(p: Partie, espece: String, joueur: String) -> void:
-	if _victoires.has(joueur) and not _victoires[joueur].has(espece):
-		_victoires[joueur].append(espece)
-		if fiable and compte == joueur:
-			_actualiser(p)
-
-
-func _actualiser(p: Partie) -> void:
-	var retours: Array[Dictionary] = []
-	for c: Dictionary in fiches():
-		if fiable and _victoires[compte].has(c.espece) and p.trouver(c.uid).is_empty():
-			retours.append(c)
-	# L'ordre d'un inventaire Steam n'est pas l'ordre de l'équipe.
-	retours.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("rang", -1) < b.get("rang", -1))
-	for c: Dictionary in retours:
-		_accueillir(p, c)
-	_roles(p)
-	p.propriete_changee.emit(self)
-
-
+## Une notification ou une sauvegarde ne vaut jamais preuve de propriété.
+## Une pile reste une instance même lorsque sa quantité change.
 func synchroniser(p: Partie, service: Service) -> bool:
 	var etat := service.etat_inventaire()
-	var courant: String = etat.compte if etat.etat == "jeu" else ""
+	var courant: String = etat.compte if etat.etat == "jeu" and _identifiant(etat.compte) else ""
 	var lecture: bool = courant != "" and etat.charge and etat.fiable
 	var recus := {}
 	if lecture:
 		for item: Dictionary in etat.rares:
-			if not p.especes.has(item.espece) or item.variante not in [1, 2, 3]:
+			if not _identifiant(item.get("objet")) or not p.especes.has(item.espece) or item.variante not in [1, 2, 3]:
 				lecture = false
 				break
-			recus[courant + "/" + item.objet] = item
+			var cle: String = courant + "/" + item.objet
+			if recus.has(cle):
+				lecture = false
+				break
+			if item.get("quantite", 1) > 0:
+				recus[cle] = item
 	var change := compte != courant or fiable != lecture
 	compte = courant
 	fiable = lecture
-	if compte != "" and not _victoires.has(compte):
-		_victoires[compte] = p.aventure.boss_vaincus.keys() if _victoires.is_empty() else []
-	for cle: String in _instances.keys():
-		var c: Dictionary = _instances[cle]
-		if not fiable or c.compte != compte:
-			_suspendre(p, c)
-			continue
-		var item: Dictionary = recus.get(cle, {})
-		if not item.is_empty() and item.espece == c.espece and item.variante == c.variante:
-			continue
-		_suspendre(p, c)
-		_instances.erase(cle)
-		_par_uid.erase(c.uid)
-		change = true
+	_portees.clear()
 	if fiable:
+		for c: Dictionary in fiches():
+			var cle: String = compte + "/" + c.objet_steam
+			var item: Dictionary = recus.get(cle, {})
+			if item.get("espece") != c.espece or item.get("variante") != c.variante:
+				_instances.erase(cle)
+				_par_uid.erase(c.uid)
+				change = true
+			elif c.porteur != 0:
+				var mon := p.trouver(c.porteur)
+				if mon.get("espece") == c.espece and not _portees.has(c.porteur):
+					_portees[c.porteur] = c
+				else:
+					c.porteur = 0
+					change = true
 		for cle: String in recus:
 			if not _instances.has(cle):
-				_inscrire(p, compte, recus[cle], p.prochain_uid)
-				p.prochain_uid += 1
+				_inscrire(compte, recus[cle])
 				change = true
 	if change:
-		_actualiser(p)
+		p.propriete_changee.emit(self)
 	return change

@@ -139,6 +139,7 @@ func _ouvrir_partie() -> void:
 	_inventaire()
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
 	partie.postes_changes.connect(_synchroniser)
+	partie.propriete_changee.connect(_actualiser_apparences)
 	partie.evolution.connect(_sur_evolution)
 	partie.niveau_gagne.connect(_sur_niveau_gagne)
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
@@ -163,6 +164,7 @@ func _changer_profil() -> void:
 	partie.victoire_boss.disconnect(_sur_victoire)
 	partie.creature_ajoutee.disconnect(_sur_creature_ajoutee)
 	partie.postes_changes.disconnect(_synchroniser)
+	partie.propriete_changee.disconnect(_actualiser_apparences)
 	partie.evolution.disconnect(_sur_evolution)
 	partie.niveau_gagne.disconnect(_sur_niveau_gagne)
 	partie.sauvage_apparue.disconnect(_sur_sauvage_apparue)
@@ -626,11 +628,25 @@ func _synchroniser() -> void:
 	_actualiser_visibilite()
 
 
+func _actualiser_apparences(steam: Partie.ProprieteSteam) -> void:
+	for c: Dictionary in partie.creatures:
+		var v: CreatureJeu = _visuels.get(c.uid)
+		if v != null and v.variante != steam.portrait(c).variante:
+			var taille := v.scale
+			_habiller(v, c)
+			v.scale = taille
+
+
+func _habiller(visuel: CreatureJeu, creature: Dictionary) -> void:
+	var dessin := partie.steam.portrait(creature)
+	var fiche: Dictionary = partie.especes[creature.espece]
+	visuel.configurer(fiche, dessin, decalage_teinte(fiche, dessin.variante))
+
+
 func _creer_visuel(creature: Dictionary) -> CreatureJeu:
 	var visuel: CreatureJeu = CreatureJeu.new()
 	visuel.material = Bande.encrage()
-	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
-	visuel.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
+	_habiller(visuel, creature)
 	visuel.caressee.connect(_sur_caresse)
 	return visuel
 
@@ -671,8 +687,7 @@ func _sur_evolution(creature: Dictionary) -> void:
 	var v: CreatureJeu = _visuels.get(int(creature["uid"]))
 	if v == null:
 		return
-	var fiche: Dictionary = partie.especes.get(creature["espece"], {})
-	v.configurer(fiche, creature, decalage_teinte(fiche, int(creature["variante"])))
+	_habiller(v, creature)
 	if not affichage.heros.has(v.uid):
 		_redimensionner(v, creature.poste)
 	_effet("evolution", v.position.x, 1.6)
@@ -719,9 +734,7 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 			affichage.reveler(espece, variante, true, rare.uid)
 		return
 	if not _compte.is_empty() and not partie.sans_ecriture() and not _sortie_preparee:
-		# La victoire appartient à la partie qui l'a jouée, y compris pendant une coupure.
 		_inventaire()
-		partie.steam.victoire(partie, espece, _compte)
 	if not enregistrer():
 		return
 	if _compte_actif() and partie.steam.compte == _compte and _service.demander_tirage_boss(espece, true):

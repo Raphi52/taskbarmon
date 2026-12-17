@@ -30,7 +30,13 @@ var propriete := Button.new()
 var inventaire := Button.new()
 var marche := Button.new()
 var statut := Label.new()
-var garanties := Label.new()
+var _usage := Label.new()
+var _apercu := Portrait.new()
+var _choix := OptionButton.new()
+var _porter := Button.new()
+var _selection := 0
+var _cibles: Array[int] = []
+var _ligne_aspect := HBoxContainer.new()
 var _echange := Label.new()
 var _local := Label.new()
 var _conditions := Label.new()
@@ -48,6 +54,7 @@ var _page := Label.new()
 var _entete := PanelContainer.new()
 var _titre := Label.new()
 var _detail := Label.new()
+var _scores := HBoxContainer.new()
 var _stats := {}
 
 
@@ -83,6 +90,7 @@ func _init(p: Partie) -> void:
 	droite.size_flags_horizontal = SIZE_EXPAND_FILL
 	droite.add_theme_constant_override("separation", 5)
 	colonnes.add_child(droite)
+	p.creature_ajoutee.connect(_nouveau_mon)
 	village = Village.new(p)
 	_construire_bandeau()
 	droite.add_child(_bandeau)
@@ -107,9 +115,8 @@ func _init(p: Partie) -> void:
 	_detail.add_theme_font_size_override("font_size", 13)
 	_detail.add_theme_color_override("font_color", Style.CREME)
 	identite.add_child(_detail)
-	var scores := HBoxContainer.new()
-	scores.size_flags_horizontal = SIZE_EXPAND_FILL
-	fiche.add_child(scores)
+	_scores.size_flags_horizontal = SIZE_EXPAND_FILL
+	fiche.add_child(_scores)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		var note := Label.new()
 		note.mouse_filter = MOUSE_FILTER_PASS
@@ -117,17 +124,42 @@ func _init(p: Partie) -> void:
 		note.size_flags_horizontal = SIZE_EXPAND_FILL
 		note.add_theme_font_size_override("font_size", 13)
 		note.add_theme_constant_override("line_spacing", 0)
-		scores.add_child(note)
+		_scores.add_child(note)
 		_stats[cle] = note
+	_commerce.size_flags_vertical = SIZE_EXPAND_FILL
 	droite.add_child(_commerce)
+	var corps := HBoxContainer.new()
+	corps.add_theme_constant_override("separation", 20)
+	_commerce.add_child(corps)
+	var cadre := Control.new()
+	cadre.custom_minimum_size = Vector2(206, 232)
+	cadre.size_flags_vertical = SIZE_SHRINK_CENTER
+	corps.add_child(cadre)
+	_apercu.position = Vector2(105, 212)
+	_apercu.process_mode = PROCESS_MODE_DISABLED
+	cadre.add_child(_apercu)
 	var informations := VBoxContainer.new()
-	informations.add_theme_constant_override("separation", 6)
-	_commerce.add_child(informations)
+	informations.size_flags_horizontal = SIZE_EXPAND_FILL
+	informations.alignment = BoxContainer.ALIGNMENT_CENTER
+	informations.add_theme_constant_override("separation", 10)
+	corps.add_child(informations)
 	statut.add_theme_font_override("font", Style.gras(Style.theme().default_font))
-	garanties.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
-	for ligne: Label in [statut, garanties, _echange, _local, _conditions]:
-		ligne.add_theme_font_size_override("font_size", 13)
+	_usage.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
+	for ligne: Label in [statut, _usage, _echange, _local, _conditions]:
+		# Avant la première disposition, une largeur nulle réserverait une ligne par lettre.
+		ligne.size.x = 660
+		ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ligne.add_theme_font_size_override("font_size", 15)
 		informations.add_child(ligne)
+		if ligne == _usage:
+			informations.add_child(_ligne_aspect)
+	_choix.custom_minimum_size.x = 275
+	_choix.item_selected.connect(_choisir_cible)
+	_ligne_aspect.add_child(_choix)
+	_porter.custom_minimum_size.x = 206
+	_porter.pressed.connect(_appliquer)
+	_porter.add_theme_stylebox_override("normal", Style.dore())
+	_ligne_aspect.add_child(_porter)
 	var liens := HBoxContainer.new()
 	informations.add_child(liens)
 	for bouton: Button in [inventaire, marche]:
@@ -225,7 +257,7 @@ func _reprendre_jouable() -> void:
 	choisir(_dernier_jouable if not partie.trouver(_dernier_jouable).is_empty() else partie.creatures[0].uid)
 
 
-## Un achat en attente est consultable mais ne peut pas être affecté ou équipé.
+## Depuis une apparence, revenir au dernier Mon sélectionné.
 func retour() -> bool:
 	if arbre != null:
 		_basculer_arbre()
@@ -259,26 +291,90 @@ func _ouvrir(vers_marche: bool) -> void:
 	rafraichir()
 
 
+## Depuis un Mon on choisit une apparence, depuis une apparence on choisit le Mon.
+## Un rafraîchissement du panneau ne doit pas annuler le choix en cours.
+func _preparer_choix(c: Dictionary) -> void:
+	var aspect := partie.steam.liee(uid)
+	var cibles: Array[int] = []
+	if partie.steam.fiable:
+		for autre: Dictionary in (partie.creatures if aspect else partie.steam.fiches()):
+			if autre.espece == c.espece:
+				cibles.append(autre.uid)
+	_ligne_aspect.visible = not cibles.is_empty()
+	if _selection != uid or _cibles != cibles:
+		_selection = uid
+		_cibles = cibles
+		_choix.clear()
+		var actuel: int = c.porteur if aspect else partie.steam.portee(uid).get("uid", 0)
+		for cible: int in _cibles:
+			_choix.add_item("")
+			if cible == actuel:
+				_choix.select(_choix.item_count - 1)
+	for i: int in _cibles.size():
+		var autre := partie.fiche(_cibles[i])
+		var libelle := _nom(autre) if aspect else "%s · %s" % [_type(autre), autre.objet_steam]
+		_choix.set_item_text(i, libelle)
+	if not cibles.is_empty():
+		_choisir_cible(_choix.selected)
+
+
+func _nouveau_mon(c: Dictionary, _origine: String) -> void:
+	if _commerce.visible and c.espece == partie.fiche(uid).get("espece"):
+		rafraichir()
+
+
+## Le couple est toujours constitué d’une apparence (UID négatif) et d’un Mon (UID positif).
+func _choisir_cible(index: int) -> void:
+	var cible := _cibles[index]
+	var aspect := partie.steam.fiche(uid if partie.steam.liee(uid) else cible)
+	var mon := partie.trouver(cible if partie.steam.liee(uid) else uid)
+	if aspect.is_empty() or mon.is_empty():
+		return
+	var porte: bool = aspect.porteur == mon.uid
+	var action := "ASPECT_PORTER"
+	if porte:
+		action = "ASPECT_RETIRER"
+	elif aspect.porteur != 0:
+		action = "ASPECT_DEPLACER"
+	elif not partie.steam.portee(mon.uid).is_empty():
+		action = "ASPECT_REMPLACER"
+	_porter.text = Langues.texte(action)
+	var dessin := aspect.duplicate()
+	dessin.stade = mon.stade
+	Village.portrait(partie, _apercu, dessin, 188)
+	_usage.text = Langues.texte("ASPECT_PORTE" if porte else "ASPECT_APERCU", [_nom(mon), _type(aspect)])
+
+
+func _appliquer() -> void:
+	if _choix.selected < 0:
+		return
+	var cible := _cibles[_choix.selected]
+	var aspect := uid if partie.steam.liee(uid) else cible
+	var porteur := cible if partie.steam.liee(uid) else uid
+	if partie.steam.portee(porteur).get("uid") == aspect:
+		if partie.steam.retirer(partie, porteur):
+			modification.emit()
+	elif partie.steam.porter(partie, aspect, porteur):
+		modification.emit()
+
+
 func _informations(c: Dictionary) -> void:
 	var confirme := partie.steam.confirmee(c.uid)
 	var lie := partie.steam.liee(c.uid)
-	var jouable := not partie.trouver(c.uid).is_empty()
-	garanties.visible = not lie or confirme
-	_echange.visible = confirme
+	Village.portrait(partie, _apercu, c, 188)
+	_usage.visible = not lie or confirme
 	_local.visible = confirme
 	_conditions.visible = confirme or _erreur_lien
 	if confirme:
-		var etat := Langues.texte("STEAM_JOUABLE" if jouable else "STEAM_BOSS")
-		statut.text = Langues.texte("STEAM_CONFIRME", [c.objet_steam]) + "\n" + etat
+		statut.text = Langues.texte("STEAM_CONFIRME", [c.objet_steam])
+		_usage.text = Langues.texte("ASPECT_OBTENIR", [Langues.nom_espece(partie.especes[c.espece])])
 	elif lie:
 		statut.text = Langues.texte("STEAM_ATTENTE")
 	else:
 		statut.text = Langues.texte("STEAM_DEMO" if c.get("demo", false) else "STEAM_LOCAL")
-	garanties.text = Langues.texte("STEAM_SANS_GARANTIE")
-	if confirme or c.get("demo", false):
-		var metier := partie.metier(c)
-		garanties.text = Langues.texte("STEAM_GARANTIES", [Village.nom("combat"), c.potentiel.combat,
-			Village.nom(metier), c.potentiel[metier]])
+		_usage.text = Langues.texte("ASPECT_LOCAL")
+	_preparer_choix(c)
+	_echange.visible = confirme or _ligne_aspect.visible
 	_echange.text = Langues.texte("STEAM_TRANSFERT")
 	_local.text = Langues.texte("STEAM_RESTE")
 	_conditions.text = Langues.texte("STEAM_INDISPONIBLE" if _erreur_lien else "STEAM_CONDITIONS")
@@ -336,12 +432,18 @@ func _tenue(c: Dictionary) -> String:
 	return Langues.texte("ATELIER_SANS") if noms.is_empty() else ", ".join(noms)
 
 
+func _type(c: Dictionary) -> String:
+	return Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
+
+
 func _nom(c: Dictionary) -> String:
+	if partie.steam.liee(c.uid):
+		return "%s · %s" % [Langues.nom_espece(partie.especes[c.espece]), _type(c)]
 	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.stade), c.uid]
 
 
 func _role(c: Dictionary) -> String:
-	if partie.steam.liee(c.uid) and partie.trouver(c.uid).is_empty():
+	if partie.steam.liee(c.uid):
 		return Langues.texte("STEAM_VERROU" if partie.steam.confirmee(c.uid) else "STEAM_DOUTE")
 	if partie.reproduction.reserve(c.uid):
 		return Langues.texte("ONGLET_NURSERIE")
@@ -390,7 +492,8 @@ func _relire_liste() -> void:
 		var portrait := bouton.get_node("Portrait") as Portrait
 		Village.portrait(partie, portrait, c, 46)
 		bouton.text = "%s\n%s" % [_nom(c), _role(c)]
-		bouton.tooltip_text = "%s · %s" % [_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
+		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else "%s · %s" % [
+			_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
 		bouton.set_pressed_no_signal(c.uid == uid)
 	for id: int in _boutons.keys():
 		if not presents.has(id):
@@ -410,6 +513,14 @@ func rafraichir() -> void:
 	var c := partie.fiche(uid)
 	if _commerce.visible:
 		_informations(c)
+	var lie := partie.steam.liee(uid)
+	_scores.visible = not lie
+	if lie:
+		_titre.text = _nom(c)
+		_detail.text = _role(c)
+		for note: Label in _stats.values():
+			note.text = ""
+		return
 	var autre := partie.trouver(temoin)
 	if autre.is_empty():
 		temoin = 0
@@ -424,10 +535,11 @@ func rafraichir() -> void:
 		specialite += " +%d%%" % roundi(100 * float(partie.aventure.specialites.get(c.espece, 0)))
 	_detail.text = "%s   ·   %s" % [specialite, _tenue(c)]
 	var complement := ""
-	if c.variante > 0:
-		complement = Langues.texte("SHINY_TYPE", [["I", "II", "III"][c.variante - 1]])
-		if not partie.steam.liee(c.uid):
-			complement += " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
+	var aspect := partie.steam.portee(c.uid)
+	if not aspect.is_empty():
+		complement = _type(aspect) + " · Steam"
+	elif c.variante > 0:
+		complement = _type(c) + " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
 	elif c.has("ascendance"):
 		complement = Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
 	# Avec trois noms et numéros longs, partager les deux lignes pour laisser

@@ -160,7 +160,7 @@ func test_un_parent_parti_pendant_l_incubation_reste_affiche() -> void:
 	jeu._demonter()
 
 
-func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() -> void:
+func test_resultat_de_la_seconde_naissance_apres_retour_d_une_apparence_steam() -> void:
 	var jeu := Souris.new()
 	jeu._monter()
 	var p := jeu.p
@@ -168,7 +168,8 @@ func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() 
 	service.objets[0].espece = "tricopaga"
 	p.steam.synchroniser(p, service)
 	var ancien: int = p.steam.fiches().front().uid
-	verifier(not p.trouver(ancien).is_empty(), "ancien Mon en jeu")
+	var uid: int = p.aventure.boss_vaincus.tricopaga
+	verifier(p.trouver(ancien).is_empty() and p.steam.porter(p, ancien, uid), "apparence sur la capture")
 	p.choisir_aventuriers([3])
 	p.crediter("plats", 10)
 	var n := _ouvrir(jeu)
@@ -185,7 +186,7 @@ func test_resultat_de_la_seconde_naissance_apres_retour_d_un_ancien_mon_steam() 
 	p.steam.synchroniser(p, service)
 	service.fiable = true
 	p.steam.synchroniser(p, service)
-	verifier_egal(p.creatures.back().uid, ancien, "réinsertion du Mon confirmé en fin de liste")
+	verifier_egal([p.creatures.back().uid, p.steam.portee(uid).uid], [bebe, ancien], "aucune réinsertion à la confirmation")
 	verifier(n.fiche.is_visible_in_tree() and n._bebe.uid == bebe, "la dernière naissance reste consultable")
 	jeu._cliquer(n.fiche)
 	verifier_egal(jeu.panneau.fiche_mon.uid, bebe, "fiche du nouveau-né")

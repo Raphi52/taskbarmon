@@ -481,7 +481,8 @@ func test_records_atteints_avec_trois_paniers_et_refus_de_l_unite_suivante() -> 
 	var p := _neuve()
 	for numero: int in range(1, 11):
 		_tour(p, numero)
-	# Deux Escarwagon III et deux Poelpe III, chacun avec son propre panier.
+	# Rejouer les caractéristiques du record historique avec quatre Mons locaux.
+	# La vente d'une apparence ne doit plus modifier la borne du carnet.
 	var cas := Marche.new()
 	for id: int in range(1, 5):
 		cas.faux.inventaire.append(cas._item(id, "escarwagon" if id <= 2 else "poelpe", 3))
@@ -492,9 +493,14 @@ func test_records_atteints_avec_trois_paniers_et_refus_de_l_unite_suivante() -> 
 	verifier(p.steam.synchroniser(p, cas.service), "quatre rares après la victoire sur leur boss")
 	var equipe: Array[int] = [0, 0, 0, 0]
 	verifier_egal(p.steam.fiches().size(), 4, "quatre instances distinctes")
-	for mon: Dictionary in p.steam.fiches():
+	for aspect: Dictionary in p.steam.fiches():
+		var mon := p.ajouter_creature(aspect.espece, 1, 0, "boss")
+		mon.potentiel = p.Caracteristiques.shiny(mon.espece, 3, p.metier(mon), p.reglages.rares.garanties)
 		p.gagner_xp(mon, 1000000)
-		var id := int(mon.objet_steam)
+		var avant := p.stats(mon)
+		verifier(p.steam.porter(p, aspect.uid, mon.uid), "apparence sur un porteur local")
+		verifier_egal(p.stats(mon), avant, "aucun apport du marché")
+		var id := int(aspect.objet_steam)
 		verifier(p.choisir_priorite(mon.uid, "recolte") and p.equiper(mon.uid, id), "panier équipé")
 		equipe[id - 1] = mon.uid
 	for numero: int in [1, 3]:
@@ -509,7 +515,19 @@ func test_records_atteints_avec_trois_paniers_et_refus_de_l_unite_suivante() -> 
 		var mesure := _terminer(p, numero, 6, premier)
 		verifier_egal(mesure[1] - premier, 36 + 30 if numero == 1 else 63 + 30, "second filon et trois attaques")
 		_verifier_limite(p, numero, maximum)
-	# La seconde lecture vide confirme les ventes. Aucun des quatre auteurs n'est encore suivi.
+	# Une sauvegarde antérieure ne contenait que les quatre fiches Steam pour ces auteurs.
+	var historique := p.vers_dict()
+	for i: int in equipe.size():
+		var ancien: Dictionary = historique.creatures.pop_back()
+		historique.steam.suivi[3 - i].erase("porteur")
+		historique.steam.suivi[3 - i].merge(ancien)
+	historique.steam.victoires[str(cas.faux.mon_id)] = p.aventure.boss_vaincus.keys()
+	var migree := Partie.new()
+	migree.depuis_dict(historique)
+	verifier_egal(migree.creatures.size(), p.creatures.size() - 4, "aucun porteur Steam à la migration")
+	verifier_egal([migree.aventure.carnet.carte(1).record_recolte, migree.aventure.carnet.carte(3).record_recolte],
+		[108, 126], "les records historiques survivent aussi sans les anciens porteurs")
+	# La seconde lecture vide confirme les ventes.
 	cas.faux.inventaire.clear()
 	cas._lecture()
 	p.steam.synchroniser(p, cas.service)

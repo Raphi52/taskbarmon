@@ -28,11 +28,11 @@ var _especes: Dictionary:
 
 
 ## Suit une partie : l'équipe déjà là compte comme obtenue (une partie d'avant la collection), puis chaque arrivée
-## et chaque sauvage qui passe.
+## et chaque sauvage qui passe. Une apparence ne vaut pas capture de son espèce.
 func suivre(partie: Partie) -> void:
 	_partie = partie
 	for creature: Dictionary in partie.creatures:
-		_noter_obtenue(str(creature["espece"]), int(creature["variante"]))
+		_noter_decouverte(str(creature["espece"]), int(creature["variante"]))
 	_relever_inventaire(partie.steam)
 	partie.propriete_changee.connect(_inventaire_change)
 	partie.creature_ajoutee.connect(_sur_creature_ajoutee)
@@ -44,7 +44,7 @@ func suivre(partie: Partie) -> void:
 func _relever_inventaire(steam: Partie.ProprieteSteam) -> bool:
 	var nouveaux := false
 	for c: Dictionary in steam.fiches():
-		if steam.confirmee(c.uid) and _noter_obtenue(c.espece, c.variante):
+		if steam.confirmee(c.uid) and _noter_decouverte(c.espece, c.variante, false):
 			nouveaux = true
 	return nouveaux
 
@@ -93,6 +93,7 @@ func fiche(espece_id: String) -> Dictionary:
 	for c: Dictionary in _partie.creatures:
 		if c.espece != espece_id:
 			continue
+		c = _partie.steam.portrait(c)
 		if choix.is_empty() or (c.variante > 0 and choix.variante == 0) \
 				or ((c.variante > 0) == (choix.variante > 0) and c.stade > choix.stade):
 			choix = c
@@ -100,6 +101,7 @@ func fiche(espece_id: String) -> Dictionary:
 
 
 func fiche_exemplaire(choix: Dictionary) -> Dictionary:
+	choix = _partie.steam.portrait(choix)
 	var espece: Dictionary = _especes[choix.espece]
 	var resultat := espece.duplicate()
 	resultat.portrait = {"uid": choix.uid, "stade": choix.stade, "variante": choix.variante,
@@ -156,11 +158,12 @@ func enregistrer() -> bool:
 	return actuel == historique or Partie.ecrire_json(chemin, historique, actuel.has_all(historique.keys()))
 
 
-func _noter_obtenue(espece_id: String, variante: int) -> bool:
+func _noter_decouverte(espece_id: String, variante: int, mon := true) -> bool:
 	if not _especes.has(espece_id):
 		return false
-	var nouveau: bool = not obtenues.has(espece_id) or not vues.has(espece_id)
-	obtenues[espece_id] = true
+	var nouveau: bool = not vues.has(espece_id) or (mon and not obtenues.has(espece_id))
+	if mon:
+		obtenues[espece_id] = true
 	vues[espece_id] = true
 	if variante > 0:
 		var cle: String = "%s:%d" % [espece_id, variante]
@@ -170,7 +173,7 @@ func _noter_obtenue(espece_id: String, variante: int) -> bool:
 
 
 func _sur_creature_ajoutee(creature: Dictionary, _origine: String) -> void:
-	if _noter_obtenue(creature.espece, creature.variante):
+	if _noter_decouverte(creature.espece, creature.variante):
 		enregistrer()
 	# Même sans nouvelle découverte, la taille de la pile a changé.
 	changee.emit()

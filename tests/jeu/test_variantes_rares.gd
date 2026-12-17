@@ -157,3 +157,47 @@ func test_premiere_eclosion_et_annonces_successives() -> void:
 	parcours._clic(rare.continuer)
 	verifier(not ui.panneau_ouvert() and ui._decouvertes.is_empty(), "retour à la bande")
 	_fin()
+
+
+func test_collection_et_fiche_separent_apparences_et_capture_dans_les_trois_langues() -> void:
+	const Souris := preload("res://tests/interface/test_village.gd")
+	var langue := TranslationServer.get_locale()
+	for code: String in Souris.Langues.CODES:
+		Souris.Langues.choisir(code)
+		var cas := Souris.new()
+		cas._monter()
+		var p := cas.p
+		var uid: int = p.aventure.boss_vaincus.tricopaga
+		var mon := p.trouver(uid).duplicate(true)
+		var service := Souris.Inventaire.new()
+		service.objets[0].espece = "tricopaga"
+		service.objets.append({"objet": "18446744073709551614", "espece": "tricopaga", "variante": 3})
+		var vue := cas.panneau
+		var f := vue.fiche_mon
+		f.service = service
+		p.steam.synchroniser(p, service)
+		var aspect: int = p.steam.fiches()[1].uid
+		cas._disposer(vue)
+		var pile := vue._grille.get_node("Carte_tricopaga") as Souris.Panneau.Carte
+		verifier_egal(pile.vignette.get_node("Quantite").text, "×1 · Steam ×2", code + " comptes séparés")
+		cas._cliquer(pile)
+		verifier_egal(vue._guide_collection.text, Souris.Langues.texte("ASPECT_PILE",
+			[Souris.Langues.nom_espece(p.especes.tricopaga), 1, 2]), code + " titre")
+		cas._cliquer(vue._grille.get_node("Carte_%d" % aspect))
+		verifier(not vue._stats_collection.visible, code + " aucun score sur un objet")
+		cas._cliquer(vue._ouvrir)
+		verifier_egal(f.uid, aspect, code + " fiche de la bonne instance")
+		verifier(f.statut.text.contains("18446744073709551614") and f._ligne_aspect.visible, code + " numéro exact")
+		verifier_egal(f._porter.text, Souris.Langues.texte("ASPECT_PORTER"), code + " action explicite")
+		cas._cliquer(f._porter)
+		verifier_egal([p.steam.portee(uid).get("uid"), f._apercu.variante], [aspect, 3], code + " habillé")
+		cas._cliquer(f._boutons[uid])
+		cas._cliquer(f.propriete)
+		verifier_egal([f._choix.item_count, f._choix.selected, f._porter.text], [2, 1, Souris.Langues.texte("ASPECT_RETIRER")],
+			code + " depuis le Mon capturé")
+		cas._cliquer(f._porter)
+		verifier_egal([p.trouver(uid), p.steam.portee(uid)], [mon, {}], code + " retrait sans altération")
+		cas._demonter()
+		service.free()
+		echecs.append_array(cas.echecs)
+	TranslationServer.set_locale(langue)

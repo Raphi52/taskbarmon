@@ -1,4 +1,4 @@
-## Le contrôle du paquet lui-même est dans steam/verifier-marche.ps1.
+## tests/verifier-export.ps1 lit le paquet hors du projet. steam/verifier-marche.ps1 compare aussi les sources.
 ## L'exécutable exporté cherche la sonde du plein écran à côté de lui (scripts/plein_ecran.gd, chemin_sonde) : sans
 ## elle, la bande ne se masque plus devant un jeu ou une vidéo en plein écran, sans aucune erreur visible.
 ## TASKBARMON_EXPORT désigne explicitement le dossier à tester, même hors du dépôt.
@@ -54,6 +54,25 @@ func test_le_dossier_exporte_a_la_sonde_du_plein_ecran() -> void:
 			print("        (aucun export dans build/windows ni désigné par TASKBARMON_EXPORT)")
 			return
 	verifier_egal(defauts(dossier, true), [] as Array[String], "dossier exporté " + dossier)
+
+
+## Un export explicitement soumis au banc doit être jouable au même niveau que les sources.
+## Sans cible, le développeur peut tester ses changements avant de reconstruire son jeu local.
+func test_contenu_du_paquet_designe() -> void:
+	var dossier := OS.get_environment("TASKBARMON_EXPORT")
+	if dossier.is_empty():
+		print("        (lecture du PCK réservée aux exports désignés par TASKBARMON_EXPORT)")
+		return
+	# Le lanceur console démarre l'exécutable sans suffixe. Reprendre son jumeau
+	# pour récupérer la sortie du lecteur sans monter le PCK dans ce projet.
+	var moteur := OS.get_executable_path()
+	var console := moteur.get_basename().trim_suffix("_console") + "_console.exe"
+	var script := ProjectSettings.globalize_path("res://tests/verifier-export.ps1")
+	var sortie := []
+	var code := OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass",
+		"-File", script, "-Godot", console, "-Distribution", dossier], sortie, true)
+	print("\n".join(sortie))
+	verifier_egal(code, 0, "lecture du paquet désigné " + dossier)
 
 
 func test_un_dossier_sans_sonde_est_refuse_et_complet_accepte() -> void:

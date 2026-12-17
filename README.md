@@ -11,15 +11,27 @@ Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lanc
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
 isolée sans sauvegarde.
 
-La version Windows se lance toujours avec `.\build\windows\TaskbarMon.exe -- --sans-steam`.
-Le mode local conserve la partie. Pour la mettre à jour, fermer le jeu puis lancer
-`powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1` sans `-Sortie`.
-Le script prépare les cinq fichiers ensemble et garde la version précédente si la préparation échoue.
-`powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Distribution .\build\windows`
-contrôle ensuite le contenu du paquet, dont sept JSON, les notices de licence, l’icône du jeu et les
-50 icônes de compétences. Il exige que les fichiers du jeu soient plus récents que
-toute source. Exporter depuis le dossier où les changements sont réunis, sinon le contrôle de date refuse.
-Le test sans écran `tests\verifier-export.ps1` rejoue deux mises à jour et vérifie deux refus.
+Pour jouer sous Windows, garder ensemble les cinq fichiers du dossier exporté. Depuis ce dossier,
+lancer `.\TaskbarMon.exe -- --sans-steam` pour retrouver sa partie locale. Pour essayer le jeu
+à vitesse accélérée sans lire ni écrire la partie, lancer `.\TaskbarMon.exe -- --sans-steam --demo`.
+La démo peut rester ouverte à côté d’une partie normale.
+
+### Mettre à jour la version Windows
+
+Depuis le dossier où les changements sont réunis, fermer le jeu puis lancer
+`powershell -NoProfile -ExecutionPolicy Bypass -File exporter.ps1`. Le script vérifie les cinq fichiers
+avant de remplacer `build\windows` et garde la version précédente en cas d’échec ou si le jeu tourne.
+Pour préparer une version séparée, ajouter `-Sortie "$env:TEMP\Mon-essai"` avec un nom de dossier neuf.
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File tests\verifier-export.ps1` rejoue deux mises à jour
+et trois refus, dont un paquet privé d’un portrait. Avec `-Distribution .\build\windows`, ce test
+lit uniquement le paquet existant, hors du projet. Il vérifie les 24 recettes, quatre par emplacement,
+et les huit portraits de chaque espèce, aux deux stades, en version normale et dans les trois variantes.
+
+`powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution .\build\windows -Tests`
+joue aussi les tests sans écran et compare le paquet aux sources, dont les sept JSON, les notices,
+les textures et les icônes. Pour une planche préparée ailleurs, préciser `-DossierCatalogue` avec le dossier
+contenant les icônes et `apercu.hors-ligne.json`. Ce contrôle local refuse une version périmée.
 
 ### Premiers gestes
 
@@ -32,12 +44,20 @@ Les raccourcis ouvrent les pages sans rien dépenser. **Échap** rend le clavier
 captures et évolutions, coupé au départ. Les notices se lisent sous **Settings → Licenses**.
 
 La croix referme le panneau. **Settings → Save and quit** enregistre puis quitte le jeu.
+
+**Sauvegardes sur un PC partagé.** Le dossier du jeu est `%APPDATA%\Godot\app_userdata\Taskbar Mon\`.
+Le mode local et l’AppID de test 480 y gardent `sauvegarde.json` et `collection.json`, même si une
+ancienne partie mentionne Steam. Chaque compte vérifié pour le jeu retrouve ses propres fichiers dans
+`sauvegarde.json.profils\<empreinte du compte>\`. Au premier accès, il commence sa propre partie.
+Les ressources, les Mons, l’équipement et les découvertes restent séparés. Une coupure conserve la
+partie ouverte. Quand un autre compte est vérifié, le jeu enregistre la partie en cours et ouvre la sienne.
+
 Si le fichier a changé dans une autre session ou vient d’une version plus récente, le jeu le
 préserve et signale le problème dans les réglages. La partie et les découvertes de la collection
 ont chacune une copie de secours locale, dans le fichier de même nom suivi de `.bak`.
 Une équipe endommagée est reprise depuis la copie complète si elle existe. À défaut, le jeu tente
 de récupérer les fiches lisibles et conserve le fichier abîmé sous le suffixe `.illisible-<empreinte>`.
-Les découvertes des deux copies de la collection se cumulent, y compris les étoiles des Mons vendus.
+Les découvertes des deux copies de la même collection se cumulent, y compris les étoiles des apparences vendues.
 
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
@@ -109,7 +129,9 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
 1. **Fabriquer** — Ouvrir **Crafting**, choisir une des vingt-quatre recettes (deux onglets de trois
    emplacements), régler la quantité (**−**, **+**, **Max**, Maj pour avancer de dix) puis **Craft**.
    Cinq commandes au plus, 99 pièces par commande, payées d’avance. Elles avancent aussi
-   en ton absence. La croix d’une commande rend le prix de tout ce qui n’est pas encore fabriqué.
+   en ton absence. La croix rembourse intégralement la pièce en cours et toutes les suivantes.
+   Si une ressource dépasse le plafond, la commande reste dans la file et le stock ne change pas.
+   Les pièces déjà terminées restent dans le sac.
 2. **Espérer une belle pièce** — Chaque pièce sort Common, Uncommon, Rare, Epic ou Legendary. Plus elle est belle, plus
    son bonus est fort (× 1 à × 3). Les chances sont affichées. Elles montent avec le niveau du bâtiment **Workshop**.
 3. **Équiper** — Ouvrir **Inventory**, choisir un Mon à gauche. Il porte six pièces : tête, armure,
@@ -137,7 +159,7 @@ Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur *
   (niveau 10, « at stage 2 » avant). Trois passifs à 3 rangs : force, récolte, riposte réduite ou XP. Au plus un
   passif par espèce renforce son métier au village, avec un plafond de +20 % au rang maximal.
 - **Points** — Un point par niveau gagné, soit 29 au niveau 30 : de quoi remplir les 29 rangs. Les points sont
-  toujours recalculés depuis le niveau, jamais lus ailleurs, y compris pour un rare échangé. Un rare a le même arbre.
+  toujours recalculés depuis le niveau du Mon. Changer d’apparence conserve ses compétences.
 - **Auto, manuel, Reset** — Par défaut, les points se placent seuls dans l’ordre conseillé de l’espèce (**Auto**).
   Cliquer sur une compétence y place un point et passe ce Mon en manuel. Ses niveaux suivants laissent alors
   leurs points libres. **Auto** reprend la répartition conseillée, et **Reset** rend tous les points gratuitement.
@@ -157,14 +179,19 @@ Il apparaît après chaque duel. Un **clic droit sur la patte** permet aussi de 
 Dans **Mon équipe → Duels**, retrouve les cinq derniers combats, du plus récent au plus ancien.
 **Revoir le duel** rejoue les manches enregistrées. Les flèches permettent de les examiner une à une.
 Les gains indiqués ont déjà été versés, même si tu regardes plusieurs fois le combat.
-Chaque boss capturé et ses variantes partagent **une seule place**, au meilleur niveau acquis sur ce compte.
 Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le stade influencent sa force.
 
-Les dix espèces ont chacune trois variantes rares. En jeu ouvert, une victoire de boss peut déclencher une
-demande de tirage à Steam. Seul l'inventaire confirmé établit la propriété. Un objet reçu reste bloqué tant
-que son propriétaire n'a pas vaincu ce boss. Les garanties de combat et de métier sont respectivement
-100/90, 95/95 et 90/100. L'élevage gratuit permet d'atteindre 100/100. Seuls l'espèce, la variante et ses
-garanties suivent l'objet. Expérience, équipement, ascendance, ressources et bébés restent locaux.
+**Les trois variantes rares de chaque espèce sont des apparences.** Une fois l’inventaire Steam confirmé,
+**Porter l’apparence** l’applique à un Mon de la même espèce obtenu en jeu. Acheter une apparence
+n’ajoute aucun Mon, aucune place en duel, aucune puissance ni production. Après une vente, le Mon
+garde son niveau, ses compétences, son équipement et ses liens de parenté.
+
+**Jeu ouvert**, une victoire de boss ou une éclosion de la couveuse peut demander un tirage à Steam.
+Les deux partagent les mêmes limites. La couveuse enregistre d’abord la naissance commune et la
+consommation de l’œuf. Seul Steam décide du gain. Le nouveau-né peut porter l’apparence quand
+l’inventaire confirme l’objet exact sur le bon compte. Une annonce seule ne suffit pas. Si le tirage
+échoue ou ne donne rien, le Mon reste acquis. Aucun tirage à la nurserie ou pendant l’absence,
+aucun rattrapage à la reconnexion. La démo simule des variantes sans créer d’objet échangeable.
 
 L'AppID de développement **480** ne permet ni tirage réel dans ce jeu ni accès au marché depuis la fiche.
 Les essais avec le faux service ne valident ni la distribution ni les échanges sur Steam.

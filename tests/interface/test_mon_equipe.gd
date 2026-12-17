@@ -68,7 +68,7 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	verifier_egal([t.uid, t._portraits.detail.uid, choisis], [id, id, [id]], "résident consulté avant l'échange")
 	_touche(cas, KEY_TAB)
 	verifier(t.tenue.emplacements.tete.has_focus(), "Tab saute la pagination indisponible")
-	verifier(t.tenue.visible and t.tenue.size == Vector2(288, 86), "espace du portrait pour la tenue")
+	verifier(t.tenue.visible and not t.tenue.get_rect().intersects(t._boutons.combat.get_rect()), "la tenue laisse ses commandes au Mon")
 	_clic(cas, "fiche")
 	verifier(vue.fiche_mon.visible and vue.fiche_mon.uid == id, "fiche de l'individu choisi")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])

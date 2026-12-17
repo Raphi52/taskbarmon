@@ -20,7 +20,7 @@ const RECETTES := Rect2(12, 62, 494, 471)
 const FICHE := Rect2(514, 62, 366, 471)
 const COMMANDES := Rect2(888, 62, 276, 471)
 const DERNIERES := 8
-const PLACES := ["main", "corps", "tete"]
+const PLACES_PAR_PAGE := 3
 const MANQUE := Color("ffb0a6")
 const ASSEZ := Color("8fe6b4")
 
@@ -28,6 +28,9 @@ var partie: Partie
 var recette := ""
 var quantite := 1
 var boutons := {}
+## Une page montre trois emplacements ; son onglet les nomme.
+var pages: Array[Control] = []
+var onglets: Array[Button] = []
 var fabriquer: Button
 var moins: Button
 var plus: Button
@@ -81,27 +84,46 @@ func _construire_bandeau() -> void:
 
 
 func _construire_recettes() -> void:
-	var y := RECETTES.position.y + 8
-	for place: String in PLACES:
-		_titres[place] = Pose.texte(self, Rect2(26, y, 466, 22), 15, Style.OR, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var x := RECETTES.position.x + 12
-		for id: String in partie.atelier.recettes:
-			if partie.atelier.recettes[id].emplacement == place:
-				_ajouter_recette(id, Rect2(x, y + 24, 113, 123))
-				x += 119
-		y += 152
+	var places: Array = Partie.Atelier.TENUE_VIDE.keys()
+	var nombre_pages := ceili(float(places.size()) / PLACES_PAR_PAGE)
+	var largeur := (470.0 - 6.0 * (nombre_pages - 1)) / nombre_pages
+	for i: int in nombre_pages:
+		var onglet := Pose.bouton(self, Rect2(RECETTES.position.x + 12 + i * (largeur + 6), 69, largeur, 32), montrer_page.bind(i), 13)
+		onglet.toggle_mode = true
+		_surligner(onglet)
+		onglets.append(onglet)
+	for i: int in nombre_pages:
+		var page := Control.new()
+		page.mouse_filter = MOUSE_FILTER_IGNORE
+		page.size = size
+		add_child(page)
+		pages.append(page)
+		var y := 105.0
+		for place: String in places.slice(i * PLACES_PAR_PAGE, (i + 1) * PLACES_PAR_PAGE):
+			_titres[place] = Pose.texte(page, Rect2(26, y, 466, 20), 15, Style.OR, true, HORIZONTAL_ALIGNMENT_LEFT)
+			var x := RECETTES.position.x + 12
+			for id: String in partie.atelier.recettes:
+				if partie.atelier.recettes[id].emplacement == place:
+					_ajouter_recette(page, id, Rect2(x, y + 21, 113, 116))
+					x += 119
+			y += 141
+	montrer_page(page_de(recette))
 
 
-func _ajouter_recette(id: String, cadre: Rect2) -> void:
-	var b := Pose.bouton(self, cadre, choisir.bind(id), 13)
+func _surligner(b: Button) -> void:
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Color("fffbe6"), 4, 12, 4, 1))
+
+
+func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
+	var b := Pose.bouton(page, cadre, choisir.bind(id), 13)
 	b.toggle_mode = true
-	b.add_theme_stylebox_override("hover_pressed", Style.boite(Style.ORANGE, Color("fffbe6"), 4, 12, 4, 1))
-	b.add_theme_stylebox_override("pressed", Style.boite(Style.ORANGE, Color("fffbe6"), 4, 12, 4, 1))
+	_surligner(b)
 	b.name = id
-	var image := Pose.image(b, Rect2(22, 5, 69, 69), Objets.illustration(id))
-	var titre := Pose.texte(b, Rect2(4, 75, 105, 20), 13, Style.CONTOUR)
-	Pose.image(b, Rect2(22, 97, 20, 20), Objets.icone_effet(partie.atelier.recettes[id].effet))
-	var bonus := Pose.texte(b, Rect2(45, 96, 60, 22), 13, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
+	var image := Pose.image(b, Rect2(22, 4, 69, 69), Objets.illustration(id))
+	var titre := Pose.texte(b, Rect2(4, 72, 105, 20), 13, Style.CONTOUR)
+	Pose.image(b, Rect2(22, 92, 20, 20), Objets.icone_effet(partie.atelier.recettes[id].effet))
+	var bonus := Pose.texte(b, Rect2(45, 91, 60, 22), 13, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
 	boutons[id] = b
 	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus})
 
@@ -182,8 +204,20 @@ func _construire_commandes() -> void:
 
 # --- Gestes -------------------------------------------------------------------------------------------------------
 
+func page_de(id: String) -> int:
+	return floori(float(Partie.Atelier.TENUE_VIDE.keys().find(partie.atelier.recettes[id].emplacement)) / PLACES_PAR_PAGE)
+
+
+## Feuilleter ne change pas la recette choisie.
+func montrer_page(numero: int) -> void:
+	for i: int in pages.size():
+		pages[i].visible = i == numero
+		onglets[i].set_pressed_no_signal(i == numero)
+
+
 func choisir(id: String) -> void:
 	recette = id
+	montrer_page(page_de(id))
 	quantite = 1
 	actualiser()
 
@@ -240,6 +274,10 @@ func actualiser() -> void:
 func _actualiser_recettes() -> void:
 	for place: String in _titres:
 		_titres[place].text = Objets.emplacement(place)
+	var places: Array = Partie.Atelier.TENUE_VIDE.keys()
+	for i: int in onglets.size():
+		onglets[i].text = " · ".join(places.slice(i * PLACES_PAR_PAGE, (i + 1) * PLACES_PAR_PAGE).map(Objets.emplacement))
+		Pose.ajuster_bouton(onglets[i], 13)
 	for id: String in boutons:
 		var modele: Dictionary = partie.atelier.recettes[id]
 		var b: Button = boutons[id]

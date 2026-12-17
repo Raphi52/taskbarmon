@@ -123,6 +123,15 @@ static func _garnir_le_sac(partie: Partie) -> void:
 	partie.equiper(uids[0], partie.pieces_libres("tete")[0])
 	partie.equiper(uids[1], numero - 2)
 	partie.equiper(uids[2], numero - 1)
+	# Une tenue complète sur le premier Mon, pour lire les six emplacements d'un coup.
+	for modele: Array in [["plastron", 1], ["maillet", 2], ["grelot", 3], ["cape", 4], ["bottes", 0]]:
+		partie.atelier._livrer(numero, modele[0], modele[1])
+		partie.equiper(uids[0], numero)
+		numero += 1
+	for recette: String in ["foulard", "ailes", "patins"]:
+		partie.atelier._livrer(numero, recette, 1)
+		numero += 1
+	partie.atelier._prochain_id = numero
 	partie.verrouiller([partie.pieces_libres("main")[0]] as Array[int], true)
 	partie.fabriquer("brassard", 3)
 	partie.fabriquer("panier")

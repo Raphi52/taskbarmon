@@ -23,8 +23,11 @@ const COTE := 64
 const ECART := 6
 const PANNEAUX := [Rect2(12, 10, 222, 521), Rect2(242, 10, 322, 521), Rect2(572, 10, 592, 521)]
 const FICHE := Rect2(584, 346, 568, 173)
-## De haut en bas comme sur le Mon. Le dessin pâle dit ce qui manque.
-const PLACES := {"tete": "casque", "corps": "plastron", "main": "maillet"}
+## Trois cases de chaque côté du Mon, dans l'ordre d'Objets.PLACES. Le dessin pâle dit ce qui manque.
+const CASES_PAR_COTE := 3
+const COTE_TENUE := 66
+## Ce qui reste à la créature entre les deux colonnes.
+const LARGEUR_MON := 156.0
 const PRIORITES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
 const HAUSSE := Color("8fe6b4")
 const BAISSE := Color("ffa8a0")
@@ -72,7 +75,7 @@ var _a_confirmer := 0
 var _meilleures := {}
 
 
-## Portrait, niveau, place dans l'équipe et couleur des trois pièces portées.
+## Portrait, niveau, place dans l'équipe et couleur des pièces portées.
 class CaseMon extends Button:
 	var dessin := Portrait.new()
 	var niveau := 0
@@ -113,9 +116,9 @@ class CaseMon extends Button:
 			Lisse.cercle(_signes, Vector2(12, 12), 8.5, Style.OR)
 			_signes.draw_string(police, Vector2(7, 16.5), str(place_equipe), HORIZONTAL_ALIGNMENT_CENTER, 10, 12, Style.CONTOUR)
 		for i: int in tenue.size():
-			var centre := Vector2(9 + 10 * i, 51)
-			Lisse.cercle(_signes, centre, 5, Style.CONTOUR)
-			Lisse.cercle(_signes, centre, 3.5, Color("7b6457") if tenue[i] < 0 else Objets.couleur(tenue[i]).lightened(0.2))
+			var centre := Vector2(8 + 8 * (i % CASES_PAR_COTE), 45 + 8 * floori(float(i) / CASES_PAR_COTE))
+			Lisse.cercle(_signes, centre, 4, Style.CONTOUR)
+			Lisse.cercle(_signes, centre, 2.8, Color("7b6457") if tenue[i] < 0 else Objets.couleur(tenue[i]).lightened(0.2))
 
 
 func _init(p: Partie) -> void:
@@ -155,22 +158,21 @@ func _construire_mons() -> void:
 func _construire_tenue() -> void:
 	_nom = Pose.texte(self, Rect2(250, 16, 306, 32), 21, Style.CREME)
 	_role = Pose.texte(self, Rect2(250, 46, 306, 22), 14, Style.OR)
-	var sol := Pose.image(self, Rect2(344, 262, 208, 58), Style.illustration("socle"))
+	var sol := Pose.image(self, Rect2(325, 252, 156, 46), Style.illustration("socle"))
 	sol.stretch_mode = TextureRect.STRETCH_SCALE
 	_portrait.process_mode = PROCESS_MODE_DISABLED
-	_portrait.position = Vector2(448, 288)
+	_portrait.position = Vector2(403, 274)
 	add_child(_portrait)
-	var y := 76
-	for place: String in PLACES:
-		var c := CaseObjet.new(76)
+	for place: String in Objets.PLACES:
+		var rang := places.size()
+		var c := CaseObjet.new(COTE_TENUE)
 		c.name = place
-		c.position = Vector2(260, y)
+		c.position = Vector2(257 if rang < CASES_PAR_COTE else 483, 78 + 80 * (rang % CASES_PAR_COTE))
 		c.pressed.connect(_choisir_place.bind(place))
 		c.gui_input.connect(_geste_place.bind(place))
 		c.set_drag_forwarding(_saisir_place.bind(place), _accepte.bind(place), _recevoir)
 		add_child(c)
 		places[place] = c
-		y += 82
 	for i: int in Partie.Caracteristiques.APTITUDES.size():
 		var cle: String = Partie.Caracteristiques.APTITUDES[i]
 		var haut := 330 + 25 * i
@@ -184,18 +186,18 @@ func _construire_tenue() -> void:
 
 func _construire_sac() -> void:
 	var x := 590
-	for cle: String in ["", "tete", "corps", "main"]:
-		var large := 72 if cle == "" else 50
+	for cle: String in [""] + Objets.PLACES.keys():
+		var large := 72 if cle == "" else 42
 		var b := Pose.bouton(self, Rect2(x, 19, large, 40), _filtrer.bind(cle), 15)
 		b.toggle_mode = true
 		if cle != "":
-			b.icon = Objets.illustration(PLACES[cle])
+			b.icon = Objets.illustration(Objets.PLACES[cle])
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.add_theme_constant_override("icon_max_width", 34)
+			b.add_theme_constant_override("icon_max_width", 32)
 		onglets[cle] = b
-		x += large + 5
-	tout_fusionner = Pose.bouton(self, Rect2(926, 19, 220, 40), _tout_fusionner, 15, Style.OR)
+		x += large + 4
+	tout_fusionner = Pose.bouton(self, Rect2(946, 19, 200, 40), _tout_fusionner, 15, Style.OR)
 	_defilement = _liste(Rect2(590, 66, 568, RANGEES * COTE + (RANGEES - 1) * ECART), _grille, COLONNES, ECART)
 	_defilement.set_drag_forwarding(Callable(), _accepte_retrait, _recevoir_retrait)
 
@@ -396,7 +398,7 @@ func _equiper_au_mieux() -> void:
 
 func _tout_retirer() -> void:
 	var change := false
-	for place: String in PLACES:
+	for place: String in places:
 		change = partie.retirer(uid, place) or change
 	_si_change(change)
 
@@ -524,7 +526,7 @@ func _actualiser_mons() -> void:
 			_grille_mons.move_child(b, i)
 		Village.portrait(partie, b.dessin, c, 42)
 		var tenue: Array[int] = []
-		for place: String in PLACES:
+		for place: String in places:
 			tenue.append(partie.atelier.rang(c.equipements[place]) if c.equipements[place] != 0 else -1)
 		b.relire(c.niveau, partie.aventuriers.find(c.uid) + 1, tenue)
 		b.set_pressed_no_signal(c.uid == uid)
@@ -547,17 +549,17 @@ func _occupation(c: Dictionary) -> String:
 func _actualiser_tenue(c: Dictionary) -> void:
 	_nom.text = _nom_de(c)
 	_role.text = Langues.texte("FICHE_NIVEAU", [c.niveau]) + " · " + _occupation(c)
-	# Une bête large doit tenir à côté des trois cases.
+	# Une bête large doit tenir entre les deux colonnes de cases.
 	Village.portrait(partie, _portrait, c, 184)
 	if _portrait.texture != null:
 		var taille := _portrait.texture.get_size()
-		_portrait.scale *= minf(1.0, 206.0 * taille.y / (184.0 * taille.x))
+		_portrait.scale *= minf(1.0, LARGEUR_MON * taille.y / (184.0 * taille.x))
 	_meilleures.clear()
 	for place: String in places:
 		var id: int = c.equipements[place]
 		var b: CaseObjet = places[place]
 		if id == 0:
-			b.afficher(Objets.illustration(PLACES[place]), CaseObjet.VIDE, {"pale": true})
+			b.afficher(Objets.illustration(Objets.PLACES[place]), CaseObjet.VIDE, {"pale": true})
 			b.tooltip_text = Objets.emplacement(place) + " · " + Langues.texte("TENUE_VIDE")
 		else:
 			b.afficher(Objets.illustration(partie.atelier.pieces[id]), partie.atelier.rang(id),

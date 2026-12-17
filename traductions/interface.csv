@@ -104,6 +104,9 @@ EQUIPE_CHOISIR,Choose a Mon on the left.,Choisis un Mon à gauche.,请在左侧�
 EQUIPE_MAIN,Main hand,Main principale,主手
 EQUIPE_CORPS,Armor,Armure,护甲
 EQUIPE_TETE,Head,Tête,头部
+EQUIPE_COU,Neck,Cou,颈部
+EQUIPE_DOS,Back,Dos,背部
+EQUIPE_PIEDS,Feet,Pieds,脚部
 TENUE_PORTE,Worn by %s,Sur %s,%s 已装备
 TENUE_VIDE,Empty,Vide,空
 EXP_MINUTE,/min,/min,/分钟
@@ -287,6 +290,18 @@ OBJET_PLASTRON,Hazel plate,Plastron noisette,榛果胸甲
 OBJET_CUIRASSE,Leaf armor,Cuirasse-feuille,绿叶铠甲
 OBJET_BOURGEON,Bud helm,Casque bourgeon,花苞盔
 OBJET_CHAMPIGNON,Mushroom cap,Chapeau champi,蘑菇帽
+OBJET_GRELOT,Jingle bell,Grelot,小铃铛
+OBJET_FOULARD,Neckerchief,Foulard,领巾
+OBJET_MEDAILLE,Star medal,Médaille,星星奖章
+OBJET_COLLIER,Gear collar,Collier,齿轮项圈
+OBJET_SACOCHE,Satchel,Sacoche,挎包
+OBJET_CAPE,Cape,Cape,披风
+OBJET_HOTTE,Ore basket,Hotte,矿石背篓
+OBJET_AILES,Wings,Ailes,翅膀
+OBJET_BOTTES,Boots,Bottes,矿工靴
+OBJET_SABOTS,Clogs,Sabots,木鞋
+OBJET_PATINS,Roller skates,Patins,轮滑鞋
+OBJET_CHAUSSONS,Slippers,Chaussons,绒拖鞋
 DETAIL_BRASSARD,A sparkling boost to attack on the trail.,Son joyau renforce les attaques en aventure.,宝石让冒险中的攻击更强。
 DETAIL_PANIER,Haul more from every gathering stop.,Rapporte plus à chaque halte de récolte.,提高冒险中所有采集点的收获。
 DETAIL_CASQUE,Light up ore veins at home and on the trail.,Éclaire les filons au village et en aventure.,照亮村庄和冒险路上的矿脉。
@@ -299,6 +314,18 @@ DETAIL_PLASTRON,Dig up more ore under a sturdy shell.,Sa coque aide à extraire 
 DETAIL_CUIRASSE,Fresh herbs at hand for faster cooking.,Des herbes sous la patte pour cuisiner vite.,随手取香草让烹饪更快。
 DETAIL_BOURGEON,Its petals sort parts for faster toolmaking.,Ses pétales trient les pièces de l’atelier.,花瓣帮忙分拣零件加快工具生产。
 DETAIL_CHAMPIGNON,Pick up more at every stop on the trail.,Aide à tout ramasser en chemin.,增加冒险途中每次采集的收获。
+DETAIL_GRELOT,Each jingle grows more fruit on the farm.,Chaque tintement fait pousser plus de fruits.,铃声让农场结出更多果实。
+DETAIL_FOULARD,Stay cool by the stove and cook faster.,Garde la tête froide pour cuisiner plus vite.,灶边也能保持凉爽，做菜更快。
+DETAIL_MEDAILLE,Its star boosts attacks on the trail.,Son étoile renforce les coups en aventure.,星光增强冒险中的攻击力。
+DETAIL_COLLIER,Its gear speeds up toolmaking.,Sa roue dentée accélère la production d’outils.,小齿轮让工坊更快造出工具。
+DETAIL_SACOCHE,Pack more finds at each stop on the trail.,Emporte plus de trouvailles à chaque halte.,冒险中每到一处都能多装些收获。
+DETAIL_CAPE,Strike harder on the trail with a flourish.,Son élan rend tes coups plus forts en aventure.,披风一扬，冒险中的攻击更强。
+DETAIL_HOTTE,Carry more ore out of the mine.,Rapporte plus de minerai de la mine.,每次都能从矿井背回更多矿石。
+DETAIL_AILES,Flit between benches to make tools faster.,Vole entre les établis pour créer plus d’outils.,在工作台间穿梭，更快造出工具。
+DETAIL_BOTTES,Dig up more ore with a sturdy foothold.,De solides appuis pour extraire plus de minerai.,站稳脚跟，挖出更多矿石。
+DETAIL_SABOTS,Tap out a rhythm for a bigger farm harvest.,Leur cadence fait pousser plus de fruits.,木鞋嗒嗒响，农场收成好。
+DETAIL_PATINS,Roll off with more finds at each trail stop.,Roule et ramasse plus à chaque halte.,滑过每个采集点都能多带些收获。
+DETAIL_CHAUSSONS,Pad around the kitchen for more hot meals.,Sers plus de plats chauds à pas feutrés.,轻轻跑遍厨房，端出更多热菜。
 ATELIER_SANS,No gear,Sans équipement,未装备
 ATELIER_RECOLTE,Expedition gathering,Récolte en aventure,冒险采集
 ATELIER_POURCENT,%d%%,%d %%,%d%%

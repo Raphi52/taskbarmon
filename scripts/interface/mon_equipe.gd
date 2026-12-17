@@ -268,38 +268,41 @@ func _place(i: int) -> void:
 	var numero := _texte("numero%d" % i, Rect2(6, 6, 28, 28), 16, Style.CONTOUR, b)
 	numero.text = str(i + 1)
 	numero.add_theme_stylebox_override("normal", Style.dore())
-	_insigne(id, Vector2(86, 116))
+	_insigne(id)
 
 
-func _insigne(id: String, position_locale: Vector2) -> void:
+func _insigne(id: String) -> void:
 	var fond := Panel.new()
 	fond.mouse_filter = MOUSE_FILTER_IGNORE
 	fond.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.OR, 2, 11, 0, 0))
-	fond.position = position_locale
 	_boutons[id].add_child(fond)
 	for i: int in Partie.Atelier.TENUE_VIDE.size():
 		var image := TextureRect.new()
 		image.mouse_filter = MOUSE_FILTER_IGNORE
 		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		image.size = Vector2(21, 21)
 		fond.add_child(image)
 	_insignes[id] = fond
 
 
+## L'équipe les aligne sous le Mon. Dans la liste, deux rangées laissent la place du texte.
 func _actualiser_insigne(id: String, c: Dictionary) -> void:
 	var fond: Panel = _insignes[id]
+	var portees: Array = c.get("equipements", {}).values().filter(func(piece: int) -> bool: return piece != 0)
+	var liste := id.begins_with("candidat")
+	var colonnes := 3 if liste else maxi(1, portees.size())
+	var cote := 15.0 if liste and portees.size() > colonnes else 21.0
 	var images := 0
-	for piece: int in c.get("equipements", {}).values():
-		if piece == 0:
-			continue
+	for piece: int in portees:
 		var image := fond.get_child(images) as TextureRect
-		image.position = Vector2(4 + 21 * images, 2)
+		image.size = Vector2.ONE * cote
+		image.position = Vector2(4 + cote * (images % colonnes), 2 + cote * floori(float(images) / colonnes))
 		image.texture = TenueMon.Objets.illustration(partie.atelier.pieces[piece])
 		image.show()
 		images += 1
 	for i: int in range(images, fond.get_child_count()):
 		fond.get_child(i).hide()
-	fond.size = Vector2(8 + 21 * images, 25)
+	fond.size = Vector2(8 + cote * mini(images, colonnes), 4 + cote * ceili(float(images) / colonnes))
+	fond.position = Vector2(6, 90 - fond.size.y) if liste else Vector2(minf(86, 157 - fond.size.x), 116)
 	fond.visible = images > 0
 
 
@@ -317,7 +320,7 @@ func _construire() -> void:
 		for etat: String in ["normal", "pressed", "hover", "hover_pressed"]:
 			b.get_theme_stylebox(etat).content_margin_left = 77
 		_portraits[id] = portrait(b, Vector2(42, 80), 1.8)
-		_insigne(id, Vector2(6, 65))
+		_insigne(id)
 	_renfort.mouse_filter = MOUSE_FILTER_IGNORE
 	_reserve.add_child(_renfort)
 	_socle(_renfort, Rect2(44, 251, 244, 68))
@@ -331,8 +334,8 @@ func _construire() -> void:
 
 	_texte("identite", Rect2(868, 18, 284, 33), 22, Style.CREME)
 	_texte("niveau", Rect2(868, 51, 284, 25), 16, Style.OR)
-	_socle(self, Rect2(894, 244, 232, 60))
-	_portraits.detail = portrait(self, Vector2(1010, 271), 4.85)
+	_socle(self, Rect2(910, 212, 200, 52))
+	_portraits.detail = portrait(self, Vector2(1010, 236), 4.2)
 	tenue = TenueMon.new(partie)
 	tenue.inventaire.connect(voir_inventaire.emit)
 	add_child(tenue)
@@ -483,7 +486,7 @@ func _actualiser_detail(specialite: String) -> String:
 	habiller(_portraits.detail, c)
 	var detail: Portrait = _portraits.detail
 	var largeur := Portrait.HAUTEUR_IMAGE * detail.texture.get_width() / detail.texture.get_height() if detail.texture else 64.0
-	detail.scale = Vector2.ONE * minf(4.85, 276.0 / largeur)
+	detail.scale = Vector2.ONE * minf(4.2, 276.0 / largeur)
 	_textes.identite.text = "%s  #%d" % [nom(c), uid]
 	_textes.niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 	_textes.poste.text = _lieu(c) + " · " + Langues.texte(ROLES[role_de(c)])

@@ -3,7 +3,7 @@
 ## Une pièce absente de `rangs` est de qualité commune, comme toutes celles d'avant.
 extends RefCounted
 
-const TENUE_VIDE := {"main": 0, "corps": 0, "tete": 0}
+const TENUE_VIDE := {"main": 0, "corps": 0, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}
 
 ## Même précision que le travail et l'horloge de la partie. Les durées de la file
 ## sont des nombres entiers pour conserver le reliquat de chaque commande en JSON.

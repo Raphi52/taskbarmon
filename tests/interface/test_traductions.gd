@@ -4,6 +4,7 @@
 extends "res://tests/cas_de_test.gd"
 
 const Langues := preload("res://scripts/interface/langues.gd")
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
@@ -102,6 +103,49 @@ func test_le_moteur_rend_chaque_cle_dans_les_trois_langues() -> void:
 		verifier_egal(TranslationServer.get_locale(), code, "langue %s choisie" % code)
 		for cle: String in table:
 			verifier_egal(str(TranslationServer.translate(cle)), str((table[cle] as Dictionary)[code]), "%s en %s" % [cle, code])
+	TranslationServer.set_locale(avant)
+
+
+## Le CSV permet de contrôler les illustrations même avant l'arrivée des recettes dans l'atelier.
+func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
+	var table := _table()
+	var objets: Array[String] = []
+	for cle: String in table:
+		if cle.begins_with("OBJET_"):
+			objets.append(cle.trim_prefix("OBJET_").to_lower())
+	verifier_egal(Objets.PLACES.keys(), ["tete", "corps", "main", "cou", "dos", "pieds"], "ordre des places")
+	verifier_egal(Objets.PLACES.values(), ["casque", "plastron", "maillet", "grelot", "sacoche", "bottes"], "icônes des places")
+	verifier_egal(objets.size(), 24, "nombre de miniatures d'équipement")
+	var dessins := {}
+	for id: String in objets:
+		var texture := Objets.illustration(id)
+		verifier(texture != null, "illustration de " + id)
+		if texture == null:
+			continue
+		var image := texture.get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		image.resize(34, 34, Image.INTERPOLATE_LANCZOS)
+		verifier(image.get_used_rect().has_area(), "miniature visible de " + id)
+		var empreinte := hash(image.get_data())
+		verifier(not dessins.has(empreinte), "même miniature pour %s et %s" % [id, dessins.get(empreinte)])
+		dessins[empreinte] = id
+	var avant := TranslationServer.get_locale()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		var noms := {}
+		var details := {}
+		for place: String in Objets.PLACES:
+			verifier_egal(Objets.emplacement(place), table.get("EQUIPE_" + place.to_upper(), {}).get(code),
+				"emplacement %s en %s" % [place, code])
+		for id: String in objets:
+			var nom := Objets.nom(id)
+			var detail := Objets.detail(id)
+			verifier_egal(nom, table["OBJET_" + id.to_upper()][code], "nom %s en %s" % [id, code])
+			verifier_egal(detail, table.get("DETAIL_" + id.to_upper(), {}).get(code), "détail %s en %s" % [id, code])
+			verifier(not noms.has(nom), "nom en double en %s : %s" % [code, nom])
+			verifier(not details.has(detail), "détail en double en %s : %s" % [code, detail])
+			noms[nom] = id
+			details[detail] = id
 	TranslationServer.set_locale(avant)
 
 

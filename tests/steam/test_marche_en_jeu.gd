@@ -381,7 +381,7 @@ func test_retour_de_marche_et_aucun_equipement_libere_sur_erreur() -> void:
 	var p := jeu.partie
 	var uid: int = _instance(76).uid
 	p.atelier.pieces = {1: "brassard", 2: "panier", 3: "casque"}
-	var tenue := {"main": 2, "corps": 1, "tete": 3}
+	var tenue := {"main": 2, "corps": 1, "tete": 3, "cou": 0, "dos": 0, "pieds": 0}
 	for id: int in p.atelier.pieces:
 		verifier(p.equiper(uid, id), "porteur équipé")
 	verifier(p.choisir_aventuriers([uid]), "porteur seul en aventure")
@@ -425,7 +425,7 @@ func test_reservation_steam_historique_et_conflit_avec_une_piece_locale() -> voi
 	ancienne.steam.suivi[0].piece = 1
 	p.depuis_dict(ancienne)
 	verifier(p.steam.synchroniser(p, service), "confirmation du propriétaire historique")
-	verifier_egal(p.equipements(uid), {"main": 0, "corps": 0, "tete": 1}, "ancienne pièce Steam à la bonne place")
+	verifier_egal(p.equipements(uid), {"main": 0, "corps": 0, "tete": 1, "cou": 0, "dos": 0, "pieds": 0}, "ancienne pièce Steam à la bonne place")
 	verifier(p.equiper(uid, 2) and p.equiper(uid, 3), "tenue complétée")
 	var etat := p.vers_dict()
 	verifier(not etat.steam.suivi[0].has("piece"), "aucun ancien champ résiduel")
@@ -433,7 +433,7 @@ func test_reservation_steam_historique_et_conflit_avec_une_piece_locale() -> voi
 	p.depuis_dict(etat)
 	verifier_egal(p.vers_dict().steam.suivi[0].equipements.tete, 0, "conflit résolu dès la relecture")
 	verifier(p.steam.synchroniser(p, service), "nouvelle confirmation")
-	verifier_egal(p.equipements(uid), {"main": 2, "corps": 3, "tete": 0}, "les deux pièces libres reviennent")
+	verifier_egal(p.equipements(uid), {"main": 2, "corps": 3, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}, "les deux pièces libres reviennent")
 	verifier_egal(p.porteur(1), 1, "le casque local ne change pas de porteur")
 	_fermer()
 

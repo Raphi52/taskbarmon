@@ -5,6 +5,10 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 
+## Ordre d'affichage et objet qui représente chaque emplacement.
+const PLACES := {"tete": "casque", "corps": "plastron", "main": "maillet",
+	"cou": "grelot", "dos": "sacoche", "pieds": "bottes"}
+
 ## Les couleurs que les joueurs connaissent : beige, vert, bleu, violet, orange.
 const COULEURS := [Color("b8906a"), Color("4fb85c"), Color("3592ec"), Color("a957e6"), Color("ff9a1c")]
 const DESSINS_EFFETS := {"mine": "minerai", "ferme": "recolte", "atelier": "outils", "cuisine": "plats",
@@ -47,7 +51,7 @@ static func detail(id: String) -> String:
 	return Langues.texte("DETAIL_" + id.to_upper())
 
 
-## Les deux peintures de départ gardent leur texture. Les dix autres miniatures
+## Les deux peintures de départ gardent leur texture. Les autres miniatures
 ## et les ressources partagent une encre, des émaux et un éclairage. Un seul rendu par modèle.
 static func illustration(id: String) -> Texture2D:
 	if id in ["brassard", "casque"]:
@@ -216,4 +220,117 @@ static func _dessin(id: String) -> String:
 <circle cx="65" cy="52" r="7"/><circle cx="24" cy="56" r="5"/><circle cx="101" cy="54" r="8"/></g>
 <path d="M80 86Q89 65 108 77Q97 96 80 86" fill="url(#feuille)"/>
 <circle cx="78" cy="90" r="10" fill="url(#or)"/><path d="M74 87L78 85" stroke="#fffde7" stroke-width="3"/>"""
+		"grelot":
+			return """<g transform="rotate(-12 64 64)">
+<circle cx="64" cy="21" r="13" fill="none" stroke-width="14"/><circle cx="64" cy="21" r="13" fill="none" stroke="#f46248" stroke-width="7"/>
+<circle cx="64" cy="73" r="45" fill="url(#or)"/>
+<path d="M64 99V117" stroke-width="8"/><circle cx="64" cy="98" r="9" fill="#572e27"/>
+<path d="M81 42L85 51L93 55L85 58L81 67L77 58L68 55L77 51Z" fill="#fffde1" stroke="none"/>
+<path d="M19 65Q64 78 109 65C119 65 119 78 110 80Q64 94 18 80C9 77 10 64 19 65Z" fill="url(#or)"/>
+<path d="M32 57Q36 47 45 45M24 72L43 76" fill="none" stroke="#fffde1" stroke-width="6"/>
+<path d="M63 34Q30 42 23 14Q51 8 63 34M65 34Q77 6 104 15Q98 41 65 34" fill="url(#feuille)"/>
+<circle cx="64" cy="30" r="10" fill="url(#pomme)"/></g>"""
+		"foulard":
+			return """<path d="M79 55Q94 31 119 30L113 47L122 58Q102 66 79 55M84 55Q114 63 115 89L99 84L92 96Q79 80 84 55" fill="url(#pomme)"/>
+<path d="M9 34Q40 7 92 25L99 55L75 73L23 65Z" fill="#9d2840"/>
+<path d="M24 34Q49 22 80 34L75 51H26Z" fill="url(#lin)"/>
+<path d="M9 34Q55 62 91 30L97 59Q73 79 56 116Q21 101 9 34Z" fill="url(#pomme)"/>
+<path d="M16 60Q35 82 56 90L82 57M21 45Q48 58 69 50" fill="none" stroke="#ffe590" stroke-width="6"/>
+<path d="M32 58Q53 70 84 50" stroke="#af2945" fill="none" stroke-width="4"/>
+<path d="M77 36Q86 26 99 39L101 53Q93 70 78 59Q70 49 77 36Z" fill="url(#pomme)"/>
+<path d="M84 39L90 41" stroke="#ffdfaa" stroke-width="5"/><circle cx="52" cy="76" r="5" fill="#fff5df" stroke="none"/>"""
+		"medaille":
+			return """<path d="M58 50L83 9H113L79 59Z" fill="url(#eau)"/>
+<path d="M15 9H48L79 57H48Z" fill="url(#pomme)"/>
+<path d="M30 15L53 48M97 15L78 43" stroke="#fff2b0" stroke-width="6"/>
+<rect x="43" y="41" width="42" height="16" rx="6" fill="url(#or)"/>
+<circle cx="64" cy="83" r="39" fill="url(#or)"/>
+<circle cx="64" cy="83" r="30" fill="url(#pomme)"/>
+<path d="M64 54L73 72L93 75L78 89L82 109L64 99L46 109L50 89L35 75L55 72Z" fill="url(#or)" stroke-width="3"/>
+<path d="M32 75Q35 62 48 56M58 79L65 75" stroke="#fffde6" fill="none" stroke-width="5"/>"""
+		"collier":
+			return """<path d="M9 45C9 8 119 8 119 45V74H9Z" fill="#155779"/>
+<ellipse cx="64" cy="46" rx="41" ry="15" fill="url(#lin)"/>
+<path d="M9 43Q19 60 64 60Q109 60 119 43L115 79Q64 108 13 79Z" fill="url(#eau)"/>
+<path d="M18 57L20 72M110 57L108 72" stroke="#b6ffff" stroke-width="5"/>
+<path d="M57 51L57 42L71 42L71 51L80 55L86 48L96 58L89 64L93 73L102 73L102 87L93 87L89 96L96 102L86 112L80 105L71 109L71 118L57 118L57 109L48 105L42 112L32 102L39 96L35 87L26 87L26 73L35 73L39 64L32 58L42 48L48 55Z" fill="url(#or)"/>
+<circle cx="64" cy="81" r="20" fill="#82432e"/><circle cx="64" cy="81" r="13" fill="url(#eau)"/>
+<path d="M58 77L64 73" stroke="#eeffff" stroke-width="5"/>"""
+		"sacoche":
+			return """<path d="M17 70C10 -3 117 -14 112 69" fill="none" stroke-width="17"/>
+<path d="M17 70C10 -3 117 -14 112 69" fill="none" stroke="#cd6b33" stroke-width="9"/>
+<g transform="rotate(-8 64 72)">
+<rect x="10" y="46" width="108" height="65" rx="17" fill="url(#bois)"/>
+<rect x="23" y="70" width="82" height="36" rx="10" fill="url(#or)"/>
+<path d="M10 55Q8 38 25 38H103Q120 38 118 55L114 70Q63 91 14 70Z" fill="url(#bois)"/>
+<path d="M22 51H59M27 67L40 70M88 70L101 67" stroke="#ffda88" stroke-width="4"/>
+<path d="M53 67Q64 56 75 67V96L64 106L53 96Z" fill="url(#pomme)"/>
+<rect x="47" y="70" width="34" height="23" rx="6" fill="url(#or)"/><path d="M57 81H71" stroke-width="6"/>
+<path d="M77 57Q80 32 107 34Q106 60 77 57Z" fill="url(#feuille)"/><path d="M75 60L92 46" stroke-width="3"/></g>"""
+		"cape":
+			return """<path d="M47 29L86 21Q118 54 121 103Q110 98 99 107Q84 118 63 108Z" fill="#9d2840"/>
+<path d="M42 25L91 28Q79 67 110 101Q88 95 69 111Q54 123 26 106Q16 101 5 104Q39 73 42 25Z" fill="url(#pomme)"/>
+<path d="M46 58Q41 81 24 97M70 55Q68 83 79 95" stroke="#b12b46" stroke-width="6" fill="none"/>
+<path d="M13 95Q30 92 44 102Q55 110 70 99Q85 88 102 92L110 101Q88 95 69 111Q54 123 26 106Q16 101 5 104Z" fill="url(#or)"/>
+<path d="M54 49Q30 49 24 19Q29 7 52 16L69 25L85 11Q103 5 110 17Q109 38 81 45Z" fill="url(#lin)"/>
+<circle cx="67" cy="38" r="17" fill="url(#or)"/><path d="M67 25L78 37L67 51L56 37Z" fill="url(#eau)" stroke-width="3"/>
+<path d="M36 22L45 26M52 56L48 69" stroke="#fff4cc" stroke-width="5"/>"""
+		"hotte":
+			return """<path d="M24 50C-2 44 7 112 44 97M104 50C130 44 121 112 84 97" fill="none" stroke-width="12"/>
+<path d="M24 50C-2 44 7 112 44 97M104 50C130 44 121 112 84 97" fill="none" stroke="#b14e29" stroke-width="5"/>
+<ellipse cx="64" cy="46" rx="48" ry="12" fill="#7c3728"/>
+<path d="M34 59L20 30L36 18L56 39L52 64M73 56L89 22L108 29L98 59" fill="url(#eau)"/>
+<path d="M46 52L49 23L72 6L84 30L72 60Z" fill="url(#eau)"/>
+<path d="M72 7L65 31L49 23M65 31L83 30M65 31L58 57" fill="none" stroke="#186d88" stroke-width="3"/>
+<path d="M34 29L40 40M56 23L65 16" stroke="#deffff" stroke-width="5"/>
+<path d="M19 48H109L93 111Q64 124 35 111Z" fill="url(#bois)"/>
+<path d="M29 70Q64 84 99 70M33 88Q64 100 95 88M38 104Q64 113 90 104" stroke="#ffc45c" fill="none" stroke-width="6"/>
+<path d="M41 57L50 115M87 57L78 115" stroke-width="6"/>
+<path d="M20 42Q64 56 108 42Q121 44 112 57Q64 75 16 57Q7 44 20 42Z" fill="url(#or)"/>"""
+		"ailes":
+			var aile := """<path d="M63 75C59 37 31 44 8 13Q1 39 15 57Q3 80 28 87Q24 109 57 107L66 91Z" fill="url(#eau)"/>
+<path d="M62 80Q47 67 36 69Q6 61 8 13C29 47 59 29 62 80Z" fill="url(#lin)"/>
+<path d="M54 82Q22 86 13 55Q25 66 40 61Q52 60 59 74M56 96Q32 102 27 81Q44 86 53 73" fill="url(#lin)"/>
+<path d="M19 40Q27 52 42 53" fill="none" stroke="#ddb699" stroke-width="4"/>"""
+			return aile + '<g transform="translate(128 0) scale(-1 1)">' + aile + """</g>
+<path d="M64 58L87 79L79 100L64 115L49 100L41 79Z" fill="url(#or)"/>
+<path d="M64 71L76 83L64 102L52 83Z" fill="url(#eau)"/><path d="M61 83L65 78" stroke="#eafffd"/>"""
+		"bottes":
+			return """<path d="M15 90L68 62L112 78L115 110H85L82 104L69 113Q24 124 9 108Z" fill="#643034"/>
+<path d="M53 22L108 18L106 64Q118 82 113 95H84L70 101Q35 114 9 99Q5 78 28 72L50 64Z" fill="url(#bois)"/>
+<path d="M50 24Q74 37 109 25L108 48Q71 57 50 42Z" fill="url(#pierre)"/>
+<path d="M45 10Q79 19 111 8Q123 18 115 30Q77 43 43 30Q37 19 45 10Z" fill="url(#or)"/>
+<path d="M51 47Q80 56 106 48L108 65Q77 73 47 62Z" fill="url(#pomme)"/>
+<rect x="66" y="46" width="30" height="26" rx="5" fill="url(#or)"/><path d="M75 59H87" stroke-width="6"/>
+<path d="M8 99Q4 77 30 71Q53 74 53 105Q29 111 8 99Z" fill="url(#pierre)"/>
+<path d="M17 90Q20 82 29 82M52 20L69 23" stroke="#fff9e2" fill="none" stroke-width="6"/>
+<circle cx="41" cy="96" r="4" fill="#ffd66b" stroke-width="2"/>"""
+		"sabots":
+			var sabot := """<path d="M8 74Q5 106 42 108H70L82 99L90 106H113V72Z" fill="url(#bois)"/>
+<path d="M7 80Q3 56 27 52Q40 51 49 34Q55 24 72 31L111 45Q121 63 114 85Q72 100 23 93Q8 91 7 80Z" fill="url(#or)"/>
+<path d="M66 31Q89 40 111 45Q116 52 102 59Q89 65 77 57Z" fill="#7a3826"/>
+<path d="M51 33Q59 25 69 31Q73 51 88 60L84 77Q58 67 51 33Z" fill="url(#feuille)"/>
+<path d="M18 72Q23 64 34 64M45 82L58 84" stroke="#fff6c1" fill="none" stroke-width="6"/>
+<path d="M96 72L106 69" stroke="#aa532b" stroke-width="4"/>"""
+			return '<g transform="translate(-2 -15) scale(.8)">' + sabot + '</g><g transform="translate(6 17)">' + sabot + '</g>'
+		"patins":
+			return """<g fill="url(#or)"><circle cx="32" cy="103" r="16"/><circle cx="91" cy="103" r="16"/></g>
+<circle cx="32" cy="103" r="6" fill="url(#pomme)"/><circle cx="91" cy="103" r="6" fill="url(#pomme)"/>
+<rect x="13" y="75" width="102" height="17" rx="7" fill="url(#pierre)"/>
+<path d="M21 21H70Q65 49 94 52Q120 54 117 79Q78 88 14 79Q8 65 19 49Z" fill="url(#eau)"/>
+<rect x="12" y="9" width="65" height="21" rx="9" fill="url(#lin)"/>
+<path d="M52 37L74 34M58 48L79 42M69 57L85 49" stroke-width="10"/>
+<path d="M52 37L74 34M58 48L79 42M69 57L85 49" stroke="#fffae2" stroke-width="5"/>
+<path d="M40 36L24 57H38L32 74L58 49H44Z" fill="url(#or)" stroke-width="3"/>
+<path d="M89 82Q91 62 106 56Q121 64 117 79Z" fill="url(#pomme)"/><path d="M22 18H42" stroke="#fff" stroke-width="6"/>"""
+		"chaussons":
+			var chausson := """<rect x="8" y="12" width="49" height="99" rx="24" fill="url(#lin)"/>
+<ellipse cx="32" cy="46" rx="17" ry="25" fill="#ac4b59"/>
+<path d="M17 69C-2 34 25 25 31 63C33 26 62 28 47 70" fill="url(#lin)"/>
+<path d="M18 49L22 59M42 59L45 47" stroke="#ff9a94" stroke-width="5"/>
+<path d="M6 82Q6 58 31 58Q58 58 58 83Q58 108 32 108Q6 108 6 82Z" fill="url(#lin)"/>
+<path d="M20 78V82M43 78V82" stroke-width="6"/>
+<path d="M28 87L32 90L36 87Z" fill="#fc8888" stroke-width="3"/>
+<path d="M14 89L19 90M44 90L49 89" stroke="#fe9184" stroke-width="5"/>"""
+			return '<g transform="rotate(-9 32 64)">' + chausson + '</g><g transform="translate(64 5) rotate(9 32 64)">' + chausson + '</g>'
 	return ""

@@ -117,7 +117,7 @@ func test_double_clic_clic_droit_et_glisser_deposer() -> void:
 	var autre: int = p.aventuriers[1]
 	_clic_rapide(_case("maillet"), MOUSE_BUTTON_LEFT, true)
 	_clic_rapide(_case("casque"), MOUSE_BUTTON_RIGHT)
-	verifier_egal(p.equipements(moi), {"main": 1, "corps": 0, "tete": 2}, "deux gestes rapides")
+	verifier_egal(p.equipements(moi), {"main": 1, "corps": 0, "tete": 2, "cou": 0, "dos": 0, "pieds": 0}, "deux gestes rapides")
 	_clic_rapide(sac.places.tete, MOUSE_BUTTON_RIGHT)
 	verifier_egal(p.equipements(moi).tete, 0, "clic droit sur le Mon : la pièce revient")
 	verifier(_glisser(_case("brassard"), sac.places.tete), "glissé vers la mauvaise place")
@@ -127,6 +127,52 @@ func test_double_clic_clic_droit_et_glisser_deposer() -> void:
 	verifier_egal([p.porteur(2), sac.uid, sac.piece], [autre, autre, 2], "il le porte et passe au centre")
 	verifier(_glisser(sac.places.tete, sac.cases[12]) and p.porteur(2) == 0, "glissé vers le sac : retirée")
 	verifier(not _glisser(sac.cases[20], sac.places.tete), "une case vide ne se glisse pas")
+	_fin()
+
+
+## Une pièce par emplacement, portée à la souris par un seul Mon, de six façons mêlées.
+func test_six_places_ensemble_a_la_souris() -> void:
+	var lot := [["casque", 0, 1], ["plastron", 1, 1], ["maillet", 2, 1], ["grelot", 3, 1], ["cape", 4, 1], ["bottes", 0, 1]]
+	_ouvrir(lot)
+	var moi: int = sac.uid
+	var attendue := {"tete": 1, "corps": 2, "main": 3, "cou": 4, "dos": 5, "pieds": 6}
+	verifier_egal(sac.places.keys(), attendue.keys(), "six cases sur le Mon")
+	verifier_egal(sac.onglets.keys(), [""] + attendue.keys(), "Tout et six poches")
+	var cadres: Array = sac.places.values() + sac.onglets.values() + [sac.tout_fusionner, sac.au_mieux, sac.tout_retirer]
+	for i: int in cadres.size():
+		for j: int in i:
+			verifier(not cadres[i].get_global_rect().intersects(cadres[j].get_global_rect()), "cibles séparées %d et %d" % [j, i])
+	for place: String in attendue:
+		var recette: String = lot[attendue[place] - 1][0]
+		var rang: int = lot[attendue[place] - 1][1]
+		cas._cliquer(sac.onglets[place])
+		verifier_egal(sac.cases.filter(func(c: CaseObjet) -> bool: return not c.contenu.is_empty()).map(
+			func(c: CaseObjet) -> String: return c.contenu.recette), [recette], "poche " + place)
+		match attendue[place] % 3:
+			0: _clic_rapide(_case(recette, rang), MOUSE_BUTTON_LEFT, true)
+			1: _clic_rapide(_case(recette, rang), MOUSE_BUTTON_RIGHT)
+			2: verifier(_glisser(_case(recette, rang), sac.places[place]), "glissé sur " + place)
+	verifier_egal(p.equipements(moi), attendue, "six pièces sur le même Mon")
+	verifier_egal(sac.mons[moi].tenue, [0, 1, 2, 3, 4, 0] as Array[int], "six pastilles sur sa vignette")
+	for c: Dictionary in p.creatures:
+		sac.choisir(c.uid)
+		var dessin := sac._portrait.texture.get_size()
+		var demi := sac.Portrait.HAUTEUR_IMAGE * dessin.x / dessin.y * sac._portrait.scale.x / 2
+		for place: String in attendue:
+			var ecart: float = absf(sac.places[place].get_rect().get_center().x - sac._portrait.position.x)
+			verifier(ecart >= demi + sac.COTE_TENUE / 2.0, "%s dégagé de %s" % [c.espece, place])
+	sac.choisir(moi)
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		cas._disposer(cas.panneau)
+		verifier_egal(Place.debordements(sac), [] as Array[String], "six portées " + code)
+	_clic_rapide(sac.places.dos, MOUSE_BUTTON_RIGHT)
+	verifier_egal(p.equipements(moi).dos, 0, "seul le dos est retiré")
+	cas._cliquer(sac.tout_retirer)
+	verifier(p.equipements(moi) == Panneau.Partie.Atelier.TENUE_VIDE and sac.tout_retirer.disabled, "les six retirées")
+	cas._cliquer(sac.au_mieux)
+	verifier_egal(p.equipements(moi), attendue, "Équiper au mieux remplit les six")
 	_fin()
 
 
@@ -156,7 +202,7 @@ func test_equiper_au_mieux_et_fleche_verte() -> void:
 	fleches.sort()
 	verifier_egal(fleches, [["brassard", 0], ["casque", 0], ["maillet", 2]], "une flèche par place, sur la meilleure")
 	cas._cliquer(sac.au_mieux)
-	verifier_egal(p.equipements(combattant), {"main": 2, "corps": 4, "tete": 6}, "le bouton fait ce que montrent les flèches")
+	verifier_egal(p.equipements(combattant), {"main": 2, "corps": 4, "tete": 6, "cou": 0, "dos": 0, "pieds": 0}, "le bouton fait ce que montrent les flèches")
 	verifier(sac.au_mieux.disabled and sac.cases.all(func(c: CaseObjet) -> bool: return not c.etat.get("mieux", false)), "plus rien à gagner")
 	_fin()
 

@@ -138,9 +138,15 @@ func test_choix_par_emplacement_et_prix_par_point_de_bonus() -> void:
 	var recettes := _neuve().atelier.recettes
 	var temoins := {"combat": "brassard", "recolte": "panier", "mine": "casque",
 		"ferme": "gants", "atelier": "tablier", "cuisine": "toque"}
-	var choix := {"main": {}, "corps": {}, "tete": {}}
+	var choix := {}
+	for place: String in Partie.Atelier.TENUE_VIDE:
+		choix[place] = {}
+	verifier_egal(choix.size(), 6, "six emplacements")
+	verifier_egal(recettes.size(), 24, "quatre recettes par emplacement")
 	for id: String in recettes:
 		var fiche: Dictionary = recettes[id]
+		verifier_egal(fiche.cout.size(), 2, id + " demande deux ressources")
+		verifier(fiche.secondes >= 12 and fiche.secondes <= 24, id + " dans les délais d'origine")
 		var cle := [fiche.effet, fiche.bonus]
 		verifier(not choix[fiche.emplacement].has(cle), id + " apporte un choix différent")
 		choix[fiche.emplacement][cle] = true
@@ -154,10 +160,22 @@ func test_choix_par_emplacement_et_prix_par_point_de_bonus() -> void:
 		if fiche.emplacement == origine.emplacement:
 			verifier(_prix(fiche) < _prix(origine) and fiche.secondes < origine.secondes,
 				id + " coûte moins cher et sort plus tôt en échange du bonus réduit")
-		verifier(fiche.secondes >= 12 and fiche.secondes <= 24, id + " dans les délais d'origine")
 	for place: String in choix:
-		verifier(choix[place].size() >= 4, "quatre choix pour " + place)
+		verifier_egal(choix[place].size(), 4, "quatre choix pour " + place)
 	verifier(choix.main.keys().any(func(c: Array) -> bool: return c[0] == "combat"), "arme de conte en main")
+
+
+func test_recettes_du_cou_du_dos_et_des_pieds() -> void:
+	var recettes := _neuve().atelier.recettes
+	var attendues := {
+		"cou": {"grelot": "ferme", "foulard": "cuisine", "medaille": "combat", "collier": "atelier"},
+		"dos": {"sacoche": "recolte", "cape": "combat", "hotte": "mine", "ailes": "atelier"},
+		"pieds": {"bottes": "mine", "sabots": "ferme", "patins": "recolte", "chaussons": "cuisine"},
+	}
+	for place: String in attendues:
+		for id: String in attendues[place]:
+			var fiche: Dictionary = recettes.get(id, {})
+			verifier_egal([fiche.get("emplacement"), fiche.get("effet")], [place, attendues[place][id]], id)
 
 
 func test_chaque_recette_du_paiement_au_porteur_apres_rechargement() -> void:
@@ -202,4 +220,5 @@ func test_chaque_recette_du_paiement_au_porteur_apres_rechargement() -> void:
 				production * (1.0 + fiche.bonus)), id + " rendement du village")
 		verifier(p.retirer(1, fiche.emplacement), id + " retrait")
 		verifier_egal(p.forces_aventure(p.trouver(1)), avant, id + " bonus retiré")
+		verifier_egal(p.production_par_seconde(p.trouver(1)), production, id + " rendement initial rétabli")
 		verifier_egal(p.pieces_libres(), [1], id + " de retour en stock")

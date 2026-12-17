@@ -106,15 +106,17 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
 
 ### Fabrication et inventaire
 
-1. **Fabriquer** — Ouvrir **Crafting**, choisir une des douze recettes, régler la quantité (**−**, **+**, **Max**,
-   Maj pour avancer de dix) puis **Craft**. Cinq commandes au plus, 99 pièces par commande, payées d’avance. Elles avancent aussi
+1. **Fabriquer** — Ouvrir **Crafting**, choisir une des vingt-quatre recettes (deux onglets de trois
+   emplacements), régler la quantité (**−**, **+**, **Max**, Maj pour avancer de dix) puis **Craft**.
+   Cinq commandes au plus, 99 pièces par commande, payées d’avance. Elles avancent aussi
    en ton absence. La croix d’une commande rend le prix de tout ce qui n’est pas encore fabriqué.
 2. **Espérer une belle pièce** — Chaque pièce sort Common, Uncommon, Rare, Epic ou Legendary. Plus elle est belle, plus
    son bonus est fort (× 1 à × 3). Les chances sont affichées. Elles montent avec le niveau du bâtiment **Workshop**.
-3. **Équiper** — Ouvrir **Inventory**, choisir un Mon à gauche. Un clic montre une pièce et ce qu’elle change. Un
+3. **Équiper** — Ouvrir **Inventory**, choisir un Mon à gauche. Il porte six pièces : tête, armure,
+   main principale, cou, dos et pieds. Un clic montre une pièce et ce qu’elle change. Un
    double-clic, un clic droit ou un glisser-déposer l’équipe. Une pièce portée par un autre Mon s’échange.
    **Equip best** choisit les meilleures pièces libres pour ce que fait ce Mon. La flèche verte les signale.
-   Dans **My Team**, cliquer une des trois cases du Mon ouvre l’inventaire au bon endroit.
+   Dans **My Team**, cliquer une des six cases du Mon ouvre l’inventaire au bon endroit.
 4. **Fusionner** — Trois pièces identiques en donnent une de la qualité suivante, même si l’une est portée.
    **Fuse all** traite tout le sac. Le total de fusions possibles est écrit sur le bouton.
 5. **Recycler ou garder** — **Recycle** rend une partie du prix. Dès la qualité Rare, il faut confirmer.

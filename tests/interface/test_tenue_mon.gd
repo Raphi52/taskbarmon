@@ -1,4 +1,4 @@
-## Les trois cases de Mon équipe mènent à l'inventaire, sur le bon Mon et la bonne place.
+## Les six cases de Mon équipe mènent à l'inventaire, sur le bon Mon et la bonne place.
 extends "res://tests/cas_de_test.gd"
 
 const Souris := preload("res://tests/interface/test_village.gd")
@@ -16,7 +16,8 @@ func test_chaque_case_ouvre_l_inventaire_sur_ce_mon() -> void:
 	var sac := vue.inventaire
 	var uid: int = cas.p.aventuriers[1]
 	verifier(cas.p.equiper(uid, 1), "maillet porté")
-	var noms := {"fr": ["Tête", "Armure", "Main principale"], "en": ["Head", "Armor", "Main hand"], "zh_CN": ["头部", "护甲", "主手"]}
+	var noms := {"fr": ["Tête", "Armure", "Main principale", "Cou", "Dos", "Pieds"],
+		"en": ["Head", "Armor", "Main hand", "Neck", "Back", "Feet"], "zh_CN": ["头部", "护甲", "主手", "颈部", "背部", "脚部"]}
 	for code: String in noms:
 		Langues.choisir(code)
 		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])
@@ -38,6 +39,39 @@ func test_chaque_case_ouvre_l_inventaire_sur_ce_mon() -> void:
 	cas._cliquer(m._boutons.composer)
 	cas._cliquer(m._boutons.place2)
 	verifier(not m.tenue.visible, "aucune tenue sur une place libre")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
+## Six pièces portées : les insignes restent dans leur carte et laissent lire les textes.
+func test_tenue_complete_lisible_dans_l_equipe() -> void:
+	var langue := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	cas.p.atelier.pieces = {}
+	var numero := 1
+	for c: Dictionary in cas.p.creatures:
+		for recette: String in ["casque", "plastron", "maillet", "grelot", "cape", "bottes"]:
+			cas.p.atelier._livrer(numero, recette, 0)
+			verifier(cas.p.equiper(c.uid, numero), "%s sur %d" % [recette, c.uid])
+			numero += 1
+	var m := cas.panneau.mon_equipe
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.EQUIPE])
+		for id: String in m._insignes:
+			var insigne: Panel = m._insignes[id]
+			if not insigne.is_visible_in_tree():
+				continue
+			verifier_egal(insigne.get_children().filter(func(t: TextureRect) -> bool: return t.visible).size(), 6, "six images " + id)
+			verifier(Rect2(Vector2.ZERO, m._boutons[id].size).encloses(insigne.get_rect()), "insigne dans la carte " + id)
+			if id.begins_with("candidat"):
+				verifier(insigne.get_rect().end.x <= 77, "textes dégagés " + id)
+		var cibles: Array = m.tenue.emplacements.values() + [m._boutons.combat, m._boutons.recolte]
+		for i: int in cibles.size():
+			for j: int in i:
+				verifier(not cibles[i].get_global_rect().intersects(cibles[j].get_global_rect()), "cibles séparées")
+		verifier_egal(preload("res://tests/interface/test_fabrication.gd").debordements(m.tenue), [] as Array[String], "places " + code)
 	cas._demonter()
 	TranslationServer.set_locale(langue)
 

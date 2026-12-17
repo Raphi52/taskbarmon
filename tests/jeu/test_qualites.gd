@@ -184,8 +184,9 @@ func test_equiper_au_mieux_suit_ce_que_fait_le_mon() -> void:
 	var brassard := _pieces(p, "brassard", [0, 2])
 	verifier(p.choisir_priorite(1, "recolte") and p.choisir_priorite(2, "combat"), "deux rôles")
 	verifier(p.equiper(3, brassard[1]), "le plus beau brassard est déjà pris")
-	verifier_egal(p.equiper_au_mieux(2), 3, "trois places")
-	verifier_egal(p.equipements(2), {"main": combat[0], "corps": brassard[0], "tete": casque[0]}, "combattant")
+	verifier_egal(p.equiper_au_mieux(2), 3, "trois places avec des pièces disponibles")
+	verifier_egal(p.equipements(2), {"main": combat[0], "corps": brassard[0], "tete": casque[0],
+		"cou": 0, "dos": 0, "pieds": 0}, "combattant")
 	verifier_egal(p.porteur(brassard[1]), 3, "rien n'est pris à un autre Mon")
 	verifier_egal(p.equiper_au_mieux(1), 1, "il reste le panier")
 	verifier_egal(p.equipements(1).main, panier[0], "récolteur")

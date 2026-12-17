@@ -1,21 +1,87 @@
 extends "res://tests/cas_de_test.gd"
 
 const Partie := preload("res://scripts/jeu/partie.gd")
+const CHEMIN := "user://tests/tenue-six-pieces.json"
 const EMPLACEMENTS := {"panier": "main", "gants": "main", "brassard": "corps",
 	"tablier": "corps", "casque": "tete", "toque": "tete"}
 
 
-func _atelier() -> Partie:
+func _neuve() -> Partie:
 	var p := Partie.new()
 	sans_chance(p)
 	p.hasard.seed = 35
 	p.nouvelle()
 	for id: String in p.ressources:
 		p.ressources[id] = 100.0
+	return p
+
+
+func _atelier() -> Partie:
+	var p := _neuve()
 	for nom: String in ["panier", "brassard", "casque", "gants", "toque"]:
 		verifier(p.fabriquer(nom), "commande de " + nom)
 	p.avancer(66.25, false)
 	return p
+
+
+func _minerai_du_premier_filon(p: Partie) -> float:
+	var gains: Array = p.prevoir_aventure().gains
+	# Le premier combat rapporte déjà du minerai. Mesurer seulement le filon qui suit.
+	p.avancer(gains[0].seconde, true)
+	var stock: float = p.ressources.minerai
+	p.avancer(gains[1].seconde - gains[0].seconde, true)
+	var gain := Partie._quantite(p.ressources.minerai - stock)
+	verifier_egal(gain, gains[1].obtenu, "le minerai prévu est crédité au trio")
+	return gain
+
+
+func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
+	var p := _neuve()
+	var tenue := {"main": 1, "corps": 2, "tete": 3, "cou": 4, "dos": 5, "pieds": 6}
+	verifier_egal(p.equipements(1).keys(), tenue.keys(), "six places dans l'ordre historique puis cou, dos, pieds")
+	for nom: String in ["panier", "brassard", "casque", "grelot", "sacoche", "bottes", "cape"]:
+		var commande := p.fabriquer(nom)
+		verifier(commande, "commande de " + nom)
+		if not commande:
+			return
+		p.avancer(p.atelier.recettes[nom].secondes, false)
+	verifier(p.choisir_priorite(1, "recolte"), "priorité à la récolte")
+	var base := p.forces_aventure(p.trouver(1))
+	for id: int in tenue.values():
+		verifier(p.equiper(1, id), "pièce %d portée" % id)
+	verifier_egal(p.equipements(1), tenue, "six pièces distinctes sur le premier Mon")
+	var forces := p.forces_aventure(p.trouver(1))
+	# Le panier et la sacoche multiplient toutes les récoltes, les autres pièces un seul effet.
+	var recolte := 1.6 * 1.5
+	verifier(is_equal_approx(forces.mine, base.mine * recolte * 1.5 * 1.4), "casque et bottes à la mine")
+	verifier(is_equal_approx(forces.ferme, base.ferme * recolte * 1.45), "grelot à la ferme")
+	verifier(is_equal_approx(forces.combat, base.combat * 1.5), "seul le brassard renforce le combat")
+	verifier(p.sauvegarder(CHEMIN, 1000), "tenue complète sur disque")
+	var suite := Partie.new()
+	suite.charger(CHEMIN, 1000)
+	verifier_egal(suite.equipements(1), tenue, "les six numéros restent à leur place")
+	verifier_egal(suite.forces_aventure(suite.trouver(1)), forces, "mêmes bonus après relecture")
+	var avant := suite.vers_dict()
+	verifier(not suite.equiper(2, 5, true), "la sacoche ne peut pas servir deux fois")
+	verifier(not suite.equiper(1, 7), "pas de remplacement implicite au dos")
+	verifier_egal(suite.vers_dict(), avant, "aucun changement après les refus")
+	verifier(suite.equiper(1, 7, true), "la cape remplace la sacoche")
+	verifier_egal(suite.equipements(1), {"main": 1, "corps": 2, "tete": 3, "cou": 4, "dos": 7, "pieds": 6},
+		"seul le dos change")
+	verifier_egal(suite.pieces_libres(), [5], "seule la sacoche rejoint le sac")
+	var avec_cape := suite.forces_aventure(suite.trouver(1))
+	verifier(is_equal_approx(avec_cape.mine, forces.mine / 1.5), "bonus de la sacoche retiré")
+	verifier(is_equal_approx(avec_cape.combat, forces.combat * 1.45), "bonus de la cape appliqué")
+	for place: String in tenue:
+		verifier(suite.retirer(1, place), "retrait de " + place)
+	verifier_egal(suite.forces_aventure(suite.trouver(1)), base, "tous les bonus ont disparu")
+	var avec_tenue := _minerai_du_premier_filon(p)
+	var sans_tenue := _minerai_du_premier_filon(suite)
+	verifier(avec_tenue > sans_tenue, "le trio gagne plus de minerai avec les six pièces qu'après leur retrait")
+	print("Premier filon avec six pièces %s, après retrait %s" % [avec_tenue, sans_tenue])
+	verifier_egal(suite.equiper_au_mieux(1), 6, "six places améliorées")
+	verifier_egal(suite.equipements(1), tenue, "le récolteur préfère la sacoche à la cape")
+	verifier_egal(suite.equiper_au_mieux(1), 0, "aucun changement au deuxième passage")
 
 
 func test_trois_pieces_compatibles_sur_le_meme_mon() -> void:
@@ -37,15 +103,18 @@ func test_remplacement_atomique_et_retrait_cible() -> void:
 	var avant := p.vers_dict()
 	verifier(not p.equiper(1, 4, true) and not p.equiper(1, 1, true), "pièces occupées")
 	verifier(not p.equiper(1, 5, true) and not p.equiper(1, 99, true), "toque en chantier ou pièce absente")
-	verifier(not p.retirer(1) and not p.retirer(1, "dos") and not p.retirer(2, "corps"), "retrait ambigu ou vide")
+	verifier(not p.retirer(1) and not p.retirer(1, "__inconnu__") and not p.retirer(2, "corps"),
+		"retrait ambigu, inconnu ou vide")
 	var copie := p.equipements(1)
 	copie.main = 0
 	verifier_egal(p.vers_dict(), avant, "aucun effet des refus ni de la modification de la copie")
 	verifier(p.retirer(2, "main") and p.equiper(1, 4, true), "échange explicite du panier contre les gants")
-	verifier_egal(p.equipements(1), {"main": 4, "corps": 2, "tete": 3}, "une seule place change")
+	verifier_egal(p.equipements(1), {"main": 4, "corps": 2, "tete": 3, "cou": 0, "dos": 0, "pieds": 0},
+		"une seule place change")
 	verifier_egal(p.pieces_libres(), [1], "panier rendu une seule fois")
 	verifier(p.retirer(1, "tete") and p.equiper(2, 3), "casque réattribué")
-	verifier_egal(p.equipements(1), {"main": 4, "corps": 2, "tete": 0}, "seule la tête est découverte")
+	verifier_egal(p.equipements(1), {"main": 4, "corps": 2, "tete": 0, "cou": 0, "dos": 0, "pieds": 0},
+		"seule la tête est découverte")
 	verifier_egal(p.porteurs(), {4: 1, 2: 1, 3: 2}, "trois pièces attribuées et une libre")
 
 
@@ -63,11 +132,12 @@ func test_migration_des_six_recettes_et_rejet_des_pieces_invalides() -> void:
 		verifier_egal(relue.equipements(1)[EMPLACEMENTS[p.atelier.pieces[id]]], id, "migration de " + p.atelier.pieces[id])
 		verifier_egal(relue.equipements(2), Partie.Atelier.TENUE_VIDE, "doublon local écarté")
 	var invalide := p.vers_dict()
-	invalide.creatures[0].equipements = {"main": 3, "corps": 2.5, "tete": 999, "dos": 1}
+	invalide.creatures[0].equipements = {"main": 3, "corps": 2.5, "tete": 999, "__inconnu__": 1}
 	invalide.creatures[1].equipements = {"main": 4, "tete": 4}
 	p.depuis_dict(invalide)
 	verifier_egal(p.equipements(1), Partie.Atelier.TENUE_VIDE, "place, précision et stock contrôlés")
-	verifier_egal(p.equipements(2), {"main": 4, "corps": 0, "tete": 0}, "seule l'affectation valide subsiste")
+	verifier_egal(p.equipements(2), {"main": 4, "corps": 0, "tete": 0, "cou": 0, "dos": 0, "pieds": 0},
+		"seule l'affectation valide subsiste")
 	verifier_egal(p.pieces_libres(), [1, 2, 3, 5, 6], "les refus ne détruisent aucun objet")
 
 

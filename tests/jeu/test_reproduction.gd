@@ -106,7 +106,7 @@ func test_deux_graines_deux_resultats_et_aucun_tirage_steam() -> void:
 		verifier_egal(bebe.potentiel.values(), attendu, "une source par aptitude, gain plafonné")
 		print("Nurserie · graine %d · %s" % [graine, bebe.potentiel])
 		verifier_egal([bebe.espece, bebe.niveau, bebe.stade, bebe.xp, bebe.variante, bebe.equipements, bebe.boss],
-			[a.espece, 1, 1, 0.0, 0, {"main": 0, "corps": 0, "tete": 0}, false], "bébé commun sans progression héritée")
+			[a.espece, 1, 1, 0.0, 0, {"main": 0, "corps": 0, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}, false], "bébé commun sans progression héritée")
 		verifier(not JSON.stringify(bebe).contains("objet_steam") and not JSON.stringify(bebe).contains("vendable"),
 			"aucun objet ni droit de vente, même dans la filiation")
 		verifier(not p.steam.liee(bebe.uid) and p.steam.fiches().is_empty(), "aucune instance héritée ou créée")

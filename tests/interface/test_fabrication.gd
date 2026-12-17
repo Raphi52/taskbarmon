@@ -60,8 +60,10 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 			var image: Texture2D = b.get_meta("vue").image.texture
 			verifier(image != null and not dessins.has(image), id + " a son dessin")
 			dessins[image] = true
-			cas._cliquer(b)
 			var contexte := code + " " + id
+			cas._cliquer(a.onglets[a.page_de(id)])
+			verifier(b.is_visible_in_tree(), "sur sa page " + contexte)
+			cas._cliquer(b)
 			verifier(a.recette == id and b.button_pressed and a.illustration.texture == image, "choisie " + contexte)
 			verifier_egal([a.nom.text, a.detail.text], [Objets.nom(id), Objets.detail(id)], "textes " + contexte)
 			verifier(a.effet.text.contains(str(roundi(100 * modele.bonus))), "effet " + contexte)
@@ -77,6 +79,25 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 			cas.panneau._process(1)
 			verifier_egal(p.atelier.pieces.get(numero), id, "livrée " + contexte)
 			verifier_egal(a.dernieres[0].contenu, {"id": numero}, "première des dernières pièces " + contexte)
+	_fin()
+
+
+func test_deux_pages_de_trois_emplacements() -> void:
+	_ouvrir()
+	verifier_egal(a.boutons.size(), 24, "toutes les recettes")
+	var visibles := func() -> Array:
+		return a.boutons.keys().filter(func(id: String) -> bool: return a.boutons[id].is_visible_in_tree()) \
+			.map(func(id: String) -> String: return p.atelier.recettes[id].emplacement)
+	for i: int in 2:
+		cas._cliquer(a.onglets[i])
+		var places: Array = visibles.call()
+		var attendues: Array = [["main", "corps", "tete"], ["cou", "dos", "pieds"]][i]
+		verifier_egal([places.size(), attendues.map(func(place: String) -> int: return places.count(place))], [12, [4, 4, 4]], "page %d" % i)
+		verifier(a.onglets[i].button_pressed and not a.onglets[1 - i].button_pressed, "onglet %d allumé seul" % i)
+	verifier_egal(a.recette, p.atelier.recettes.keys()[0], "feuilleter garde la recette choisie")
+	a.onglets[0].grab_focus()
+	cas._touche(KEY_ENTER)
+	verifier(a.pages[0].visible and not a.pages[1].visible, "onglet au clavier")
 	_fin()
 
 

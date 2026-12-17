@@ -23,6 +23,18 @@
     "plastron": { "emplacement": "corps", "effet": "mine", "bonus": 0.45, "secondes": 17, "cout": { "minerai": 5, "recolte": 3 } },
     "cuirasse": { "emplacement": "corps", "effet": "cuisine", "bonus": 0.4, "secondes": 19, "cout": { "recolte": 5, "plats": 3 } },
     "bourgeon": { "emplacement": "tete", "effet": "atelier", "bonus": 0.4, "secondes": 19, "cout": { "outils": 5, "recolte": 3 } },
-    "champignon": { "emplacement": "tete", "effet": "recolte", "bonus": 0.5, "secondes": 14, "cout": { "recolte": 5, "plats": 2 } }
+    "champignon": { "emplacement": "tete", "effet": "recolte", "bonus": 0.5, "secondes": 14, "cout": { "recolte": 5, "plats": 2 } },
+    "grelot": { "emplacement": "cou", "effet": "ferme", "bonus": 0.45, "secondes": 16, "cout": { "recolte": 5, "outils": 3 } },
+    "foulard": { "emplacement": "cou", "effet": "cuisine", "bonus": 0.45, "secondes": 22, "cout": { "plats": 5, "recolte": 4 } },
+    "medaille": { "emplacement": "cou", "effet": "combat", "bonus": 0.4, "secondes": 13, "cout": { "minerai": 4, "outils": 2 } },
+    "collier": { "emplacement": "cou", "effet": "atelier", "bonus": 0.4, "secondes": 19, "cout": { "outils": 5, "minerai": 3 } },
+    "sacoche": { "emplacement": "dos", "effet": "recolte", "bonus": 0.5, "secondes": 14, "cout": { "recolte": 5, "outils": 2 } },
+    "cape": { "emplacement": "dos", "effet": "combat", "bonus": 0.45, "secondes": 14, "cout": { "minerai": 4, "recolte": 3 } },
+    "hotte": { "emplacement": "dos", "effet": "mine", "bonus": 0.45, "secondes": 17, "cout": { "minerai": 5, "outils": 3 } },
+    "ailes": { "emplacement": "dos", "effet": "atelier", "bonus": 0.45, "secondes": 22, "cout": { "outils": 5, "recolte": 4 } },
+    "bottes": { "emplacement": "pieds", "effet": "mine", "bonus": 0.4, "secondes": 15, "cout": { "minerai": 4, "outils": 3 } },
+    "sabots": { "emplacement": "pieds", "effet": "ferme", "bonus": 0.4, "secondes": 15, "cout": { "recolte": 4, "outils": 3 } },
+    "patins": { "emplacement": "pieds", "effet": "recolte", "bonus": 0.45, "secondes": 12, "cout": { "recolte": 4, "minerai": 2 } },
+    "chaussons": { "emplacement": "pieds", "effet": "cuisine", "bonus": 0.4, "secondes": 19, "cout": { "plats": 5, "recolte": 3 } }
   }
 }

@@ -7,6 +7,7 @@ signal selection_changee(uid: int)
 signal voir_fiche(uid: int)
 signal voir_competences(uid: int)
 signal voir_expedition
+signal voir_duels
 signal voir_inventaire(uid: int, place: String)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -307,7 +308,7 @@ func _actualiser_insigne(id: String, c: Dictionary) -> void:
 
 
 func _construire() -> void:
-	_texte("titre", Rect2(334, 10, 508, 49), 19, Style.CREME).add_theme_stylebox_override("normal", Style.capsule())
+	_texte("titre", Rect2(334, 10, 382, 49), 15, Style.CREME).add_theme_stylebox_override("normal", Style.capsule())
 	for i: int in 3:
 		_place(i)
 	_reserve.mouse_filter = MOUSE_FILTER_IGNORE
@@ -360,6 +361,7 @@ func _construire() -> void:
 		actualiser())
 	_bouton("appliquer", Rect2(465, 473, 192, 46), _confirmer, Color("9ceac4"), 17)
 	_bouton("expedition", Rect2(665, 473, 166, 46), voir_expedition.emit, Style.OR)
+	_bouton("duels", Rect2(724, 10, 118, 49), voir_duels.emit, Style.OR)
 
 
 func _draw() -> void:
@@ -381,7 +383,9 @@ func resume() -> String:
 
 
 func _actualiser_places() -> void:
-	_textes.titre.text = "%d/3    ·    %s" % [equipe.size(), resume()]
+	_textes.titre.text = "%d/3  ·  %s" % [equipe.size(), resume()]
+	_boutons.duels.text = Langues.texte("EQUIPE_DUELS")
+	_boutons.duels.tooltip_text = Langues.texte("DUELS_TITRE")
 	for i: int in 3:
 		var id := "place%d" % i
 		var b: Button = _boutons[id]

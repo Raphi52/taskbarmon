@@ -188,6 +188,16 @@ BANDE_RECOLTE,Gather · %s,Récolte · %s,采集 · %s
 BANDE_CHAMPS,Gather · Crops,Récolte · Ferme,采集 · 作物
 BANDE_COMBAT,Fight · %s,Combat · %s,战斗 · %s
 BANDE_PLACEMENT,Fits on the taskbar when there’s room.,Sur la barre des tâches si la place le permet,有空间时放在任务栏内
+EQUIPE_DUELS,Duels,Duels,对战
+DUELS_TITRE,Recent duels,Derniers duels,最近的对战
+DUELS_VIDE,Your last five duels will appear here.,Tes cinq derniers duels apparaîtront ici.,这里将显示你最近的五场对战。
+DUELS_REVOIR,Watch again,Revoir le duel,回看对战
+DUELS_PAUSE,Pause,Pause,暂停
+DUELS_REPRENDRE,Resume,Reprendre,继续
+DUELS_MANCHE,Round %d / %d,Manche %d / %d,第 %d / %d 回合
+DUELS_AVANT,Previous round,Manche précédente,上一回合
+DUELS_APRES,Next round,Manche suivante,下一回合
+DUELS_GAINS,Already received,Déjà reçu,已领取
 CROISEMENT_VS,VS,VS,VS
 CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
@@ -342,6 +352,7 @@ ATELIER_FILE,Orders %d/%d,Commandes %d/%d,订单 %d/%d
 ATELIER_ANNULER,Cancel and get your resources back,Annuler et récupérer les ressources,取消并退回资源
 ATELIER_PLACE,No room,Manque de place,空间不足
 ATELIER_ANNULER_BLOQUE,Not enough room for the refund. Spend %s and try again.,Pas assez de place pour le remboursement. Dépense %s puis réessaie.,存储空间不足，无法退回资源。请消耗%s后重试。
+ATELIER_LIBERER,Free up space for %s first,Place à libérer pour %s,需先腾出空间容纳 %s
 ATELIER_CHANCES,Quality you may get,Qualité que tu peux obtenir,可能获得的品质
 ATELIER_MAX,Max,Max,最大
 ATELIER_DERNIERES,Fresh from the workshop,Dernières pièces,最新出品

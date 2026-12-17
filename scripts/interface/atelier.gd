@@ -191,7 +191,8 @@ func _construire_commandes() -> void:
 		jauge.size = Vector2(152, 9)
 		jauge.custom_minimum_size.y = 9
 		ligne.add_child(jauge)
-		var annuler := Pose.bouton(ligne, Rect2(214, 7, 36, 34), _annuler.bind(i), 18)
+		var annuler := Pose.BoutonSuivi.new()
+		Pose.bouton(ligne, Rect2(214, 7, 36, 34), _annuler.bind(i), 18, Style.CREME, annuler)
 		annuler.text = "×"
 		annuler.button_down.connect(func() -> void: _commande_appuyee = commandes[i].id)
 		# Au deuxième appui, la croix peut déjà viser la commande suivante.
@@ -394,13 +395,14 @@ func _actualiser_commandes() -> void:
 		vue.jauge.visible = i == 0
 		if i == 0:
 			vue.jauge.value = 100.0 * (1.0 - a.secondes_restantes() / float(a.recettes[commande.recette].secondes))
-		var manque := partie.place_a_liberer(a.prix(commande.recette, commande.nombre))
+		var rendu := a.prix(commande.recette, commande.nombre)
+		var manque := partie.place_a_liberer(rendu)
 		Style.desactiver(vue.annuler, not manque.is_empty())
 		if manque.is_empty():
-			vue.annuler.tooltip_text = Langues.texte("ATELIER_ANNULER")
+			vue.annuler.informer(Langues.texte("ATELIER_ANNULER") + "\n" + Objets.aide_retour(rendu, manque))
 		else:
 			vue.reste.text += " · " + Langues.texte("ATELIER_PLACE")
-			vue.annuler.tooltip_text = Langues.texte("ATELIER_ANNULER_BLOQUE", [_quantites(manque)])
+			vue.annuler.informer(Langues.texte("ATELIER_ANNULER_BLOQUE", [_quantites(manque)]))
 		vue.reste.add_theme_color_override("font_color", Style.OR if manque.is_empty() else MANQUE)
 		Pose.ajuster(vue.reste, 13)
 		vue.annuler.accessibility_name = vue.annuler.tooltip_text + " · " + vue.titre.text

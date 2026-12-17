@@ -78,6 +78,7 @@ var classement: Array[Dictionary] = []
 ## Le passage en cours : l'ami, le duel joué et sa récompense.
 var ami: Dictionary = {}
 var resultat: Dictionary = {}
+var _equipe_du_duel: Array[Dictionary] = []
 var recompense: Dictionary = {}
 var demo: bool = false
 ## Les fantômes sur la bande, dans l'ordre de leur équipe.
@@ -356,7 +357,8 @@ static func texte(cle: String) -> String:
 # --- Déroulé d'un passage ---------------------------------------------------------------------------------------
 
 func _commencer_duel() -> void:
-	resultat = Duel.jouer(EquipeFantome.resumer(_partie.creatures), ami.get("equipe", []), reglages.get("duel", {}),
+	_equipe_du_duel = EquipeFantome.resumer(_partie.creatures)
+	resultat = Duel.jouer(_equipe_du_duel, ami.get("equipe", []), reglages.get("duel", {}),
 		_niveau_evolution())
 	phase = Phase.DUEL
 	_manches_montrees = 0
@@ -402,6 +404,8 @@ func _conclure() -> void:
 			if champion != null:
 				champion.sauter()
 	print("Croisement : duel contre %s — %s, récompense %s." % [ami.get("nom", "?"), resultat["vainqueur"], recompense])
+	_partie.duels.enregistrer(ami.get("nom", ""), _equipe_du_duel, ami.get("equipe", []), _niveau_evolution(),
+		resultat, recompense)
 	duel_joue.emit(resultat, recompense)
 
 

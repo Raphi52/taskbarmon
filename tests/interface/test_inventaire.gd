@@ -268,6 +268,27 @@ func test_recycler_une_pile_rare_dont_un_exemplaire_a_change() -> void:
 	_fin()
 
 
+func test_place_pour_une_piece_ou_pour_la_pile() -> void:
+	_ouvrir([["brassard", 0, 2]])
+	cas._cliquer(_case("brassard"))
+	p.ressources.minerai = p.reglages.plafond_stock - 1
+	sac.actualiser()
+	verifier(sac.recycler.disabled and sac.recycler_pile.disabled, "aucun remboursement complet")
+	verifier_egal([sac.rendus[0].texte.text, sac.rendus[1].texte.text], ["+0", "+0"], "aucun faux gain")
+	verifier(sac.recycler.tooltip_text.contains("1 " + Langues.ressource("minerai")), "place à libérer pour une pièce")
+	var aide := sac.recycler._make_custom_tooltip(sac.recycler.tooltip_text) as Label
+	p.ressources.minerai -= 1
+	sac.actualiser()
+	verifier(aide.text.contains("+2") and aide.text.contains("+1"), "infobulle déjà ouverte à jour")
+	aide.free()
+	verifier(not sac.recycler.disabled and sac.recycler_pile.disabled, "une seule pièce possible")
+	verifier_egal([sac.rendus[0].texte.text, sac.rendus[1].texte.text], ["+2", "+1"], "gain accessible")
+	p.ressources.minerai -= 2
+	sac.actualiser()
+	verifier(not sac.recycler_pile.disabled and sac.recycler_pile.tooltip_text.contains("+4"), "gain de toute la pile")
+	_fin()
+
+
 func test_recycler_cadenas_et_confirmation() -> void:
 	_ouvrir([["brassard", 0, 4], ["brassard", 2, 1]])
 	p.ressources.minerai = 0.0

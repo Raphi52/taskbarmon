@@ -121,6 +121,8 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
    **Fuse all** traite tout le sac. Le total de fusions possibles est écrit sur le bouton.
 5. **Recycler ou garder** — **Recycle** rend une partie du prix. Dès la qualité Rare, il faut confirmer.
    **Lock** protège une pile de la fusion et du recyclage.
+   Si le stock ne peut pas tout recevoir, le recyclage et l’annulation restent bloqués.
+   Survole le bouton pour voir combien de place libérer. Tu peux recycler une seule pièce si son gain tient.
 
 Les nombres se règlent dans `donnees/recettes.json`. `tests/jeu/test_qualites.gd` vérifie les règles, dont celle-ci :
 fabriquer pour recycler perd toujours des ressources. Les anciennes pièces sont conservées, en qualité Common.
@@ -152,6 +154,9 @@ Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur *
 Sans Steam, les passages, duels automatiques et classements utilisent des équipes d'exemple. Avec le service
 du jeu, les rencontres reposent sur les équipes enregistrées des amis. Le classement additionne les niveaux.
 Il apparaît après chaque duel. Un **clic droit sur la patte** permet aussi de le consulter pendant la partie.
+Dans **Mon équipe → Duels**, retrouve les cinq derniers combats, du plus récent au plus ancien.
+**Revoir le duel** rejoue les manches enregistrées. Les flèches permettent de les examiner une à une.
+Les gains indiqués ont déjà été versés, même si tu regardes plusieurs fois le combat.
 Chaque boss capturé et ses variantes partagent **une seule place**, au meilleur niveau acquis sur ce compte.
 Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le stade influencent sa force.
 

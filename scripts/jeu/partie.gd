@@ -25,6 +25,7 @@ signal sauvage_resolue(sauvage: Dictionary, capturee: bool)
 signal postes_changes
 signal propriete_changee(inventaire: ProprieteSteam)
 
+const JournalDuels := preload("res://scripts/croisement/journal_duels.gd")
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
 const VERSION_SAUVEGARDE := 2
@@ -62,6 +63,7 @@ var oeuf: Dictionary = {}
 var reproduction := Reproduction.new()
 var combinateur := Combinateur.new()
 var en_duel: Callable
+var duels := JournalDuels.new()
 ## Secondes de jeu ouvert avant la prochaine sauvage.
 var prochain_sauvage: float = 0.0
 var prochain_uid: int = 1
@@ -111,6 +113,7 @@ func nouvelle() -> void:
 	aventure.depuis_dict({})
 	village.depuis_dict({})
 	atelier.depuis_dict({})
+	duels.entrees.clear()
 	aventuriers.clear()
 	fraction_seconde = 0.0
 	creatures.clear()
@@ -1105,11 +1108,12 @@ func fusions_possibles() -> int:
 
 
 func recycler(liste: Array[int]) -> int:
-	var total := 0
+	var portees := porteurs()
+	var uniques := {}
 	for piece: int in liste:
-		if consommable(piece) and atelier.recycler(piece, crediter):
-			total += 1
-	return total
+		if consommable(piece, portees):
+			uniques[piece] = true
+	return atelier.recycler(uniques, _rembourser)
 
 
 ## Le cadenas protège de la fusion et du recyclage, pas de l'équipement.
@@ -1459,7 +1463,7 @@ func vers_dict() -> Dictionary:
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
 		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(aventuriers),
-		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(),
+		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
 
@@ -1489,6 +1493,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	ressources = {}
 	for poste: Dictionary in postes():
 		ressources[str(poste["ressource"])] = 0.0
+	duels.restaurer(donnees.get("duels"), especes, ressources)
 	for nom: Variant in (donnees.get("ressources", {}) as Dictionary):
 		ressources[str(nom)] = maxf(0.0, float(donnees["ressources"][nom]))
 	creatures.clear()

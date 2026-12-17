@@ -185,22 +185,31 @@ func fusionner(piece: int, matieres: Array[int]) -> bool:
 
 
 ## Une belle pièce rend davantage, sans jamais rembourser ce qu'elle coûte en moyenne à fabriquer.
-func valeur(recette: String, rang_voulu: int) -> Dictionary:
+func valeur(recette: String, rang_voulu: int, nombre := 1) -> Dictionary:
 	var rendu := {}
 	for ressource: String in recettes[recette].cout:
-		rendu[ressource] = maxi(1, floori(float(recettes[recette].cout[ressource]) * recyclage * (1 + rang_voulu)))
+		rendu[ressource] = nombre * maxi(1, floori(float(recettes[recette].cout[ressource]) * recyclage * (1 + rang_voulu)))
 	return rendu
 
 
-func recycler(piece: int, crediter: Callable) -> bool:
-	if not pieces.has(piece):
-		return false
-	_memoriser(pieces[piece])
-	var rendu := valeur(pieces[piece], rang(piece))
-	for ressource: String in rendu:
-		crediter.call(ressource, float(rendu[ressource]))
-	_oublier(piece)
-	return true
+## Le lot entier doit tenir dans les stocks avant de retirer la première pièce.
+func recycler(lot: Dictionary, rembourser: Callable) -> int:
+	var rendu := {}
+	var modeles := {}
+	for piece: int in lot:
+		if not pieces.has(piece):
+			return 0
+		modeles[pieces[piece]] = true
+		var gain := valeur(pieces[piece], rang(piece))
+		for ressource: String in gain:
+			rendu[ressource] = rendu.get(ressource, 0) + gain[ressource]
+	if lot.is_empty() or not rembourser.call(rendu):
+		return 0
+	for recette: String in modeles:
+		_memoriser(recette)
+	for piece: int in lot:
+		_oublier(piece)
+	return lot.size()
 
 
 func _oublier(piece: int) -> void:

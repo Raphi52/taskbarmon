@@ -49,8 +49,8 @@ var au_mieux: Button
 var tout_retirer: Button
 var equiper: Button
 var fusionner: Button
-var recycler: Button
-var recycler_pile: Button
+var recycler := Pose.BoutonSuivi.new()
+var recycler_pile := Pose.BoutonSuivi.new()
 ## Ce que le recyclage rend, en images : le même dessin qu'à la fabrication.
 var rendus: Array[Dictionary] = []
 var cadenas: Button
@@ -218,7 +218,7 @@ func _construire_fiche() -> void:
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	equiper = Pose.bouton(self, Rect2(952, 355, 190, 48), _equiper, 15, Color("9ceac4"))
 	fusionner = Pose.bouton(self, Rect2(952, 408, 190, 48), _fusionner, 14, Style.OR)
-	recycler = Pose.bouton(self, Rect2(952, 461, 190, 48), _recycler.bind(false), 14)
+	Pose.bouton(self, Rect2(952, 461, 190, 48), _recycler.bind(false), 14, Style.CREME, recycler)
 	# Le libellé monte, les ressources rendues prennent la moitié basse du bouton.
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		recycler.get_theme_stylebox(etat).content_margin_bottom = 22
@@ -228,7 +228,7 @@ func _construire_fiche() -> void:
 		recycler.add_child(part)
 		rendus.append({"part": part, "image": Pose.image(part, Rect2(0, 24, 19, 19)),
 			"texte": Pose.texte(part, Rect2(20, 23, 32, 20), 13, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)})
-	recycler_pile = Pose.bouton(self, Rect2(1090, 461, 52, 48), _recycler.bind(true), 14)
+	Pose.bouton(self, Rect2(1090, 461, 52, 48), _recycler.bind(true), 14, Style.CREME, recycler_pile)
 	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 14), Vector2(492, 88)), 16, Style.CONTOUR)
 	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fabriquer = Pose.bouton(self, Rect2(758, 456, 220, 46), func() -> void: fabrication.emit(), 16, Style.OR)
@@ -736,23 +736,34 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		_a_confirmer.clear()
 	recycler_pile.visible = possible and groupe.ids.size() > 1
 	recycler_pile.text = "×%d" % groupe.ids.size()
-	recycler_pile.tooltip_text = Langues.texte("INV_RECYCLER_PILE")
-	if _a_confirmer.size() > 1:
-		recycler_pile.text += " ?"
-		recycler_pile.tooltip_text += " · " + Langues.texte("INV_CONFIRMER")
-	recycler_pile.accessibility_name = recycler_pile.tooltip_text + " · " + recycler_pile.text
-	Pose.ajuster_bouton(recycler_pile, 14)
+	if recycler_pile.visible:
+		var pile := partie.atelier.valeur(groupe.recette, groupe.rang, groupe.ids.size())
+		var manque_pile := partie.place_a_liberer(pile)
+		Style.desactiver(recycler_pile, not manque_pile.is_empty())
+		var aide := Langues.texte("INV_RECYCLER_PILE")
+		if _a_confirmer.size() > 1:
+			if manque_pile.is_empty():
+				recycler_pile.text += " ?"
+				aide += " · " + Langues.texte("INV_CONFIRMER")
+			else:
+				_a_confirmer.clear()
+		recycler_pile.informer(aide + "\n" + Objets.aide_retour(pile, manque_pile))
+		recycler_pile.accessibility_name = recycler_pile.tooltip_text + " · " + recycler_pile.text
+		Pose.ajuster_bouton(recycler_pile, 14)
 	recycler.size.x = 132 if recycler_pile.visible else 190
 	recycler.text = Langues.texte("INV_CONFIRMER" if _a_confirmer == [piece] else "INV_RECYCLER")
+	var manque := partie.place_a_liberer(valeur)
+	recycler.informer(Objets.aide_retour(valeur, manque) if possible else "")
+	if possible and not manque.is_empty():
+		_a_confirmer.clear()
+		recycler.text = Langues.texte("ATELIER_PLACE")
+		possible = false
 	Pose.ajuster_bouton(recycler, 14)
-	var detaille: PackedStringArray = []
 	for i: int in rendus.size():
 		var ressource: String = valeur.keys()[i]
 		rendus[i].image.texture = Objets.illustration(ressource)
-		rendus[i].texte.text = "+%d" % valeur[ressource]
+		rendus[i].texte.text = "+%d" % (valeur[ressource] if possible else 0)
 		rendus[i].part.position.x = recycler.size.x / 2 - 54 + i * 57
 		rendus[i].part.modulate.a = 1.0 if possible else 0.5
-		detaille.append("+%d %s" % [valeur[ressource], Langues.ressource(ressource)])
-	recycler.tooltip_text = " · ".join(detaille)
 	recycler.accessibility_name = recycler.text + " · " + recycler.tooltip_text
 	Style.desactiver(recycler, not possible)

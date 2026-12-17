@@ -219,6 +219,22 @@ func test_recycler_rend_selon_la_qualite_sans_toucher_aux_pieces_protegees() -> 
 	verifier_egal(p.atelier.pieces.keys(), [ids[2], ids[3]], "portée et verrouillée intactes")
 
 
+func test_recyclage_integral_ou_pile_intacte() -> void:
+	var p := _neuve()
+	var max_stock := float(p.reglages.plafond_stock)
+	var ids := _pieces(p, "brassard", [0, 0])
+	for place: float in [0.0, 1.0, 3.75]:
+		p.ressources.minerai = max_stock - place
+		var avant := p.ressources.duplicate()
+		verifier_egal(p.recycler(ids), 0, "aucun recyclage partiel, place %s" % place)
+		verifier_egal(p.ressources, avant, "aucun crédit partiel")
+		verifier_egal(p.atelier.pieces.keys(), ids, "pile intacte")
+	p.ressources.minerai = max_stock - 4.0
+	p.ressources.recolte = max_stock - 2.0
+	verifier_egal(p.recycler([ids[0], ids[1], ids[0]]), 2, "pile exacte, pas de doublon")
+	verifier_egal([p.ressources.minerai, p.ressources.recolte], [max_stock, max_stock], "les deux stocks pleins")
+
+
 func test_echange_entre_deux_mons() -> void:
 	var p := _neuve()
 	var ids := _pieces(p, "maillet", [0, 2])

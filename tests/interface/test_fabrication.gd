@@ -101,6 +101,21 @@ func test_deux_pages_de_trois_emplacements() -> void:
 	_fin()
 
 
+func test_annulation_indique_la_place_a_liberer() -> void:
+	_ouvrir()
+	verifier(p.fabriquer("brassard", 2), "commande double")
+	p.ressources.recolte = p.reglages.plafond_stock - 5.5
+	a.actualiser()
+	var b: Button = a.commandes[0].annuler
+	verifier(b.disabled and b.tooltip_text.contains("1 " + Langues.ressource("recolte")), "une unité à libérer")
+	p.ressources.recolte -= 0.5
+	a.actualiser()
+	verifier(not b.disabled and b.tooltip_text.contains("+8") and b.tooltip_text.contains("+6"), "remboursement complet")
+	cas._cliquer(b)
+	verifier(p.atelier.file.is_empty() and p.ressources.recolte == p.reglages.plafond_stock, "annulée sans perte")
+	_fin()
+
+
 func test_quantite_prix_et_annulation() -> void:
 	_ouvrir()
 	var journal := [0]
@@ -157,7 +172,8 @@ func test_annuler_stock_plein_puis_depenser_et_reessayer() -> void:
 	verifier_egal(ligne.jauge.value, 50.0, "la jauge reste à mi-chemin")
 	cas._cliquer(a.boutons.panier)
 	cas._cliquer(a.fabriquer)
-	verifier(not ligne.annuler.disabled and ligne.annuler.tooltip_text == Langues.texte("ATELIER_ANNULER"),
+	var attendu := Langues.texte("ATELIER_ANNULER") + "\n+8 %s · +6 %s" % [Langues.ressource("minerai"), Langues.ressource("recolte")]
+	verifier(not ligne.annuler.disabled and ligne.annuler.tooltip_text == attendu,
 		"dépenser 6 récoltes réactive aussitôt la croix")
 	atelier = p.atelier.vers_dict()
 	atelier.file.remove_at(0)

@@ -21,6 +21,15 @@ static func nom(id: String) -> String:
 	return Langues.texte("OBJET_" + id.to_upper())
 
 
+static func aide_retour(rendu: Dictionary, manque: Dictionary) -> String:
+	var montants := rendu if manque.is_empty() else manque
+	var lignes: PackedStringArray = []
+	for id: String in montants:
+		lignes.append("%s%d %s" % ["+" if manque.is_empty() else "", ceili(montants[id]), Langues.ressource(id)])
+	var detail := " · ".join(lignes)
+	return detail if manque.is_empty() else Langues.texte("ATELIER_LIBERER", [detail])
+
+
 static func emplacement(place: String) -> String:
 	return Langues.texte("EQUIPE_" + place.to_upper())
 

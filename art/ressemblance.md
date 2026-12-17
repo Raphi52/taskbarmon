@@ -5,7 +5,7 @@ officielles liées ci-dessous. Les groupes de personnages et les scènes de la
 [présentation de Palworld par Pocketpair](https://www.pocketpair.jp/games/palworld/) ont aussi été
 regardés, notamment le mouton blanc au village. Aucun double évident parmi les références examinées.
 La recherche ne couvre pas les catalogues entiers. Les références restent hors du jeu.
-Le stade 2 et les variantes réutilisent ces dix silhouettes.
+Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet d’un contrôle dédié ci-dessous ; les variantes rares conservent exactement ces silhouettes.
 
 ## bouloche · i0
 
@@ -83,3 +83,34 @@ de couleur pour les passifs.
   de symbole blanc plat.
 
 **Avis** — Aucune ressemblance relevée. La comparaison ne couvre pas les catalogues d’icônes des autres jeux.
+
+# Évolutions stade 2 — contrôle du 17 décembre 2026
+
+Contrôle visuel des dix illustrations `assets/creatures/<id>/stade2.png` (512 × 512 RGBA, générées par ChatGPT en passant
+le `stade1.png` de chaque espèce en `--reference`, sans aucun nom de franchise dans les prompts, vérifié par
+`NOMS_INTERDITS` dans `outils-art/chaine.py`). Les trente variantes rares `stade2-v{1,2,3}.png` conservent exactement
+ces dix silhouettes.
+
+- **bouloche (Boulodozer)** — Même chaton-écureuil lavande aux cristaux d’améthyste, assis aux commandes d’une mini-pelleteuse jaune à chenilles au godet rempli d’améthystes. Silhouette d’engin de chantier distincte des références du stade 1.
+- **escarwagon (Escargemme)** — Même escargot vert pomme à antennes-feuilles dorées, doté d’une lampe frontale et d’une coquille-wagonnet en bois et laiton à engrenages débordant de cristaux bleu ciel, lanterne et pioche. Profil mécanique et minier distinct.
+- **capioche (Capiqueur)** — Même capybara brun-orangé à dos rocheux moussu d’ambre, coiffé d’un casque jaune à lampe et lunettes et tenant un gros marteau-piqueur en laiton à pointe d’ambre. Pose d’artisan-mineur sans équivalent direct.
+- **patatou (Tractatou)** — Même créature patate au chapeau de paille et cape de feuilles, au volant d’un mini-tracteur agricole vert chargé de maïs. Silhouette de véhicule agricole entièrement distincte.
+- **ornisoc (Ornilabour)** — Même ornithorynque turquoise en salopette bleue et chapeau de paille, sac de graines sur le dos, tirant une charrue en bois et laiton sur une gerbe d’eau. Ensemble attelé distinct des références canards.
+- **ratelou (Moissoulou)** — Même panda roux à grande queue annelée, coiffé d’un chapeau de paille, portant un panier de carottes et mandarines et tenant un arrosoir vert. Accessoires de maraîcher nettement séparés des références du stade 1.
+- **tricopaga (Couturpaga)** — Même alpaga rose bouclé aux cornes nacrées enroulées, vêtu d’un poncho-écharpe tricoté vert menthe à flocons et portant deux grandes aiguilles à tricoter à pompons dorés avec sa pelote. Profil d’artisan couturier distinct.
+- **bricolin (Soudolin)** — Même souris gris-lilas à queue éventail en laiton, masque de soudure orange relevé sur le front, ceinture d’outils en cuir, tournevis orange et boulon de laiton. Silhouette de mécanicien distincte.
+- **baobo (Wokbao)** — Même brioche vapeur crème à flamme frontale, coiffée d’une haute toque de chef ceinte de rouge et or, tenant spatule et grand wok rouge faisant sauter des légumes. Scène culinaire distincte.
+- **poelpe (Octopoêle)** — Même pieuvre rose en toque blanche à ruban rouge et foulard, jonglant avec trois poêles en fonte et leurs pancakes dorés. Composition culinaire dynamique distincte des références céphalopodes.
+
+**Avis** — Aucun double évident relevé sur les dix évolutions stade 2 ni sur leurs trente variantes rares. Aucun objet de capture (balle ou capsule) présent. La comparaison ne couvre pas les catalogues entiers.
+
+# Équipements peints — contrôle du 17 décembre 2026
+
+Contrôle visuel des dix équipements peints `assets/caravane/{panier,gants,maillet,arrosoir,tablier,plastron,cuirasse,toque,bourgeon,champignon}.png`
+(512 × 512 RGBA à fond transparent, générés par ChatGPT avec `assets/caravane/casque.png` et `brassard.png` en `--reference`),
+relus côte à côte à 116 px et 34 px.
+
+- Objets d’artisanat, de cuisine, de jardinage et d’équipement sans créature, sans arme menaçante ni objet de capture.
+- Palette, contour brun-prune et ombrage homogènes avec `casque.png` et `brassard.png`.
+
+**Avis** — Aucune ressemblance relevée. La comparaison ne couvre pas les catalogues d’objets des autres jeux.

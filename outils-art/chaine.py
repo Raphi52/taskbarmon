@@ -450,11 +450,116 @@ CORPS_STADE1 = {
 # large, ils resteraient en taches.
 PLAGES_PELAGE = {"bouloche": (45, 62), "bricolin": (45, 75)}
 
+# Repères en pixels sur les peintures 512 px du stade 2 (même forme que CORPS_STADE1).
+CORPS_STADE2: dict[str, tuple[int | None, list, list]] = {
+    "bouloche": (293, [
+        [0, 45, 165, 45, 185, 175, 145, 270, 140, 340, 95, 390, 0, 390],
+        [145, 48, 225, 48, 245, 120, 200, 170, 145, 170],
+        [240, 50, 320, 50, 325, 105, 240, 105],
+        [130, 165, 340, 140, 340, 315, 285, 325, 205, 360, 125, 360],
+    ], [
+        (252, 166, 282, 189),
+        (308, 173, 325, 192),
+        (278, 194, 308, 224),
+        [65, 212, 195, 220, 310, 240, 285, 275, 200, 268, 145, 274, 65, 260],
+    ]),
+    "escarwagon": (85, [
+        [20, 445, 95, 425, 165, 458, 245, 445, 292, 385, 330, 310, 345, 250, 390, 222, 460, 225,
+         482, 268, 445, 320, 445, 395, 415, 438, 325, 462, 260, 502, 150, 498, 25, 485],
+        [335, 68, 445, 68, 472, 125, 465, 178, 370, 198, 335, 160],
+    ], [
+        (374, 236, 428, 276),
+        (442, 234, 468, 266),
+        [340, 172, 466, 172, 466, 232, 340, 232],
+    ]),
+    "capioche": (23, [ENTIER], [
+        [0, 0, 315, 0, 325, 65, 265, 140, 210, 215, 145, 290, 65, 365, 0, 370],
+        [250, 0, 455, 0, 455, 155, 375, 135, 295, 140, 250, 165],
+        [215, 295, 260, 295, 300, 275, 415, 285, 498, 330, 498, 375, 415, 390, 405, 505, 340, 505, 305, 400, 215, 375],
+        (335, 148, 382, 182),
+    ]),
+    "patatou": (37, [
+        [220, 130, 375, 135, 382, 245, 305, 255, 220, 230],
+        [218, 252, 392, 252, 395, 325, 325, 330, 295, 385, 225, 385],
+    ], [
+        (275, 168, 325, 208),
+        (344, 174, 375, 210),
+        (318, 206, 355, 236),
+        [304, 240, 342, 240, 342, 272, 304, 272],
+    ]),
+    "ornisoc": (178, [
+        [255, 110, 445, 110, 445, 195, 350, 210, 255, 210],
+        [210, 210, 340, 210, 340, 305, 210, 305],
+        [395, 225, 502, 225, 502, 330, 395, 330],
+        [315, 350, 415, 350, 415, 455, 315, 455],
+    ], [
+        (336, 138, 398, 178),
+    ]),
+    "ratelou": (16, [ENTIER], [
+        [65, 165, 250, 165, 255, 290, 220, 375, 115, 385, 65, 325],
+        [270, 105, 425, 105, 495, 185, 495, 235, 345, 215, 265, 285, 255, 200],
+        (350, 225, 396, 262),
+        (412, 232, 434, 256),
+        (386, 262, 418, 294),
+    ]),
+    "tricopaga": (346, [ENTIER], [
+        [190, 0, 435, 0, 435, 65, 370, 75, 330, 145, 190, 145],
+        (365, 92, 405, 122),
+        (422, 95, 438, 120),
+        [70, 455, 130, 455, 130, 505, 70, 505],
+        [195, 440, 245, 440, 245, 485, 195, 485],
+        [295, 460, 345, 460, 345, 505, 295, 505],
+        [375, 385, 430, 385, 430, 435, 375, 435],
+    ]),
+    "bricolin": (294, [
+        [175, 35, 315, 35, 315, 165, 210, 175, 175, 125],
+        [330, 35, 415, 35, 415, 78, 330, 78],
+        [270, 125, 445, 125, 448, 192, 330, 188, 285, 180],
+        [190, 215, 315, 225, 360, 260, 385, 310, 445, 290, 445, 345, 185, 375, 170, 320],
+        [130, 365, 415, 345, 415, 455, 220, 465, 200, 504, 130, 504],
+    ], [
+        (340, 148, 405, 198),
+        (424, 152, 448, 192),
+        [182, 44, 286, 44, 286, 162, 210, 162, 182, 118],
+        [280, 55, 470, 55, 470, 145, 280, 145],
+        [50, 90, 280, 175, 425, 240, 420, 295, 340, 295, 200, 225],
+        [180, 175, 255, 230, 275, 310, 390, 310, 390, 400, 205, 420, 175, 340],
+    ]),
+    "baobo": (None, [
+        [95, 175, 195, 140, 285, 140, 345, 190, 355, 275, 320, 325, 385, 345,
+         375, 385, 325, 395, 345, 495, 110, 495, 110, 325, 85, 240],
+    ], [
+        (175, 224, 236, 275),
+        (280, 205, 326, 255),
+        (242, 242, 290, 298),
+        (218, 174, 260, 222),
+    ]),
+    "poelpe": (4, [ENTIER], [
+        [80, 0, 330, 0, 330, 145, 240, 130, 185, 165, 85, 190],
+        [225, 235, 365, 235, 390, 325, 315, 355, 275, 340, 235, 285],
+        [175, 275, 250, 275, 290, 365, 210, 375, 180, 330],
+        [0, 115, 110, 115, 120, 265, 0, 265],
+        [365, 10, 495, 10, 495, 160, 365, 160],
+        [375, 215, 504, 215, 504, 360, 375, 360],
+        (228, 155, 290, 210),
+        (308, 145, 348, 195),
+        (282, 195, 330, 240),
+    ]),
+}
+PLAGES_PELAGE_STADE2: dict[str, tuple[int, int]] = {"bricolin": (48, 64)}
 
-def pelage(espece: str, rgba: np.ndarray) -> tuple[dict, np.ndarray | None]:
-    if espece not in CORPS_STADE1:
-        return analyser_corps(rgba), None
-    teinte, zones, reserves = CORPS_STADE1[espece]
+
+def pelage(espece: str, rgba: np.ndarray, stade: int = 1) -> tuple[dict, np.ndarray | None]:
+    table = CORPS_STADE2 if stade == 2 else CORPS_STADE1
+    plages = PLAGES_PELAGE_STADE2 if stade == 2 else PLAGES_PELAGE
+    if espece not in table:
+        if stade == 2 and espece in CORPS_STADE1:
+            teinte = CORPS_STADE1[espece][0]
+            zones, reserves = [ENTIER], []
+        else:
+            return analyser_corps(rgba), None
+    else:
+        teinte, zones, reserves = table[espece]
     masque = Image.new("L", (TAILLE, TAILLE))
     dessin = ImageDraw.Draw(masque)
     for zone in zones:
@@ -462,7 +567,7 @@ def pelage(espece: str, rgba: np.ndarray) -> tuple[dict, np.ndarray | None]:
     for reserve in reserves:
         (dessin.ellipse if len(reserve) == 4 else dessin.polygon)(reserve, fill=0)
     corps = {"genre": "pale"} if teinte is None else {
-        "genre": "colore", "teinte": teinte, "plage": PLAGES_PELAGE.get(espece, (28, 55))}
+        "genre": "colore", "teinte": teinte, "plage": plages.get(espece, PLAGES_PELAGE.get(espece, (28, 55)))}
     return corps, ndimage.gaussian_filter(np.asarray(masque, np.float32) / 255, sigma=2)
 
 
@@ -478,15 +583,30 @@ def nettoyer_espece(source: Path, espece: str, racine: Path = RACINE) -> dict:
     return ecrire_variantes(espece, stades, racine)
 
 
+def nettoyer_stade2_fichier(source: Path, espece: str, racine: Path = RACINE) -> Path:
+    """Une source stade 2 seule -> assets/creatures/<id>/stade2.png (512² RGBA, pieds sur la ligne de base)."""
+    with Image.open(source) as image:
+        rgba, _ = detourer(image)
+    cadree = cadrer(rgba, 2)
+    cible = vers_fichier(racine, chemin_res(espece, "stade2"))
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(cadree, "RGBA").save(cible)
+    return cible
+
+
 def ecrire_variantes(espece: str, stades: dict[int, np.ndarray], racine: Path, peint: bool = False) -> dict:
-    corps, masque = pelage(espece, stades[1]) if peint else (analyser_corps(stades[1]), None)
+    premier = min(stades)
+    pelages = {s: (pelage(espece, img, s) if peint else (analyser_corps(stades[premier]), None))
+               for s, img in stades.items()}
+    corps_ref = pelages[premier][0]
     images = {f"stade{s}": chemin_res(espece, f"stade{s}") for s in stades}
     variantes = []
     for rang in (1, 2, 3):
-        fiche = {"indice": rang, "teinte": nom_variante(corps, rang), "brillante": rang == 3}
+        fiche = {"indice": rang, "teinte": nom_variante(corps_ref, rang), "brillante": rang == 3}
         for stade, image in stades.items():
             nom = f"stade{stade}-v{rang}"
-            rare = variante(image, corps, rang, masque if stade == 1 else None)
+            corps_s, masque_s = pelages[stade]
+            rare = variante(image, corps_s, rang, masque_s)
             Image.fromarray(rare).save(vers_fichier(racine, chemin_res(espece, nom)))
             fiche[f"stade{stade}"] = chemin_res(espece, nom)
         variantes.append(fiche)
@@ -516,6 +636,120 @@ def variantes(ids: list[str], racine: Path = RACINE) -> int:
         print(nom, *(v["teinte"] for v in espece["variantes"]))
     ecrire_especes(donnees, racine)
     return 0
+
+
+def variantes_stade2(ids: list[str], racine: Path = RACINE) -> int:
+    """Trois rares depuis chaque stade2.png, en conservant toutes les données du stade 1 dans especes.json."""
+    donnees = lire_especes(racine)
+    especes = {e["id"]: e for e in donnees["especes"]}
+    if set(ids) - especes.keys():
+        print("Espèces inconnues :", sorted(set(ids) - especes.keys()))
+        return 1
+    for nom in ids or especes:
+        espece = especes[nom]
+        try:
+            with Image.open(vers_fichier(racine, chemin_res(nom, "stade2"))) as source:
+                if source.mode != "RGBA" or source.size != (TAILLE, TAILLE):
+                    raise ValueError("stade2.png doit être en RGBA 512 × 512")
+                resultat = ecrire_variantes(nom, {2: np.asarray(source)}, racine, peint=True)
+        except (OSError, ValueError) as erreur:
+            print(f"{nom} : {erreur}")
+            return 1
+        # Conserver images.stade1 et variantes[].stade1, indice, teinte, brillante.
+        espece.setdefault("images", {})["stade2"] = resultat["images"]["stade2"]
+        nouvelles = {v["indice"]: v["stade2"] for v in resultat["variantes"]}
+        for v in espece.get("variantes", []):
+            if v["indice"] in nouvelles:
+                v["stade2"] = nouvelles[v["indice"]]
+        print(nom, "stade2:", *(v["teinte"] for v in espece["variantes"]))
+    ecrire_especes(donnees, racine)
+    return 0
+
+
+def verifier_eclat(racine: Path = RACINE, stades: tuple[int, ...] = (1, 2)) -> list[str]:
+    """Contrôle d'éclat des rares peintes (même mesure que tests/jeu/test_variantes_rares.gd)."""
+    problemes = []
+    donnees = lire_especes(racine)
+    for e in donnees.get("especes", []):
+        nom = e["id"]
+        for stade in stades:
+            cle = f"stade{stade}"
+            base_res = (e.get("images") or {}).get(cle)
+            if not base_res or not vers_fichier(racine, base_res).exists():
+                problemes.append(f"{nom} {cle} : image de base absente")
+                continue
+            orig = np.asarray(Image.open(vers_fichier(racine, base_res)).convert("RGBA")).astype(np.float32) / 255.0
+            for v in e.get("variantes", []):
+                res = v.get(cle)
+                if not res or not vers_fichier(racine, res).exists():
+                    problemes.append(f"{nom} {cle} v{v['indice']} : absente")
+                    continue
+                rare = np.asarray(Image.open(vers_fichier(racine, res)).convert("RGBA")).astype(np.float32) / 255.0
+                s_o, s_r = orig[::6, ::6], rare[::6, ::6]
+                diff = np.abs(s_r[..., :3] - s_o[..., :3]).max(-1)
+                touche = (s_r[..., 3] > 0.5) & (diff > 0.06)
+                corps = int(touche.sum())
+                cas = f"{nom} {cle} {v['teinte']}"
+                if corps <= 250:
+                    problemes.append(f"{cas} : corps recoloré trop petit ({corps} <= 250)")
+                    continue
+                _, sat, val = rgb_vers_hsv(s_r[touche, :3])
+                clarte = float(val.mean())
+                couleur = float((sat * val).mean())
+                if clarte <= 0.65:
+                    problemes.append(f"{cas} : corps trop sombre ({clarte:.2f} <= 0.65)")
+                if v["teinte"] != "platine" and couleur <= 0.42:
+                    problemes.append(f"{cas} : couleur trop terne ({couleur:.2f} <= 0.42)")
+    return problemes
+
+
+TAILLE_EQUIPEMENT = 512
+MARGE_EQUIPEMENT = 20
+EQUIPEMENTS_PEINTS = [
+    "brassard", "casque", "panier", "gants", "maillet", "arrosoir",
+    "tablier", "plastron", "cuirasse", "toque", "bourgeon", "champignon",
+]
+
+
+def nettoyer_equipement(source: Path, cible: Path) -> Path:
+    """Détoure et cadre un objet d'équipement peint en 512² RGBA centré avec marge propre."""
+    with Image.open(source) as image:
+        rgba, _ = detourer(image, poussieres=0.002)
+    cadree = cadrer_icone(rgba, taille=TAILLE_EQUIPEMENT, marge=MARGE_EQUIPEMENT)
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(cadree, "RGBA").save(cible)
+    return cible
+
+
+def planche_equipements(sortie: Path, ids: list[str] | None = None, racine: Path = RACINE) -> Path:
+    """Planche de contrôle des équipements peints à 116 px (fiche Fabrication) et 34 px (cases Inventaire)."""
+    noms = ids or EQUIPEMENTS_PEINTS
+    cols = 4
+    rows = (len(noms) + cols - 1) // cols
+    case_w, case_h = 220, 176
+    image = Image.new("RGB", (cols * case_w, rows * case_h), (0x7a, 0x80, 0x96))
+    dessin = ImageDraw.Draw(image)
+    police = ImageFont.load_default(size=14)
+    for idx, nom in enumerate(noms):
+        x, y = (idx % cols) * case_w, (idx // cols) * case_h
+        dessin.rectangle((x, y, x + case_w - 1, y + case_h - 1), outline=(0x5a, 0x60, 0x76))
+        dessin.text((x + 8, y + 6), nom, fill=(255, 255, 255), font=police)
+        chemin = racine / "assets" / "caravane" / f"{nom}.png"
+        if not chemin.exists():
+            dessin.text((x + 8, y + 60), "ABSENT", fill=(255, 80, 80), font=police)
+            continue
+        with Image.open(chemin) as src:
+            rgba = src.convert("RGBA")
+        grand = rgba.resize((116, 116), Image.LANCZOS)
+        image.paste(grand, (x + 12, y + 36), grand)
+        petit = rgba.resize((34, 34), Image.LANCZOS)
+        for j, fond in enumerate(((0x20, 0x20, 0x2a), (0xff, 0xf5, 0xd4))):
+            bx, by = x + 150, y + 44 + j * 52
+            dessin.rectangle((bx - 6, by - 6, bx + 40, by + 40), fill=fond)
+            image.paste(petit, (bx, by), petit)
+    sortie.parent.mkdir(parents=True, exist_ok=True)
+    image.save(sortie)
+    return sortie
 
 
 def lire_especes(racine: Path = RACINE) -> dict:
@@ -549,7 +783,7 @@ PLANCHE_NOMS, PLANCHE_BARRE, PLANCHE_CASE, PLANCHE_ENTETE = 190, 120, 140, 28
 PLANCHE_SPRITE, PLANCHE_EMOJI = 128, 48  # vue « en grand » et vue sur la barre des tâches
 
 
-def planche(racine: Path = RACINE) -> Path:
+def planche(racine: Path = RACINE, sortie: Path | None = None) -> Path:
     """Toutes les espèces : stade 1 et stade 2 sur une barre sombre à 48 px (la taille du jeu), puis stade 1 et ses 3
     variantes, stade 2 et les siennes, en grand (128 px), même réduction lissée pour toutes."""
     donnees = lire_especes(racine)
@@ -585,7 +819,8 @@ def planche(racine: Path = RACINE) -> Path:
         for k, res in enumerate(chemins):
             sprite = reduire(res, PLANCHE_SPRITE)
             image.paste(sprite, (x0 + k * case + (case - PLANCHE_SPRITE) // 2, bas - PLANCHE_SPRITE), sprite)
-    sortie = racine / "art" / "planche.png"
+    sortie = sortie or (racine / "art" / "planche.png")
+    sortie.parent.mkdir(parents=True, exist_ok=True)
     image.save(sortie)
     return sortie
 
@@ -934,12 +1169,45 @@ def principal(argv: list[str]) -> int:
         return nettoyer(ids)
     if commande == "variantes":
         return variantes(ids)
+    if commande == "variantes-stade2":
+        return variantes_stade2(ids)
+    if commande == "nettoyer-stade2" and ids:
+        dossier = Path(ids[0])
+        cibles = ids[1:] or [e["id"] for e in lire_especes()["especes"]]
+        echecs = 0
+        for nom in cibles:
+            try:
+                nettoyer_stade2_fichier(dossier / f"{nom}.png", nom)
+                print(f"{nom} stade2: ok")
+            except (OSError, ValueError) as e:
+                echecs += 1
+                print(f"{nom} stade2: échec — {e}")
+        return 1 if echecs else 0
+    if commande == "nettoyer-equipements" and ids:
+        dossier = Path(ids[0])
+        cibles = ids[1:] or [n for n in EQUIPEMENTS_PEINTS if n not in ("brassard", "casque")]
+        echecs = 0
+        for nom in cibles:
+            try:
+                nettoyer_equipement(dossier / f"{nom}.png", RACINE / "assets" / "caravane" / f"{nom}.png")
+                print(f"{nom}: ok")
+            except (OSError, ValueError) as e:
+                echecs += 1
+                print(f"{nom}: échec — {e}")
+        return 1 if echecs else 0
     if commande == "planche":
-        print(planche())
+        print(planche(sortie=Path(ids[0]) if ids else None))
+        return 0
+    if commande == "planche-equipements" and ids:
+        print(planche_equipements(Path(ids[0]), ids[1:] or None))
         return 0
     if commande == "verifier":
         problemes = verifier()
         print("\n".join(problemes) or "tout est en ordre")
+        return 1 if problemes else 0
+    if commande == "verifier-eclat":
+        problemes = verifier_eclat()
+        print("\n".join(problemes) or "éclat des rares en ordre")
         return 1 if problemes else 0
     if commande == "generer-icones":
         return generer_icones(ids)

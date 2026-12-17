@@ -21,26 +21,30 @@
       },
       "metier": "mine",
       "images": {
-        "stade1": "res://assets/creatures/bouloche/stade1.png"
+        "stade1": "res://assets/creatures/bouloche/stade1.png",
+        "stade2": "res://assets/creatures/bouloche/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "jaune",
           "brillante": false,
-          "stade1": "res://assets/creatures/bouloche/stade1-v1.png"
+          "stade1": "res://assets/creatures/bouloche/stade1-v1.png",
+          "stade2": "res://assets/creatures/bouloche/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "turquoise",
           "brillante": false,
-          "stade1": "res://assets/creatures/bouloche/stade1-v2.png"
+          "stade1": "res://assets/creatures/bouloche/stade1-v2.png",
+          "stade2": "res://assets/creatures/bouloche/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "platine",
           "brillante": true,
-          "stade1": "res://assets/creatures/bouloche/stade1-v3.png"
+          "stade1": "res://assets/creatures/bouloche/stade1-v3.png",
+          "stade2": "res://assets/creatures/bouloche/stade2-v3.png"
         }
       ]
     },
@@ -58,26 +62,30 @@
       },
       "metier": "mine",
       "images": {
-        "stade1": "res://assets/creatures/escarwagon/stade1.png"
+        "stade1": "res://assets/creatures/escarwagon/stade1.png",
+        "stade2": "res://assets/creatures/escarwagon/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "bleu",
           "brillante": false,
-          "stade1": "res://assets/creatures/escarwagon/stade1-v1.png"
+          "stade1": "res://assets/creatures/escarwagon/stade1-v1.png",
+          "stade2": "res://assets/creatures/escarwagon/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "rose",
           "brillante": false,
-          "stade1": "res://assets/creatures/escarwagon/stade1-v2.png"
+          "stade1": "res://assets/creatures/escarwagon/stade1-v2.png",
+          "stade2": "res://assets/creatures/escarwagon/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/escarwagon/stade1-v3.png"
+          "stade1": "res://assets/creatures/escarwagon/stade1-v3.png",
+          "stade2": "res://assets/creatures/escarwagon/stade2-v3.png"
         }
       ]
     },
@@ -95,26 +103,30 @@
       },
       "metier": "mine",
       "images": {
-        "stade1": "res://assets/creatures/capioche/stade1.png"
+        "stade1": "res://assets/creatures/capioche/stade1.png",
+        "stade2": "res://assets/creatures/capioche/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "vert",
           "brillante": false,
-          "stade1": "res://assets/creatures/capioche/stade1-v1.png"
+          "stade1": "res://assets/creatures/capioche/stade1-v1.png",
+          "stade2": "res://assets/creatures/capioche/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "violet",
           "brillante": false,
-          "stade1": "res://assets/creatures/capioche/stade1-v2.png"
+          "stade1": "res://assets/creatures/capioche/stade1-v2.png",
+          "stade2": "res://assets/creatures/capioche/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/capioche/stade1-v3.png"
+          "stade1": "res://assets/creatures/capioche/stade1-v3.png",
+          "stade2": "res://assets/creatures/capioche/stade2-v3.png"
         }
       ]
     },
@@ -132,26 +144,30 @@
       },
       "metier": "ferme",
       "images": {
-        "stade1": "res://assets/creatures/patatou/stade1.png"
+        "stade1": "res://assets/creatures/patatou/stade1.png",
+        "stade2": "res://assets/creatures/patatou/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "vert",
           "brillante": false,
-          "stade1": "res://assets/creatures/patatou/stade1-v1.png"
+          "stade1": "res://assets/creatures/patatou/stade1-v1.png",
+          "stade2": "res://assets/creatures/patatou/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "violet",
           "brillante": false,
-          "stade1": "res://assets/creatures/patatou/stade1-v2.png"
+          "stade1": "res://assets/creatures/patatou/stade1-v2.png",
+          "stade2": "res://assets/creatures/patatou/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "platine",
           "brillante": true,
-          "stade1": "res://assets/creatures/patatou/stade1-v3.png"
+          "stade1": "res://assets/creatures/patatou/stade1-v3.png",
+          "stade2": "res://assets/creatures/patatou/stade2-v3.png"
         }
       ]
     },
@@ -169,26 +185,30 @@
       },
       "metier": "ferme",
       "images": {
-        "stade1": "res://assets/creatures/ornisoc/stade1.png"
+        "stade1": "res://assets/creatures/ornisoc/stade1.png",
+        "stade2": "res://assets/creatures/ornisoc/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "rose",
           "brillante": false,
-          "stade1": "res://assets/creatures/ornisoc/stade1-v1.png"
+          "stade1": "res://assets/creatures/ornisoc/stade1-v1.png",
+          "stade2": "res://assets/creatures/ornisoc/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "jaune",
           "brillante": false,
-          "stade1": "res://assets/creatures/ornisoc/stade1-v2.png"
+          "stade1": "res://assets/creatures/ornisoc/stade1-v2.png",
+          "stade2": "res://assets/creatures/ornisoc/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "platine",
           "brillante": true,
-          "stade1": "res://assets/creatures/ornisoc/stade1-v3.png"
+          "stade1": "res://assets/creatures/ornisoc/stade1-v3.png",
+          "stade2": "res://assets/creatures/ornisoc/stade2-v3.png"
         }
       ]
     },
@@ -206,26 +226,30 @@
       },
       "metier": "ferme",
       "images": {
-        "stade1": "res://assets/creatures/ratelou/stade1.png"
+        "stade1": "res://assets/creatures/ratelou/stade1.png",
+        "stade2": "res://assets/creatures/ratelou/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "vert",
           "brillante": false,
-          "stade1": "res://assets/creatures/ratelou/stade1-v1.png"
+          "stade1": "res://assets/creatures/ratelou/stade1-v1.png",
+          "stade2": "res://assets/creatures/ratelou/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "violet",
           "brillante": false,
-          "stade1": "res://assets/creatures/ratelou/stade1-v2.png"
+          "stade1": "res://assets/creatures/ratelou/stade1-v2.png",
+          "stade2": "res://assets/creatures/ratelou/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/ratelou/stade1-v3.png"
+          "stade1": "res://assets/creatures/ratelou/stade1-v3.png",
+          "stade2": "res://assets/creatures/ratelou/stade2-v3.png"
         }
       ]
     },
@@ -243,26 +267,30 @@
       },
       "metier": "atelier",
       "images": {
-        "stade1": "res://assets/creatures/tricopaga/stade1.png"
+        "stade1": "res://assets/creatures/tricopaga/stade1.png",
+        "stade2": "res://assets/creatures/tricopaga/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "vert",
           "brillante": false,
-          "stade1": "res://assets/creatures/tricopaga/stade1-v1.png"
+          "stade1": "res://assets/creatures/tricopaga/stade1-v1.png",
+          "stade2": "res://assets/creatures/tricopaga/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "bleu",
           "brillante": false,
-          "stade1": "res://assets/creatures/tricopaga/stade1-v2.png"
+          "stade1": "res://assets/creatures/tricopaga/stade1-v2.png",
+          "stade2": "res://assets/creatures/tricopaga/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/tricopaga/stade1-v3.png"
+          "stade1": "res://assets/creatures/tricopaga/stade1-v3.png",
+          "stade2": "res://assets/creatures/tricopaga/stade2-v3.png"
         }
       ]
     },
@@ -280,26 +308,30 @@
       },
       "metier": "atelier",
       "images": {
-        "stade1": "res://assets/creatures/bricolin/stade1.png"
+        "stade1": "res://assets/creatures/bricolin/stade1.png",
+        "stade2": "res://assets/creatures/bricolin/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "jaune",
           "brillante": false,
-          "stade1": "res://assets/creatures/bricolin/stade1-v1.png"
+          "stade1": "res://assets/creatures/bricolin/stade1-v1.png",
+          "stade2": "res://assets/creatures/bricolin/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "turquoise",
           "brillante": false,
-          "stade1": "res://assets/creatures/bricolin/stade1-v2.png"
+          "stade1": "res://assets/creatures/bricolin/stade1-v2.png",
+          "stade2": "res://assets/creatures/bricolin/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "platine",
           "brillante": true,
-          "stade1": "res://assets/creatures/bricolin/stade1-v3.png"
+          "stade1": "res://assets/creatures/bricolin/stade1-v3.png",
+          "stade2": "res://assets/creatures/bricolin/stade2-v3.png"
         }
       ]
     },
@@ -317,26 +349,30 @@
       },
       "metier": "cuisine",
       "images": {
-        "stade1": "res://assets/creatures/baobo/stade1.png"
+        "stade1": "res://assets/creatures/baobo/stade1.png",
+        "stade2": "res://assets/creatures/baobo/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "bleu",
           "brillante": false,
-          "stade1": "res://assets/creatures/baobo/stade1-v1.png"
+          "stade1": "res://assets/creatures/baobo/stade1-v1.png",
+          "stade2": "res://assets/creatures/baobo/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "rose",
           "brillante": false,
-          "stade1": "res://assets/creatures/baobo/stade1-v2.png"
+          "stade1": "res://assets/creatures/baobo/stade1-v2.png",
+          "stade2": "res://assets/creatures/baobo/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/baobo/stade1-v3.png"
+          "stade1": "res://assets/creatures/baobo/stade1-v3.png",
+          "stade2": "res://assets/creatures/baobo/stade2-v3.png"
         }
       ]
     },
@@ -354,26 +390,30 @@
       },
       "metier": "cuisine",
       "images": {
-        "stade1": "res://assets/creatures/poelpe/stade1.png"
+        "stade1": "res://assets/creatures/poelpe/stade1.png",
+        "stade2": "res://assets/creatures/poelpe/stade2.png"
       },
       "variantes": [
         {
           "indice": 1,
           "teinte": "vert",
           "brillante": false,
-          "stade1": "res://assets/creatures/poelpe/stade1-v1.png"
+          "stade1": "res://assets/creatures/poelpe/stade1-v1.png",
+          "stade2": "res://assets/creatures/poelpe/stade2-v1.png"
         },
         {
           "indice": 2,
           "teinte": "bleu",
           "brillante": false,
-          "stade1": "res://assets/creatures/poelpe/stade1-v2.png"
+          "stade1": "res://assets/creatures/poelpe/stade1-v2.png",
+          "stade2": "res://assets/creatures/poelpe/stade2-v2.png"
         },
         {
           "indice": 3,
           "teinte": "or",
           "brillante": true,
-          "stade1": "res://assets/creatures/poelpe/stade1-v3.png"
+          "stade1": "res://assets/creatures/poelpe/stade1-v3.png",
+          "stade2": "res://assets/creatures/poelpe/stade2-v3.png"
         }
       ]
     }

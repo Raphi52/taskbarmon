@@ -42,6 +42,70 @@ static func choisir(code: String) -> void:
 	TranslationServer.set_locale(code if CODES.has(code) else PAR_DEFAUT)
 
 
+## Convertit un code Steam (english, french, schinese…) ou système (en_US, fr_FR, zh-Hans…)
+## vers l'un des codes du jeu (en, fr, zh_CN), ou "" si la langue n'est pas prise en charge.
+## Codes API Steamworks : https://partner.steamgames.com/doc/store/localization/languages
+static func normaliser(code: String) -> String:
+	var brut := code.strip_edges().to_lower().replace("-", "_")
+	if brut.is_empty():
+		return ""
+	match brut:
+		"french", "fr":
+			return "fr"
+		"schinese", "tchinese", "chinese", "zh", "zh_cn", "zh_sg", "zh_hans", "zh_hans_cn", "zh_tw", "zh_hk", "zh_hant":
+			return "zh_CN"
+		"english", "en":
+			return "en"
+	var prefixe := brut.get_slice("_", 0)
+	if prefixe == "fr":
+		return "fr"
+	if prefixe == "zh":
+		return "zh_CN"
+	if prefixe == "en":
+		return "en"
+	return ""
+
+
+## Lit la langue Steam si le client est initialisé (ServiceEnLigne branché), sans jamais appeler
+## GodotSteam hors session active (évite « Apps class not found »). Un faux client peut être injecté.
+static func langue_steam(steam: Object = null) -> String:
+	var client: Object = steam
+	if client == null:
+		if bool(ProjectSettings.get_setting("taskbar_mon/sans_steam", false)):
+			return ""
+		var arbre := Engine.get_main_loop() as SceneTree
+		var service := arbre.root.get_node_or_null(^"ServiceEnLigne") if arbre != null and arbre.root != null else null
+		if service == null or (str(service.get("mode")) != "steam" and service.get("_steam") == null):
+			return ""
+		client = service.get("_steam") as Object
+		if client == null and Engine.has_singleton("Steam"):
+			client = Engine.get_singleton("Steam")
+	if client == null:
+		return ""
+	var repli := ""
+	for methode: String in ["getCurrentGameLanguage", "getSteamUILanguage"]:
+		if client.has_method(methode):
+			var valeur := str(client.call(methode)).strip_edges()
+			if not valeur.is_empty():
+				if not normaliser(valeur).is_empty():
+					return valeur
+				if repli.is_empty():
+					repli = valeur
+	return repli
+
+
+## Choisit la langue au premier lancement : Steam d'abord, puis la locale système (OS.get_locale()), sinon l'anglais.
+static func detecter(langue_client_steam: String = "", locale_systeme: String = "") -> String:
+	var depuis_steam := normaliser(langue_client_steam)
+	if not depuis_steam.is_empty():
+		return depuis_steam
+	var systeme := locale_systeme if not locale_systeme.is_empty() else OS.get_locale()
+	var depuis_os := normaliser(systeme)
+	if not depuis_os.is_empty():
+		return depuis_os
+	return PAR_DEFAUT
+
+
 ## Clé des noms dans donnees/especes.json pour la langue en cours : en, fr ou zh.
 static func cle_des_noms() -> String:
 	var langue: String = TranslationServer.get_locale().get_slice("_", 0)

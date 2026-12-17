@@ -30,6 +30,9 @@ const RETRAIT_BOUTON := 30.0
 const HAUT_BOUTON := 34.0
 ## Écart entre la bande et le panneau ou l'infobulle (pixels).
 const ECART := 6
+## Cadence basse au repos (< 1 % CPU, project.godot), fluide à 60 FPS dès que le grand panneau s'ouvre.
+const FPS_REPOS := 15
+const FPS_PANNEAU := 60
 
 @export var chemin_jeu: NodePath = ^"../Jeu"
 @export var chemin_creatures: NodePath = ^"../Creatures"
@@ -64,6 +67,9 @@ var _point_survol := Vector2(-1, -1)
 var _niveau_sauvage: int = 1
 var _ressource_objectif := ""
 var _stock_affiche := 0
+var _rangs_atelier: Dictionary = {}
+var _coups_sonores: Dictionary = {}
+var _derniere_recolte_aventure: int = 0
 
 
 func _ready() -> void:
@@ -82,14 +88,21 @@ func _ready() -> void:
 	var demo: bool = _jeu != null and _jeu.demo
 	var dossier: String = _jeu.chemin_sauvegarde.get_base_dir() if _jeu != null else "user://"
 	_chemin_reglages = "" if demo else dossier.path_join(Reglages.FICHIER)
-	reglages.charger(_chemin_reglages)
+	var lancement_normal: bool = not demo and not bool(ProjectSettings.get_setting("taskbar_mon/sans_steam", false)) \
+		and DisplayServer.get_name() != "headless"
+	reglages.charger(_chemin_reglages, lancement_normal)
 	reglages.appliquer()
 	_sons.name = "Sons"
 	add_child(_sons)
-	_sons.regler(reglages.son)
+	_sons.regler(reglages.son, false, reglages.volume_son)
+	if _creatures != null:
+		_creatures.child_entered_tree.connect(_suivre_creature_son)
+		for enfant: Node in _creatures.get_children():
+			_suivre_creature_son(enfant)
 	if _jeu != null and _jeu.partie != null:
 		_jeu.partie.creature_ajoutee.connect(_sons.arrivee)
 		_jeu.partie.evolution.connect(_sons.jouer.bind("evolution").unbind(1))
+		_jeu.partie.speciale_declenchee.connect(_sons.jouer.bind("speciale").unbind(1))
 		_jeu.etat_sauvegarde_change.connect(_signaler_sauvegarde)
 		if _jeu.partie.version_future:
 			_chemin_reglages = ""
@@ -104,8 +117,14 @@ func _ready() -> void:
 		collection.suivre(_jeu.partie)
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 		_jeu.partie.niveau_gagne.connect(_sur_niveau_gagne)
+		_memoriser_etat_sons()
 	_appliquer_bande_masquee()
 	_actualiser_objectif()
+
+
+func _exit_tree() -> void:
+	if panneau_ouvert():
+		Engine.max_fps = FPS_REPOS
 
 
 func _actualiser_objectif() -> void:
@@ -139,6 +158,7 @@ func _process(_delta: float) -> void:
 		_actualiser_objectif()
 		if _panneau != null and _panneau.expedition.visible:
 			_panneau.expedition.actualiser()
+	_verifier_evenements_sonores()
 	# Bande sortie de l'écran (une application en plein écran) : panneau et infobulle s'en vont avec elle.
 	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
@@ -154,6 +174,7 @@ func _unhandled_input(evenement: InputEvent) -> void:
 		return
 	if clic.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
+		_sons.jouer("clic")
 		basculer_panneau()
 		if panneau_ouvert() and not _decouvertes.is_empty():
 			_panneau.revelation_lue.connect(_acquitter)
@@ -177,6 +198,8 @@ func _annoncer(espece: String, variante: int, demo: bool, uid: int, objet: Strin
 	nouvelle.objet = objet
 	nouvelle.compte = _jeu.partie.steam.compte
 	_decouvertes.append(nouvelle)
+	if variante > 0:
+		_sons.jouer("rare")
 	queue_redraw()
 
 
@@ -224,6 +247,7 @@ func _input(evenement: InputEvent) -> void:
 	# Le libellé sous la patte a sa propre destination, dans les deux formats.
 	if clic.pressed and clic.button_index == MOUSE_BUTTON_LEFT and _cadre_equipe().has_point(clic.position):
 		get_viewport().set_input_as_handled()
+		_sons.jouer("clic")
 		if panneau_ouvert() and _panneau.mon_equipe.visible:
 			fermer_panneau()
 		else:
@@ -421,17 +445,20 @@ func ouvrir_panneau() -> void:
 	_panneau.expedition.modification.connect(_jeu.enregistrer)
 	_panneau.mon_equipe.modification.connect(_jeu.enregistrer)
 	_panneau.inventaire.modification.connect(_jeu.enregistrer)
+	_panneau.inventaire.modification.connect(_verifier_atelier_sons)
 	_panneau.atelier.modification.connect(_jeu.enregistrer)
 	_panneau.combinateur.modification.connect(_jeu.enregistrer)
 	_panneau.nurserie.modification.connect(_jeu.enregistrer)
 	_panneau.atelier.modification.connect(_actualiser_objectif)
 	_panneau.fermeture_demandee.connect(fermer_panneau)
 	_panneau.reglage_change.connect(_sur_reglage_change)
+	_panneau.son_demande.connect(_sons.jouer)
 	_fenetre_panneau.close_requested.connect(fermer_panneau)
 	_fenetre_panneau.add_child(_panneau)
 	add_child(_fenetre_panneau)
 	_fenetre_panneau.position = _position_panneau()
 	_fenetre_panneau.show()
+	Engine.max_fps = FPS_PANNEAU
 	if not get_tree().root.gui_embed_subwindows:
 		_fenetre_panneau.size_changed.connect(_preparer_contour_panneau)
 		_preparer_contour_panneau()
@@ -479,6 +506,7 @@ func fermer_panneau() -> void:
 	_fenetre_panneau.queue_free()
 	_fenetre_panneau = null
 	_panneau = null
+	Engine.max_fps = FPS_REPOS
 	queue_redraw()
 
 
@@ -538,10 +566,12 @@ func _regler_fenetre(fenetre: Window) -> void:
 
 func _sur_reglage_change(cle: String) -> void:
 	match cle:
-		"son", "langue":
+		"son", "volume_son", "langue":
 			reglages.appliquer()
 			if cle == "son":
-				_sons.regler(reglages.son, true)
+				_sons.regler(reglages.son, true, reglages.volume_son)
+			elif cle == "volume_son":
+				_sons.regler(reglages.son, false, reglages.volume_son)
 		"bande_masquee":
 			_appliquer_bande_masquee()
 			get_parent()._mettre_a_jour_clics()
@@ -554,6 +584,74 @@ func _sur_reglage_change(cle: String) -> void:
 		_actualiser_objectif()
 		queue_redraw()
 	reglages.enregistrer(_chemin_reglages)
+
+
+func _suivre_creature_son(noeud: Node) -> void:
+	var creature := noeud as CreatureJeu
+	if creature != null and not creature.caressee.is_connected(_sur_caresse_son):
+		creature.caressee.connect(_sur_caresse_son)
+
+
+func _sur_caresse_son(uid: int) -> void:
+	if _jeu == null:
+		return
+	var cle := "c%d" % uid
+	if _jeu._derniers_coups.has(cle) and (not _coups_sonores.has(cle) or int(_coups_sonores[cle]) != int(_jeu._derniers_coups[cle])):
+		_coups_sonores[cle] = _jeu._derniers_coups[cle]
+		_sons.jouer("caresse")
+
+
+func _memoriser_etat_sons() -> void:
+	if _jeu == null or _jeu.partie == null:
+		return
+	_rangs_atelier.clear()
+	var atelier := _jeu.partie.atelier
+	for id: int in atelier.pieces:
+		_rangs_atelier[id] = atelier.rang(id)
+	_coups_sonores = _jeu._derniers_coups.duplicate()
+	_derniere_recolte_aventure = int(_jeu.partie.aventure.dernier_gain.get("id_rencontre", 0))
+
+
+func _verifier_evenements_sonores() -> void:
+	if _jeu == null or _jeu.partie == null:
+		return
+	_verifier_atelier_sons()
+	for cle: String in _jeu._derniers_coups:
+		if _coups_sonores.has(cle) and int(_coups_sonores[cle]) == int(_jeu._derniers_coups[cle]):
+			continue
+		_coups_sonores[cle] = _jeu._derniers_coups[cle]
+		if cle.begins_with("c"):
+			_sons.jouer("caresse")
+		elif cle.begins_with("p") or cle == "couveuse":
+			_sons.jouer("recolte")
+	var gain := _jeu.partie.aventure.dernier_gain
+	var rencontre := int(gain.get("id_rencontre", 0))
+	if rencontre != _derniere_recolte_aventure:
+		_derniere_recolte_aventure = rencontre
+		if not gain.is_empty() and not bool(gain.get("defaite", false)) and str(gain.get("type", "")) == "ressource" \
+				and panneau_ouvert() and _panneau != null and _panneau.aventure.visible:
+			_sons.jouer("recolte")
+
+
+func _verifier_atelier_sons() -> void:
+	if _jeu == null or _jeu.partie == null:
+		return
+	var atelier := _jeu.partie.atelier
+	var craft_termine := false
+	var fusion_faite := false
+	for id: int in atelier.pieces:
+		var rang := atelier.rang(id)
+		if not _rangs_atelier.has(id):
+			craft_termine = true
+		elif rang > int(_rangs_atelier[id]):
+			fusion_faite = true
+	_rangs_atelier.clear()
+	for id: int in atelier.pieces:
+		_rangs_atelier[id] = atelier.rang(id)
+	if fusion_faite:
+		_sons.jouer("fusion")
+	elif craft_termine:
+		_sons.jouer("craft")
 
 
 ## Bande masquée : créatures, postes et couveuse cachés, et leurs zones rendent les clics (scripts/bande.gd ne

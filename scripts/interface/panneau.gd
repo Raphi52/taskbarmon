@@ -9,8 +9,9 @@ signal fermeture_demandee
 signal quitter_demande
 signal retour_consulte
 signal revelation_lue(uid: int)
-## "son", "demarrage", "bande_masquee" ou "langue".
+## "son", "volume_son", "demarrage", "bande_masquee", "langue", "vue", "au_dessus", "objectif" ou "accueil_vu".
 signal reglage_change(cle: String)
+signal son_demande(motif: String)
 
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
@@ -104,6 +105,12 @@ var _variantes := Label.new()
 var _lignes_ressources: Dictionary = {}
 var _oeuf: Label = null
 var _case_son: CheckButton = null
+var _rangee_volume := HBoxContainer.new()
+var _titre_volume := Label.new()
+var _volume_moins := Button.new()
+var _curseur_volume := HSlider.new()
+var _volume_plus := Button.new()
+var _valeur_volume := Label.new()
 var _case_demarrage: CheckButton = null
 var _case_masquer: CheckButton = null
 var _case_dessus := CheckButton.new()
@@ -116,8 +123,14 @@ var _notices: TextEdit
 var _etat_sauvegarde := Label.new()
 var _echec_sauvegarde := false
 const CLES_VUES := ["BANDE_AVENTURE", "ONGLET_VILLAGE", "BANDE_DEUX", "BANDE_GRAND"]
+const CLES_ACCUEIL := ["ACCUEIL_ETAPE_1", "ACCUEIL_ETAPE_2", "ACCUEIL_ETAPE_3"]
 var _titre_langue: Label = null
 var _boutons_langues: Dictionary = {}
+var _bandeau_accueil := Panel.new()
+var _accueil_titre := Label.new()
+var _accueil_etapes: Array[Button] = []
+var _accueil_fermer := Button.new()
+var _pret := false
 var _attente: float = 0.0
 
 
@@ -145,6 +158,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	partie.propriete_changee.connect(_actualiser_groupe.unbind(1))
 	partie.propriete_changee.connect(inventaire.actualiser.unbind(1))
 	montrer_onglet(Onglet.EXPEDITION, true)
+	_pret = true
 
 
 ## L'expédition a deux vues. La patte ouvre le direct, les commandes
@@ -313,6 +327,7 @@ func rafraichir(reprise := false) -> void:
 		fiche_mon.rafraichir()
 	_case_son.text = Langues.texte("REGLAGE_SON")
 	_case_son.set_pressed_no_signal(reglages.son)
+	_actualiser_volume()
 	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
 	_case_masquer.text = Langues.texte("REGLAGE_MASQUER")
 	_case_masquer.set_pressed_no_signal(reglages.bande_masquee)
@@ -327,6 +342,7 @@ func rafraichir(reprise := false) -> void:
 	etat_sauvegarde(_echec_sauvegarde)
 	for code: String in _boutons_langues:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
+	_actualiser_accueil()
 
 
 ## Le thème du panneau est en place avant le premier dessin. Sous Windows, rattacher
@@ -379,14 +395,18 @@ func _construire() -> void:
 	Style.onglet(_direct)
 	_direct.focus_mode = Control.FOCUS_NONE
 	_direct.button_group = groupe
-	_direct.pressed.connect(montrer_onglet.bind(Onglet.EXPEDITION, true))
+	_direct.pressed.connect(func() -> void:
+		_son_clic()
+		montrer_onglet(Onglet.EXPEDITION, true))
 	entete.add_child(_direct)
 	for i: int in CLES_ONGLETS.size():
 		var bouton := Button.new()
 		Style.onglet(bouton)
 		bouton.focus_mode = Control.FOCUS_NONE
 		bouton.button_group = groupe
-		bouton.pressed.connect(montrer_onglet.bind(i))
+		bouton.pressed.connect(func() -> void:
+			_son_clic()
+			montrer_onglet(i))
 		entete.add_child(bouton)
 		_boutons_onglets.append(bouton)
 	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
@@ -411,7 +431,9 @@ func _construire() -> void:
 	_fermer.add_theme_color_override("font_color", Color.WHITE)
 	_fermer.add_theme_color_override("font_hover_color", Color.WHITE)
 	_fermer.add_theme_font_size_override("font_size", 20)
-	_fermer.pressed.connect(fermeture_demandee.emit)
+	_fermer.pressed.connect(func() -> void:
+		_son_clic()
+		fermeture_demandee.emit())
 	entete.add_child(_fermer)
 	var pages := Control.new()
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -465,9 +487,102 @@ func _construire() -> void:
 				page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
 		_pages.append(page)
+	_construire_accueil(pages)
+
+
+func _construire_accueil(pages: Control) -> void:
+	_bandeau_accueil.name = "BandeauAccueil"
+	_bandeau_accueil.position = Vector2(302, 450)
+	_bandeau_accueil.size = Vector2(498, 84)
+	_bandeau_accueil.add_theme_stylebox_override("panel", Style.cuir())
+	pages.add_child(_bandeau_accueil)
+	var entete := HBoxContainer.new()
+	entete.position = Vector2(12, 6)
+	entete.size = Vector2(474, 26)
+	entete.add_theme_constant_override("separation", 8)
+	_bandeau_accueil.add_child(entete)
+	_accueil_titre.name = "TitreAccueil"
+	_texte_clair(_accueil_titre, 14)
+	_accueil_titre.add_theme_color_override("font_color", Style.OR)
+	_accueil_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_accueil_titre.size_flags_horizontal = SIZE_EXPAND_FILL
+	_accueil_titre.clip_text = true
+	entete.add_child(_accueil_titre)
+	_accueil_fermer.name = "AcquitterAccueil"
+	_accueil_fermer.custom_minimum_size = Vector2(88, 24)
+	_accueil_fermer.size_flags_vertical = SIZE_SHRINK_CENTER
+	_accueil_fermer.add_theme_font_size_override("font_size", 13)
+	_accueil_fermer.add_theme_stylebox_override("normal", Style.dore())
+	_accueil_fermer.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_accueil_fermer.pressed.connect(_acquitter_accueil)
+	entete.add_child(_accueil_fermer)
+	var etapes := HBoxContainer.new()
+	etapes.position = Vector2(12, 36)
+	etapes.size = Vector2(474, 40)
+	etapes.add_theme_constant_override("separation", 4)
+	_bandeau_accueil.add_child(etapes)
+	for i: int in CLES_ACCUEIL.size():
+		if i > 0:
+			var fleche := Label.new()
+			_texte_clair(fleche, 14)
+			fleche.add_theme_color_override("font_color", Style.OR)
+			fleche.text = "→"
+			fleche.custom_minimum_size.x = 14
+			etapes.add_child(fleche)
+		var bouton := Button.new()
+		bouton.name = "AccueilEtape%d" % (i + 1)
+		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
+		bouton.custom_minimum_size.y = 38
+		bouton.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bouton.add_theme_font_size_override("font_size", 12)
+		bouton.add_theme_constant_override("line_spacing", -2)
+		bouton.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		bouton.pressed.connect(_sur_etape_accueil.bind(i))
+		etapes.add_child(bouton)
+		_accueil_etapes.append(bouton)
+
+
+func _actualiser_accueil() -> void:
+	_bandeau_accueil.visible = not reglages.accueil_vu and aventure.visible
+	_accueil_titre.text = Langues.texte("ACCUEIL_TITRE")
+	_accueil_fermer.text = Langues.texte("ACCUEIL_COMPRIS")
+	var etats := [
+		not partie.aventure.boss_vaincus.is_empty(),
+		partie.aventure.niveau_debloque > 1 or partie.aventure.carte_ciblee > 0,
+		partie.village.niveaux.values().any(func(n: int) -> bool: return int(n) > 1),
+	]
+	for i: int in _accueil_etapes.size():
+		var bouton := _accueil_etapes[i]
+		bouton.text = Langues.texte(CLES_ACCUEIL[i])
+		var fait: bool = etats[i]
+		var fond := Color("dff7eb") if fait else Style.CREME
+		var bord := Style.VERT if fait else Style.OR
+		bouton.add_theme_stylebox_override("normal", Style.boite(fond, bord, 2 if fait else 1, 8, 5, 2))
+		bouton.add_theme_stylebox_override("hover", Style.boite(Style.PECHE_SURVOL, Style.OR, 2, 8, 5, 2))
+
+
+func _sur_etape_accueil(index: int) -> void:
+	_son_clic()
+	if index == 1:
+		montrer_onglet(Onglet.EXPEDITION)
+	elif index == 2:
+		montrer_onglet(Onglet.VILLAGE)
+
+
+func _acquitter_accueil() -> void:
+	reglages.accueil_vu = true
+	_bandeau_accueil.visible = false
+	_son_clic()
+	reglage_change.emit("accueil_vu")
+
+
+func _son_clic() -> void:
+	if _pret:
+		son_demande.emit("clic")
 
 
 func _basculer_guide() -> void:
+	_son_clic()
 	var pages := aventure.get_parent() as Control
 	if _guide == null:
 		_guide = Guide.new()
@@ -709,17 +824,17 @@ func _page_reglages() -> Control:
 		bouton.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		bouton.add_theme_font_size_override("font_size", 17)
 		ligne.add_child(bouton)
-	_options.position = Vector2(138, 106)
-	_options.size = Vector2(900, 423)
+	_options.position = Vector2(138, 104)
+	_options.size = Vector2(900, 429)
 	_options.add_theme_stylebox_override("panel", Style.cuir())
 	fond.add_child(_options)
 	var page := VBoxContainer.new()
-	page.position = Vector2(30, 17)
-	page.size = Vector2(840, 389)
-	page.add_theme_constant_override("separation", 5)
+	page.position = Vector2(30, 14)
+	page.size = Vector2(840, 401)
+	page.add_theme_constant_override("separation", 4)
 	_options.add_child(page)
 	var vues := HBoxContainer.new()
-	vues.custom_minimum_size.y = 37
+	vues.custom_minimum_size.y = 36
 	page.add_child(vues)
 	var selection := ButtonGroup.new()
 	for vue: String in Reglages.VUES:
@@ -732,14 +847,51 @@ func _page_reglages() -> Control:
 	_aide_bande.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_texte_clair(_aide_bande, 14)
 	# Le calcul de hauteur du texte replié précède le premier rangement du VBox.
-	_aide_bande.size = Vector2(page.size.x, 49)
-	_aide_bande.custom_minimum_size.y = 49
+	_aide_bande.size = Vector2(page.size.x, 42)
+	_aide_bande.custom_minimum_size.y = 42
 	page.add_child(_aide_bande)
 	_case_dessus.toggled.connect(_sur_dessus)
 	page.add_child(_case_dessus)
 	_case_son = CheckButton.new()
 	_case_son.toggled.connect(_sur_son)
 	page.add_child(_case_son)
+	_rangee_volume.name = "RangeeVolume"
+	_rangee_volume.custom_minimum_size.y = 32
+	_rangee_volume.add_theme_constant_override("separation", 12)
+	page.add_child(_rangee_volume)
+	_texte_clair(_titre_volume, 17)
+	_titre_volume.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_titre_volume.custom_minimum_size.x = 120
+	_rangee_volume.add_child(_titre_volume)
+	for paire: Array in [[_volume_moins, "-", -10, "VolumeMoins"], [_volume_plus, "+", 10, "VolumePlus"]]:
+		var b: Button = paire[0]
+		b.name = paire[3]
+		b.text = paire[1]
+		b.custom_minimum_size = Vector2(30, 26)
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		b.add_theme_font_size_override("font_size", 16)
+		b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		b.pressed.connect(_pas_volume.bind(paire[2]))
+	_rangee_volume.add_child(_volume_moins)
+	_curseur_volume.name = "CurseurVolume"
+	_curseur_volume.min_value = 0
+	_curseur_volume.max_value = 100
+	_curseur_volume.step = 1
+	_curseur_volume.focus_mode = FOCUS_CLICK
+	_curseur_volume.size_flags_horizontal = SIZE_EXPAND_FILL
+	_curseur_volume.size_flags_vertical = SIZE_SHRINK_CENTER
+	_curseur_volume.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_styliser_curseur(_curseur_volume)
+	_curseur_volume.value_changed.connect(_sur_volume)
+	_curseur_volume.drag_ended.connect(_sur_fin_volume)
+	_rangee_volume.add_child(_curseur_volume)
+	_rangee_volume.add_child(_volume_plus)
+	_valeur_volume.name = "ValeurVolume"
+	_texte_clair(_valeur_volume, 17)
+	_valeur_volume.add_theme_color_override("font_color", Style.OR)
+	_valeur_volume.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_valeur_volume.custom_minimum_size.x = 60
+	_rangee_volume.add_child(_valeur_volume)
 	_case_demarrage = CheckButton.new()
 	Style.desactiver(_case_demarrage, demarrage == null or not DemarrageWindows.disponible())
 	_case_demarrage.toggled.connect(_sur_demarrage)
@@ -748,13 +900,14 @@ func _page_reglages() -> Control:
 	_case_masquer.toggled.connect(_sur_masquer)
 	page.add_child(_case_masquer)
 	for case_option: CheckButton in [_case_dessus, _case_son, _case_demarrage, _case_masquer]:
-		case_option.custom_minimum_size.y = 46
+		case_option.custom_minimum_size.y = 38
+	for ancre: Control in [_case_dessus, _rangee_volume, _case_demarrage, _case_masquer]:
 		var filet := ColorRect.new()
 		filet.color = Color(Style.CREME, 0.28)
 		filet.custom_minimum_size.y = 1
 		filet.mouse_filter = MOUSE_FILTER_IGNORE
 		page.add_child(filet)
-		page.move_child(filet, case_option.get_index() + 1)
+		page.move_child(filet, ancre.get_index() + 1)
 	var rangee := HBoxContainer.new()
 	rangee.add_theme_constant_override("separation", 6)
 	page.add_child(rangee)
@@ -1219,33 +1372,101 @@ func _actualiser_aide_bande() -> void:
 
 func _sur_vue(vue: String) -> void:
 	reglages.vue = vue
+	_son_clic()
 	reglage_change.emit("vue")
 
 
 func _sur_dessus(actif: bool) -> void:
 	reglages.au_dessus = actif
+	_son_clic()
 	reglage_change.emit("au_dessus")
 
 
 func _sur_son(actif: bool) -> void:
 	reglages.son = actif
+	_actualiser_volume()
 	reglage_change.emit("son")
+
+
+func _sur_volume(valeur: float) -> void:
+	reglages.volume_son = roundi(valeur)
+	_actualiser_volume()
+	reglage_change.emit("volume_son")
+
+
+func _sur_fin_volume(modifie: bool) -> void:
+	if modifie and reglages.son and reglages.volume_son > 0:
+		son_demande.emit("activation")
+
+
+func _pas_volume(delta: int) -> void:
+	var nouveau := clampi(reglages.volume_son + delta, 0, 100)
+	if nouveau == reglages.volume_son:
+		return
+	reglages.volume_son = nouveau
+	_actualiser_volume()
+	reglage_change.emit("volume_son")
+	if reglages.son and reglages.volume_son > 0:
+		son_demande.emit("activation")
+
+
+func _actualiser_volume() -> void:
+	_titre_volume.text = Langues.texte("REGLAGE_VOLUME")
+	_curseur_volume.set_value_no_signal(reglages.volume_son)
+	_curseur_volume.accessibility_name = _titre_volume.text
+	_volume_moins.accessibility_name = _titre_volume.text + " -10%"
+	_volume_plus.accessibility_name = _titre_volume.text + " +10%"
+	Style.desactiver(_volume_moins, reglages.volume_son <= 0)
+	Style.desactiver(_volume_plus, reglages.volume_son >= 100)
+	_valeur_volume.text = Langues.texte("ATELIER_POURCENT", [reglages.volume_son])
+	_rangee_volume.modulate.a = 1.0 if reglages.son else 0.62
+
+
+static func _styliser_curseur(curseur: HSlider) -> void:
+	var rail := Style.boite(Color(Style.NUIT, 0.55), Color(Style.OR, 0.45), 1, 5, 0, 5)
+	var rempli := Style.boite(Style.VERT, Style.OR, 1, 5, 0, 5)
+	var survol := Style.boite(Style.OR, Style.CREME, 1, 5, 0, 5)
+	curseur.add_theme_stylebox_override("slider", rail)
+	curseur.add_theme_stylebox_override("grabber_area", rempli)
+	curseur.add_theme_stylebox_override("grabber_area_highlight", survol)
+	var icone := _poignee_volume(Style.CREME, Style.CONTOUR)
+	var icone_survol := _poignee_volume(Style.OR, Style.CONTOUR)
+	curseur.add_theme_icon_override("grabber", icone)
+	curseur.add_theme_icon_override("grabber_highlight", icone_survol)
+	curseur.add_theme_icon_override("grabber_disabled", icone)
+
+
+static func _poignee_volume(centre: Color, bord: Color) -> ImageTexture:
+	var image := Image.create_empty(20, 20, false, Image.FORMAT_RGBA8)
+	var milieu := Vector2(10.0, 10.0)
+	for y: int in 20:
+		for x: int in 20:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(milieu)
+			if d > 9.8:
+				continue
+			var couleur := centre.lerp(bord, clampf(d - 6.8, 0.0, 1.0))
+			couleur.a = clampf(9.6 - d, 0.0, 1.0)
+			image.set_pixel(x, y, couleur)
+	return ImageTexture.create_from_image(image)
 
 
 func _sur_demarrage(actif: bool) -> void:
 	demarrage.activer(actif)
 	_relire_demarrage()
+	_son_clic()
 	reglage_change.emit("demarrage")
 
 
 func _sur_masquer(actif: bool) -> void:
 	reglages.bande_masquee = actif
 	_actualiser_aide_bande()
+	_son_clic()
 	reglage_change.emit("bande_masquee")
 
 
 func _sur_langue(code: String) -> void:
 	reglages.langue = code
+	_son_clic()
 	reglage_change.emit("langue")
 
 

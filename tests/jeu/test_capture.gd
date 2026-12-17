@@ -1,8 +1,26 @@
-## Sauvages (scripts/jeu/partie.gd) : une toutes les 20 à 40 min de jeu ouvert, attrapée par l'équipe seule avec
-## une chance qui suit sa force, sans objet lancé.
+## Sauvages : première visite à 90 s de jeu ouvert, puis toutes les 20 à 40 min.
+## L'équipe tente la capture seule avec une chance qui suit sa force, sans objet lancé.
 extends "res://tests/cas_de_test.gd"
 
 const Partie := preload("res://scripts/jeu/partie.gd")
+
+
+func test_premiere_sauvage_a_90_secondes_de_jeu_ouvert_meme_apres_reprise() -> void:
+	var partie := Partie.new()
+	partie.nouvelle()
+	var vues: Array[Dictionary] = []
+	partie.sauvage_apparue.connect(func(s: Dictionary) -> void: vues.append(s))
+	partie.avancer(45.0, true)
+	partie.depuis_dict(partie.vers_dict())
+	partie.avancer(3600.0, false)
+	partie.avancer(44.0, true)
+	verifier(vues.is_empty(), "aucune visite à 89 secondes de jeu ouvert")
+	partie.avancer(1.0, true)
+	verifier_egal(vues.size(), 1, "une seule sauvage à 90 secondes")
+	var suite := partie.prochain_sauvage
+	verifier(suite >= 1200.0 and suite <= 2400.0, "la suivante attend 20 à 40 minutes")
+	partie.depuis_dict(partie.vers_dict())
+	verifier_egal(partie.prochain_sauvage, suite, "recharger ne redonne pas la visite de départ")
 
 
 func test_une_sauvage_toutes_les_20_a_40_minutes_de_jeu_ouvert() -> void:

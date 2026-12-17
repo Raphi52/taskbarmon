@@ -126,7 +126,7 @@ func nouvelle() -> void:
 	for espece: Variant in depart.get("especes", []):
 		ajouter_creature(str(espece), 1, 0, "depart")
 	_equipe_initiale()
-	programmer_sauvage()
+	prochain_sauvage = float(_regle("sauvages", "premier_passage_secondes", 90))
 
 
 # --- Le temps qui passe ------------------------------------------------------------------------------------------

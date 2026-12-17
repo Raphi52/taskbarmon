@@ -69,8 +69,8 @@ var _portrait := Portrait.new()
 var _grille_mons := GridContainer.new()
 var _grille := GridContainer.new()
 var _defilement: ScrollContainer
-## Pièce dont le recyclage attend un deuxième clic.
-var _a_confirmer := 0
+## Exemplaires exacts dont le recyclage attend un deuxième clic.
+var _a_confirmer: Array[int] = []
 ## Les pièces qu'« Équiper au mieux » mettrait sur ce Mon : elles seules portent la flèche verte.
 var _meilleures := {}
 
@@ -240,7 +240,7 @@ func choisir(id: int) -> void:
 	if partie.trouver(id).is_empty():
 		return
 	uid = id
-	_a_confirmer = 0
+	_a_confirmer.clear()
 	# Garder sous les yeux la pièce du sac, pas celle que portait le Mon précédent.
 	if partie.porteur(piece) != 0:
 		piece = 0
@@ -263,7 +263,7 @@ func montrer_piece(id: int) -> void:
 
 func _viser(id: int) -> void:
 	piece = id
-	_a_confirmer = 0
+	_a_confirmer.clear()
 	actualiser()
 
 
@@ -363,7 +363,7 @@ func _recevoir_retrait(_point: Vector2, donnees: Variant) -> void:
 # --- Actions ------------------------------------------------------------------------------------------------------
 
 func _apres() -> void:
-	_a_confirmer = 0
+	_a_confirmer.clear()
 	actualiser()
 	modification.emit()
 
@@ -413,14 +413,17 @@ func _tout_fusionner() -> void:
 
 func _recycler(pile: bool) -> void:
 	var groupe := _groupe_de(piece)
-	if groupe.is_empty():
-		return
-	if groupe.rang >= RANG_PRECIEUX and _a_confirmer != piece:
-		_a_confirmer = piece
+	if groupe.is_empty() or not partie.consommable(piece) or (pile and groupe.ids.size() < 2):
+		_a_confirmer.clear()
 		actualiser()
 		return
 	var liste: Array[int] = []
 	liste.assign(groupe.ids if pile else [piece])
+	if groupe.rang >= RANG_PRECIEUX and _a_confirmer != liste:
+		_a_confirmer = liste
+		actualiser()
+		return
+	_a_confirmer.clear()
 	var reste: Array = groupe.ids.filter(func(id: int) -> bool: return not liste.has(id))
 	var change := partie.recycler(liste) > 0
 	if change and not reste.is_empty():
@@ -485,6 +488,7 @@ func actualiser() -> void:
 		uid = partie.aventuriers[0] if not partie.aventuriers.is_empty() else partie.creatures[0].uid
 	if not partie.atelier.pieces.has(piece):
 		piece = 0
+		_a_confirmer.clear()
 	var c := partie.trouver(uid)
 	_actualiser_mons()
 	_actualiser_tenue(c)
@@ -728,11 +732,18 @@ func _actualiser_fusion(groupe: Dictionary) -> void:
 func _actualiser_recyclage(groupe: Dictionary) -> void:
 	var valeur := partie.atelier.valeur(groupe.recette, groupe.rang)
 	var possible := partie.consommable(piece)
+	if not possible or (_a_confirmer.size() > 1 and _a_confirmer != groupe.ids):
+		_a_confirmer.clear()
 	recycler_pile.visible = possible and groupe.ids.size() > 1
 	recycler_pile.text = "×%d" % groupe.ids.size()
 	recycler_pile.tooltip_text = Langues.texte("INV_RECYCLER_PILE")
+	if _a_confirmer.size() > 1:
+		recycler_pile.text += " ?"
+		recycler_pile.tooltip_text += " · " + Langues.texte("INV_CONFIRMER")
+	recycler_pile.accessibility_name = recycler_pile.tooltip_text + " · " + recycler_pile.text
+	Pose.ajuster_bouton(recycler_pile, 14)
 	recycler.size.x = 132 if recycler_pile.visible else 190
-	recycler.text = Langues.texte("INV_CONFIRMER" if _a_confirmer == piece else "INV_RECYCLER")
+	recycler.text = Langues.texte("INV_CONFIRMER" if _a_confirmer == [piece] else "INV_RECYCLER")
 	Pose.ajuster_bouton(recycler, 14)
 	var detaille: PackedStringArray = []
 	for i: int in rendus.size():

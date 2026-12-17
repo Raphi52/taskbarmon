@@ -225,6 +225,49 @@ func test_fusionner_une_piece_portee_puis_tout_le_sac() -> void:
 	_fin()
 
 
+func test_recycler_une_rare_puis_la_pile_demande_de_confirmer_la_pile() -> void:
+	_ouvrir([["brassard", 2, 4]])
+	cas._cliquer(_case("brassard", 2))
+	var avant := p.ressources.duplicate()
+	cas._cliquer(sac.recycler)
+	verifier_egal(sac.recycler_pile.text, "×4", "la pile est une action distincte")
+	cas._cliquer(sac.recycler_pile)
+	verifier_egal([p.atelier.pieces.keys(), p.ressources, journal[0]], [[1, 2, 3, 4], avant, 0],
+		"Recycler puis ×4 ne consomme rien")
+	sac.actualiser()
+	verifier_egal([sac.recycler.text, sac.recycler_pile.text], [Langues.texte("INV_RECYCLER"), "×4 ?"],
+		"seule la pile attend confirmation")
+	cas._cliquer(sac.recycler_pile)
+	verifier(p.atelier.pieces.is_empty() and journal[0] == 1, "la pile confirmée est recyclée une seule fois")
+	_fin()
+
+
+func test_recycler_la_pile_puis_une_rare_demande_de_confirmer_la_piece() -> void:
+	_ouvrir([["brassard", 2, 4]])
+	cas._cliquer(_case("brassard", 2))
+	cas._cliquer(sac.recycler_pile)
+	cas._cliquer(sac.recycler)
+	verifier_egal(p.atelier.pieces.keys(), [1, 2, 3, 4], "×4 puis Recycler ne consomme rien")
+	verifier_egal([sac.recycler.text, sac.recycler_pile.text], [Langues.texte("INV_CONFIRMER"), "×4"],
+		"seule la pièce attend confirmation")
+	cas._cliquer(sac.recycler)
+	verifier_egal(p.atelier.pieces.keys(), [2, 3, 4], "seule la pièce confirmée est recyclée")
+	_fin()
+
+
+func test_recycler_une_pile_rare_dont_un_exemplaire_a_change() -> void:
+	_ouvrir([["brassard", 2, 4]])
+	cas._cliquer(_case("brassard", 2))
+	cas._cliquer(sac.recycler_pile)
+	p.verrouiller([4], true)
+	p.atelier._livrer(5, "brassard", 2)
+	cas._cliquer(sac.recycler_pile)
+	verifier_egal(p.atelier.pieces.size(), 5, "même quantité mais autre exemplaire, il faut reconfirmer")
+	cas._cliquer(sac.recycler_pile)
+	verifier_egal(p.atelier.pieces.keys(), [4], "la nouvelle pile seule est recyclée")
+	_fin()
+
+
 func test_recycler_cadenas_et_confirmation() -> void:
 	_ouvrir([["brassard", 0, 4], ["brassard", 2, 1]])
 	p.ressources.minerai = 0.0

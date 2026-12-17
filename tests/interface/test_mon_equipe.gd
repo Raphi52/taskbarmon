@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const Place := preload("res://tests/interface/test_fabrication.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Langues := Panneau.Langues
@@ -44,6 +45,59 @@ func _touche(cas: Souris, code: Key, ctrl := false) -> void:
 		evt.pressed = appui
 		cas.vue.push_input(evt, true)
 	cas._disposer(cas.panneau)
+
+
+func test_revoir_un_duel_sans_gain_ni_changement_d_equipe() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	var langue := TranslationServer.get_locale()
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])
+	_clic(cas, "duels")
+	var h := vue.duels
+	verifier(h.is_visible_in_tree() and h._vide.visible and not h._scene.visible, "première visite sans duel")
+	var regles := Panneau.Partie.lire_json("res://donnees/croisement.json")
+	var equipe := Panneau.Partie.JournalDuels.Equipe.resumer(p.creatures)
+	for exemple: Dictionary in regles.exemples:
+		var resultat := Panneau.Partie.JournalDuels.Duel.jouer(equipe, exemple.equipe, regles.duel, p._niveau_evolution())
+		p.duels.enregistrer(exemple.nom, equipe, exemple.equipe, p._niveau_evolution(), resultat, {"recolte": 0.25})
+	verifier(h._scene.visible and h.lignes[2].visible, "les arrivées sont visibles sans rouvrir")
+	var avant := p.vers_dict()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas._cliquer(h.fermer)
+		_clic(cas, "duels")
+		cas._cliquer(h.lignes[1])
+		verifier(h.duel.nom == regles.exemples[1].nom and h._butin.text.contains("+0.25"), code + " archives")
+		verifier_egal(h._issue.text, Langues.texte(h.ISSUES[h.duel.vainqueur]), "issue traduite")
+		for fois: int in 2:
+			cas._cliquer(h.lecture)
+			verifier(h.is_processing(), "démarrage ou reprise depuis le début")
+			for i: int in h.duel.manches.size():
+				h._process(h.DUREE)
+				var m: Dictionary = h.duel.manches[i]
+				verifier_egal(h.manche, i + 1, "défilement des manches")
+				verifier(h._frappe.is_valid(), "chaque coup est animé, dernier compris")
+				for camp: String in h.camps:
+					var v: Dictionary = h.camps[camp]
+					var c: Dictionary = h.duel[camp][m[camp]]
+					verifier_egal([v.portrait.espece_id, v.portrait.variante, v.vie.value, v.degats.text],
+						[c.espece, int(c.variante), float(m["pv_" + camp]), "−%d" % m["degats_au_" + camp]], "coups du " + camp)
+			verifier(not h.is_processing() and h.suivant.disabled, "arrêt à la dernière manche")
+		cas._cliquer(h.precedent)
+		verifier_egal(h.manche, h.duel.manches.size() - 1, "recul d'une manche")
+		cas._cliquer(h.suivant)
+		verifier_egal(h.manche, h.duel.manches.size(), "avance d'une manche")
+		cas._cliquer(h.lecture)
+		cas._cliquer(h.lecture)
+		verifier(not h.is_processing(), "pause")
+		verifier_egal(Place.debordements(h), [] as Array[String], "duels en " + code)
+		verifier_egal(p.vers_dict(), avant, code + " aucune modification de la partie")
+	_touche(cas, KEY_ESCAPE)
+	verifier(vue.mon_equipe.visible and not h.visible, "retour à l'équipe")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
 
 
 func test_selection_fiche_competences_et_clavier() -> void:

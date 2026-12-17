@@ -26,6 +26,7 @@ const CadreCollection := preload("res://scripts/interface/cadre_collection.gd")
 const Combinateur := preload("res://scripts/interface/combinateur.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
 const Expedition := preload("res://scripts/interface/expedition.gd")
+const HistoriqueDuels := preload("res://scripts/interface/historique_duels.gd")
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Inventaire := preload("res://scripts/interface/inventaire.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
@@ -61,6 +62,7 @@ var demarrage: DemarrageWindows = null
 var onglet: Onglet = Onglet.EXPEDITION
 var expedition: Expedition
 var mon_equipe: MonEquipe
+var duels: HistoriqueDuels
 var inventaire: Inventaire
 var atelier: Atelier
 var aventure: Aventure
@@ -152,6 +154,9 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if _guide != null and _guide.visible:
 		_basculer_guide()
+	if duels != null:
+		duels.set_process(false)
+		duels.hide()
 	onglet = nouvel_onglet
 	aventure.visible = direct and onglet == Onglet.EXPEDITION
 	_direct.set_pressed_no_signal(aventure.visible)
@@ -208,6 +213,8 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 	if retour:
 		if _notices != null and _notices.is_visible_in_tree():
 			_basculer_licences()
+		elif duels != null and duels.visible:
+			montrer_onglet(Onglet.EQUIPE)
 		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
 			_voir_pile("")
 		elif fiche_mon.is_visible_in_tree():
@@ -343,7 +350,8 @@ func _notification(quoi: int) -> void:
 
 func _process(delta: float) -> void:
 	var guide_ouvert := _guide != null and _guide.visible
-	var immobile := aventure.visible or onglet == Onglet.REGLAGES or (onglet == Onglet.COLLECTION and _machine == null)
+	var immobile := aventure.visible or (duels != null and duels.visible) or onglet == Onglet.REGLAGES \
+		or (onglet == Onglet.COLLECTION and _machine == null)
 	if not is_visible_in_tree() or (not guide_ouvert and immobile):
 		return
 	_attente -= delta
@@ -428,6 +436,7 @@ func _construire() -> void:
 	pages.add_child(aventure)
 	fiche_mon = FicheMon.new(partie)
 	mon_equipe = MonEquipe.new(partie)
+	mon_equipe.voir_duels.connect(_ouvrir_duels)
 	mon_equipe.voir_fiche.connect(ouvrir_fiche)
 	mon_equipe.voir_competences.connect(func(uid: int) -> void:
 		ouvrir_fiche(uid)
@@ -465,6 +474,16 @@ func _construire() -> void:
 				page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
 		_pages.append(page)
+
+
+func _ouvrir_duels() -> void:
+	if duels == null:
+		duels = HistoriqueDuels.new(partie)
+		duels.retour.connect(montrer_onglet.bind(Onglet.EQUIPE))
+		mon_equipe.get_parent().add_child(duels)
+		duels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mon_equipe.hide()
+	duels.ouvrir()
 
 
 func _basculer_guide() -> void:

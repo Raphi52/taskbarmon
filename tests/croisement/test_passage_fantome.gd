@@ -129,6 +129,46 @@ func test_un_fantome_traverse_la_bande_et_le_duel_donne_sa_recompense() -> void:
 	_demonter()
 
 
+func test_six_duels_gardent_les_cinq_derniers_meme_apres_chargement() -> void:
+	var jeu := _monter()
+	var c := jeu.croisement
+	var p := jeu.partie
+	var attendus := []
+	for i: int in 6:
+		verifier(c.commencer_passage(), "départ %d" % i)
+		_jouer_jusqu_a(jeu, Croisement.Phase.DUEL, 40)
+		var equipe := Croisement.EquipeFantome.resumer(p.creatures)
+		p.creatures[0].niveau += 1
+		p.ressources.recolte = p.reglages.plafond_stock - 0.25
+		_jouer_jusqu_a(jeu, Croisement.Phase.RESULTAT, 40)
+		verifier_egal(c.recompense.recolte, 0.25, "stock presque plein")
+		attendus.push_front([c.ami.nom, equipe, c.ami.equipe.duplicate(true), c.resultat.vainqueur,
+			c.resultat.manches.duplicate(true), c.recompense.duplicate()])
+		c.recompense.clear()
+		_jouer_jusqu_a(jeu, Croisement.Phase.ATTENTE, 60)
+	verifier(c.commencer_passage(), "le passage suivant efface le résultat en direct")
+	var chemin := "user://tests/duels.json"
+	verifier(p.sauvegarder(chemin, 100.0), "duels sauvegardés")
+	var relue := Jeu.Partie.new()
+	relue.charger(chemin, 100.0)
+	var donnees := relue.vers_dict()
+	var historique: Array = donnees.get("duels", [])
+	verifier_egal(historique.size(), 5, "cinq duels terminés dans la sauvegarde")
+	for i: int in historique.size():
+		var d: Dictionary = historique[i]
+		verifier_egal([d.nom, d.joueur, d.fantome, d.vainqueur, d.manches, d.gains], attendus[i], "duel %d" % i)
+	if historique.size() == 5:
+		historique[0].manches[0].joueur = 99
+		historique[1].fantome[0].espece = "inconnue"
+		historique[2].gains.recolte = "?"
+		relue.depuis_dict(donnees)
+		verifier_egal(relue.duels.entrees.size(), 2, "seules les archives abîmées sont écartées")
+	donnees.erase("duels")
+	relue.depuis_dict(donnees)
+	verifier(relue.duels.entrees.is_empty(), "ancienne sauvegarde sans duels")
+	_demonter()
+
+
 func test_un_passage_vient_tout_seul_de_temps_en_temps() -> void:
 	var jeu: Jeu = _monter()
 	var croisement: Croisement = jeu.croisement as Croisement

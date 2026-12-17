@@ -6,8 +6,24 @@ const Style := preload("res://scripts/interface/style.gd")
 const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 
 
-static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14, fond := Style.CREME) -> Button:
-	var b := Button.new()
+## Le stock continue d'évoluer pendant le survol. Mettre à jour aussi la bulle déjà ouverte.
+class BoutonSuivi extends Button:
+	var _bulle: Label
+
+	func _make_custom_tooltip(texte: String) -> Object:
+		_bulle = Label.new()
+		_bulle.theme_type_variation = "TooltipLabel"
+		_bulle.text = texte
+		return _bulle
+
+	func informer(texte: String) -> void:
+		tooltip_text = texte
+		if is_instance_valid(_bulle):
+			_bulle.text = texte
+
+
+static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14, fond := Style.CREME,
+		b: Button = Button.new()) -> Button:
 	b.position = cadre.position
 	b.size = cadre.size
 	Carnet.rendre_accessible(b)

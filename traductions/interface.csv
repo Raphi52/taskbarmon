@@ -175,7 +175,7 @@ JEU_QUITTER,Quit without saving,Quitter sans sauvegarder,不保存并退出
 SAUVEGARDE_AUTO,Autosave is on · Your village works for up to 8 hours while you're away.,Sauvegarde automatique · Le village travaille jusqu’à 8 h en ton absence.,自动保存已开启 · 离线时村庄可继续工作最多 8 小时。
 SAUVEGARDE_FUTURE,Update the game to load your save. This preview will not be saved.,Mets le jeu à jour pour retrouver ta partie. Cet aperçu ne sera pas enregistré.,请更新游戏以读取存档。当前预览不会保存。
 SAUVEGARDE_CONFLIT,Another session changed your save. Reopen the game to load it.,Une autre session a modifié ta partie. Rouvre le jeu pour la retrouver.,另一场游戏已更新存档。请重新打开游戏读取最新进度。
-SAUVEGARDE_ECHEC,Could not save. Check free space and try again before quitting.,Échec de sauvegarde. Vérifie l’espace libre et réessaie avant de quitter.,无法保存。请检查可用空间并在退出前重试。
+SAUVEGARDE_ECHEC,Save failed. Check free disk space. The game will retry automatically.,Échec de sauvegarde. Vérifie l’espace libre. Le jeu réessaiera automatiquement.,保存失败。请检查可用空间。游戏会自动重试。
 SAUVEGARDE_DEMO,Demo · Progress is not saved.,Démo · La progression ne sera pas enregistrée.,演示模式 · 不保存进度。
 BANDE_AVENTURE,Adventure,Aventure,冒险
 BANDE_DEUX,Two rows,Deux rangées,双行

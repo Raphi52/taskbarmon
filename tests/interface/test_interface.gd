@@ -307,6 +307,24 @@ func test_les_commandes_de_sortie_et_les_notices_sont_accessibles() -> void:
 	_demonter()
 
 
+func test_alerte_de_sauvegarde_annonce_la_reprise_sans_clic() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	var panneau := ui.panneau()
+	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+	var reprise := {"en": "retry automatically", "fr": "réessaiera automatiquement", "zh_CN": "自动重试"}
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		panneau.etat_sauvegarde(true)
+		var alerte := panneau._etat_sauvegarde
+		verifier(alerte.is_visible_in_tree() and alerte.text.contains(reprise[code]),
+			"nouvel essai automatique annoncé en %s : %s" % [code, alerte.text])
+		panneau.etat_sauvegarde(false)
+		verifier_egal(alerte.text, Langues.texte("SAUVEGARDE_AUTO"), "fin de l’alerte en " + code)
+	_demonter()
+	Langues.choisir("en")
+
+
 func test_sortie_refusee_si_la_partie_vient_de_changer_sur_disque() -> void:
 	var ui := _monter()
 	var jeu := _jeu()

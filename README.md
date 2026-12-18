@@ -24,14 +24,19 @@ avant de remplacer `build\windows` et garde la version précédente en cas d’�
 Pour préparer une version séparée, ajouter `-Sortie "$env:TEMP\Mon-essai"` avec un nom de dossier neuf.
 
 `powershell -NoProfile -ExecutionPolicy Bypass -File tests\verifier-export.ps1` rejoue deux mises à jour
-et trois refus, dont un paquet privé d’un portrait. Avec `-Distribution .\build\windows`, ce test
-lit uniquement le paquet existant, hors du projet. Il vérifie les 24 recettes, quatre par emplacement,
-et les huit portraits de chaque espèce, aux deux stades, en version normale et dans les trois variantes.
+et cinq refus, dont un portrait absent, un `.png.import` oublié et un `.gd.uid` oublié. L’export vérifie
+les paires dans Git avant que Godot puisse recréer les fichiers manquants. Avec `-Distribution .\build\windows`,
+le test lit uniquement le paquet existant, hors du projet. Il vérifie les **24 recettes** réparties
+sur **6 emplacements** et compare les pixels des **320 portraits** et **200 icônes** aux PNG sources.
+Chaque espèce a deux stades, chacun en version normale et dans les trois variantes rares.
 
 `powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution .\build\windows -Tests`
 joue aussi les tests sans écran et compare le paquet aux sources, dont les sept JSON, les notices,
 les textures et les icônes. Pour une planche préparée ailleurs, préciser `-DossierCatalogue` avec le dossier
-contenant les icônes et `apercu.hors-ligne.json`. Ce contrôle local refuse une version périmée.
+contenant les icônes et `apercu.hors-ligne.json`. Pour les **40 espèces**, refaire au préalable
+[l’aperçu local sur bureau caché](steam/CATALOGUE.md) dans un dossier neuf, puis passer ce même dossier
+au contrôle. La planche montre les 120 variantes, chacune déclinée en 200 et 2 048 px. Ce contrôle
+refuse un export périmé. Il ne valide aucun échange réel sur Steam.
 
 ### Premiers gestes
 
@@ -99,7 +104,10 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
 - **Aventure** — Chaque niveau alterne
   deux combats et deux récoltes avant le boss. La première victoire capture ce boss et améliore son métier.
   Après une défaite, l'équipe s'entraîne au niveau précédent puis revient. Rejouer rapporte de l'expérience et
-  des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le dernier niveau se répète.
+  des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le trio continue au sommet.
+  Une fois le chrono du sommet acquis, il revient sur les cartes encore incomplètes. Le trio de départ
+  aux priorités par défaut passe temporairement en récolte pour les défis de butin. Les priorités enregistrées
+  restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, le sommet se répète.
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Les résidents produisent en plus de l’équipe en expédition.
   Les stocks sont plafonnés à
@@ -203,11 +211,12 @@ Voir le [catalogue](steam/CATALOGUE.md) et les [contrôles Steam](steam/A-FAIRE-
 Pour ne jouer qu’un fichier, ajouter par exemple `-Cible tests/jeu/test_sauvegarde.gd`.
 Chaque lancement utilise son propre dossier temporaire. Une cible absente ou une erreur du moteur fait échouer le contrôle.
 Le [parcours complet](tests/jeu/test_parcours_complet.gd) monte `scenes/bande.tscn` avec une sauvegarde de
-test neuve puis une v1. Les lignes `PARCOURS`, `BOSS`, `TEMPS`, `HERITAGE` et `REJEU` donnent les relevés.
+test neuve puis une v1. La ligne `AUTONOME` mesure les **30/30 sans clic**, sans fabrication,
+sans changement d’équipe et sans Steam, avec une relance en cours de récolte puis une seconde
+lecture du carnet complet. Les dix boss sont capturés en 573 s dans ce scénario.
 
-Pour vérifier le [carnet](tests/interface/test_parcours_carnet.gd), chercher les lignes `VOYAGE` dans
-la sortie du même banc. Sur une partie de test neuve sans Steam, le trio atteint **10/30** sans clic
-en 573 s de jeu. Il rejoue les dix cartes avec un panier et deux brassards (**20/30**), puis trois
+Le [parcours avec intervention](tests/interface/test_parcours_carnet.gd) produit les lignes `VOYAGE`.
+Après les dix boss, il rejoue les dix cartes avec un panier et deux brassards (**20/30**), puis trois
 paniers et trois priorités **Gather**. La ligne `VOYAGE complet` doit confirmer **30/30** après
 rechargement et le banc doit sortir avec le code 0.
 

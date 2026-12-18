@@ -174,7 +174,7 @@ func _explorer(speciales: Array) -> void:
 			equipe.append(membre)
 	if equipe.is_empty():
 		return
-	var forces := _forces_equipe(equipe)
+	var forces := _forces_equipe(equipe, _priorites_du_tour())
 	var seconde := aventure.avancer(forces[aventure.aptitude()], forces)
 	# fix-ok: Jeu._process ne lit pas le retour d'avancer. La bande reçoit aussi les coups simultanés.
 	for attaque: Dictionary in seconde.speciales:
@@ -469,8 +469,29 @@ func duree_parcours(equipe: Array = aventuriers) -> int:
 	return prevoir_aventure(equipe).get("duree", -1)
 
 
-## Le même départ que dans le comparatif, limité à la carte en cours.
+## En progression libre, le trio aux réglages de départ peut jouer le défi de
+## récolte une fois le chrono acquis. Ni équipement ni préférences ne changent.
+func _priorites_du_tour() -> Dictionary:
+	if aventure.carte_ciblee != 0 or aventure.boss_vaincus.size() != aventure.niveaux.size() \
+			or aventure.carnet.carte(aventure.niveau).objectif != Aventure.RECOLTE:
+		return {}
+	var depart: Array = reglages.depart.especes
+	if aventuriers.size() != depart.size():
+		return {}
+	var choix := {}
+	for i: int in aventuriers.size():
+		var uid := aventuriers[i]
+		var membre := trouver(uid)
+		if membre.is_empty() or membre.espece != depart[i] or membre.priorite != _priorite(membre.espece):
+			return {}
+		choix[uid] = Aventure.RECOLTE
+	return choix
+
+
+## Estimation de la carte en cours, y compris les priorités du retour automatique.
 func prevoir_aventure(equipe: Array = aventuriers, priorites: Dictionary = {}) -> Dictionary:
+	if equipe == aventuriers and priorites.is_empty():
+		priorites = _priorites_du_tour()
 	var projet := _preparer_equipe(equipe, priorites)
 	if projet.refus == "":
 		projet.merge(_parcours(aventure.niveau, projet, priorites))

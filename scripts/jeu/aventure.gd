@@ -455,6 +455,11 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		dernier_gain.temps_parcours = maxi(0, _temps_parcours)
 		dernier_gain.recolte_parcours = _recolte_parcours
 		var suivant: int = mini(niveaux.size(), niveau + 1)
+		# Une fois le chrono du sommet acquis, repartir du premier défi manquant.
+		# Une carte choisie reste en boucle, même si le carnet est incomplet.
+		if niveau == niveaux.size() and carte_ciblee == 0 and boss_vaincus.size() == niveaux.size() \
+				and carnet.carte(niveau).vitesse:
+			suivant = carnet.prochain().get("numero", niveau)
 		if niveau == niveau_progression or suivant > niveau_debloque:
 			niveau_progression = suivant
 		niveau_debloque = maxi(niveau_debloque, suivant)

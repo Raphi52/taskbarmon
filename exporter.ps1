@@ -115,9 +115,18 @@ try {
         'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
         'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import'
     if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
+    # Godot régénère silencieusement les UID et les réglages d'import absents.
+    # Vérifier les paires dans la sélection Git avant le premier import.
+    $selection = [Collections.Generic.HashSet[string]]::new([string[]]$entrees, [StringComparer]::Ordinal)
     foreach ($entree in $entrees) {
         if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt') -and
             ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$')) { continue }
+        $associe = switch -Regex -CaseSensitive ($entree) {
+            '\.gd$' { "$entree.uid" }
+            '\.png$' { "$entree.import" }
+            '\.(gd\.uid|png\.import)$' { $entree.Substring(0, $entree.LastIndexOf('.')) }
+        }
+        if ($associe -and !$selection.Contains($associe)) { throw "Paire incomplète dans Git : $associe manque." }
         $source = Join-Path $PSScriptRoot $entree
         $parent = Split-Path (Join-Path $copie $entree)
         [void][IO.Directory]::CreateDirectory($parent)

@@ -64,6 +64,68 @@ func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
 	print("TEMPS défaut %d s, équipe %d s, écart %d s, v1 %d s" % [defaut, trio, defaut - trio, migration])
 
 
+func test_carnet_entier_sans_clic_avec_reprise() -> void:
+	_ouvrir()
+	var temps := 0
+	var trio := jeu.partie.aventuriers.duplicate()
+	var roles := _priorites(trio)
+	var reprise := false
+	while temps < 7200 and jeu.partie.aventure.carnet.total() < 30:
+		_seconde()
+		temps += 1
+		var a := jeu.partie.aventure
+		if temps == 573:
+			verifier_egal([a.boss_vaincus.size(), a.carnet.total()], [10, 10], "campagne initiale inchangée")
+		if not reprise and a.carnet.total() >= 20 and a.etape == 1 and a.secondes == 1:
+			var etat := a.vers_dict()
+			verifier(jeu.enregistrer(), "enregistrement pendant le retour sur une carte")
+			bande.free()
+			_monter()
+			verifier_egal(jeu.partie.aventure.vers_dict(), etat, "même filon et mêmes records à la reprise")
+			reprise = true
+	var p := jeu.partie
+	verifier(reprise, "reprise pendant les défis")
+	verifier_egal([p.aventuriers, _priorites(trio), p.atelier.pieces.size()], [trio, roles, 0],
+		"aucun équipement ni changement des préférences du trio")
+	verifier_egal([p.aventure.boss_vaincus.size(), p.aventure.carnet.total(), jeu._service.tirages_demandes],
+		[10, 30, 0], "trente tampons gagnés sans achat ni intervention")
+	var records := p.aventure.carnet.vers_dict()
+	verifier(jeu.enregistrer(), "sauvegarde du carnet complet")
+	bande.free()
+	_monter()
+	var relue := jeu.partie.aventure
+	verifier_egal([relue.carnet.total(), relue.carnet.vers_dict()], [30, records], "trente tampons relus")
+	print("AUTONOME %d s, %d boss, %d/30 après reprise sans clic" % [
+		temps, relue.boss_vaincus.size(), relue.carnet.total()])
+	bande.free()
+
+
+func _priorites(trio: Array) -> Array:
+	return trio.map(func(uid: int): return jeu.partie.trouver(uid).priorite)
+
+
+func test_retour_du_carnet_respecte_la_carte_et_les_roles_choisis() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	var a := p.aventure
+	for seconde: int in 3600:
+		p.avancer(1, true)
+		if a.carnet.carte(10).vitesse:
+			break
+	verifier_egal(a.carnet.carte(10).objectif, "recolte", "chrono du sommet gagné")
+	var automatique := p.prevoir_aventure()
+	verifier_egal(automatique.forces, p.prevoir_aventure(p.aventuriers,
+		{1: "recolte", 2: "recolte", 3: "recolte"}).forces, "récolte prévue sur la carte libre")
+	verifier(p.choisir_priorite(1, "combat"), "priorité personnalisée")
+	verifier_egal(p.prevoir_aventure().forces, p.prevoir_cartes().forces, "priorité conservée")
+	verifier(p.choisir_priorite(1, "recolte") and a.choisir_carte(10), "boucle manuelle au sommet")
+	var manuel := p.prevoir_aventure()
+	verifier_egal(manuel.forces, p.prevoir_cartes().forces, "priorités normales en boucle manuelle")
+	p.avancer(a.repos + manuel.duree, true)
+	verifier_egal([a.niveau, a.carte_ciblee, a.dernier_gain.recolte_parcours],
+		[10, 10, manuel.recolte_parcours], "pas de détour automatique en boucle manuelle")
+
+
 func _parcours(v1: bool, optimiser: bool) -> int:
 	_ouvrir(v1)
 	var p := jeu.partie

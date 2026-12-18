@@ -44,8 +44,8 @@ func _initialize() -> void:
         return
     var attendues: Array = lire(args[1].path_join("donnees/especes.json")).especes.map(identifiant)
     var presentes: Array = lire("res://donnees/especes.json").especes
-    if attendues.is_empty() or presentes.map(identifiant) != attendues or attendues.any(func(id): return attendues.count(id) != 1):
-        refuser("Liste des espèces différente, vide ou en double")
+    if attendues.size() != 40 or presentes.map(identifiant) != attendues or attendues.any(func(id): return attendues.count(id) != 1):
+        refuser("40 espèces distinctes et identiques aux sources attendues")
         return
     for espece: Dictionary in presentes:
         if espece.variantes.size() != 3:
@@ -60,10 +60,16 @@ func _initialize() -> void:
                 if dessin.get("indice", 0) != indice or dessin.get(stade) != chemin:
                     refuser("Mauvaise association dans le catalogue : " + nom)
                     return
-                if not portrait_identique(chemin, args[1].path_join(nom)):
+                if not image_identique(chemin, args[1].path_join(nom), 512):
                     refuser("Portrait absent ou différent : " + nom)
                     return
-    print("PCK_OK 24 recettes, 6 emplacements, %d x 8 = %d portraits identiques." % [presentes.size(), presentes.size() * 8])
+        for cle: String in ["a1", "a2", "p1", "p2", "p3"]:
+            var icone := "assets/competences/%s_%s.png" % [espece.id, cle]
+            if not image_identique("res://" + icone, args[1].path_join(icone), 128):
+                refuser("Icône absente ou différente : " + icone)
+                return
+    print("PCK_OK 24 recettes, 6 emplacements, %d x 8 = %d portraits et %d icônes identiques." % [
+        presentes.size(), presentes.size() * 8, presentes.size() * 5])
     quit()
 
 func identifiant(espece: Dictionary) -> String:
@@ -72,7 +78,7 @@ func identifiant(espece: Dictionary) -> String:
 func lire(chemin: String) -> Dictionary:
     return JSON.parse_string(FileAccess.get_file_as_string(chemin))
 
-func portrait_identique(chemin: String, source: String) -> bool:
+func image_identique(chemin: String, source: String, taille: int) -> bool:
     var importation := ConfigFile.new()
     if importation.load(chemin + ".import") != OK:
         return false
@@ -80,7 +86,7 @@ func portrait_identique(chemin: String, source: String) -> bool:
     if not cible.begins_with("res://.godot/imported/") or not FileAccess.file_exists(cible):
         return false
     var texture := load(cible) as Texture2D
-    if texture == null or texture.get_size() != Vector2(512, 512):
+    if texture == null or texture.get_size() != Vector2(taille, taille):
         return false
     var image := texture.get_image()
     image.clear_mipmaps()
@@ -109,9 +115,8 @@ func refuser(motif: String) -> void:
 }
 
 # L'export lit les fichiers suivis avec git ls-files. Un index privé présente la
-# même sélection sans une seule variante. Aucun fichier du jeu n'est déplacé.
-function Test-RefusPortraitManquant {
-    $absent = 'assets/creatures/bouloche/stade2-v3.png'
+# même sélection avec des fichiers absents. Aucun fichier du jeu n'est déplacé.
+function Test-RefusFichiersManquants([string[]]$Absents, [string]$Motif) {
     $original = git -C $racine rev-parse --path-format=absolute --git-path index
     if ($LASTEXITCODE -ne 0 -or !$original) { throw 'Index du projet introuvable.' }
     $rep = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('Mon-incomplet-' + [guid]::NewGuid()))
@@ -121,9 +126,9 @@ function Test-RefusPortraitManquant {
     try {
         Copy-Item -LiteralPath $original -Destination $index
         $env:GIT_INDEX_FILE = $index
-        git -C $racine update-index --force-remove -- $absent "$absent.import"
-        if ($LASTEXITCODE -ne 0) { throw 'Retrait de la variante dans la copie de test impossible.' }
-        Invoke-ExportTeste 1 @('-Sortie', $sortie) ('\b1 portraits? absents? du PCK sur \d+, dont ' + [regex]::Escape($absent))
+        git -C $racine update-index --force-remove -- @Absents
+        if ($LASTEXITCODE -ne 0) { throw 'Retrait dans la copie de test impossible.' }
+        Invoke-ExportTeste 1 @('-Sortie', $sortie) $Motif
         if (Test-Path -LiteralPath $sortie) { throw 'Paquet incomplet installé malgré le refus.' }
     } finally {
         $env:GIT_INDEX_FILE = $precedent
@@ -150,7 +155,11 @@ Test-ContenuPaquet $paquet
 
 # Une erreur de préparation doit laisser le jeu en place, sans dossier de secours à nettoyer.
 $avant = @(Get-ChildItem -LiteralPath $jeu -Force | Get-FileHash)
-Test-RefusPortraitManquant
+$absent = 'assets/creatures/bouloche/stade2-v3.png'
+Test-RefusFichiersManquants @($absent, "$absent.import") ('\b1 portraits? absents? du PCK sur 320, dont ' + [regex]::Escape($absent))
+foreach ($nom in 'assets/competences/geobon_a2.png.import','scripts/jeu/aventure.gd.uid') {
+    Test-RefusFichiersManquants @($nom) ([regex]::Escape("$nom manque."))
+}
 Invoke-ExportTeste 1 @('-DossierCatalogue', (Join-Path $build 'catalogue-invalide'))
 Invoke-ExportTeste 1 @('-Sortie', (Join-Path $build 'autre-version'))
 $apres = @(Get-ChildItem -LiteralPath $jeu -Force | Get-FileHash)
@@ -159,5 +168,5 @@ if ($avant.Count -ne 5 -or (Compare-Object $avant $apres -Property Path,Hash)) {
 }
 $dossiers = @(Get-ChildItem -LiteralPath $build -Directory -Force | Select-Object -ExpandProperty Name)
 if (Compare-Object ($autres + 'windows') $dossiers) { throw 'Un dossier supplémentaire subsiste.' }
-Write-Output 'Deux mises à jour au même endroit, trois refus attendus, cinq fichiers intacts.'
+Write-Output 'Deux mises à jour au même endroit, cinq refus attendus, cinq fichiers intacts.'
 exit 0

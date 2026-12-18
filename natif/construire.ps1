@@ -20,7 +20,7 @@ try {
   # /SUBSYSTEM:WINDOWS : pas de console (sinon Windows en ouvre une cachée, conhost.exe, à chaque lancement par le jeu
   # exporté) ; main() reste le point d'entrée, et les tuyaux du jeu restent son entrée et sa sortie.
   # /TP pour les interfaces COM de UI Automation et la libération automatique de leurs références.
-  $commande = "`"$vcvars`" >nul && cl /nologo /TP /utf-8 /O2 /MT /W4 /WX `"$source`" /Fe:`"$sortie`" /Fo:`"$travail\\`" /link user32.lib shell32.lib dwmapi.lib ole32.lib oleaut32.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+  $commande = "`"$vcvars`" >nul && cl /nologo /TP /utf-8 /O2 /MT /W4 /WX `"$source`" /Fe:`"$sortie`" /Fo:`"$travail\\`" /link user32.lib shell32.lib dwmapi.lib ole32.lib oleaut32.lib shcore.lib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
   & cmd.exe /d /c $commande
   if ($LASTEXITCODE -ne 0) { throw "cl a échoué (code $LASTEXITCODE)." }
 } finally {

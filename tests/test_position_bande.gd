@@ -71,7 +71,8 @@ func test_limites_du_placement_automatique_et_choix_manuel() -> void:
 	barre.occupes[1][0] -= 1
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), repli, "un pixel manque")
 	barre.occupes[1][0] = 515
-	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 120), repli, "mesure périmée")
+	# Mesure de la barre périmée : repli au-dessus, mais à l'échelle de Godot (125 % → 60 px, 365 × 1,25 = 456).
+	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 120), Rect2i(0, 972, 456, 60), "mesure périmée")
 	r.au_dessus = true
 	verifier_egal(Bande.position_compacte(UTILE, ECRAN, barre, r, 96), repli, "repli forcé")
 	r.au_dessus = false
@@ -166,3 +167,35 @@ func test_ecran_principal_decale_dans_le_bureau_virtuel() -> void:
 func test_zone_utile_plus_basse_que_la_bande() -> void:
 	var rect: Rect2i = Bande.calculer_rect_bande(Rect2i(0, 0, 800, 40), Rect2i(0, 0, 800, 88), 64)
 	verifier_egal(rect, Rect2i(0, 0, 800, 40), "la bande ne déborde pas de la zone utile")
+
+
+func test_hauteur_suit_l_echelle_windows_150_et_200_pour_cent() -> void:
+	verifier_egal(Bande.hauteur_ligne(96), 48, "100 %")
+	verifier_egal(Bande.hauteur_ligne(144), 72, "150 %")
+	verifier_egal(Bande.hauteur_ligne(192), 96, "200 %")
+	verifier_egal(Bande.hauteur_ligne(72), 48, "jamais sous 48 px")
+	var r := Reglages.new()
+	var ecran := Rect2i(0, 0, 3840, 2160)
+	# Barre Windows à 200 % : 96 px de haut, la bande la remplit au lieu de rester à 48 px.
+	var barre := {"dpi": 192, "hauteur": 96, "largeur": 3840, "occupes": [[0, 300], [1100, 3840]]}
+	var utile := Rect2i(0, 0, 3840, 2064)
+	var rect := Bande.position_compacte(utile, ecran, barre, r, 192)
+	verifier_egal(rect.size.y, 96, "pleine hauteur de la barre à 200 %")
+	verifier_egal(rect.end.y, 2160, "posée dans la barre")
+	verifier_egal(rect.size.x, 730, "largeur choisie à l'échelle : 365 × 2")
+	# 150 % : barre de 72 px.
+	barre = {"dpi": 144, "hauteur": 72, "largeur": 3840, "occupes": [[0, 300], [1100, 3840]]}
+	utile = Rect2i(0, 0, 3840, 2088)
+	rect = Bande.position_compacte(utile, ecran, barre, r, 144)
+	verifier_egal(rect.size, Vector2i(548, 72), "150 %")
+	verifier_egal(r.largeur, 365, "la préférence reste en pixels logiques")
+
+
+func test_ecart_entre_l_echelle_reelle_et_celle_de_godot() -> void:
+	verifier_egal(Bande.dpi_sonde({"dpi_principal": 96}), 96, "lu dans la sonde")
+	verifier_egal(Bande.dpi_sonde({"barre": {"dpi": 144}}), 144, "repli sur la barre")
+	verifier_egal(Bande.dpi_sonde({}), 0, "sonde muette")
+	verifier_egal(Bande.dpi_sonde({"dpi_principal": 5}), 0, "valeur absurde ignorée")
+	verifier(Bande.echelle_decalee({"dpi_principal": 96}, 192), "PC à 100 %, Godot figé à 200 % (retour de RDP)")
+	verifier(not Bande.echelle_decalee({"dpi_principal": 192}, 192), "même échelle")
+	verifier(not Bande.echelle_decalee({}, 192), "sans mesure, aucun décalage supposé")

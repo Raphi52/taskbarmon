@@ -42,6 +42,10 @@ const POSITION_MASQUEE := Vector2i(-32000, -32000)
 const GROUPE_ZONES := &"zones_de_clic"
 ## Toutes les secondes : plein écran ? zone utile changée (barre des tâches déplacée, autre résolution) ? jeu relancé ?
 const PERIODE_SURVEILLANCE := 1.0
+## Deux sondages stables avec un DPI différent de Godot avant de relancer proprement (laisse finir une reconnexion RDP).
+const SEUIL_RELANCE_DPI := 2
+## Transmis au processus relancé pour couper toute boucle si Windows force malgré tout le DPI précédent.
+const ENV_RELANCE_DPI := "TASKBARMON_RELANCE_DPI"
 
 @onready var _creatures: Node2D = $Creatures
 @onready var _fermeture_auto := get_tree().auto_accept_quit
@@ -53,6 +57,12 @@ var _attente: float = 0.0
 var _polygone: PackedVector2Array = PackedVector2Array()
 ## « --zones » après « -- » : la bande se teinte, pour voir les zones qui gardent les clics.
 var _montrer_zones: bool = OS.get_cmdline_user_args().has("--zones")
+var _echelle_decalee: bool = false
+var _dpi_observe: int = 0
+var _decalages_dpi: int = 0
+var _dpi_relance_echec: int = 0
+var _relance_demandee: bool = false
+var _lanceur_relance: Callable = Callable()
 
 
 ## Rectangle de la bande, en coordonnées d'écran, à partir de la zone utile (écran moins barre des tâches).
@@ -138,15 +148,44 @@ static func emplacements(barre: Dictionary, largeur: int, dpi: int) -> Array[Vec
 	return libres
 
 
+## Hauteur physique d'une rangée compacte pour cette échelle Windows (48 à 100 %, 72 à 150 %, 96 à 200 %).
+static func hauteur_ligne(dpi: int) -> int:
+	return roundi(LIGNE * maxf(1.0, float(dpi) / 96.0))
+
+
+## Plus grande hauteur <= plafond qui conserve au moins Reglages.LARGEUR_MIN pixels logiques dans cette largeur.
+static func _hauteur_adaptee(largeur: int, plafond: int) -> int:
+	var max_sans_ecraser := floori(float(largeur) * LIGNE / Reglages.LARGEUR_MIN)
+	var min_ligne := mini(LIGNE, plafond)
+	return clampi(max_sans_ecraser, min_ligne, plafond)
+
+
+## Vrai DPI de l'écran principal rapporté par la sonde native (0 si absent ou invalide).
+static func dpi_sonde(etat: Dictionary) -> int:
+	var dpi: int = int(etat.get("dpi_principal", 0))
+	if dpi <= 0:
+		var barre: Variant = etat.get("barre", {})
+		if barre is Dictionary:
+			dpi = int((barre as Dictionary).get("dpi", 0))
+	return dpi if dpi >= 48 and dpi <= 960 else 0
+
+
+## Vrai si l'échelle réelle de Windows ne correspond plus à celle figée par Godot au démarrage.
+static func echelle_decalee(etat: Dictionary, dpi_godot: int) -> bool:
+	var reel := dpi_sonde(etat)
+	return reel > 0 and dpi_godot > 0 and reel != dpi_godot
+
+
 static func position_compacte(utile: Rect2i, ecran: Rect2i, barre: Dictionary, r: Reglages, dpi: int) -> Rect2i:
-	var w := mini(r.largeur, utile.size.x)
 	var lignes := 2 if r.vue == "deux" else 1
-	var h := LIGNE * lignes
-	var x := clampi(r.decalage, 0, utile.size.x - w)
+	var h_echelle := hauteur_ligne(dpi)
 	var hauteur := ecran.end.y - utile.end.y
 	if not r.au_dessus and hauteur >= 40 and hauteur == int(barre.get("hauteur", 0)) \
 			and utile.size.x == ecran.size.x and int(barre.get("largeur", ecran.size.x)) == ecran.size.x \
-			and dpi == int(barre.get("dpi", 0)) and h <= ecran.size.y:
+			and dpi == int(barre.get("dpi", 0)):
+		var h_barre := mini(h_echelle, hauteur)
+		var facteur_barre := maxf(1.0, float(h_barre) / float(LIGNE))
+		var w_barre := mini(roundi(r.largeur * facteur_barre), utile.size.x)
 		var libres := emplacements(barre, utile.size.x, dpi)
 		# Garder la largeur souhaitée si un emplacement la permet. Sinon,
 		# ajuster seulement la fenêtre, sans modifier la préférence du joueur.
@@ -155,18 +194,24 @@ static func position_compacte(utile: Rect2i, ecran: Rect2i, barre: Dictionary, r
 			for libre: Vector2i in libres:
 				disponible = maxi(disponible, libre.y - libre.x)
 			if disponible >= Reglages.LARGEUR_MIN:
-				w = mini(w, disponible)
-		var meilleur := -1
-		for libre: Vector2i in libres:
-			if libre.y - libre.x < w:
-				continue
-			var candidat := clampi(x, libre.x, libre.y - w)
-			if meilleur < 0 or absi(candidat - x) < absi(meilleur - x):
-				meilleur = candidat
-		if meilleur >= 0:
-			h = mini(LIGNE, hauteur) * lignes
-			return Rect2i(ecran.position.x + meilleur, ecran.end.y - h, w, h)
-	var rect := calculer_rect_bande(utile, ecran, h)
+				w_barre = mini(w_barre, disponible)
+		var h := _hauteur_adaptee(w_barre, h_barre) * lignes
+		if h <= ecran.size.y:
+			var x_cible := clampi(r.decalage, 0, utile.size.x - w_barre)
+			var meilleur := -1
+			for libre: Vector2i in libres:
+				if libre.y - libre.x < w_barre:
+					continue
+				var candidat := clampi(x_cible, libre.x, libre.y - w_barre)
+				if meilleur < 0 or absi(candidat - x_cible) < absi(meilleur - x_cible):
+					meilleur = candidat
+			if meilleur >= 0:
+				return Rect2i(ecran.position.x + meilleur, ecran.end.y - h, w_barre, h)
+	var facteur_repli := maxf(1.0, float(h_echelle) / float(LIGNE))
+	var w := mini(roundi(r.largeur * facteur_repli), utile.size.x)
+	var h_repli := _hauteur_adaptee(w, h_echelle) * lignes
+	var x := clampi(r.decalage, 0, utile.size.x - w)
+	var rect := calculer_rect_bande(utile, ecran, h_repli)
 	rect.position.x += x
 	rect.size.x = w
 	return rect
@@ -261,10 +306,25 @@ func _ready() -> void:
 	# La fenêtre racine est bornée à 64 × 64 à sa création par SceneTree.
 	# https://github.com/godotengine/godot/blob/master/scene/main/scene_tree.cpp
 	get_window().min_size = Vector2i(64, 32)
+	_lire_relance_dpi()
 	if DisplayServer.get_name() != "headless":
 		RenderingServer.frame_post_draw.connect(_apres_dessin)
 	_sonde.demarrer(PleinEcran.chemin_sonde())
 	replacer()
+
+
+func _lire_relance_dpi(dpi_actuel: int = -1) -> void:
+	var cible := OS.get_environment(ENV_RELANCE_DPI).to_int()
+	if cible <= 0:
+		return
+	OS.set_environment(ENV_RELANCE_DPI, "")
+	var courant := dpi_actuel if dpi_actuel > 0 else DisplayServer.screen_get_dpi(DisplayServer.get_primary_screen())
+	if courant > 0 and cible != courant:
+		_dpi_relance_echec = cible
+
+
+func echelle_est_decalee() -> bool:
+	return _echelle_decalee
 
 
 func _process(delta: float) -> void:
@@ -273,12 +333,88 @@ func _process(delta: float) -> void:
 		_attente = PERIODE_SURVEILLANCE
 		var etat := _sonde.interroger()
 		_barre = etat.get("barre", {})
+		if _suivre_echelle(etat):
+			return
 		_masquer(PleinEcran.est_plein_ecran(etat))
 		replacer()
 		if Session.repondre():
 			$Interface.ouvrir_panneau()
 	if _montrer_zones and not _masquee and not _compacte:
 		_mettre_a_jour_clics()
+
+
+## Surveille l'échelle réelle Windows (sonde PerMonitorV2) face à celle figée par Godot.
+## Retourne vrai si une relance propre vient d'être déclenchée.
+func _suivre_echelle(etat: Dictionary, dpi_actuel: int = -1) -> bool:
+	var dpi_godot := dpi_actuel if dpi_actuel > 0 else DisplayServer.screen_get_dpi(DisplayServer.get_primary_screen())
+	var reel := dpi_sonde(etat)
+	var decale := reel > 0 and dpi_godot > 0 and reel != dpi_godot
+	_echelle_decalee = decale
+	if not decale:
+		_dpi_observe = 0
+		_decalages_dpi = 0
+		return false
+	$Interface.annuler_geste(false)
+	if _relance_demandee or reel == _dpi_relance_echec:
+		return false
+	if reel == _dpi_observe:
+		_decalages_dpi += 1
+	else:
+		_dpi_observe = reel
+		_decalages_dpi = 1
+	if _decalages_dpi < SEUIL_RELANCE_DPI:
+		return false
+	return _relancer_pour_echelle(reel)
+
+
+func _peut_relancer() -> bool:
+	if _lanceur_relance.is_valid():
+		return true
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("template"):
+		return false
+	return not OS.get_cmdline_user_args().has("--demo")
+
+
+func _arguments_relance() -> PackedStringArray:
+	var user_args := OS.get_cmdline_user_args()
+	if user_args.is_empty():
+		return PackedStringArray()
+	var args := PackedStringArray(["--"])
+	args.append_array(user_args)
+	return args
+
+
+func _relancer_pour_echelle(dpi_cible: int) -> bool:
+	if not _peut_relancer():
+		return false
+	var jeu: Node = get_node_or_null("Jeu")
+	if jeu == null or bool(jeu.get("profil_suspendu")):
+		return false
+	var tirage: Variant = jeu.get("_tirage")
+	if tirage is Dictionary and not (tirage as Dictionary).is_empty():
+		return false
+	var exe := OS.get_executable_path()
+	if not _lanceur_relance.is_valid() and not FileAccess.file_exists(exe):
+		return false
+	if not bool(jeu.call("preparer_sortie")):
+		return false
+	_relance_demandee = true
+	$Interface.fermer_panneau()
+	$Interface.annuler_geste(false)
+	_sonde.arreter()
+	Session.liberer()
+	var env_precedent := OS.get_environment(ENV_RELANCE_DPI)
+	OS.set_environment(ENV_RELANCE_DPI, str(dpi_cible))
+	var args := _arguments_relance()
+	var pid: int = int(_lanceur_relance.call(exe, args)) if _lanceur_relance.is_valid() else OS.create_process(exe, args)
+	if _lanceur_relance.is_valid():
+		OS.set_environment(ENV_RELANCE_DPI, env_precedent)
+		return pid > 0
+	if pid <= 0:
+		push_warning("Relance automatique après changement d'échelle impossible : %s" % exe)
+		return false
+	get_tree().quit()
+	return true
 
 
 ## Les contours de la vue compacte sont fixes. En grand format, le fond est transparent

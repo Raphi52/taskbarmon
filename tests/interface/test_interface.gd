@@ -455,3 +455,56 @@ func test_demarrage_avec_windows_par_le_registre() -> void:
 	verifier_egal(DemarrageWindows.donnee_reg("\"C:\\A B\\jeu.exe\" --path \"D:\\X\""), "\\\"C:\\A B\\jeu.exe\\\" --path \\\"D:\\X\\\"", "échappement")
 	verifier(not DemarrageWindows.commande().contains("/"), "chemins Windows")
 	verifier(DemarrageWindows.commande().begins_with("\""), "exécutable entre guillemets")
+
+
+## Retour de RDP : Godot reste figé à 200 % alors que l'écran est repassé à 100 %. Un geste sur la poignée pendant
+## l'écart ne doit rien enregistrer (la largeur 1019 au lieu de 379 venait de là), puis le jeu se relance seul.
+func test_ecart_d_echelle_bloque_la_largeur_puis_relance_proprement() -> void:
+	var ui := _monter()
+	ui.reglages.largeur = 379
+	ui.reglages.enregistrer(ui._chemin_reglages)
+	# Geste commencé avant l'écart, puis largeur faussée par les coordonnées doublées.
+	ui._geste = 1
+	ui._largeur_avant_geste = 379
+	ui._largeur_manuelle_avant_geste = ui.reglages.largeur_manuelle
+	ui._decalage_avant_geste = ui.reglages.decalage
+	ui.reglages.largeur = 1019
+	var relances: Array = []
+	_bande._lanceur_relance = func(exe: String, args: PackedStringArray) -> int:
+		relances.append([exe, args])
+		return 4242
+	var etat := {"dpi_principal": 96}
+	verifier(not _bande._suivre_echelle(etat, 192), "un seul sondage décalé : on attend la fin de la reconnexion")
+	verifier(_bande.echelle_est_decalee(), "écart vu")
+	verifier_egal(ui._geste, 0, "geste coupé")
+	verifier_egal(ui.reglages.largeur, 379, "largeur faussée abandonnée")
+	var relu := Reglages.new()
+	relu.charger(ui._chemin_reglages)
+	verifier_egal(relu.largeur, 379, "rien d'enregistré pendant l'écart")
+	# Un clic sur la poignée pendant l'écart ne démarre aucun geste.
+	_cliquer(Bande.cadre_poignee(float(_bande._rect_bande.size.x), true, 0.0).get_center())
+	verifier_egal(ui._geste, 0, "poignée inerte pendant l'écart")
+	verifier(_bande._suivre_echelle(etat, 192), "deuxième sondage stable : relance")
+	verifier_egal(relances.size(), 1, "un seul nouveau processus")
+	verifier(not _bande._suivre_echelle(etat, 192), "pas de deuxième relance")
+	verifier_egal(relances.size(), 1, "toujours un seul")
+	_demonter()
+
+
+func test_meme_echelle_aucune_relance_et_boucle_coupee() -> void:
+	_monter()
+	var relances: Array = []
+	_bande._lanceur_relance = func(_exe: String, _args: PackedStringArray) -> int:
+		relances.append(1)
+		return 1
+	for i: int in 3:
+		verifier(not _bande._suivre_echelle({"dpi_principal": 192}, 192), "même échelle")
+	verifier(not _bande.echelle_est_decalee(), "aucun écart")
+	# Relance déjà tentée vers 96 ppp mais Windows a gardé 192 : on ne relance pas en boucle.
+	OS.set_environment(Bande.ENV_RELANCE_DPI, "96")
+	_bande._lire_relance_dpi(192)
+	verifier_egal(OS.get_environment(Bande.ENV_RELANCE_DPI), "", "variable consommée")
+	for i: int in 3:
+		verifier(not _bande._suivre_echelle({"dpi_principal": 96}, 192), "écart persistant sans boucle")
+	verifier_egal(relances.size(), 0, "aucune relance")
+	_demonter()

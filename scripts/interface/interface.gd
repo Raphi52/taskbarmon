@@ -50,6 +50,9 @@ var _y := 0.0
 var _geste := 0 # -1 déplacement, 1 largeur
 var _depart := Rect2i()
 var _souris := 0
+var _largeur_avant_geste := 0
+var _largeur_manuelle_avant_geste := false
+var _decalage_avant_geste := 0
 var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
@@ -235,10 +238,20 @@ func _acquitter(uid: int) -> void:
 		fermer_panneau()
 
 
-func annuler_geste() -> void:
+func _echelle_decalee() -> bool:
+	var bande: Node = get_parent()
+	return bande != null and bande.has_method("echelle_est_decalee") and bool(bande.call("echelle_est_decalee"))
+
+
+func annuler_geste(enregistrer := true) -> void:
 	if _geste != 0:
 		_geste = 0
-		reglages.enregistrer(_chemin_reglages)
+		if not enregistrer or _echelle_decalee():
+			reglages.largeur = _largeur_avant_geste
+			reglages.largeur_manuelle = _largeur_manuelle_avant_geste
+			reglages.decalage = _decalage_avant_geste
+		else:
+			reglages.enregistrer(_chemin_reglages)
 	survoler(Vector2(-1, -1))
 
 
@@ -274,12 +287,17 @@ func _input(evenement: InputEvent) -> void:
 			annuler_geste()
 			get_viewport().set_input_as_handled()
 		elif clic.pressed:
+			if _echelle_decalee():
+				return
 			for droite: bool in [false, true]:
 				if Bande.cadre_poignee(_largeur, droite, _y).has_point(clic.position):
 					annuler_geste()
 					_geste = 1 if droite else -1
 					_depart = Rect2i(get_window().position, get_window().size)
 					_souris = _depart.position.x + _pixels(clic.position.x)
+					_largeur_avant_geste = reglages.largeur
+					_largeur_manuelle_avant_geste = reglages.largeur_manuelle
+					_decalage_avant_geste = reglages.decalage
 					get_viewport().set_input_as_handled()
 					return
 	elif clic.pressed and clic.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -293,14 +311,22 @@ func _pixels(x: float) -> int:
 
 
 func _glisser(point: Vector2) -> void:
+	if _echelle_decalee():
+		annuler_geste(false)
+		return
 	var utile := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
 	var delta := get_window().position.x + _pixels(point.x) - _souris
 	var x := _depart.position.x - utile.position.x
+	var lignes := 2 if reglages.vue == "deux" else 1
+	var facteur := maxf(1.0, float(_depart.size.y) / float(Bande.LIGNE * lignes))
+	var largeur_phys := _depart.size.x
 	if _geste == 1:
-		reglages.largeur = clampi(_depart.size.x + delta, Reglages.LARGEUR_MIN, maxi(Reglages.LARGEUR_MIN, utile.size.x - x))
+		var largeur_min_phys := roundi(Reglages.LARGEUR_MIN * facteur)
+		largeur_phys = clampi(_depart.size.x + delta, largeur_min_phys, maxi(largeur_min_phys, utile.size.x - x))
+		reglages.largeur = maxi(Reglages.LARGEUR_MIN, roundi(float(largeur_phys) / facteur))
 	else:
 		x += delta
-	reglages.decalage = clampi(x, 0, maxi(0, utile.size.x - reglages.largeur))
+	reglages.decalage = clampi(x, 0, maxi(0, utile.size.x - largeur_phys))
 	get_parent().replacer()
 
 

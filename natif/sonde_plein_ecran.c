@@ -7,13 +7,14 @@
  * plan. La décision (plein écran ou non) reste dans le jeu : scripts/plein_ecran.gd, couverte par les tests.
  *
  * Réponse :
- *   {"quns":5,"fenetre":[x,y,l,h],"ecran":[x,y,l,h],"principal":true,"barre_titre":true,"classe":"..."}
- *   quns        : SHQueryUserNotificationState (3 = jeu Direct3D en plein écran exclusif, 4 = mode présentation)
- *   fenetre     : cadre visible de la fenêtre au premier plan (DWMWA_EXTENDED_FRAME_BOUNDS), pixels physiques
- *   ecran       : écran qui porte cette fenêtre (rcMonitor), pixels physiques
- *   principal   : cet écran est l'écran principal (celui de la bande)
- *   barre_titre : la fenêtre a une barre de titre (une fenêtre agrandie en a une, un plein écran non)
- *   classe      : classe Windows de la fenêtre (le bureau et la barre des tâches sont exclus par le jeu)
+ *   {"quns":5,"fenetre":[x,y,l,h],"ecran":[x,y,l,h],"principal":true,"barre_titre":true,"classe":"...","dpi_principal":96,"barre":{...}}
+ *   quns          : SHQueryUserNotificationState (3 = jeu Direct3D en plein écran exclusif, 4 = mode présentation)
+ *   fenetre       : cadre visible de la fenêtre au premier plan (DWMWA_EXTENDED_FRAME_BOUNDS), pixels physiques
+ *   ecran         : écran qui porte cette fenêtre (rcMonitor), pixels physiques
+ *   principal     : cet écran est l'écran principal (celui de la bande)
+ *   barre_titre   : la fenêtre a une barre de titre (une fenêtre agrandie en a une, un plein écran non)
+ *   classe        : classe Windows de la fenêtre (le bureau et la barre des tâches sont exclus par le jeu)
+ *   dpi_principal : échelle réelle (ppp) de l'écran principal (MDT_EFFECTIVE_DPI, PerMonitorV2)
  *
  * Ligne commençant par « m » (mémoire, une fois le jeu démarré) : Windows garde dans la mémoire de travail du jeu les
  * pages que seul son démarrage a touchées (moteur, pilote graphique ; mesuré sur le jeu exporté : 157 Mo, dont il ne
@@ -28,6 +29,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #include <dwmapi.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -149,6 +151,17 @@ static void nettoyer_classe(char *texte) {
 	}
 }
 
+static UINT lire_dpi_principal(void) {
+	POINT origine = { 0, 0 };
+	HMONITOR mon = MonitorFromPoint(origine, MONITOR_DEFAULTTOPRIMARY);
+	UINT dpi_x = 0, dpi_y = 0;
+	if (mon != NULL && SUCCEEDED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y)) && dpi_x > 0) {
+		(void)dpi_y;
+		return dpi_x;
+	}
+	return GetDpiForSystem();
+}
+
 static void repondre(void) {
 	QUERY_USER_NOTIFICATION_STATE quns = (QUERY_USER_NOTIFICATION_STATE)0;
 	if (FAILED(SHQueryUserNotificationState(&quns))) {
@@ -174,12 +187,13 @@ static void repondre(void) {
 		GetClassNameA(premier_plan, classe, (int)sizeof classe);
 		nettoyer_classe(classe);
 	}
+	UINT dpi_principal = lire_dpi_principal();
 	printf("{\"quns\":%d,\"fenetre\":[%ld,%ld,%ld,%ld],\"ecran\":[%ld,%ld,%ld,%ld],"
-		"\"principal\":%s,\"barre_titre\":%s,\"classe\":\"%s\",\"barre\":",
+		"\"principal\":%s,\"barre_titre\":%s,\"classe\":\"%s\",\"dpi_principal\":%u,\"barre\":",
 		(int)quns,
 		fenetre.left, fenetre.top, fenetre.right - fenetre.left, fenetre.bottom - fenetre.top,
 		ecran.left, ecran.top, ecran.right - ecran.left, ecran.bottom - ecran.top,
-		principal ? "true" : "false", barre_titre ? "true" : "false", classe);
+		principal ? "true" : "false", barre_titre ? "true" : "false", classe, dpi_principal);
 	ecrire_barre();
 	printf("}\n");
 	fflush(stdout);

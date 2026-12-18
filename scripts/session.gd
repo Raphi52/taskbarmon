@@ -29,6 +29,15 @@ static func prendre() -> bool:
 	return true
 
 
+## Libère le verrou avant une relance contrôlée : la nouvelle session prend la main sans attendre.
+static func liberer() -> void:
+	if _verrou != null:
+		_verrou.close()
+		_verrou = null
+	if FileAccess.file_exists(VERROU):
+		DirAccess.remove_absolute(VERROU)
+
+
 static func appeler() -> void:
 	FileAccess.open(APPEL, FileAccess.WRITE)
 

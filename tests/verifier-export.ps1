@@ -141,7 +141,11 @@ function Test-PaquetWindows([string]$Dossier) {
         if ($lecture) { $lecture.Dispose() }
         $env:APPDATA = $itineraire
         $env:LOCALAPPDATA = $local
-        Remove-Item -LiteralPath $rep.FullName -Recurse -Force
+        # Les sauvegardes des profils simulés dépassent parfois 260 caractères.
+        # Windows PowerShell doit aussi pouvoir supprimer leurs copies .bak.
+        $chemin = $rep.FullName
+        if ($chemin -match '^[A-Za-z]:\\') { $chemin = '\\?\' + $chemin }
+        Remove-Item -LiteralPath $chemin -Recurse -Force
     }
 }
 

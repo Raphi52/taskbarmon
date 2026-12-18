@@ -48,6 +48,19 @@
     "duree_heures": 3,
     "acceleration_jeu_ouvert": 3
   },
+  "carburant": {
+    "_lisez_moi": "Brûleurs automatiques (scripts/jeu/carburant.gd), tous éteints au départ. Festin : plats brûlés par heure = plats_par_heure_par_niveau × niveau de la Cuisine ; bonus d'XP et d'aventure de *_base (Cuisine niv 1) à *_max (niv max). Surchauffe : vitesse de la couveuse et coût par œuf et par heure, niveaux 1 à 3. Maîtrise : au-delà de 'seuil' × plafond, le trop-plein remplit la jauge ; rang r coûte cout_base × croissance^r points et donne bonus_par_rang de production du village et d'XP.",
+    "festin": { "plats_par_heure_par_niveau": 12, "xp_base": 0.30, "xp_max": 0.60, "aventure_base": 0.15, "aventure_max": 0.30 },
+    "surchauffe": {
+      "niveaux": [
+        { "vitesse": 1, "cout_par_heure": {} },
+        { "vitesse": 2, "cout_par_heure": { "minerai": 40, "recolte": 40, "outils": 20 } },
+        { "vitesse": 3, "cout_par_heure": { "minerai": 120, "recolte": 120, "outils": 60 } }
+      ]
+    },
+    "couveuse_2": { "cout": { "minerai": 3000, "recolte": 3000, "outils": 2000, "plats": 1000 } },
+    "maitrise": { "seuil": 0.8, "cout_base": 1000, "croissance": 1.06, "bonus_par_rang": 0.01 }
+  },
   "nurserie": {
     "plats": 2,
     "duree_secondes": 120,

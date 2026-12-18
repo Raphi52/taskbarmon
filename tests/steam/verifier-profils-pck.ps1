@@ -24,17 +24,18 @@ function Test-ProfilsPaquet([string]$Pck, [string]$Rep, [string]$Godot) {
     $echecs = @()
     Push-Location -LiteralPath $Rep
     try {
-        foreach ($scenario in 'partie','retour','carnet','persistante','sortie','fermeture','windows') {
+        foreach ($scenario in 'partie','retour','carnet','persistante','sortie','fermeture','windows','absence') {
             # Les échecs d'ouverture provoqués par le test sont écrits sur stderr.
             $ErrorActionPreference = 'Continue'
             $journal = & $Godot --headless --fixed-fps 30 --quit-after 150 --main-pack $Pck `
                 --script "$externe\steam\panne_bascule.gd" -- --sans-steam $scenario 2>&1 | ForEach-Object { "$_" }
             $code = $LASTEXITCODE
             $ErrorActionPreference = 'Stop'
-            $fichier = if ($scenario -in 'partie','retour') { 'partie' } else { 'collection' }
-            $refus = if ($scenario -in 'partie','persistante','sortie','windows') { 2 } else { 1 }
+            $fichier = if ($scenario -in 'partie','retour','absence') { 'partie' } else { 'collection' }
+            $refus = if ($scenario -eq 'absence') { 0 } elseif ($scenario -in 'partie','persistante','sortie','windows') { 2 } else { 1 }
             $obstacles = @($journal -cmatch '^OBSTACLE ')
-            $motif = '^OBSTACLE user://tests/profils-\d+/partie\.json\.profils/[0-9a-f]{64}/' + $fichier + '\.json\.\d+\.tmp$'
+            $suffixe = if ($scenario -eq 'absence') { '\.json$' } else { '\.json\.\d+\.tmp$' }
+            $motif = '^OBSTACLE user://tests/profils-\d+/partie\.json\.profils/[0-9a-f]{64}/' + $fichier + $suffixe
             $erreurs = @($journal -cmatch 'ERROR:|^\s*WARNING:')
             if ($code -ne 0 -or $obstacles.Count -ne 1 -or $obstacles[0] -cnotmatch $motif -or
                 $erreurs.Count -ne $refus -or
@@ -43,7 +44,7 @@ function Test-ProfilsPaquet([string]$Pck, [string]$Rep, [string]$Godot) {
                 $journal | Write-Output
                 $echecs += "profil $scenario (code $code)"
             } else {
-                $journal -cmatch '^(35 images|Espace |Découverte |BASCULE_OK )' | Write-Output
+                $journal -cmatch '^(35 images|Espace |Découverte |ABSENCE |CONCURRENT |BASCULE_OK )' | Write-Output
                 Write-Output "Code $code, $refus refus attendus de $fichier.json."
             }
 

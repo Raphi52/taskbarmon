@@ -1708,9 +1708,16 @@ func sans_ecriture() -> bool:
 func sauvegarder(chemin: String, maintenant: float) -> bool:
 	if sans_ecriture():
 		return false
-	if chemin == _chemin_lu and _empreinte(chemin) != _empreinte_lue:
-		conflit_sauvegarde = true
-		return false
+	if chemin == _chemin_lu:
+		var actuelle := _empreinte(chemin)
+		# Sans empreinte, garder la référence et réessayer. Seul un principal
+		# absent dès le chargement peut être créé (première partie ou secours).
+		if actuelle.is_empty():
+			if not _empreinte_lue.is_empty() or FileAccess.file_exists(chemin):
+				return false
+		elif actuelle != _empreinte_lue:
+			conflit_sauvegarde = true
+			return false
 	var valide := not _lire_partie(chemin).is_empty()
 	if version_future:
 		return false

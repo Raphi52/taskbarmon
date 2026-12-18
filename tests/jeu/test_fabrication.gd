@@ -154,7 +154,9 @@ func test_choix_par_emplacement_et_prix_par_point_de_bonus() -> void:
 		var palier := int(fiche.get("palier", 0))
 		verifier(par_palier.has(palier), id + " palier 1..3")
 		verifier_egal(int(fiche.get("carte_requise", 0)), cartes_attendues[palier], id + " carte requise")
-		verifier_egal(fiche.cout.size(), 2, id + " demande deux ressources")
+		var hors_essence: Array = fiche.cout.keys().filter(func(r: String) -> bool: return not r.begins_with("essence_"))
+		verifier_egal(hors_essence.size(), 2, id + " demande deux ressources")
+		verifier_egal(fiche.cout.size(), 2 if palier == 1 else 3, id + " plus l'Essence de son biome en T2 et T3")
 		var cout_total := _prix(fiche)
 		verifier(cout_total >= bornes_cout[palier][0] and cout_total <= bornes_cout[palier][1],
 			"%s coût %d dans la fourchette T%d" % [id, cout_total, palier])

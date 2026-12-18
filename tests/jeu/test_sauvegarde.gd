@@ -4,13 +4,15 @@ extends "res://tests/cas_de_test.gd"
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CHEMIN := "user://tests/partie_essai.json"
 const MAINTENANT := 1_800_000_000.0
+## Une sauvegarde d'avant les biomes relit ses trois Essences à 0, à côté des stocks qu'elle avait.
+const ESSENCES_A_ZERO := {"essence_souterrains": 0.0, "essence_rivages": 0.0, "essence_hauteurs": 0.0}
 
 
 func _partie_avancee() -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 21
 	partie.nouvelle()
-	partie.ressources = {"minerai": 80.0, "recolte": 80.0, "outils": 80.0, "plats": 0.0}
+	partie.ressources.merge({"minerai": 80.0, "recolte": 80.0, "outils": 80.0, "plats": 0.0}, true)
 	partie.prochain_sauvage = 1.0e9
 	partie.avancer(5.0 * 3600.0, false)
 	partie.ajouter_rare("tricopaga", 3)
@@ -266,7 +268,7 @@ func test_migration_v1_sans_perdre_uid_rare_oeuf_ni_stocks() -> void:
 			verifier_egal(c[cle], fiche[cle], "%s conservé" % cle)
 		verifier_egal(c.potentiel.size(), 5, "les cinq potentiels ajoutés")
 	verifier_egal([p.ressources, p.oeuf, p.prochain_uid, p.prochain_sauvage],
-		[ancienne.ressources, ancienne.oeuf, 89, 321.0], "stocks, œuf, prochain UID et temps conservés")
+		[ancienne.ressources.merged(ESSENCES_A_ZERO), ancienne.oeuf, 89, 321.0], "stocks, œuf, prochain UID et temps conservés")
 	verifier_egal(p.aventuriers, [50], "un aventurier sans renuméroter")
 	verifier(p.aventure.boss_vaincus.is_empty(), "aucun déblocage inventé")
 	var bis := Partie.new()
@@ -397,7 +399,8 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 	verifier_egal([p.aventuriers, a.niveau, a.etape, a.restant, a.secondes, p.fraction_seconde],
 		[[3], 3, 2, 73, 2, 0.25], "solo, rencontre et prochain coup conservés")
 	verifier_egal([p.ressources, p.village.niveaux, a.boss_vaincus, a.dernier_gain.credite],
-		[ancienne.ressources, ancienne.village, ancienne.aventure.boss_vaincus, 3.0], "dernier butin relu sans recrédit")
+		[ancienne.ressources.merged(ESSENCES_A_ZERO), ancienne.village, ancienne.aventure.boss_vaincus, 3.0],
+		"dernier butin relu sans recrédit")
 	p.avancer(0.75, true)
 	verifier_egal(a.restant, 52, "le coup du seul porteur du brassard tombe à la bonne seconde")
 	verifier_egal(p.equipements(3), {"main": 0, "corps": 1, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}, "le brassard historique rejoint le corps")

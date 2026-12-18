@@ -9,7 +9,7 @@ func _partie_riche() -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 11
 	partie.nouvelle()
-	partie.ressources = {"minerai": 100.0, "recolte": 100.0, "outils": 100.0, "plats": 0.0}
+	partie.ressources.merge({"minerai": 100.0, "recolte": 100.0, "outils": 100.0, "plats": 0.0}, true)
 	return partie
 
 

@@ -1,6 +1,8 @@
 ## L'identifiant d'une pièce est réservé au paiement. Un seul exemplaire passe de la
 ## file au stock. Une tenue ne contient que les identifiants des pièces portées.
 ## Une pièce absente de `rangs` est de qualité commune, comme toutes celles d'avant.
+## Une pièce absente de `affutages` n'est pas affûtée (rang 0). Pièces, Essences et affûtages
+## restent liés au compte : rien ici ne passe par l'inventaire Steam.
 extends RefCounted
 
 const TENUE_VIDE := {"main": 0, "corps": 0, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}
@@ -29,10 +31,20 @@ var file: Array[Dictionary] = []
 var pieces: Dictionary = {}
 var rangs: Dictionary = {}
 var verrous: Dictionary = {}
+## Rang d'affûtage par pièce (1..affutage_max). Chaque rang ajoute `bonus_par_rang` du bonus de la pièce.
+var affutages: Dictionary = {}
+var affutage_max: int
+var bonus_par_rang: float
+var part_cout_affutage: float
+var essence_par_rang: int
+## Essence de biome payée à l'affûtage, par palier de recette.
+var essences_paliers: Dictionary
 var _prochain_id := 1
 ## Meilleurs rangs déjà réunis par recette, y compris dans des pièces fondues ou recyclées.
 ## Un record du carnet reste crédible après la disparition de l'outil qui l'a permis.
 var _anciens: Dictionary = {}
+## Meilleurs bonus (qualité et affûtage compris) déjà réunis par recette, pour la même raison.
+var _anciens_bonus: Dictionary = {}
 
 
 func _init(catalogue: Dictionary) -> void:
@@ -43,6 +55,12 @@ func _init(catalogue: Dictionary) -> void:
 	fusion = int(catalogue.fusion)
 	facteur_fusion = float(catalogue.get("cout_fusion", 0.5))
 	recyclage = float(catalogue.recyclage)
+	var affutage: Dictionary = catalogue.get("affutage", {})
+	affutage_max = int(affutage.get("max", 0))
+	bonus_par_rang = float(affutage.get("bonus_par_rang", 0.0))
+	part_cout_affutage = float(affutage.get("part_cout", 0.0))
+	essence_par_rang = int(affutage.get("essence_par_rang", 0))
+	essences_paliers = affutage.get("essences", {})
 	hasard.randomize()
 
 
@@ -114,6 +132,16 @@ func avancer(secondes: float) -> void:
 				file.pop_front()
 
 
+## Une pièce gagnée hors de la file (butin de boss) : un numéro neuf, comme une fabrication.
+func ajouter_piece(recette: String, rang_voulu: int) -> int:
+	if not recettes.has(recette):
+		return 0
+	var id := _prochain_id
+	_prochain_id += 1
+	_livrer(id, recette, clampi(rang_voulu, 0, qualites.size() - 1))
+	return id
+
+
 func _livrer(id: int, recette: String, rang: int) -> void:
 	pieces[id] = recette
 	if rang > 0:
@@ -156,13 +184,14 @@ func rang(piece: int) -> int:
 	return rangs.get(piece, 0)
 
 
-## Le pour cent affiché est exactement celui qui est appliqué.
-func bonus(recette: String, rang_voulu: int) -> float:
-	return roundf(100.0 * float(recettes[recette].bonus) * float(qualites[rang_voulu].facteur)) / 100.0
+## Le pour cent affiché est exactement celui qui est appliqué, affûtage compris.
+func bonus(recette: String, rang_voulu: int, affutage_voulu := 0) -> float:
+	var affute := 1.0 + bonus_par_rang * affutage_voulu
+	return roundf(100.0 * float(recettes[recette].bonus) * float(qualites[rang_voulu].facteur) * affute) / 100.0
 
 
 func bonus_piece(piece: int) -> float:
-	return bonus(pieces[piece], rang(piece)) if pieces.has(piece) else 0.0
+	return bonus(pieces[piece], rang(piece), affutage(piece)) if pieces.has(piece) else 0.0
 
 
 func emplacement(piece: int) -> String:
@@ -181,6 +210,54 @@ func facteur(c: Dictionary, effet: String) -> float:
 		if recettes[pieces[id]].effet == effet:
 			resultat *= 1.0 + bonus_piece(id)
 	return resultat
+
+
+# --- Affûter --------------------------------------------------------------------------------------------------
+
+func affutage(piece: int) -> int:
+	return affutages.get(piece, 0)
+
+
+func essence_du_palier(recette: String) -> String:
+	return str(essences_paliers.get(str(palier(recette)), ""))
+
+
+## Passer du rang a au rang a + 1 : part du coût de base × (a + 1), sans les Essences
+## de la recette, plus l'Essence du palier × (a + 1). Vide au rang maximal.
+func cout_affutage_modele(recette: String, depuis: int) -> Dictionary:
+	if not recettes.has(recette) or depuis < 0 or depuis >= affutage_max:
+		return {}
+	var cout := {}
+	for ressource: String in recettes[recette].cout:
+		if not essences_paliers.values().has(ressource):
+			cout[ressource] = maxi(1, ceili(float(recettes[recette].cout[ressource]) * part_cout_affutage * (depuis + 1)))
+	var essence := essence_du_palier(recette)
+	if essence != "" and essence_par_rang > 0:
+		cout[essence] = int(cout.get(essence, 0)) + essence_par_rang * (depuis + 1)
+	return cout
+
+
+func cout_affutage(piece: int) -> Dictionary:
+	return cout_affutage_modele(pieces[piece], affutage(piece)) if pieces.has(piece) else {}
+
+
+## Total payé pour mener une pièce de 0 à son rang actuel.
+func investi_affutage(recette: String, rang_affutage: int) -> Dictionary:
+	var total := {}
+	for a: int in rang_affutage:
+		var cout := cout_affutage_modele(recette, a)
+		for ressource: String in cout:
+			total[ressource] = int(total.get(ressource, 0)) + int(cout[ressource])
+	return total
+
+
+## La pièce reste à sa place, même portée ou verrouillée.
+func affuter(piece: int, payer: Callable = Callable()) -> bool:
+	var cout := cout_affutage(piece)
+	if cout.is_empty() or (payer.is_valid() and not payer.call(cout)):
+		return false
+	affutages[piece] = affutage(piece) + 1
+	return true
 
 
 # --- Fusionner et recycler ----------------------------------------------------------------------------------------
@@ -215,9 +292,13 @@ func fusionner(piece: int, matieres: Array[int], payer: Callable = Callable()) -
 	if payer.is_valid() and not payer.call(cout_fusion(piece)):
 		return false
 	_memoriser(pieces[piece])
+	var affute := affutage(piece)
 	for id: int in matieres:
+		affute = maxi(affute, affutage(id))
 		_oublier(id)
 	rangs[piece] = rang(piece) + 1
+	if affute > 0:
+		affutages[piece] = affute
 	return true
 
 
@@ -226,6 +307,17 @@ func valeur(recette: String, rang_voulu: int, nombre := 1) -> Dictionary:
 	var rendu := {}
 	for ressource: String in recettes[recette].cout:
 		rendu[ressource] = nombre * maxi(1, floori(float(recettes[recette].cout[ressource]) * recyclage * (1 + rang_voulu)))
+	return rendu
+
+
+## Ce que l'affûtage a coûté, rendu à la même part que la pièce : jamais plus que l'investi.
+func valeur_affutage(recette: String, rang_affutage: int) -> Dictionary:
+	var rendu := {}
+	var investi := investi_affutage(recette, rang_affutage)
+	for ressource: String in investi:
+		var part := floori(float(investi[ressource]) * recyclage)
+		if part > 0:
+			rendu[ressource] = part
 	return rendu
 
 
@@ -238,6 +330,9 @@ func recycler(lot: Dictionary, rembourser: Callable) -> int:
 			return 0
 		modeles[pieces[piece]] = true
 		var gain := valeur(pieces[piece], rang(piece))
+		var affute := valeur_affutage(pieces[piece], affutage(piece))
+		for ressource: String in affute:
+			gain[ressource] = int(gain.get(ressource, 0)) + affute[ressource]
 		for ressource: String in gain:
 			rendu[ressource] = rendu.get(ressource, 0) + gain[ressource]
 	if lot.is_empty() or not rembourser.call(rendu):
@@ -252,11 +347,40 @@ func recycler(lot: Dictionary, rembourser: Callable) -> int:
 func _oublier(piece: int) -> void:
 	pieces.erase(piece)
 	rangs.erase(piece)
+	affutages.erase(piece)
 	verrous.erase(piece)
 
 
 func _memoriser(recette: String) -> void:
 	_anciens[recette] = meilleurs_rangs(recette)
+	_anciens_bonus[recette] = meilleurs_bonus(recette)
+
+
+## Au plus trois bonus (qualité et affûtage), du meilleur au moins bon, parmi les pièces présentes
+## ou disparues. Borne haute des records du carnet : jamais inférieure aux rangs seuls.
+func meilleurs_bonus(recette: String) -> Array[float]:
+	var presents: Array[float] = []
+	for id: int in pieces:
+		if pieces[id] == recette:
+			presents.append(bonus_piece(id))
+	presents.sort()
+	presents.reverse()
+	presents.resize(mini(presents.size(), EXEMPLAIRES_UTILES))
+	var anciens: Array[float] = []
+	for rang_ancien: int in _anciens.get(recette, []):
+		anciens.append(bonus(recette, rang_ancien))
+	var affutes: Array = _anciens_bonus.get(recette, [])
+	for i: int in affutes.size():
+		if i < anciens.size():
+			anciens[i] = maxf(anciens[i], affutes[i])
+		else:
+			anciens.append(affutes[i])
+	for i: int in anciens.size():
+		if i < presents.size():
+			presents[i] = maxf(presents[i], anciens[i])
+		else:
+			presents.append(anciens[i])
+	return presents
 
 
 ## Au plus trois rangs, du meilleur au moins bon, parmi les pièces présentes ou disparues.
@@ -303,19 +427,23 @@ func vers_dict() -> Dictionary:
 		var objet := {"id": id, "recette": pieces[id]}
 		if rang(id) > 0:
 			objet.qualite = rang(id)
+		if affutage(id) > 0:
+			objet.affutage = affutage(id)
 		if verrous.has(id):
 			objet.verrou = true
 		objets.append(objet)
 	return {"pieces": objets, "file": file.duplicate(true), "prochain_id": _prochain_id,
-		"anciens": _anciens.duplicate(true)}
+		"anciens": _anciens.duplicate(true), "anciens_bonus": _anciens_bonus.duplicate(true)}
 
 
 func depuis_dict(donnees: Dictionary) -> void:
 	pieces.clear()
 	rangs.clear()
 	verrous.clear()
+	affutages.clear()
 	file.clear()
 	_anciens.clear()
+	_anciens_bonus.clear()
 	_prochain_id = maxi(1, int(donnees.get("prochain_id", 1)))
 	var vus := {}
 	for groupe: String in ["pieces", "file"]:
@@ -330,6 +458,9 @@ func depuis_dict(donnees: Dictionary) -> void:
 				_livrer(id, recette, clampi(int(objet.get("qualite", 0)), 0, qualites.size() - 1))
 				if objet.get("verrou") is bool and objet.verrou:
 					verrous[id] = true
+				var affute := clampi(int(objet.get("affutage", 0)), 0, affutage_max)
+				if affute > 0:
+					affutages[id] = affute
 			else:
 				var reste := int(objet.get("reste", 0))
 				if reste <= 0:
@@ -349,3 +480,16 @@ func depuis_dict(donnees: Dictionary) -> void:
 				suite.sort()
 				suite.reverse()
 				_anciens[recette] = suite
+	var anciens_bonus: Variant = donnees.get("anciens_bonus", {})
+	if anciens_bonus is Dictionary:
+		for recette: Variant in anciens_bonus:
+			if recettes.has(recette) and anciens_bonus[recette] is Array:
+				# Jamais au-delà de la meilleure qualité au rang d'affûtage maximal.
+				var plafond := bonus(recette, qualites.size() - 1, affutage_max)
+				var suite: Array[float] = []
+				for valeur_lue: Variant in anciens_bonus[recette].slice(0, EXEMPLAIRES_UTILES):
+					if (valeur_lue is int or valeur_lue is float) and is_finite(valeur_lue):
+						suite.append(clampf(float(valeur_lue), 0.0, plafond))
+				suite.sort()
+				suite.reverse()
+				_anciens_bonus[recette] = suite

@@ -56,7 +56,9 @@ func test_trente_heures_puis_sept_secondes_en_aventure() -> void:
 	for c: Dictionary in p.creatures:
 		verifier(not c.boss and c.variante == 0, "aucun boss ni rare")
 	verifier_egal(jeu._service.tirages_demandes, 0, "aucun tirage")
-	for id: String in p.ressources:
+	# Les Essences de biome ne s'obtiennent qu'en aventure, jamais pendant l'absence.
+	for poste: Dictionary in p.postes():
+		var id: String = poste.ressource
 		verifier(b.gains[id] > 0.0, "gain à afficher avec le signe + pour " + id)
 		verifier_egal(b.gains[id], p.ressources[id] - depart.ressources[id], "variation réelle " + id)
 	jeu._process(7.0)
@@ -79,7 +81,8 @@ func test_trente_heures_puis_sept_secondes_en_aventure() -> void:
 		var huit := Langues.texte("RETOUR_HEURES", [8])
 		verifier_egal(recu._duree.text, Langues.texte("RETOUR_PLAFOND", [huit]), "durée créditée et plafond")
 		verifier_egal(recu._naissances.text, Langues.texte("RETOUR_NAISSANCES", [b.naissances]), "éclosions")
-		for id: String in p.ressources:
+		# Les stocks du village affichés au retour ; les Essences de biome ne s'y montrent pas.
+		for id: String in recu._ressources:
 			verifier_egal(recu._variations[id].text, "+" + Panneau.FicheMon.Village.stock(b.gains[id]), "net " + id)
 			verifier_egal(v._lignes_ressources[id].quantite.text, Panneau.FicheMon.Village.stock(p.ressources[id]), "stock " + id)
 		verifier(not recu._conseil.get_rect().intersects(recu.action.get_rect()), "conseil lisible " + code)
@@ -131,7 +134,7 @@ func test_stocks_pleins_et_amelioration_reelle_sans_recalcul_du_recu() -> void:
 	var avant := p.vers_dict()
 	parcours._clic(v._boutons_onglets[Onglet.RESSOURCES])
 	var recu := v.bilan_retour
-	for id: String in p.ressources:
+	for id: String in recu._ressources:
 		verifier_egal(recu._ressources[id].text, Langues.texte("GAIN_PLEIN", [Langues.ressource(id)]), "plein " + id)
 		verifier_egal(recu._variations[id].text, "0.00", "aucun gain fictif " + id)
 	verifier_egal(recu.poste, "atelier", "priorité au bâtiment suivi")

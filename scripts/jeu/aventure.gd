@@ -45,6 +45,9 @@ var secondes := 0
 var dernier_gain: Dictionary = {}
 var repos := 0
 var specialites: Dictionary = {}
+## Biome par identifiant : son Essence et son palier d'équipement (aventure.json, biomes).
+var biomes: Dictionary = {}
+var regles_butin: Dictionary = {}
 
 
 func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Callable()) -> void:
@@ -60,6 +63,9 @@ func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Ca
 	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
 	for fiche: Dictionary in niveaux:
 		specialites[fiche.boss] = float(fiche.bonus_metier)
+	for fiche: Dictionary in regles.get("biomes", []):
+		biomes[str(fiche.id)] = fiche
+	regles_butin = regles.get("butin", {})
 	niveau_debloque = depart
 	_commencer(depart, 0)
 
@@ -480,6 +486,66 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		repos = secondes_par_coup * 3
 	resultat.gain = dernier_gain
 	return resultat
+
+
+# --- Butin de biome (lié au compte, jamais sur le marché Steam) ------------------------------------------------
+
+func biome(numero: int) -> String:
+	return str(niveaux[clampi(numero, 1, niveaux.size()) - 1].get("biome", ""))
+
+
+func essence_de_carte(numero: int) -> String:
+	return str(biomes.get(biome(numero), {}).get("essence", ""))
+
+
+func palier_de_carte(numero: int) -> int:
+	return int(biomes.get(biome(numero), {}).get("palier", 1))
+
+
+func essences() -> Array[String]:
+	var liste: Array[String] = []
+	for fiche: Dictionary in biomes.values():
+		liste.append(str(fiche.essence))
+	return liste
+
+
+## Tirage des récompenses d'une victoire. Le hasard vient de la partie : la projection ne tire jamais.
+## Rend {} sur une défaite, une récolte ou un biome inconnu ; sinon l'Essence, sa quantité (0 possible)
+## et la qualité d'une pièce à donner (-1 : aucune). Le choix de la pièce revient à l'atelier.
+func tirer_butin(gain: Dictionary, hasard: RandomNumberGenerator) -> Dictionary:
+	if gain.is_empty() or gain.get("defaite", true) or gain.get("type") not in ["ennemi", "boss"]:
+		return {}
+	var numero := int(gain.niveau)
+	var essence := essence_de_carte(numero)
+	if essence == "":
+		return {}
+	var boss: bool = gain.type == "boss"
+	var quantite := 0
+	if boss:
+		quantite = int(regles_butin.get("essence_boss", 0)) + int(regles_butin.get("essence_boss_par_carte", 0)) * (numero - 1)
+	elif hasard.randf() < float(regles_butin.get("chance_essence_ennemi", 0.0)):
+		quantite = int(regles_butin.get("essence_ennemi", 0))
+	var qualite := -1
+	if hasard.randf() < float(regles_butin.get("chance_piece_boss" if boss else "chance_piece_ennemi", 0.0)):
+		qualite = _tirer_qualite(numero, hasard)
+	return {"carte": numero, "biome": biome(numero), "type": gain.type, "essence": essence, "essences": quantite,
+		"palier": palier_de_carte(numero), "qualite": qualite}
+
+
+func _tirer_qualite(numero: int, hasard: RandomNumberGenerator) -> int:
+	var lignes: Array = regles_butin.get("qualites_par_carte", [])
+	if lignes.is_empty():
+		return 0
+	var parts: Array = lignes[clampi(numero, 1, lignes.size()) - 1]
+	var total := 0
+	for part: Variant in parts:
+		total += int(part)
+	var tirage := hasard.randi_range(1, maxi(1, total))
+	for rang: int in parts.size():
+		tirage -= int(parts[rang])
+		if tirage <= 0:
+			return rang
+	return 0
 
 
 func vers_dict() -> Dictionary:

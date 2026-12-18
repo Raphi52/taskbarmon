@@ -269,6 +269,11 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 	_ouvrir(v1)
 	var p := jeu.partie
 	sans_chance(p)
+	# Les Essences de biome gagnées en jouant paient les T2 et T3. Les pièces tombées restent hors
+	# du parcours, qui numérote ses pièces (tests/jeu/test_drops_affutage.gd les couvre).
+	p.butin_actif = true
+	p.aventure.regles_butin.chance_piece_boss = 0.0
+	p.aventure.regles_butin.chance_piece_ennemi = 0.0
 	var a := p.aventure
 	if v1:
 		verifier_egal([p.trouver(7).variante, p.ressources.minerai, p.oeuf.avancement, p.prochain_uid],

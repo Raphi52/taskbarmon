@@ -22,7 +22,8 @@ func test_le_trio_part_sans_clic_et_ne_produit_qu_une_fois() -> void:
 		["recolte", "combat", "combat"], "les deux meilleures attaques et le mineur")
 	verifier(p.has_signal("victoire_boss"), "victoire observable par le jeu")
 	p.avancer(6.0, true)
-	verifier_egal(p.ressources, {"minerai": 1.0, "recolte": 0.0, "outils": 0.0, "plats": 0.0}, "premier combat seul")
+	verifier_egal(p.ressources, {"minerai": 1.0, "recolte": 0.0, "outils": 0.0, "plats": 0.0, "essence_souterrains": 0.0,
+		"essence_rivages": 0.0, "essence_hauteurs": 0.0}, "premier combat seul")
 	for c: Dictionary in p.creatures:
 		verifier_egal([c.xp, p.production_par_seconde(c)], [4.0, 0.0], "une victoire, aucun poste")
 		verifier(p.forces_aventure(c).combat > 0 and p.forces_aventure(c).mine > 0, "les deux activités")

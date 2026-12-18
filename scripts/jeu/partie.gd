@@ -14,6 +14,9 @@ signal creature_ajoutee(creature: Dictionary, origine: String)
 signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
 ## Une émission par attaque jouée, y compris au milieu d'une rencontre, jamais pendant un aperçu.
 signal speciale_declenchee(attaque: Dictionary)
+## Butin d'une victoire en aventure, lié au compte (jamais ProprieteSteam) : Essence de biome et/ou pièce.
+## {carte, biome, type, essence, essences (créditées), piece (id, 0 si aucune), recette, qualite}.
+signal butin_obtenu(details: Dictionary)
 signal niveau_gagne(creature: Dictionary)
 signal evolution(creature: Dictionary)
 signal oeuf_commence(oeuf: Dictionary)
@@ -69,6 +72,10 @@ var duels := JournalDuels.new()
 var prochain_sauvage: float = 0.0
 var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
+## Tirages du butin de biome, séparés des sauvages et de la fabrication pour ne pas décaler leurs suites.
+var hasard_butin: RandomNumberGenerator = RandomNumberGenerator.new()
+## Toujours vrai en jeu. Le banc l'éteint (tests/lanceur_tests.gd) : ses scénarios comptent les pièces une à une.
+var butin_actif := not bool(ProjectSettings.get_setting("taskbar_mon/sans_butin_de_biome", false))
 var steam := ProprieteSteam.new()
 var demonstration := false
 var _trio_demo: Array[int] = []
@@ -80,6 +87,7 @@ var _empreinte_lue := ""
 
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
+	hasard_butin.randomize()
 	_regles_aventure = lire_json(CHEMIN_AVENTURE)
 	aventure = Aventure.new(_regles_aventure, 1, _attaques_gisement)
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
@@ -128,9 +136,7 @@ func nouvelle() -> void:
 	reproduction.depuis_dict({}, especes)
 	combinateur.depuis_dict({}, especes, _niveau_max())
 	prochain_uid = 1
-	ressources = {}
-	for poste: Dictionary in postes():
-		ressources[str(poste["ressource"])] = 0.0
+	ressources = _ressources_vides()
 	for nom: String in (depart.get("ressources", {}) as Dictionary):
 		ressources[nom] = float(depart["ressources"][nom])
 	for espece: Variant in depart.get("especes", []):
@@ -140,6 +146,16 @@ func nouvelle() -> void:
 
 
 # --- Le temps qui passe ------------------------------------------------------------------------------------------
+
+## Les stocks du village, puis les Essences de biome (liées au compte) dans la même caisse.
+func _ressources_vides() -> Dictionary:
+	var vides := {}
+	for poste: Dictionary in postes():
+		vides[str(poste["ressource"])] = 0.0
+	for essence: String in aventure.essences():
+		vides[essence] = 0.0
+	return vides
+
 
 static func _quantite(valeur: float) -> float:
 	return roundf(valeur * PRECISION) / PRECISION
@@ -200,6 +216,34 @@ func _explorer(speciales: Array) -> void:
 			aventure.boss_vaincus[gain.espece] = prochain_uid
 			capture = ajouter_creature(gain.espece, 1, 0, "boss")
 		victoire_boss.emit(gain.espece, gain.id_rencontre, capture)
+	_butin_de_biome(gain)
+
+
+## Essences et pièce directe : liées au compte, jamais dans l'inventaire Steam.
+func _butin_de_biome(gain: Dictionary) -> void:
+	if not butin_actif:
+		return
+	var tirage := aventure.tirer_butin(gain, hasard_butin)
+	if tirage.is_empty():
+		return
+	var details := tirage.duplicate()
+	details.essences = 0
+	details.piece = 0
+	details.recette = ""
+	if int(tirage.essences) > 0:
+		details.essences = int(crediter(tirage.essence, float(tirage.essences)))
+	if int(tirage.qualite) >= 0:
+		var modeles: Array[String] = []
+		for nom: String in atelier.recettes:
+			if atelier.palier(nom) == int(tirage.palier) and atelier.recette_debloquee(nom):
+				modeles.append(nom)
+		if not modeles.is_empty():
+			details.recette = modeles[hasard_butin.randi_range(0, modeles.size() - 1)]
+			details.piece = atelier.ajouter_piece(details.recette, int(tirage.qualite))
+	if details.piece == 0:
+		details.qualite = -1
+	if details.essences > 0 or details.piece != 0:
+		butin_obtenu.emit(details)
 
 
 ## Rattrape le temps passé jeu fermé, plafonné (equilibrage.json, temps.hors_ligne_max_heures) : travail,
@@ -366,8 +410,9 @@ func _bonus_des_pieces(poste: String) -> Array[float]:
 	for nom: String in atelier.recettes:
 		var recette: Dictionary = atelier.recettes[nom]
 		if recette.effet == poste or (poste != Aventure.COMBAT and recette.effet == Aventure.RECOLTE):
-			for rang: int in atelier.meilleurs_rangs(nom):
-				par_place.get_or_add(recette.emplacement, []).append(atelier.bonus(nom, rang))
+			# Qualité et affûtage : un record joué avec une pièce affûtée reste crédible.
+			for bonus: float in atelier.meilleurs_bonus(nom):
+				par_place.get_or_add(recette.emplacement, []).append(bonus)
 	var facteurs: Array[float] = []
 	facteurs.resize(Aventure.MAX_AVENTURIERS)
 	facteurs.fill(1.0)
@@ -575,9 +620,10 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	var brut := {}
 	var credite := {}
 	var par_minute := {}
-	for poste: Dictionary in postes():
-		brut[poste.ressource] = 0
-		credite[poste.ressource] = 0.0
+	# Toute la caisse, Essences comprises : la projection ne tire aucun butin, elles y restent à 0.
+	for nom: String in ressources:
+		brut[nom] = 0
+		credite[nom] = 0.0
 	var gains: Array[Dictionary] = []
 	var duree := 0
 	var vie_min := essai.vie_max
@@ -1129,6 +1175,20 @@ func fusionner(piece: int) -> bool:
 	return atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1), payer)
 
 
+func cout_affutage(piece: int) -> Dictionary:
+	return atelier.cout_affutage(piece)
+
+
+func peut_affuter(piece: int) -> bool:
+	var cout := atelier.cout_affutage(piece)
+	return not cout.is_empty() and peut_payer(cout)
+
+
+## +1 rang d'affûtage, payé sur la caisse commune (ressources et Essence du palier).
+func affuter(piece: int) -> bool:
+	return atelier.affuter(piece, payer)
+
+
 ## Du moins bon au meilleur : trois fusions d'un rang peuvent en permettre une du rang suivant.
 func fusionner_tout() -> int:
 	var total := 0
@@ -1564,14 +1624,15 @@ func depuis_dict(donnees: Dictionary) -> void:
 	# Recharger ne redonne pas sa chance à la pièce en cours.
 	if donnees.has("etat_fabrication"):
 		atelier.hasard.state = int(donnees.etat_fabrication)
+	if donnees.has("etat_butin"):
+		hasard_butin.state = int(donnees.etat_butin)
 	village.depuis_dict(donnees.get("village", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
 	combinateur.depuis_dict(donnees.get("fondus"), especes, _niveau_max())
 	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
-	ressources = {}
-	for poste: Dictionary in postes():
-		ressources[str(poste["ressource"])] = 0.0
+	# Les sauvegardes d'avant les biomes relisent leurs Essences à 0.
+	ressources = _ressources_vides()
 	duels.restaurer(donnees.get("duels"), especes, ressources)
 	for nom: Variant in (donnees.get("ressources", {}) as Dictionary):
 		ressources[str(nom)] = maxf(0.0, float(donnees["ressources"][nom]))
@@ -1698,7 +1759,7 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		return {}
 	if donnees.creatures.is_empty():
 		return {}
-	for cle: String in ["etat_hasard", "etat_fabrication"]:
+	for cle: String in ["etat_hasard", "etat_fabrication", "etat_butin"]:
 		if donnees.has(cle) and not str(donnees[cle]).is_valid_int():
 			return {}
 	for cle: String in ["ressources", "village"]:
@@ -1727,7 +1788,7 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		if not objets is Array:
 			return {}
 		for objet: Variant in objets:
-			if not _nombres_valides(objet, ["id", "reste", "nombre", "qualite"]):
+			if not _nombres_valides(objet, ["id", "reste", "nombre", "qualite", "affutage"]):
 				return {}
 	return donnees
 
@@ -1778,6 +1839,7 @@ func sauvegarder(chemin: String, maintenant: float) -> bool:
 	# Texte décimal : le lecteur JSON convertit les nombres en flottants et perdrait des bits.
 	donnees["etat_hasard"] = str(hasard.state)
 	donnees["etat_fabrication"] = str(atelier.hasard.state)
+	donnees["etat_butin"] = str(hasard_butin.state)
 	if not ecrire_json(chemin, donnees, valide):
 		return false
 	_chemin_lu = chemin

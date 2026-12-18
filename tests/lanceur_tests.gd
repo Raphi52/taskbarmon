@@ -15,6 +15,9 @@ func _initialize() -> void:
 	ProjectSettings.set_setting("taskbar_mon/sauvegarde", "user://tests/sauvegarde.json")
 	# Jamais le vrai Steam pendant les tests (scripts/en_ligne/service_en_ligne.gd) : un faux Steam les remplace.
 	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
+	# Les scénarios du banc comptent les pièces une à une : le butin de biome tiré au hasard décalerait leurs numéros.
+	# Un test du butin le rallume sur sa partie (Partie.butin_actif, tests/jeu/test_drops_affutage.gd).
+	ProjectSettings.set_setting("taskbar_mon/sans_butin_de_biome", true)
 	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
 
 

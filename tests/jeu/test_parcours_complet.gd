@@ -333,15 +333,29 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 	return temps
 
 
-## Toutes les dépenses sont cumulées sur la partie qui vient de gagner.
+## Toutes les dépenses sont cumulées sur la partie qui vient de gagner. Les deux premiers paliers
+## et les recettes T1–T2 se paient sur la première campagne ; les paliers 4 à 10 et le T3 sont des
+## objectifs longs : refusés sans dette tant que le stock manque.
 func _depenser_les_gains(p: Partie) -> void:
 	for poste: String in p.village.niveaux:
-		for palier: int in p.reglages.village.ameliorations.size():
+		for palier: int in 2:
 			verifier(p.ameliorer(poste), "%s amélioration %d" % [poste, palier + 1])
-	for recette: String in p.atelier.recettes:
-		verifier(p.fabriquer(recette), "payer " + recette)
-		jeu._process(p.atelier.recettes[recette].secondes)
-	verifier_egal(p.atelier.pieces.size(), p.atelier.recettes.size(), "les six objets livrés")
+	var livrees := 0
+	for palier: int in [1, 2, 3]:
+		for recette: String in p.atelier.recettes:
+			if p.atelier.palier(recette) != palier:
+				continue
+			var payee := p.fabriquer(recette)
+			verifier(payee or palier == 3, "payer " + recette)
+			if payee:
+				livrees += 1
+				jeu._process(p.atelier.recettes[recette].secondes)
+	verifier_egal(p.atelier.pieces.size(), livrees, "les objets payés sont livrés")
+	verifier(livrees >= 16, "T1 et T2 livrés sur la première campagne")
+	for poste: String in p.village.niveaux:
+		var offre := p.village.amelioration(poste)
+		if not offre.is_empty() and not p.peut_payer(offre.cout):
+			verifier(not p.ameliorer(poste), "%s palier long refusé sans dette" % poste)
 	verifier(p.reproduire(4, 5), "les deux premières captures peuvent rejoindre la nurserie")
 	for stock: float in p.ressources.values():
 		verifier(stock >= 0.0, "pas de dette")

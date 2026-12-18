@@ -11,8 +11,9 @@ func _neuve() -> Partie:
 	sans_chance(p)
 	p.hasard.seed = 35
 	p.nouvelle()
+	p.aventure.niveau_debloque = 10
 	for id: String in p.ressources:
-		p.ressources[id] = 100.0
+		p.ressources[id] = 1000.0
 	return p
 
 
@@ -20,7 +21,7 @@ func _atelier() -> Partie:
 	var p := _neuve()
 	for nom: String in ["panier", "brassard", "casque", "gants", "toque"]:
 		verifier(p.fabriquer(nom), "commande de " + nom)
-	p.avancer(66.25, false)
+	p.avancer(93.25, false)
 	return p
 
 
@@ -53,8 +54,8 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 	var forces := p.forces_aventure(p.trouver(1))
 	# Le panier et la sacoche multiplient toutes les récoltes, les autres pièces un seul effet.
 	var recolte := 1.6 * 1.5
-	verifier(is_equal_approx(forces.mine, base.mine * recolte * 1.5 * 1.4), "casque et bottes à la mine")
-	verifier(is_equal_approx(forces.ferme, base.ferme * recolte * 1.45), "grelot à la ferme")
+	verifier(is_equal_approx(forces.mine, base.mine * recolte * 1.5 * 2.1), "casque et bottes à la mine")
+	verifier(is_equal_approx(forces.ferme, base.ferme * recolte * 1.75), "grelot à la ferme")
 	verifier(is_equal_approx(forces.combat, base.combat * 1.5), "seul le brassard renforce le combat")
 	verifier(p.sauvegarder(CHEMIN, 1000), "tenue complète sur disque")
 	var suite := Partie.new()
@@ -71,7 +72,7 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 	verifier_egal(suite.pieces_libres(), [5], "seule la sacoche rejoint le sac")
 	var avec_cape := suite.forces_aventure(suite.trouver(1))
 	verifier(is_equal_approx(avec_cape.mine, forces.mine / 1.5), "bonus de la sacoche retiré")
-	verifier(is_equal_approx(avec_cape.combat, forces.combat * 1.45), "bonus de la cape appliqué")
+	verifier(is_equal_approx(avec_cape.combat, forces.combat * 2.15), "bonus de la cape appliqué")
 	for place: String in tenue:
 		verifier(suite.retirer(1, place), "retrait de " + place)
 	verifier_egal(suite.forces_aventure(suite.trouver(1)), base, "tous les bonus ont disparu")
@@ -121,7 +122,7 @@ func test_remplacement_atomique_et_retrait_cible() -> void:
 func test_migration_des_six_recettes_et_rejet_des_pieces_invalides() -> void:
 	var p := _atelier()
 	verifier(p.fabriquer("tablier"), "sixième recette")
-	p.avancer(45, false)
+	p.avancer(80, false)
 	for id: int in p.atelier.pieces:
 		var etat := p.vers_dict()
 		etat.creatures[0].erase("equipements")

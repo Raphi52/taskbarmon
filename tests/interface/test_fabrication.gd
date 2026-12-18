@@ -49,6 +49,8 @@ static func debordements(page: Control) -> Array[String]:
 
 func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 	_ouvrir(9999.0)
+	# Les recettes T2 (carte 4) et T3 (carte 8) se commandent une fois ces cartes ouvertes.
+	p.aventure.niveau_debloque = 10
 	var numero := 0
 	for code: String in Langues.CODES:
 		Langues.choisir(code)

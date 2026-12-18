@@ -135,34 +135,85 @@ func _prix(fiche: Dictionary) -> int:
 
 
 func test_choix_par_emplacement_et_prix_par_point_de_bonus() -> void:
-	var recettes := _neuve().atelier.recettes
-	var temoins := {"combat": "brassard", "recolte": "panier", "mine": "casque",
-		"ferme": "gants", "atelier": "tablier", "cuisine": "toque"}
+	var p := _neuve()
+	var recettes := p.atelier.recettes
 	var choix := {}
 	for place: String in Partie.Atelier.TENUE_VIDE:
 		choix[place] = {}
 	verifier_egal(choix.size(), 6, "six emplacements")
 	verifier_egal(recettes.size(), 24, "quatre recettes par emplacement")
+	var par_palier := {1: [], 2: [], 3: []}
+	var places_par_palier := {1: {}, 2: {}, 3: {}}
+	var effets_par_palier := {1: {}, 2: {}, 3: {}}
+	var bonus_min := {1: INF, 2: INF, 3: INF}
+	var bonus_max := {1: 0.0, 2: 0.0, 3: 0.0}
+	var bornes_cout := {1: [6, 12], 2: [35, 65], 3: [160, 260]}
+	var cartes_attendues := {1: 1, 2: 4, 3: 8}
 	for id: String in recettes:
 		var fiche: Dictionary = recettes[id]
+		var palier := int(fiche.get("palier", 0))
+		verifier(par_palier.has(palier), id + " palier 1..3")
+		verifier_egal(int(fiche.get("carte_requise", 0)), cartes_attendues[palier], id + " carte requise")
 		verifier_egal(fiche.cout.size(), 2, id + " demande deux ressources")
-		verifier(fiche.secondes >= 12 and fiche.secondes <= 24, id + " dans les délais d'origine")
+		var cout_total := _prix(fiche)
+		verifier(cout_total >= bornes_cout[palier][0] and cout_total <= bornes_cout[palier][1],
+			"%s coût %d dans la fourchette T%d" % [id, cout_total, palier])
+		verifier(fiche.secondes >= 12 and fiche.secondes <= 60, id + " durée cohérente")
 		var cle := [fiche.effet, fiche.bonus]
 		verifier(not choix[fiche.emplacement].has(cle), id + " apporte un choix différent")
 		choix[fiche.emplacement][cle] = true
-		var origine: Dictionary = recettes[temoins[fiche.effet]]
-		if id == temoins[fiche.effet]:
-			continue
-		var rapport: float = fiche.bonus / origine.bonus
-		verifier(rapport >= 0.75 and rapport <= 1.0, id + " ne supplante pas la pièce de départ")
-		var prix := float(_prix(fiche)) / _prix(origine) / rapport
-		verifier(prix >= 1.0 and prix <= 1.25, id + " prix par point comparable")
-		if fiche.emplacement == origine.emplacement:
-			verifier(_prix(fiche) < _prix(origine) and fiche.secondes < origine.secondes,
-				id + " coûte moins cher et sort plus tôt en échange du bonus réduit")
+		par_palier[palier].append(id)
+		places_par_palier[palier][fiche.emplacement] = true
+		effets_par_palier[palier][fiche.effet] = true
+		bonus_min[palier] = minf(bonus_min[palier], float(fiche.bonus))
+		bonus_max[palier] = maxf(bonus_max[palier], float(fiche.bonus))
 	for place: String in choix:
 		verifier_egal(choix[place].size(), 4, "quatre choix pour " + place)
+	for palier: int in [1, 2, 3]:
+		verifier_egal(par_palier[palier].size(), 8, "huit recettes en T%d" % palier)
+		verifier_egal(places_par_palier[palier].size(), 6, "les six emplacements en T%d" % palier)
+		verifier_egal(effets_par_palier[palier].size(), 6, "les six effets en T%d" % palier)
+	verifier(bonus_max[1] < bonus_min[2] and bonus_max[2] < bonus_min[3], "les bonus progressent de T1 à T2 puis T3")
 	verifier(choix.main.keys().any(func(c: Array) -> bool: return c[0] == "combat"), "arme de conte en main")
+
+
+func test_deblocage_paliers_t1_t2_t3_selon_la_carte() -> void:
+	var p := _neuve()
+	for nom: String in p.ressources:
+		p.ressources[nom] = 1000.0
+	verifier(not p.atelier.recette_debloquee("inconnue", 10), "recette inconnue toujours verrouillée")
+	verifier(not p.atelier.recette_debloquee("brassard", 0), "carte 0 refuse même T1")
+	for id: String in p.atelier.recettes:
+		var requise := p.atelier.carte_requise(id)
+		verifier_egal(p.atelier.recette_debloquee(id, requise - 1), false, id + " verrouillée avant sa carte")
+		verifier_egal(p.atelier.recette_debloquee(id, requise), true, id + " débloquée sur sa carte")
+	# Carte 1 : seul T1 est commandable, T2 et T3 sont refusés sans débit.
+	p.aventure.niveau_debloque = 1
+	var avant := p.vers_dict()
+	verifier(not p.fabriquer("plastron") and not p.fabriquer("gants"), "T2 et T3 refusés carte 1")
+	verifier_egal([p.fabricables("plastron"), p.fabricables("gants")], [0, 0], "zéro fabricable quand verrouillé")
+	verifier_egal(p.vers_dict(), avant, "aucun débit sur recette verrouillée")
+	verifier(p.fabriquer("brassard"), "T1 acceptée carte 1")
+	# Carte 3 : T2 encore verrouillée ; carte 4 : T2 débloquée, T3 encore verrouillée.
+	p.aventure.niveau_debloque = 3
+	verifier(not p.fabriquer("plastron"), "T2 refusée carte 3")
+	p.aventure.niveau_debloque = 4
+	verifier(p.fabriquer("plastron"), "T2 acceptée carte 4")
+	verifier(not p.fabriquer("gants"), "T3 refusée carte 4")
+	# Carte 7 : T3 encore verrouillée ; carte 8 : T3 débloquée.
+	p.aventure.niveau_debloque = 7
+	verifier(not p.fabriquer("gants"), "T3 refusée carte 7")
+	p.aventure.niveau_debloque = 8
+	verifier(p.fabriquer("gants"), "T3 acceptée carte 8")
+	# Rétrocompatibilité : une pièce T3 déjà possédée sur une sauvegarde carte 1 reste intacte et équipable.
+	var etat := p.vers_dict()
+	etat.aventure.niveau_debloque = 1
+	etat.atelier.pieces = [{"id": 10, "recette": "tablier", "qualite": 1}]
+	var relue := Partie.new()
+	relue.depuis_dict(etat)
+	verifier_egal(relue.atelier.pieces.get(10), "tablier", "pièce T3 sauvegardée conservée carte 1")
+	verifier(relue.equiper(1, 10), "pièce T3 déjà possédée reste équipable carte 1")
+	verifier(not relue.fabriquer("tablier"), "mais impossible d'en commander une nouvelle carte 1")
 
 
 func test_recettes_du_cou_du_dos_et_des_pieds() -> void:
@@ -182,6 +233,9 @@ func test_chaque_recette_du_paiement_au_porteur_apres_rechargement() -> void:
 	const Fantome := preload("res://scripts/croisement/equipe_fantome.gd")
 	for id: String in _neuve().atelier.recettes:
 		var p := _neuve()
+		p.aventure.niveau_debloque = 10
+		for nom: String in p.ressources:
+			p.ressources[nom] = 500.0
 		var fiche: Dictionary = p.atelier.recettes[id]
 		var poste: String = fiche.effet
 		var metier := poste in p.revenus()

@@ -443,3 +443,37 @@ func test_les_fractions_de_travail_et_de_temps_survivent_au_json() -> void:
 		if relue.vers_dict() != etat:
 			verifier_egal(relue.vers_dict(), etat, "écart après %d passages en JSON" % (i + 1))
 			return
+
+
+func test_retrocompatibilite_v2_pieces_t2_t3_deja_possedees_et_niveaux_village() -> void:
+	var ancienne := {"version": 2, "horodatage": MAINTENANT, "prochain_uid": 4, "aventuriers": [1, 2, 3],
+		"ressources": {"minerai": 12000.0, "recolte": 500.0, "outils": 500.0, "plats": 500.0},
+		"village": {"mine": 3, "ferme": 1, "atelier": 2, "cuisine": 1},
+		"atelier": {"pieces": [{"id": 1, "recette": "tablier", "qualite": 1}, {"id": 2, "recette": "plastron"}],
+			"file": [{"id": 3, "recette": "gants", "reste": 10 * Partie.Atelier.UNITES_PAR_SECONDE, "nombre": 1}],
+			"prochain_id": 4},
+		"aventure": {"niveau": 2, "niveau_debloque": 2},
+		"creatures": [
+			{"uid": 1, "espece": "bouloche", "niveau": 3, "equipements": {"corps": 1}},
+			{"uid": 2, "espece": "patatou", "niveau": 3},
+			{"uid": 3, "espece": "bricolin", "niveau": 3}]}
+	var fichier := FileAccess.open(CHEMIN, FileAccess.WRITE)
+	fichier.store_string(JSON.stringify(ancienne, "", true, true))
+	fichier.close()
+	var p := Partie.new()
+	sans_chance(p)
+	verifier(not p.charger(CHEMIN, MAINTENANT).is_empty(), "ancienne sauvegarde v2 chargée")
+	verifier_egal([p.village.niveaux.mine, p.plafond_ressource("minerai"), p.plafond_ressource("recolte")],
+		[3, 13500.0, 9999.0], "plafonds cohérents avec les anciens niveaux de bâtiment")
+	verifier_egal(p.equipements(1).corps, 1, "tablier T3 déjà porté conservé même carte 2")
+	verifier_egal(p.pieces_libres("corps"), [2] as Array[int], "plastron T2 déjà en stock conservé")
+	verifier_egal(p.atelier.file.size(), 1, "commande T3 déjà en cours conservée")
+	verifier(not p.fabriquer("tablier") and not p.fabriquer("plastron"), "nouvelles commandes T2/T3 bloquées carte 2")
+	p.atelier.avancer(10.0)
+	verifier_egal(p.atelier.pieces.get(3), "gants", "commande T3 en cours livrée normalement")
+	p.village.niveaux.mine = 10
+	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde au niveau 10")
+	var relue := Partie.new()
+	relue.charger(CHEMIN, MAINTENANT)
+	verifier_egal([relue.village.niveaux.mine, relue.plafond_ressource("minerai")],
+		[10, 40000.0], "niveau 10 et plafond 40 000 conservés")

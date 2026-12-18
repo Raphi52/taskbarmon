@@ -7,18 +7,25 @@
     "sauvegarde_auto_secondes": 30
   },
   "postes": [
-    { "id": "mine", "ressource": "minerai", "places": 3, "position": 0.10 },
-    { "id": "ferme", "ressource": "recolte", "places": 3, "position": 0.29 },
-    { "id": "atelier", "ressource": "outils", "places": 3, "position": 0.48 },
-    { "id": "cuisine", "ressource": "plats", "places": 3, "position": 0.67 }
+    { "id": "mine", "ressource": "minerai", "ressource_secondaire": "outils", "places": 3, "position": 0.10 },
+    { "id": "ferme", "ressource": "recolte", "ressource_secondaire": "minerai", "places": 3, "position": 0.29 },
+    { "id": "atelier", "ressource": "outils", "ressource_secondaire": "plats", "places": 3, "position": 0.48 },
+    { "id": "cuisine", "ressource": "plats", "ressource_secondaire": "recolte", "places": 3, "position": 0.67 }
   ],
   "demi_largeur_poste": 72,
   "plafond_stock": 9999,
   "village": {
     "bonus_par_boss_du_metier": 0.05,
     "ameliorations": [
-      { "cout_local": 12, "places_en_plus": 1, "bonus": 0.20 },
-      { "cout_local": 45, "places_en_plus": 2, "bonus": 0.50 }
+      { "cout_local": 12, "places_en_plus": 1, "bonus": 0.20, "plafond_stock": 11500 },
+      { "cout_local": 45, "places_en_plus": 2, "bonus": 0.50, "plafond_stock": 13500 },
+      { "cout_local": 150, "places_en_plus": 2, "bonus": 0.70, "plafond_stock": 16000 },
+      { "cout_local": 450, "cout_secondaire": 150, "places_en_plus": 3, "bonus": 0.90, "plafond_stock": 19000 },
+      { "cout_local": 1200, "cout_secondaire": 400, "places_en_plus": 3, "bonus": 1.10, "plafond_stock": 22500 },
+      { "cout_local": 3000, "cout_secondaire": 900, "places_en_plus": 3, "bonus": 1.30, "plafond_stock": 26500 },
+      { "cout_local": 7500, "cout_secondaire": 2000, "places_en_plus": 4, "bonus": 1.50, "plafond_stock": 31000 },
+      { "cout_local": 16000, "cout_secondaire": 4500, "places_en_plus": 4, "bonus": 1.75, "plafond_stock": 35500 },
+      { "cout_local": 32000, "cout_secondaire": 8000, "places_en_plus": 4, "bonus": 2.00, "plafond_stock": 40000 }
     ]
   },
   "travail": {

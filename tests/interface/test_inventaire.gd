@@ -209,6 +209,9 @@ func test_equiper_au_mieux_et_fleche_verte() -> void:
 
 func test_fusionner_une_piece_portee_puis_tout_le_sac() -> void:
 	_ouvrir([["brassard", 0, 4], ["toque", 0, 9], ["casque", 4, 3]])
+	# La fusion 3→1 se paie (atelier.cout_fusion) : de quoi payer les cinq fusions du test.
+	for nom: String in p.ressources:
+		p.ressources[nom] = 100.0
 	var moi: int = sac.uid
 	verifier(p.equiper(moi, 1), "brassard porté")
 	sac.actualiser()

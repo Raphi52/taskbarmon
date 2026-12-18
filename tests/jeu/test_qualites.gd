@@ -42,22 +42,39 @@ func test_le_bonus_monte_avec_la_qualite_et_s_applique_tel_qu_affiche() -> void:
 
 func test_chances_par_niveau_de_l_atelier() -> void:
 	var p := _neuve()
-	var attendues := [[82, 15, 3, 0, 0], [71, 21, 7, 1, 0], [59, 27, 10, 3, 1]]
-	for niveau: int in 3:
+	var attendues := [
+		[82, 15, 3, 0, 0],
+		[77, 18, 4, 1, 0],
+		[73, 20, 6, 1, 0],
+		[69, 21, 7, 2, 1],
+		[66, 22, 8, 3, 1],
+		[63, 23, 9, 4, 1],
+		[61, 23, 10, 4, 2],
+		[59, 24, 10, 5, 2],
+		[57, 24, 11, 5, 3],
+		[56, 24, 11, 6, 3],
+	]
+	for niveau: int in 10:
 		p.village.niveaux.atelier = niveau + 1
 		verifier_egal(Array(p.atelier.chances()), attendues[niveau], "niveau %d" % (niveau + 1))
-		p.atelier.hasard.seed = 7
-		var tires := [0, 0, 0, 0, 0]
-		for i: int in 20000:
-			tires[p.atelier._tirer_rang()] += 1
-		for rang: int in 5:
-			verifier(absf(tires[rang] / 200.0 - attendues[niveau][rang]) < 1.0, "fréquence du rang %d au niveau %d" % [rang, niveau + 1])
-			verifier(attendues[niveau][rang] > 0 or tires[rang] == 0, "0 %% ne sort jamais")
+		var somme := 0
+		for part: int in attendues[niveau]:
+			somme += part
+		verifier_egal(somme, 100, "total 100 %% au niveau %d" % (niveau + 1))
+		if niveau in [0, 3, 9]:
+			p.atelier.hasard.seed = 7
+			var tires := [0, 0, 0, 0, 0]
+			for i: int in 20000:
+				tires[p.atelier._tirer_rang()] += 1
+			for rang: int in 5:
+				verifier(absf(tires[rang] / 200.0 - attendues[niveau][rang]) < 1.0, "fréquence du rang %d au niveau %d" % [rang, niveau + 1])
+				verifier(attendues[niveau][rang] > 0 or tires[rang] == 0, "0 %% ne sort jamais")
+	verifier(attendues[9][3] > attendues[1][3] and attendues[9][4] > attendues[3][4], "épique et légendaire progressent jusqu'au niv 10")
 
 
 func test_fabriquer_en_boucle_puis_recycler_perd_toujours_des_ressources() -> void:
 	var p := _neuve()
-	for niveau: int in [1, 2, 3]:
+	for niveau: int in range(1, 11):
 		var chances := p.atelier.chances(niveau)
 		for recette: String in p.atelier.recettes:
 			for ressource: String in p.atelier.recettes[recette].cout:
@@ -121,8 +138,11 @@ func test_annuler_rend_tout_ce_qui_n_est_pas_fabrique() -> void:
 
 func test_annuler_chaque_recette_jusqu_au_plafond_exact() -> void:
 	var p := _neuve()
+	p.aventure.niveau_debloque = 10
+	for id: String in p.village.niveaux:
+		p.village.niveaux[id] = p.village.niveau_max()
 	for nom: String in p.ressources:
-		p.ressources[nom] = p.reglages.plafond_stock
+		p.ressources[nom] = p.plafond_ressource(nom)
 	var plein := p.ressources.duplicate()
 	for recette: String in p.atelier.recettes:
 		for nombre: int in [1, 2, p.atelier.quantite_max]:
@@ -181,16 +201,29 @@ func test_fusion_de_la_piece_portee_et_protections() -> void:
 	var ids := _pieces(p, "maillet", [0, 0, 0, 0, 1])
 	verifier(p.equiper(1, ids[0]) and p.equiper(2, ids[1]), "deux maillets portés")
 	verifier_egal(p.matieres(ids[0]), [ids[2], ids[3]] as Array[int], "seuls les deux libres identiques")
+	# Maillet (5 minerai, 2 outils) au rang 0 : 50 % × 1 = 3 minerai, 1 outil.
+	verifier_egal(p.cout_fusion(ids[0]), {"minerai": 3, "outils": 1}, "coût de fusion rang 0 -> 1")
+	verifier_egal(p.cout_fusion(ids[4]), {"minerai": 5, "outils": 2}, "coût de fusion rang 1 -> 2")
 	p.verrouiller([ids[3]], true)
-	verifier(not p.fusionner(ids[0]), "le cadenas retire la matière")
+	verifier(not p.peut_fusionner(ids[0]) and not p.fusionner(ids[0]), "le cadenas retire la matière")
 	p.verrouiller([ids[3]], false)
+	# Stock insuffisant : refus atomique sans consommer de pièce ni de ressource.
+	p.ressources.minerai = 2.0
+	var avant := p.vers_dict()
+	verifier(not p.peut_fusionner(ids[0]) and not p.fusionner(ids[0]), "fusion refusée si stock insuffisant")
+	verifier_egal(p.vers_dict(), avant, "refus de fusion sans mutation")
+	p.ressources.minerai = 100.0
+	var stock_avant := p.ressources.duplicate()
 	var force: float = p.forces_aventure(p.trouver(1)).combat
-	verifier(p.fusionner(ids[0]), "fusion sur le porteur")
+	verifier(p.peut_fusionner(ids[0]) and p.fusionner(ids[0]), "fusion sur le porteur")
+	verifier_egal([p.ressources.minerai, p.ressources.outils],
+		[stock_avant.minerai - 3.0, stock_avant.outils - 1.0], "ressources débitées à la fusion")
 	verifier_egal([p.atelier.rang(ids[0]), p.porteur(ids[0]), p.porteur(ids[1])], [1, 1, 2], "porteurs conservés")
 	verifier(not p.atelier.pieces.has(ids[2]) and not p.atelier.pieces.has(ids[3]), "deux pièces fondues")
 	verifier(p.forces_aventure(p.trouver(1)).combat > force, "le Mon est plus fort aussitôt")
 	var legendaires := _pieces(p, "toque", [4, 4, 4])
-	verifier(not p.fusionner(legendaires[0]), "rien au-dessus de légendaire")
+	verifier_egal(p.cout_fusion(legendaires[0]), {}, "aucun coût au rang maximal")
+	verifier(not p.peut_fusionner(legendaires[0]) and not p.fusionner(legendaires[0]), "rien au-dessus de légendaire")
 
 
 func test_tout_fusionner_en_cascade_et_compte_annonce() -> void:
@@ -198,8 +231,16 @@ func test_tout_fusionner_en_cascade_et_compte_annonce() -> void:
 	_pieces(p, "panier", [0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
 	var verrou := _pieces(p, "panier", [0, 0, 0])
 	p.verrouiller(verrou, true)
-	verifier_egal(p.fusions_possibles(), 4, "trois puis une")
-	verifier_egal(p.fusionner_tout(), 4, "compte tenu")
+	# Panier (6 récolte, 2 outils) : rang 0 coûte (3, 1), rang 1 coûte (6, 2) -> total 4 fusions = (15, 5).
+	p.ressources.recolte = 6.0
+	p.ressources.outils = 10.0
+	verifier_egal(p.fusions_possibles(), 2, "budget limité à deux fusions")
+	verifier_egal(p.fusionner_tout(), 2, "deux fusions exécutées selon le stock")
+	verifier_egal([p.ressources.recolte, p.ressources.outils, p.fusions_possibles()], [0.0, 8.0, 0], "solde exact après budget épuisé")
+	p.ressources.recolte = 100.0
+	verifier_egal(p.fusions_possibles(), 2, "deux fusions restantes (une rang 0 puis une rang 1)")
+	verifier_egal(p.fusionner_tout(), 2, "compte tenu")
+	verifier_egal([p.ressources.recolte, p.ressources.outils], [91.0, 5.0], "coûts rang 0 et rang 1 débités")
 	var rangs: Array[int] = []
 	for id: int in p.atelier.pieces:
 		if not verrou.has(id):

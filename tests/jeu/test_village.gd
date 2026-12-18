@@ -91,18 +91,36 @@ func test_remplacement_direct_et_prevision_sans_eviction_implicite() -> void:
 func test_les_quatre_batiments_et_les_dix_boss() -> void:
 	var p := Partie.new()
 	p.nouvelle()
+	verifier_egal(p.village.niveau_max(), 10, "dix niveaux de bâtiment")
 	for id: String in p.village.niveaux:
 		var ressource := p.ressource_du_poste(id)
-		for i: int in 2:
+		verifier_egal(p.plafond_ressource(ressource), 9999.0, "plafond de départ " + id)
+		for palier: int in range(2, 11):
 			var offre := p.village.amelioration(id)
+			verifier(not offre.is_empty(), "%s offre niveau %d" % [id, palier])
 			var places := p.village.places(id)
 			var ancien := p.village.bonus(id)
-			verifier(not p.ameliorer(id), "aucune amélioration gratuite")
-			p.ressources[ressource] = float(offre.cout[ressource])
-			verifier(p.ameliorer(id), "palier payé")
-			verifier_egal(p.ressources[ressource], 0.0, "prix exact")
-			verifier(p.village.bonus(id) > ancien and p.village.places(id) > places, "places et rendement")
-		verifier(not p.ameliorer(id), "maximum atteint")
+			var ancien_plafond := p.plafond_ressource(ressource)
+			for nom: String in p.ressources:
+				p.ressources[nom] = 0.0
+			verifier(not p.ameliorer(id), "aucune amélioration gratuite %s niv %d" % [id, palier])
+			if offre.cout.size() > 1:
+				# La ressource locale seule ne suffit pas si une ressource secondaire est demandée.
+				p.ressources[ressource] = float(offre.cout[ressource])
+				verifier(not p.ameliorer(id), "ressource secondaire exigée %s niv %d" % [id, palier])
+				verifier_egal(p.ressources[ressource], float(offre.cout[ressource]), "refus atomique %s niv %d" % [id, palier])
+			for nom: String in offre.cout:
+				p.ressources[nom] = float(offre.cout[nom])
+			verifier(p.ameliorer(id), "palier payé %s niv %d" % [id, palier])
+			for nom: String in offre.cout:
+				verifier_egal(p.ressources[nom], 0.0, "prix exact %s %s niv %d" % [id, nom, palier])
+			verifier_egal(p.village.niveaux[id], palier, "niveau %d atteint pour %s" % [palier, id])
+			verifier(p.village.bonus(id) > ancien and p.village.places(id) >= places, "places et rendement %s niv %d" % [id, palier])
+			verifier(p.plafond_ressource(ressource) > ancien_plafond, "plafond en hausse %s niv %d" % [id, palier])
+		verifier_egal(p.village.places(id), 7, "sept places au niveau 10 pour " + id)
+		verifier(is_equal_approx(p.village.bonus(id), 2.0), "+200 % au niveau 10 pour " + id)
+		verifier_egal(p.plafond_ressource(ressource), 40000.0, "plafond 40 000 au niveau 10 pour " + id)
+		verifier(p.village.amelioration(id).is_empty() and not p.ameliorer(id), "maximum atteint pour " + id)
 	for niveau: Dictionary in p.aventure.niveaux:
 		var id: String = p.especes[niveau.boss].metier
 		var ancien := p.village.bonus(id)
@@ -112,3 +130,25 @@ func test_les_quatre_batiments_et_les_dix_boss() -> void:
 	suite.depuis_dict(p.vers_dict())
 	verifier_egal(suite.village.niveaux, p.village.niveaux, "bâtiments conservés")
 	verifier_egal(suite.revenus(), p.revenus(), "rendements restaurés")
+	for id: String in suite.village.niveaux:
+		verifier_egal(suite.plafond_ressource(suite.ressource_du_poste(id)), 40000.0, "plafond restauré " + id)
+
+
+func test_plafond_stock_evolutif_par_ressource_et_excedent_ancien() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	verifier_egal(p.plafond_ressource("minerai"), 9999.0, "mine niv 1 à 9 999")
+	verifier_egal(p.plafond_ressource("recolte"), 9999.0, "ferme niv 1 à 9 999")
+	verifier_egal(p.crediter("minerai", 15000.0), 9999.0, "plafonné à 9 999 au niv 1")
+	verifier_egal(p.ressources.minerai, 9999.0, "stock minerai à 9 999")
+	verifier(p.ameliorer("mine"), "passage mine niv 2")
+	var plafond_niv2 := p.plafond_ressource("minerai")
+	verifier(plafond_niv2 > 9999.0 and p.plafond_ressource("recolte") == 9999.0, "plafond propre à chaque bâtiment")
+	p.crediter("minerai", 5000.0)
+	verifier_egal(p.ressources.minerai, plafond_niv2, "nouveau plafond utilisable aussitôt")
+	# Un ancien excédent au-dessus du plafond reste dépensable sans bloquer ni fondre.
+	p.ressources.recolte = 15000.0
+	verifier_egal(p.crediter("recolte", 25.0), 0.0, "aucun gain au-delà du plafond")
+	verifier_egal(p.ressources.recolte, 15000.0, "ancien excédent préservé")
+	verifier(p.payer({"recolte": 50}), "excédent dépensable")
+	verifier_egal(p.ressources.recolte, 14950.0, "dépense débitée de l'excédent")

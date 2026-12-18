@@ -344,6 +344,8 @@ func test_ancienne_partie_choix_manuel_maximum_et_cartes() -> void:
 	for site: Dictionary in p.postes():
 		p.crediter(site.ressource, 100)
 		verifier(p.ameliorer(site.id) and p.ameliorer(site.id), "deux améliorations")
+		# Les paliers 4 à 10 demandent une ressource secondaire : le bâtiment est porté au maximum.
+		p.village.niveaux[site.id] = p.village.niveau_max()
 	e.actualiser()
 	verifier(e._textes.stock.text.contains("Niveau max") and e._boutons.conseil.disabled, "plus de coût fictif")
 	verifier_egal(e.poste, "atelier", "objectif manuel gardé même au maximum")

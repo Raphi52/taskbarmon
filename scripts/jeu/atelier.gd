@@ -18,9 +18,12 @@ var quantite_max: int
 var qualites: Array
 ## Exemplaires identiques réunis par une fusion, celui qu'on garde compris.
 var fusion: int
+var facteur_fusion: float
 var recyclage: float
-## Niveau du bâtiment Atelier (1, 2, 3) : il choisit la colonne des chances.
+## Niveau du bâtiment Atelier (1..10) : il choisit la colonne des chances.
 var niveau: Callable = func() -> int: return 1
+## Plus haute carte débloquée en aventure : elle conditionne les paliers de craft T1–T3.
+var carte_debloquee: Callable = func() -> int: return 1
 var hasard := RandomNumberGenerator.new()
 var file: Array[Dictionary] = []
 var pieces: Dictionary = {}
@@ -38,14 +41,30 @@ func _init(catalogue: Dictionary) -> void:
 	quantite_max = int(catalogue.quantite_max)
 	qualites = catalogue.qualites
 	fusion = int(catalogue.fusion)
+	facteur_fusion = float(catalogue.get("cout_fusion", 0.5))
 	recyclage = float(catalogue.recyclage)
 	hasard.randomize()
 
 
 # --- Fabriquer ----------------------------------------------------------------------------------------------------
 
+func palier(recette: String) -> int:
+	return int(recettes.get(recette, {}).get("palier", 1))
+
+
+func carte_requise(recette: String) -> int:
+	return int(recettes.get(recette, {}).get("carte_requise", 1))
+
+
+func recette_debloquee(recette: String, niveau_debloque: int = -1) -> bool:
+	if not recettes.has(recette):
+		return false
+	var carte := niveau_debloque if niveau_debloque >= 0 else int(carte_debloquee.call())
+	return carte >= carte_requise(recette)
+
+
 func disponible(recette: String) -> bool:
-	return recettes.has(recette) and file.size() < capacite
+	return recettes.has(recette) and recette_debloquee(recette) and file.size() < capacite
 
 
 func prix(recette: String, nombre := 1) -> Dictionary:
@@ -170,13 +189,31 @@ func identiques(a: int, b: int) -> bool:
 	return pieces.has(a) and pieces.has(b) and pieces[a] == pieces[b] and rang(a) == rang(b)
 
 
+## Coût en ressources d'une fusion 3→1 depuis ce rang (50 % du coût de base × (rang + 1), arrondi au supérieur ≥ 1).
+func cout_fusion_modele(recette: String, rang_voulu: int) -> Dictionary:
+	if not recettes.has(recette) or rang_voulu < 0 or rang_voulu >= qualites.size() - 1:
+		return {}
+	var cout := {}
+	for ressource: String in recettes[recette].cout:
+		cout[ressource] = maxi(1, ceili(float(recettes[recette].cout[ressource]) * facteur_fusion * (rang_voulu + 1)))
+	return cout
+
+
+func cout_fusion(piece: int) -> Dictionary:
+	if not pieces.has(piece):
+		return {}
+	return cout_fusion_modele(pieces[piece], rang(piece))
+
+
 ## La pièce gardée conserve son numéro, donc sa place sur son porteur et son cadenas.
-func fusionner(piece: int, matieres: Array[int]) -> bool:
+func fusionner(piece: int, matieres: Array[int], payer: Callable = Callable()) -> bool:
 	if not pieces.has(piece) or rang(piece) >= qualites.size() - 1 or matieres.size() != fusion - 1:
 		return false
 	for i: int in matieres.size():
 		if matieres[i] == piece or matieres.find(matieres[i]) != i or not identiques(piece, matieres[i]):
 			return false
+	if payer.is_valid() and not payer.call(cout_fusion(piece)):
+		return false
 	_memoriser(pieces[piece])
 	for id: int in matieres:
 		_oublier(id)

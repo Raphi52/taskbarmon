@@ -412,8 +412,9 @@ func test_record_joue_en_tenue_complete_sans_cumuler_gants_et_panier() -> void:
 		c.potentiel.ferme = 0
 	p.depuis_dict(etat)
 	for id: String in p.ressources:
-		p.ressources[id] = 100.0
-	for nom: String in ["panier", "brassard", "casque", "gants"]:
+		p.ressources[id] = 1000.0
+	var carte := p.aventure.niveau_debloque
+	for nom: String in ["panier", "brassard", "casque"]:
 		for uid: int in p.aventuriers:
 			verifier(p.fabriquer(nom), "commande de " + nom)
 		p.avancer(3 * p.atelier.recettes[nom].secondes, false)
@@ -422,10 +423,25 @@ func test_record_joue_en_tenue_complete_sans_cumuler_gants_et_panier() -> void:
 	# Trois forces de 13. À la mine, ×1,6 puis ×1,5. À la ferme, ×1,6 seul.
 	var limites := p._attaques_gisement()
 	verifier(is_equal_approx(limites.trio_max.mine, 39 * 1.6 * 1.5), "trois casques et trois paniers")
-	verifier(is_equal_approx(limites.trio_max.ferme, 39 * 1.6), "pas de gants par-dessus un panier")
+	verifier(is_equal_approx(limites.trio_max.ferme, 39 * 1.6), "panier seul à la ferme")
 	var mesure := _tour(p, 1)
 	verifier_egal(mesure[1], 53, "30 à la mine et 23 à la ferme")
 	_verifier_limite(p, 1, 53)
+	# Les gants T3 (×2,1, carte 8) se fabriquent sur une copie : à la ferme, la meilleure pièce de main
+	# l'emporte sur le panier sans s'y multiplier, et le record déjà joué reste valide.
+	var gantee := Partie.new()
+	sans_chance(gantee)
+	gantee.depuis_dict(p.vers_dict())
+	gantee.aventure.niveau_debloque = 10
+	for uid: int in gantee.aventuriers:
+		verifier(gantee.fabriquer("gants"), "commande de gants")
+	gantee.avancer(3 * gantee.atelier.recettes.gants.secondes, false)
+	gantee.aventure.niveau_debloque = carte
+	verifier(is_equal_approx(gantee._attaques_gisement().trio_max.ferme, 39 * 2.1), "pas de gants par-dessus un panier")
+	var relue := Partie.new()
+	sans_chance(relue)
+	relue.depuis_dict(gantee.vers_dict())
+	verifier_egal(relue.aventure.carnet.carte(1).record_recolte, 53, "record gardé avec des gants T3 en plus")
 	var incomplet := p.vers_dict()
 	var casque: Dictionary = incomplet.atelier.pieces.pop_at(8)
 	casque.reste = p.atelier.UNITES_PAR_SECONDE

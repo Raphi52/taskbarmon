@@ -253,9 +253,11 @@ func test_prevision_des_dix_tours_avec_niveaux_et_limites() -> void:
 	verifier_egal([premier.besoins.mine.manque, premier.besoins.mine.carte], [0.0, 0], "déjà finançable")
 	verifier_egal([premier.cartes[1].credite.minerai, premier.cartes[1].gains[1].quantite],
 		[1.25, 1], "les prises successives partagent la capacité disponible")
-	verifier(p.ameliorer("mine") and p.ameliorer("mine"), "les deux paliers existent")
+	verifier(p.ameliorer("mine") and p.ameliorer("mine"), "les deux premiers paliers payés")
+	# Les paliers 4 à 10 demandent aussi des outils : la mine est portée au niveau maximal.
+	p.village.niveaux.mine = p.village.niveau_max()
 	verifier(not p.prevoir_cartes().besoins.has("mine"), "aucun palier fictif")
-	p.ressources.minerai = p.reglages.plafond_stock - 1.25
+	p.ressources.minerai = p.plafond_ressource("minerai") - 1.25
 	for numero: int in range(1, 11):
 		var offre := p.prevoir_cartes()
 		verifier_egal(p.prevoir_aventure().gains, offre.cartes[numero].gains, "même calcul que le placement")

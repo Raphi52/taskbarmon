@@ -6,6 +6,7 @@ const AUTO := "auto"
 const AVENTURE := "aventure"
 
 var niveaux: Dictionary = {}
+var _reglages: Dictionary
 var _postes: Dictionary = {}
 var _especes: Dictionary
 var _paliers: Array
@@ -14,6 +15,7 @@ var _vaincus: Dictionary
 
 
 func _init(reglages: Dictionary, especes: Dictionary, vaincus: Dictionary) -> void:
+	_reglages = reglages
 	_especes = especes
 	_vaincus = vaincus
 	var regles: Dictionary = reglages.get("village", {})
@@ -27,6 +29,27 @@ func _init(reglages: Dictionary, especes: Dictionary, vaincus: Dictionary) -> vo
 func depuis_dict(donnees: Dictionary) -> void:
 	for id: String in _postes:
 		niveaux[id] = clampi(int(donnees.get(id, 1)), 1, _paliers.size() + 1)
+
+
+func niveau_max() -> int:
+	return _paliers.size() + 1
+
+
+func poste_de_ressource(ressource: String) -> String:
+	for id: String in _postes:
+		if str(_postes[id].get("ressource", "")) == ressource:
+			return id
+	return ""
+
+
+func plafond_stock(id: String) -> float:
+	var base := float(_reglages.get("plafond_stock", INF))
+	if not niveaux.has(id):
+		return base
+	var niveau: int = niveaux[id]
+	if niveau <= 1:
+		return base
+	return float(_paliers[niveau - 2].get("plafond_stock", base))
 
 
 func places(id: String) -> int:
@@ -53,9 +76,15 @@ func amelioration(id: String) -> Dictionary:
 		return {}
 	var palier: Dictionary = _paliers[niveaux[id] - 1]
 	var poste: Dictionary = _postes[id]
-	return {"cout": {poste.ressource: int(palier.cout_local)},
+	var cout := {poste.ressource: int(palier.cout_local)}
+	var secondaire := str(poste.get("ressource_secondaire", ""))
+	var cout_sec := int(palier.get("cout_secondaire", 0))
+	if cout_sec > 0 and secondaire != "" and secondaire != poste.ressource:
+		cout[secondaire] = cout_sec
+	return {"cout": cout,
 		"places": int(poste.places) + int(palier.places_en_plus),
-		"bonus": float(palier.bonus) + bonus_boss(id)}
+		"bonus": float(palier.bonus) + bonus_boss(id),
+		"plafond_stock": float(palier.get("plafond_stock", float(_reglages.get("plafond_stock", INF))))}
 
 
 ## Une consigne explicite passe avant tout placement automatique. La simulation ne touche

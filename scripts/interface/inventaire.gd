@@ -227,7 +227,7 @@ func _construire_fiche() -> void:
 		part.mouse_filter = MOUSE_FILTER_IGNORE
 		recycler.add_child(part)
 		rendus.append({"part": part, "image": Pose.image(part, Rect2(0, 24, 19, 19)),
-			"texte": Pose.texte(part, Rect2(20, 23, 32, 20), 13, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)})
+			"texte": Pose.texte(part, Rect2(20, 23, 36, 20), 13, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)})
 	Pose.bouton(self, Rect2(1090, 461, 52, 48), _recycler.bind(true), 14, Style.CREME, recycler_pile)
 	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 14), Vector2(492, 88)), 16, Style.CONTOUR)
 	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -759,6 +759,8 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		var ressource: String = valeur.keys()[i]
 		rendus[i].image.texture = Objets.illustration(ressource)
 		rendus[i].texte.text = "+%d" % (valeur[ressource] if possible else 0)
+		# Les pièces T3 rendent jusqu'à trois chiffres : la taille se réduit plutôt que de déborder.
+		Pose.ajuster(rendus[i].texte, 13)
 		rendus[i].part.position.x = recycler.size.x / 2 - 54 + i * 57
 		rendus[i].part.modulate.a = 1.0 if possible else 0.5
 	recycler.accessibility_name = recycler.text + " · " + recycler.tooltip_text

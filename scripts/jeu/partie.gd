@@ -90,10 +90,15 @@ func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	village = Village.new(reglages, especes, aventure.boss_vaincus)
 	atelier = Atelier.new(lire_json("res://donnees/recettes.json"))
 	atelier.niveau = _niveau_atelier
+	atelier.carte_debloquee = _niveau_debloque
 
 
 func _niveau_atelier() -> int:
 	return village.niveaux.atelier
+
+
+func _niveau_debloque() -> int:
+	return aventure.niveau_debloque
 
 
 static func lire_json(chemin: String) -> Dictionary:
@@ -185,7 +190,7 @@ func _explorer(speciales: Array) -> void:
 	if gain.is_empty() or gain.defaite:
 		return
 	var ressource := ressource_du_poste(gain.poste)
-	ressources[ressource] = _appliquer_gain(gain, ressources[ressource])
+	ressources[ressource] = _appliquer_gain(gain, ressources[ressource], ressource)
 	for membre: Dictionary in equipe:
 		gagner_xp(membre, _xp_aventure(membre, gain.xp))
 	if gain.type == "boss":
@@ -246,22 +251,29 @@ func programmer_sauvage() -> void:
 
 # --- Travail, niveaux, évolution --------------------------------------------------------------------------------
 
+## Plafond de stock évolutif d'une ressource selon le niveau de son bâtiment (9 999 niv 1 → 40 000 niv 10).
+func plafond_ressource(ressource: String) -> float:
+	var poste := village.poste_de_ressource(ressource)
+	return village.plafond_stock(poste) if poste != "" else float(reglages.get("plafond_stock", INF))
+
+
 ## Caisse commune au village, à l'aventure et aux duels. Un ancien excédent reste
 ## dépensable. Les animations annoncent uniquement ce qui entre dans le stock.
 func crediter(ressource: String, quantite: float) -> float:
 	var avant: float = ressources.get(ressource, 0.0)
-	var apres := _apres_credit(avant, quantite)
+	var apres := _apres_credit(avant, quantite, ressource)
 	ressources[ressource] = apres
 	return _quantite(apres - avant)
 
 
-func _apres_credit(avant: float, quantite: float) -> float:
-	var plafond: float = reglages.get("plafond_stock", INF)
+func _apres_credit(avant: float, quantite: float, ressource: String = "") -> float:
+	var plafond: float = plafond_ressource(ressource) if ressource != "" else float(reglages.get("plafond_stock", INF))
 	return minf(maxf(avant, plafond), _quantite(avant + quantite))
 
 
-func _appliquer_gain(gain: Dictionary, avant: float) -> float:
-	var apres := _apres_credit(avant, gain.obtenu)
+func _appliquer_gain(gain: Dictionary, avant: float, ressource: String = "") -> float:
+	var cible := ressource if ressource != "" else ressource_du_poste(str(gain.get("poste", "")))
+	var apres := _apres_credit(avant, gain.obtenu, cible)
 	gain.credite = _quantite(apres - avant)
 	# Il peut manquer 0,25 pour remplir le stock et 1 au compteur entier.
 	gain.quantite = int(apres) - int(avant)
@@ -577,8 +589,8 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 		vie_min = mini(vie_min, gain.vie)
 		var nom := ressource_du_poste(gain.poste)
 		var production: float = projet.revenus[gain.poste] * duree / 3600.0
-		var avant := _apres_credit(ressources[nom], credite[nom] + production)
-		_appliquer_gain(gain, avant)
+		var avant := _apres_credit(ressources[nom], credite[nom] + production, nom)
+		_appliquer_gain(gain, avant, nom)
 		brut[nom] += gain.obtenu
 		credite[nom] = _quantite(credite[nom] + gain.credite)
 		gains.append({"type": gain.type, "poste": gain.poste, "ressource": nom, "obtenu": gain.obtenu,
@@ -936,6 +948,8 @@ func fabriquer(recette: String, nombre := 1) -> bool:
 
 ## Le plus grand nombre payable d'un coup, dans la limite d'une commande.
 func fabricables(recette: String) -> int:
+	if not atelier.recette_debloquee(recette):
+		return 0
 	var nombre := atelier.quantite_max
 	for ressource: String in atelier.recettes[recette].cout:
 		nombre = mini(nombre, floori(float(ressources.get(ressource, 0.0)) / float(atelier.recettes[recette].cout[ressource])))
@@ -948,9 +962,9 @@ func annuler_commande(id: int) -> bool:
 
 ## Comparer les stocks réels avant tout crédit, même si seule une fraction dépasse.
 func place_a_liberer(rendu: Dictionary) -> Dictionary:
-	var plafond: float = reglages.get("plafond_stock", INF)
 	var manque := {}
 	for nom: String in rendu:
+		var plafond := plafond_ressource(nom)
 		var excedent: float = ressources[nom] - (plafond - rendu[nom])
 		if excedent > 0.0:
 			manque[nom] = excedent
@@ -1100,9 +1114,19 @@ func matieres(piece: int) -> Array[int]:
 	return resultat
 
 
+func cout_fusion(piece: int) -> Dictionary:
+	return atelier.cout_fusion(piece)
+
+
+func peut_fusionner(piece: int) -> bool:
+	if not atelier.pieces.has(piece) or atelier.rang(piece) >= atelier.qualites.size() - 1:
+		return false
+	return matieres(piece).size() >= atelier.fusion - 1 and peut_payer(atelier.cout_fusion(piece))
+
+
 ## La pièce visée monte d'une qualité là où elle est, même portée.
 func fusionner(piece: int) -> bool:
-	return atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1))
+	return atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1), payer)
 
 
 ## Du moins bon au meilleur : trois fusions d'un rang peuvent en permettre une du rang suivant.
@@ -1114,7 +1138,7 @@ func fusionner_tout() -> int:
 			while groupe.size() >= atelier.fusion:
 				var gardee: int = groupe.pop_front()
 				var fondues := groupe.slice(0, atelier.fusion - 1)
-				if not atelier.fusionner(gardee, fondues):
+				if not atelier.fusionner(gardee, fondues, payer):
 					break
 				groupe = groupe.slice(atelier.fusion - 1)
 				total += 1
@@ -1137,12 +1161,25 @@ func fusions_possibles() -> int:
 		if consommable(id, portees):
 			var cle := [atelier.pieces[id], atelier.rang(id)]
 			nombres[cle] = int(nombres.get(cle, 0)) + 1
+	var budget := ressources.duplicate()
 	var total := 0
-	for recette: String in atelier.recettes:
-		var reports := 0
-		for rang: int in atelier.qualites.size() - 1:
-			reports = floori(float(int(nombres.get([recette, rang], 0)) + reports) / atelier.fusion)
-			total += reports
+	for rang: int in atelier.qualites.size() - 1:
+		for recette: String in atelier.recettes:
+			var disponibles := int(nombres.get([recette, rang], 0))
+			var cout := atelier.cout_fusion_modele(recette, rang)
+			while disponibles >= atelier.fusion:
+				var payable := true
+				for nom: String in cout:
+					if float(budget.get(nom, 0.0)) < float(cout[nom]):
+						payable = false
+						break
+				if not payable:
+					break
+				for nom: String in cout:
+					budget[nom] = _quantite(float(budget[nom]) - float(cout[nom]))
+				disponibles -= atelier.fusion
+				nombres[[recette, rang + 1]] = int(nombres.get([recette, rang + 1], 0)) + 1
+				total += 1
 	return total
 
 

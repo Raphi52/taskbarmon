@@ -38,7 +38,7 @@ const FPS_PANNEAU := 60
 @export var chemin_creatures: NodePath = ^"../Creatures"
 
 var reglages: Reglages = Reglages.new()
-var collection: Collection = Collection.new()
+var collection: Collection
 var demarrage: DemarrageWindows = DemarrageWindows.new()
 @onready var _sons := Sons.new()
 
@@ -106,15 +106,17 @@ func _ready() -> void:
 		_jeu.etat_sauvegarde_change.connect(_signaler_sauvegarde)
 		if _jeu.partie.version_future:
 			_chemin_reglages = ""
-		if _jeu.partie.version_future or _jeu.echec_sauvegarde:
-			_signaler_sauvegarde.call_deferred()
 		_retour_a_lire = not _jeu.bilan_retour.is_empty()
+		collection = _jeu.collection
 		collection.relire("" if _chemin_reglages.is_empty() else dossier.path_join(Collection.FICHIER))
 		# Consulter le carnet avant qu'il n'inscrive la nouvelle espèce.
 		_jeu.partie.creature_ajoutee.connect(_naissance)
 		_jeu.affichage.rare_revelee.connect(_annoncer)
 		_jeu.partie.propriete_changee.connect(_verifier_compte.unbind(1))
 		collection.suivre(_jeu.partie)
+		collection.etat_sauvegarde_change.connect(_signaler_sauvegarde)
+		if _jeu.partie.version_future or _jeu.echec_sauvegarde:
+			_signaler_sauvegarde.call_deferred()
 		_jeu.partie.sauvage_apparue.connect(_sur_sauvage_apparue)
 		_jeu.partie.niveau_gagne.connect(_sur_niveau_gagne)
 		_memoriser_etat_sons()
@@ -496,10 +498,15 @@ func _sur_retour_consulte() -> void:
 
 
 func _signaler_sauvegarde() -> void:
+	if not is_inside_tree():
+		return
 	if _jeu.partie.version_future or _jeu.echec_sauvegarde:
+		if _panneau != null and _panneau.revelation != null:
+			_detacher_panneau()
 		ouvrir_panneau()
 		_panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
 	if _panneau != null:
+		_fenetre_panneau.gui_disable_input = _jeu.profil_suspendu
 		_panneau.etat_sauvegarde(_jeu.echec_sauvegarde)
 
 
@@ -509,8 +516,13 @@ func _quitter() -> void:
 
 
 func fermer_panneau() -> void:
-	if _fenetre_panneau == null:
+	# Une fenêtre surgissante reçoit aussi close_requested hors du circuit des entrées.
+	if _fenetre_panneau == null or _jeu.profil_suspendu:
 		return
+	_detacher_panneau()
+
+
+func _detacher_panneau() -> void:
 	_carte_en_attente = _panneau.expedition._destination
 	_fenetre_panneau.hide()
 	_fenetre_panneau.queue_free()

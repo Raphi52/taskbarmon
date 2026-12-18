@@ -59,6 +59,7 @@ const PERIODE_INVENTAIRE := 300.0
 
 ## Le jeu doit avoir pu quitter l'ancien profil avant tout échange du nouveau.
 var accepter_profil: Callable
+var _profil_en_attente := false
 ## Nombre de tirages demandés depuis le lancement (journal et tests).
 var tirages_demandes: int = 0
 ## « local » ou « steam ».
@@ -232,6 +233,7 @@ func _fermer() -> void:
 
 func _oublier_compte() -> void:
 	_inventaire.oublier_compte()
+	_profil_en_attente = false
 	_retour_page = false
 	_confirmation_vide = false
 	_compte = 0
@@ -292,16 +294,17 @@ func _connecter_compte() -> bool:
 			_oublier_compte()
 		_session += 1
 		_compte = joueur
-	etat_steam = "test_480" if _app_id == APP_TEST else "jeu"
-	mode = "steam"
-	raison_local = ""
-	if etat_steam == "jeu" and accepter_profil.is_valid() and not accepter_profil.call():
-		# La vérification périodique relira l'identité avant de réessayer.
-		# En attendant, même l'équipe-fantôme ne doit pas partir sous ce compte.
-		mode = "local"
+	# Les signaux de sauvegarde sont synchrones : même pendant l'acceptation,
+	# aucun échange n'est permis avec le nouveau compte. Réessai par _process.
+	_profil_en_attente = _app_id != APP_TEST and accepter_profil.is_valid()
+	if _profil_en_attente and not accepter_profil.call():
 		etat_steam = "indisponible"
 		raison_local = "changement de profil en attente"
 		return false
+	_profil_en_attente = false
+	etat_steam = "test_480" if _app_id == APP_TEST else "jeu"
+	mode = "steam"
+	raison_local = ""
 	print("Steam connecté (app %d), état %s." % [_app_id, etat_steam])
 	if etat_steam == "jeu":
 		inventaire_en_verification.emit()
@@ -480,6 +483,10 @@ func publier_equipe_fantome(creatures: Array) -> void:
 ## `creatures` : l'équipe du joueur (son score, en mode local). Mode Steam : les entrées des amis sur « team_score »,
 ## puis le fichier attaché à chacune, un à la fois. Mode local : les exemples de donnees/croisement.json.
 func demander_fantomes(creatures: Array) -> void:
+	# Le croisement se branche pendant l'ouverture du profil. Ne pas initialiser
+	# son classement avec les exemples locaux avant l'acceptation du compte.
+	if _profil_en_attente:
+		return
 	if mode != "steam":
 		var lignes: Array[Dictionary] = [{"nom": "", "score": score_equipe(creatures), "moi": true}]
 		for exemple: Dictionary in _exemples:

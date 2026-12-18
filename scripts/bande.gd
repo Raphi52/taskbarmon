@@ -44,6 +44,7 @@ const GROUPE_ZONES := &"zones_de_clic"
 const PERIODE_SURVEILLANCE := 1.0
 
 @onready var _creatures: Node2D = $Creatures
+@onready var _fermeture_auto := get_tree().auto_accept_quit
 
 var _rect_bande: Rect2i = Rect2i()
 var _sonde: PleinEcran = PleinEcran.new()
@@ -255,6 +256,8 @@ static func cuir(cible: CanvasItem, cadre: Rect2, bord := OR) -> void:
 
 
 func _ready() -> void:
+	# Une fermeture Windows doit aussi attendre l'écriture complète du profil.
+	get_tree().auto_accept_quit = false
 	# La fenêtre racine est bornée à 64 × 64 à sa création par SceneTree.
 	# https://github.com/godotengine/godot/blob/master/scene/main/scene_tree.cpp
 	get_window().min_size = Vector2i(64, 32)
@@ -339,8 +342,13 @@ static func contour_image(image: Image) -> PackedVector2Array:
 
 
 func _notification(quoi: int) -> void:
-	if quoi == NOTIFICATION_WM_CLOSE_REQUEST or quoi == NOTIFICATION_PREDELETE:
-		_sonde.arreter()
+	if quoi == NOTIFICATION_WM_CLOSE_REQUEST:
+		$Interface._quitter()
+
+
+func _exit_tree() -> void:
+	get_tree().auto_accept_quit = _fermeture_auto
+	_sonde.arreter()
 
 
 func _unhandled_input(evenement: InputEvent) -> void:

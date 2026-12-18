@@ -17,9 +17,11 @@ var bande: Node
 var jeu: Jeu
 
 
-func _ouvrir(compte: int, app := Faux.APP_DU_JEU, demo := false) -> void:
+func _ouvrir(compte: int, app := Faux.APP_DU_JEU, demo := false, en_direct := false) -> void:
 	faux.mon_id = compte
 	service = Service.new() if app == 480 else Service.new(Faux.schema_du_jeu())
+	if en_direct:
+		(Engine.get_main_loop() as SceneTree).root.add_child(service)
 	if compte != 0:
 		verifier_egal(service.brancher_steam(faux, app), faux.connecte, "état initial du client simulé")
 	_monter(demo)
@@ -98,17 +100,50 @@ func test_a_b_a_a_chaud_puis_relances_sans_inventaire() -> void:
 
 
 func test_ecriture_impossible_pendant_le_changement_de_compte() -> void:
-	# Le refus réel de FileAccess produit un push_error. L'isoler pour exiger
-	# cette erreur précise sans en tolérer d'autres dans le banc.
+	# Refus initial, puis vérification automatique du service après une seconde.
+	_verifier_panne("partie", "partie.json", 2)
+
+
+func test_decouverte_retablie_avant_la_bascule() -> void:
+	_verifier_panne("carnet", "collection.json", 1)
+
+
+func test_decouverte_encore_bloquee_pendant_la_bascule() -> void:
+	_verifier_panne("persistante", "collection.json", 2)
+
+
+func test_retour_du_proprietaire_pendant_la_panne() -> void:
+	_verifier_panne("retour", "partie.json", 1)
+
+
+func test_decouverte_et_fermeture_normale() -> void:
+	_verifier_panne("sortie", "collection.json", 2)
+	_verifier_panne("fermeture", "collection.json", 1)
+
+
+func test_fermeture_windows_refusee_pendant_la_panne() -> void:
+	_verifier_panne("windows", "collection.json", 2)
+
+
+func _verifier_panne(scenario: String, fichier: String, refus: int) -> void:
+	# Exiger le nombre exact de refus et le fichier temporaire de A, PID compris.
 	var moteur := OS.get_executable_path()
 	if OS.get_name() == "Windows":
 		moteur = moteur.get_basename().trim_suffix("_console") + "_console.exe"
 	var sortie := []
 	var code := OS.execute(moteur, ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-		"--quit-after", "10", "--script", "res://tests/steam/panne_bascule.gd", "--", "--sans-steam"], sortie, true)
+		"--fixed-fps", "30", "--quit-after", "150", "--script", "res://tests/steam/panne_bascule.gd",
+		"--", "--sans-steam", scenario], sortie, true)
 	var journal := "\n".join(sortie)
-	verifier(code == 0 and journal.contains("BASCULE_OK") and journal.count("ERROR:") == 1
-		and journal.contains("ERROR: Sauvegarde impossible (user://tests/profils-"), journal)
+	var obstacle := journal.get_slice("OBSTACLE ", 1).get_slice("\n", 0).strip_edges()
+	var dossier := obstacle.get_slice("/partie.json.profils/", 0)
+	var chemin_a := Session.chemin_profil(dossier.path_join("partie.json"), str(A))
+	var prefixe := chemin_a.get_base_dir().path_join(fichier) + "."
+	var erreur := "ERROR: Sauvegarde impossible (%s) : %s" % [obstacle, error_string(ERR_FILE_CANT_OPEN)]
+	verifier(code == 0 and journal.contains("BASCULE_OK " + scenario)
+		and dossier.begins_with("user://tests/profils-") and obstacle.begins_with(prefixe)
+		and obstacle.ends_with(".tmp") and obstacle.trim_prefix(prefixe).trim_suffix(".tmp").is_valid_int()
+		and journal.count("ERROR:") == refus and journal.count(erreur) == refus, journal)
 
 
 func test_ancien_fichier_et_secours_restent_locaux_meme_avec_une_trace_steam() -> void:

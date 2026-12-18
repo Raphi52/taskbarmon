@@ -17,6 +17,7 @@ const Bande := preload("res://scripts/bande.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Session := preload("res://scripts/session.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
+const Collection := preload("res://scripts/interface/collection.gd")
 const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
@@ -52,7 +53,13 @@ var demo: bool = OS.get_cmdline_user_args().has("--demo")
 ## Le temps du jeu passe `facteur_temps` fois plus vite que l'horloge (1 hors démo).
 var facteur_temps: float = 1.0
 var chemin_sauvegarde: String = SAUVEGARDE
-var echec_sauvegarde := false
+## Le carnet appartient au profil, même après la sortie de l'interface de l'arbre.
+var collection: Collection
+var profil_suspendu := false
+var _echec_partie := false
+var echec_sauvegarde: bool:
+	get:
+		return _echec_partie or collection.en_attente
 var _sortie_preparee := false
 
 var _creatures: Node2D = null
@@ -116,6 +123,7 @@ func _ready() -> void:
 func _ouvrir_partie() -> void:
 	# Le chemin appartient à cette partie, y compris si Steam change pendant la fermeture.
 	chemin_sauvegarde = Session.chemin_profil(_chemin_local, _compte)
+	collection = Collection.new()
 	partie = Partie.new()
 	affichage = AffichageAventure.new()
 	affichage.name = "Aventure"
@@ -163,10 +171,10 @@ func _changer_profil() -> bool:
 	if suivant.is_empty() or _sortie_preparee:
 		return false
 	if suivant == _compte:
+		_suspendre_profil(false)
 		return true
-	# Un profil déjà protégé en lecture seule n'a rien à écrire. Sinon,
-	# conserver la partie et son alerte tant que la sauvegarde échoue.
-	if not partie.sans_ecriture() and not enregistrer():
+	if not _sauver_avant_depart():
+		_suspendre_profil(true)
 		return false
 	partie.victoire_boss.disconnect(_sur_victoire)
 	partie.creature_ajoutee.disconnect(_sur_creature_ajoutee)
@@ -180,6 +188,7 @@ func _changer_profil() -> bool:
 	var interface := bande.get_node("Interface")
 	var scene_interface := load(interface.scene_file_path) as PackedScene
 	interface.free()
+	_suspendre_profil(false)
 	croisement.free()
 	affichage.free()
 	for visuel: CreatureJeu in _visuels.values():
@@ -194,12 +203,22 @@ func _changer_profil() -> bool:
 	_effets.clear()
 	_tirage = {}
 	bilan_retour = {}
-	echec_sauvegarde = false
+	_echec_partie = false
 	_compte = suivant
 	_ouvrir_partie()
 	bande.add_child(scene_interface.instantiate())
 	bande.replacer(true)
 	return true
+
+
+## Seule la branche Bande s'arrête (simulation, croisement, créatures et entrées).
+## Le service, frère de la bande, continue à vérifier l'identité et à réessayer.
+func _suspendre_profil(suspendu: bool) -> void:
+	if profil_suspendu == suspendu:
+		return
+	profil_suspendu = suspendu
+	get_parent().process_mode = PROCESS_MODE_DISABLED if suspendu else PROCESS_MODE_INHERIT
+	etat_sauvegarde_change.emit()
 
 
 func _process(delta: float) -> void:
@@ -240,14 +259,25 @@ func _process(delta: float) -> void:
 func _exit_tree() -> void:
 	# La fermeture Windows aboutit aussi ici. Deux écritures remplaceraient
 	# le secours par la partie qu'on vient tout juste d'enregistrer.
-	if not _sortie_preparee:
-		enregistrer()
+	if _sortie_preparee or demo or partie == null:
+		return
+	var protege := partie.sans_ecriture()
+	if not enregistrer() and (not protege or collection.en_attente):
+		push_warning("Fermeture sans avoir pu enregistrer tout le profil.")
+
+
+func _sauver_avant_depart() -> bool:
+	# Réessayer d'abord le carnet. Ne pas faire tourner le secours de la
+	# partie à chaque vérification si seul collection.json est bloqué.
+	if collection.en_attente and not collection.enregistrer():
+		return false
+	return partie.sans_ecriture() or enregistrer()
 
 
 func preparer_sortie() -> bool:
 	if _sortie_preparee:
 		return true
-	_sortie_preparee = demo or partie.sans_ecriture() or enregistrer()
+	_sortie_preparee = _sauver_avant_depart()
 	if _sortie_preparee:
 		croisement.set_process(false)
 	return _sortie_preparee
@@ -255,13 +285,17 @@ func preparer_sortie() -> bool:
 
 ## Écrit la partie (rien en démo, rien avant que la partie soit chargée).
 func enregistrer() -> bool:
-	if partie == null or demo or _sortie_preparee or partie.sans_ecriture():
+	if partie == null or demo or _sortie_preparee:
+		return false
+	# À la fermeture Windows, tenter les deux fichiers indépendamment.
+	var carnet_ok := not collection.en_attente or collection.enregistrer()
+	if partie.sans_ecriture():
 		return false
 	var echec := not partie.sauvegarder(chemin_sauvegarde, Time.get_unix_time_from_system())
-	if echec_sauvegarde != echec:
-		echec_sauvegarde = echec
+	if _echec_partie != echec:
+		_echec_partie = echec
 		etat_sauvegarde_change.emit()
-	return not echec
+	return carnet_ok and not echec
 
 
 func _periode_sauvegarde() -> float:

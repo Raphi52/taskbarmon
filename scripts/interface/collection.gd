@@ -13,6 +13,7 @@ const NOMBRE_VARIANTES := 3
 
 ## La collection a changé (le panneau se redessine).
 signal changee
+signal etat_sauvegarde_change
 
 ## Ids d'espèce → true.
 var vues: Dictionary = {}
@@ -20,6 +21,7 @@ var obtenues: Dictionary = {}
 ## "espece:variante" → true.
 var rares: Dictionary = {}
 var chemin: String = ""
+var en_attente := false
 
 var _partie: Partie
 var _especes: Dictionary:
@@ -155,7 +157,11 @@ func enregistrer() -> bool:
 	var actuel := _lire_historique(chemin)
 	_fusionner(actuel)
 	var historique := {"vues": vues.keys(), "obtenues": obtenues.keys(), "rares": rares.keys()}
-	return actuel == historique or Partie.ecrire_json(chemin, historique, actuel.has_all(historique.keys()))
+	var ok := actuel == historique or Partie.ecrire_json(chemin, historique, actuel.has_all(historique.keys()))
+	if en_attente != (not ok):
+		en_attente = not ok
+		etat_sauvegarde_change.emit()
+	return ok
 
 
 func _noter_decouverte(espece_id: String, variante: int, mon := true) -> bool:

@@ -137,6 +137,8 @@ Découpage, cadrage et variantes avec `outils-art/chaine.py` dans une racine tem
 
 **Avis** — Le ressort rappelle le nº 325, dont le profil est celui d’un cochon coiffé d’une perle. Le nº 703 flotte sous deux longues pointes latérales et Gotsumon est un empilement de blocs articulés. Géobon présente une cavité framboise sertie de cristaux, deux moufles et un pied ventouse. Trois grandes facettes dressées et un tamis à deux poignées distinguent Géoroi.
 
+**Retouche du stade 2 · 18 décembre 2026** — Le laiton du ressort alterne traits clairs sur l’avant et ombres brunes sous le tamis. Les trois pointes, les moufles et le pied ventouse le distinguent toujours du profil à perle du nº 325, des pointes latérales du nº 703 et des membres en blocs de Gotsumon. La base, les cristaux et les moufles changent avec le visage. Le tamis et le ressort restent dorés. Teinte mesurée sur le stade 1 avec `analyser_corps`, plage 20–40°, sélection des régions connexes avec un point distinct sur la bordure cristalline désormais séparée du visage. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## boulot
 
 [Pokédex 953](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/953.png) · [Pokédex 954](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/954.png) · [Tentomon](https://digimon.net/reference_en/detail.php?directory_name=tentomon)
@@ -196,6 +198,8 @@ J’ai également examiné 15 visuels de la [présentation officielle de Pocketp
 [Pokédex 557](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/557.png) · [Pokédex 558](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/558.png) · [Shellmon](https://digimon.net/cimages/digimon/shellmon.jpg)
 
 **Avis** — Même principe du petit porteur de coquille. Ici, les yeux sont sur le visage, les pinces se ferment sur le nœud d’une corde et la roue ajourée remplace le bloc de pierre ou la conque hérissée. La grue de levage dessine un grand triangle au second stade. Le seau passe devant le bord de l’œil droit de l’image, les deux yeux restent lisibles. Dans le jeu, Escarwagon a une roue mais aussi des antennes, une traîne et un wagon, sans cette grue.
+
+**Retouche du stade 2 · 18 décembre 2026** — Le fil du bois suit la poutre oblique et les traverses. Des ombres apparaissent sous les boulons et aux jonctions. La forme haute et ajourée du treuil, la roue turquoise et le seau suspendu restent distincts des rochers des nº 557 et 558 et de la conque de Shellmon. Le seau reste très proche de l’œil à droite. Teinte 347°, plage 12–22°, régions connexes du corps et du croissant de la roue. Yeux, bouche, charpente et corde préservés. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
 
 ## oursel · Oursel et Tamisel
 
@@ -307,6 +311,8 @@ Lecture des planches de contrôle — « barre 48 px », « stade 1 », « rare 
 [Pokédex 049](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/049.png) · [Pokédex 414](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/414.png) · [Pokédex 873](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/873.png) · [Morphomon](https://digimon.net/reference_en/detail.php?directory_name=morphomon)
 
 **Avis** — Les ailes larges des 049, 414 et 873 et de Morphomon sont les points communs. Lumite replie d’abord une aile marquée d’un croissant et porte une lanterne en pendentif. À l’évolution, quatre fenêtres cintrées se déploient autour du visage et les pattes portent la grande lanterne. Les deux antennes en plumes dorées et la collerette abricot restent visibles.
+
+**Retouche du stade 2 · 18 décembre 2026** — Des ombres bordent les nervures dorées et séparent les deux paires d’ailes. Les reflets traversent les vitres. Les quatre fenêtres cintrées et la lanterne tenue à deux pattes distinguent toujours cette forme des ailes pâles du nº 049, effilées du nº 873 ou étalées du nº 414 et des ailes bleues de Morphomon. Teinte 326°, plage 20–34°, rampe de saturation 0,12–0,26. Pour ce stade retouché, seule la rampe de clarté de `variante` protège les ombres. La seconde rampe des planches initiales laissait des taches violettes dans les ailes recolorées. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
 
 ## filili · Filili → Tisseline
 

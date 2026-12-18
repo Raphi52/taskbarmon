@@ -20,6 +20,8 @@ Découpage, cadrage et variantes avec `outils-art/chaine.py` dans une racine tem
 
 **Avis** — Le ressort rappelle le nº 325, dont le profil est celui d’un cochon coiffé d’une perle. Le nº 703 flotte sous deux longues pointes latérales et Gotsumon est un empilement de blocs articulés. Géobon présente une cavité framboise sertie de cristaux, deux moufles et un pied ventouse. Trois grandes facettes dressées et un tamis à deux poignées distinguent Géoroi.
 
+**Retouche du stade 2 · 18 décembre 2026** — Le laiton du ressort alterne traits clairs sur l’avant et ombres brunes sous le tamis. Les trois pointes, les moufles et le pied ventouse le distinguent toujours du profil à perle du nº 325, des pointes latérales du nº 703 et des membres en blocs de Gotsumon. La base, les cristaux et les moufles changent avec le visage. Le tamis et le ressort restent dorés. Teinte mesurée sur le stade 1 avec `analyser_corps`, plage 20–40°, sélection des régions connexes avec un point distinct sur la bordure cristalline désormais séparée du visage. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## boulot
 
 [Pokédex 953](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/953.png) · [Pokédex 954](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/954.png) · [Tentomon](https://digimon.net/reference_en/detail.php?directory_name=tentomon)

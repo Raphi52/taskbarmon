@@ -48,6 +48,8 @@ Lecture des planches de contrôle — « barre 48 px », « stade 1 », « rare 
 
 **Avis** — Les ailes larges des 049, 414 et 873 et de Morphomon sont les points communs. Lumite replie d’abord une aile marquée d’un croissant et porte une lanterne en pendentif. À l’évolution, quatre fenêtres cintrées se déploient autour du visage et les pattes portent la grande lanterne. Les deux antennes en plumes dorées et la collerette abricot restent visibles.
 
+**Retouche du stade 2 · 18 décembre 2026** — Des ombres bordent les nervures dorées et séparent les deux paires d’ailes. Les reflets traversent les vitres. Les quatre fenêtres cintrées et la lanterne tenue à deux pattes distinguent toujours cette forme des ailes pâles du nº 049, effilées du nº 873 ou étalées du nº 414 et des ailes bleues de Morphomon. Teinte 326°, plage 20–34°, rampe de saturation 0,12–0,26. Pour ce stade retouché, seule la rampe de clarté de `variante` protège les ombres. La seconde rampe des planches initiales laissait des taches violettes dans les ailes recolorées. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## filili · Filili → Tisseline
 
 [Pokédex 595](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/595.png) · [Pokédex 917](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/917.png) · [Pokédex 168](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/168.png) · [Dokugumon](https://digimon.net/reference_en/detail.php?directory_name=dokugumon)

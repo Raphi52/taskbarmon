@@ -10,6 +10,8 @@ J’ai également examiné 15 visuels de la [présentation officielle de Pocketp
 
 **Avis** — Même principe du petit porteur de coquille. Ici, les yeux sont sur le visage, les pinces se ferment sur le nœud d’une corde et la roue ajourée remplace le bloc de pierre ou la conque hérissée. La grue de levage dessine un grand triangle au second stade. Le seau passe devant le bord de l’œil droit de l’image, les deux yeux restent lisibles. Dans le jeu, Escarwagon a une roue mais aussi des antennes, une traîne et un wagon, sans cette grue.
 
+**Retouche du stade 2 · 18 décembre 2026** — Le fil du bois suit la poutre oblique et les traverses. Des ombres apparaissent sous les boulons et aux jonctions. La forme haute et ajourée du treuil, la roue turquoise et le seau suspendu restent distincts des rochers des nº 557 et 558 et de la conque de Shellmon. Le seau reste très proche de l’œil à droite. Teinte 347°, plage 12–22°, régions connexes du corps et du croissant de la roue. Yeux, bouche, charpente et corde préservés. Comparaison limitée aux illustrations citées ci-dessus. Les variantes verte, bleue et or conservent le même canal alpha. Voir `_retouches_stade2` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## oursel · Oursel et Tamisel
 
 [Pokédex 871](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/871.png) · [Pokédex 771](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/771.png) · [Pokédex 211](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/211.png)

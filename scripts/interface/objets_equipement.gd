@@ -56,6 +56,18 @@ static func bonus(recette: Dictionary, valeur: float, court := false) -> String:
 	return Langues.texte("ATELIER_BONUS", [effet(recette.effet, court), roundi(100 * valeur)])
 
 
+## Ligne du dernier butin de biome (signal butin_obtenu de scripts/jeu/partie.gd) : Essence et pièce de boss.
+static func butin(details: Dictionary, qualites: Array) -> String:
+	var morceaux: PackedStringArray = []
+	if int(details.get("essences", 0)) > 0:
+		morceaux.append("+%d %s" % [int(details.essences), Langues.ressource(str(details.essence))])
+	if int(details.get("piece", 0)) != 0 and str(details.get("recette", "")) != "":
+		var rang := clampi(int(details.get("qualite", 0)), 0, qualites.size() - 1)
+		morceaux.append("%s (%s)" % [nom(details.recette), qualite(rang, qualites)])
+	var cle := "BUTIN_BOSS" if str(details.get("type", "")) == "boss" else "BUTIN_DERNIER"
+	return Langues.texte(cle, [" · ".join(morceaux)])
+
+
 static func detail(id: String) -> String:
 	return Langues.texte("DETAIL_" + id.to_upper())
 
@@ -90,6 +102,7 @@ const ENTETE := """<svg xmlns="http://www.w3.org/2000/svg" width="128" height="1
 <linearGradient id="pomme" x2="15%" y2="100%"><stop stop-color="#ffad6c"/><stop offset=".42" stop-color="#fa5b46"/><stop offset="1" stop-color="#af2945"/></linearGradient>
 <linearGradient id="pierre" x2="25%" y2="100%"><stop stop-color="#d9d5ea"/><stop offset=".5" stop-color="#9690b4"/><stop offset="1" stop-color="#564f78"/></linearGradient>
 <linearGradient id="lin" x2="30%" y2="100%"><stop stop-color="#fff"/><stop offset=".64" stop-color="#fff4d5"/><stop offset="1" stop-color="#cd9b89"/></linearGradient>
+<linearGradient id="violet" x2="25%" y2="100%"><stop stop-color="#f4dcff"/><stop offset=".5" stop-color="#a957e6"/><stop offset="1" stop-color="#4b2380"/></linearGradient>
 </defs>
 <g stroke="#45242a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">"""
 
@@ -252,4 +265,26 @@ static func _dessin(id: String) -> String:
 <path d="M28 87L32 90L36 87Z" fill="#fc8888" stroke-width="3"/>
 <path d="M14 89L19 90M44 90L49 89" stroke="#fe9184" stroke-width="5"/>"""
 			return '<g transform="rotate(-9 32 64)">' + chausson + '</g><g transform="translate(64 5) rotate(9 32 64)">' + chausson + '</g>'
+		# Essences de biome (donnees/aventure.json, biomes) : liées au compte, jamais sur le marché Steam.
+		"essence_souterrains":
+			return """<path d="M14 108Q12 92 30 90L50 97L78 95L100 90Q118 92 116 108Q100 122 64 121Q24 122 14 108Z" fill="url(#pierre)"/>
+<path d="M64 6L96 38L84 102H44L32 38Z" fill="url(#violet)"/>
+<path d="M64 6L60 42L64 102M32 38L60 42L96 38" fill="none" stroke="#5b2a8a" stroke-width="3"/>
+<path d="M45 38L57 17M41 52L44 80" stroke="#f4dcff" stroke-width="6"/>
+<path d="M26 104L38 102M88 104L100 102" stroke="#e8e4f5" stroke-width="5"/>
+<path d="M104 14L107 23L116 26L107 29L104 38L101 29L92 26L101 23Z" fill="#f4dcff" stroke-width="2"/>
+<circle cx="20" cy="56" r="5" fill="#f4dcff" stroke-width="2"/>"""
+		"essence_rivages":
+			return """<path d="M10 116Q26 104 42 116T74 116T106 116Q114 110 120 112" fill="none" stroke-width="11"/>
+<path d="M10 116Q26 104 42 116T74 116T106 116Q114 110 120 112" fill="none" stroke="#29d3c8" stroke-width="5"/>
+<path d="M64 4Q98 48 98 74A34 34 0 0 1 30 74Q30 48 64 4Z" fill="url(#eau)"/>
+<path d="M42 80Q53 71 64 80T86 80" fill="none" stroke="#eafffd" stroke-width="6"/>
+<path d="M44 62Q46 44 58 28" fill="none" stroke="#eafffd" stroke-width="7"/>
+<path d="M100 20L103 28L111 31L103 34L100 42L97 34L89 31L97 28Z" fill="#eafffd" stroke-width="2"/>"""
+		"essence_hauteurs":
+			return """<path d="M98 88Q112 80 118 94Q126 108 108 112H82Q70 110 76 98Q82 86 98 88Z" fill="url(#lin)"/>
+<path d="M22 114Q36 60 104 10Q114 48 86 76Q66 96 30 104Z" fill="url(#or)"/>
+<path d="M22 114Q54 70 96 24" fill="none" stroke="#b8651f" stroke-width="4"/>
+<path d="M46 84L60 83M56 70L73 68M68 56L84 52M80 42L93 36" stroke="#fff4cc" stroke-width="4"/>
+<path d="M30 14L35 27L49 28L38 37L42 51L30 43L18 51L22 37L11 28L25 27Z" fill="url(#lin)" stroke-width="3"/>"""
 	return ""

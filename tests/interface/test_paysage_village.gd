@@ -201,7 +201,7 @@ func test_trajet_vers_chaque_offre_et_textes_des_trois_langues() -> void:
 				verifier_egal(p.ressources[poste.ressource], avant, "pas de paiement au maximum")
 			else:
 				var prix: int = offre.cout[poste.ressource]
-				verifier(achat.text.contains(Langues.texte("EXP_PRIX", [prix, Langues.ressource(poste.ressource)])), "prix " + id)
+				verifier(achat.text.contains("%d %s" % [prix, Langues.ressource(poste.ressource)]), "prix " + id)
 				cas._cliquer(achat)
 				verifier_egal(p.ressources[poste.ressource], avant - prix, "coût " + id)
 				verifier_egal(p.village.places(id), offre.places, "places " + id)

@@ -59,6 +59,9 @@ func _cles_du_code() -> Dictionary:
 	var partie := Partie.new()
 	for niveau: Dictionary in partie.aventure.niveaux:
 		cles[niveau.nom] = "donnees/aventure.json"
+	# Badge du biome de chaque carte (scripts/interface/expedition.gd).
+	for biome: String in partie.aventure.biomes:
+		cles["BIOME_" + biome.to_upper()] = "donnees/aventure.json"
 	for id: String in partie.atelier.recettes:
 		for prefixe: String in ["OBJET_", "DETAIL_"]:
 			cles[prefixe + id.to_upper()] = "donnees/recettes.json"

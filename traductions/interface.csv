@@ -63,7 +63,6 @@ EXP_MANQUE,%s to go,Manque %s,还差 %s
 EXP_PRET,Ready,Prêt,可升级
 EXP_AMELIORER,Upgrade · %s,Améliorer · %s,升级 · %s
 EXP_VOIR,View %s,Voir · %s,前往 · %s
-EXP_PRIX,Pay %d %s,Payer %d %s,支付 %d %s
 EXP_CONSEIL,Best map · %s,Conseil · %s,推荐 · %s
 EXP_DEBLOQUER,Locked · %s,À débloquer · %s,待解锁 · %s
 EXP_AUCUNE,No map your team can clear yet,Aucune carte gagnante,暂无可获胜的路线
@@ -293,7 +292,6 @@ VILLAGE_REPLI,Retreat,Repli,撤退
 VILLAGE_TEMPS,%d s,%d s,%d秒
 VILLAGE_TAUX,%s/h,%s/h,%s/小时
 VILLAGE_BOSS,Boss bonus: +%d%%,Dont boss vaincus : +%d %%,其中击败首领加成：+%d%%
-VILLAGE_AMELIORER,Next: %d slots · +%d%% output,Vers %d pl. +%d %%,升至%d位 +%d%%
 VILLAGE_MAX,Max level,Niveau max,满级
 OBJET_BRASSARD,Bracer,Brassard,护腕
 OBJET_PANIER,Basket,Panier,背篓
@@ -433,3 +431,37 @@ ACCUEIL_ETAPE_1,1. Watch the 1st boss,1. Observer le 1er boss,1. 观察首位首
 ACCUEIL_ETAPE_2,2. Team & Expedition,2. Équipe & Expédition,2. 队伍与远征
 ACCUEIL_ETAPE_3,3. Upgrade a building,3. Améliorer un bâtiment,3. 升级村庄建筑
 ACCUEIL_COMPRIS,Got it,Compris,知道了
+RESSOURCE_ESSENCE_SOUTERRAINS,Underground Essence,Essence des Souterrains,地下精华
+RESSOURCE_ESSENCE_RIVAGES,Shore Essence,Essence des Rivages,海岸精华
+RESSOURCE_ESSENCE_HAUTEURS,Highland Essence,Essence des Hauteurs,高地精华
+BIOME_SOUTERRAINS,Underground,Souterrains,地下
+BIOME_RIVAGES,Shores,Rivages,海岸
+BIOME_HAUTEURS,Highlands,Hauteurs,高地
+BIOME_AIDE,"Enemies and bosses here drop %s (account-bound, never on the Steam Market).","Ennemis et boss y laissent de l’%s (liée au compte, jamais sur le marché Steam).",此地的敌人和首领会掉落%s（绑定账号，不上Steam市场）。
+BUTIN_DERNIER,Last loot · %s,Dernier butin · %s,最近战利品 · %s
+BUTIN_BOSS,Boss loot · %s,Butin du boss · %s,首领战利品 · %s
+VILLAGE_NIVEAU,Lv. %d/%d,Niv. %d/%d,%d/%d级
+VILLAGE_PALIER,Lv. %d · %d slots · +%d%% · cap %d,Niv. %d · %d pl. · +%d %% · max %d,%d级 · %d位 · +%d%% · 上限%d
+VILLAGE_PAYER,Pay %s,Payer %s,支付 %s
+MAITRISE_TITRE,Village Mastery · Rank %d · +%d%%,Maîtrise du Village · Rang %d · +%d %%,村庄精通 · %d阶 · +%d%%
+MAITRISE_JAUGE,%d / %d points to rank %d,%d / %d points vers le rang %d,%d / %d 点，升至%d阶
+MAITRISE_AUTO,Overflow >%d%% auto,Trop-plein >%d %% auto,溢出>%d%%自动
+MAITRISE_AIDE,On: anything that would fill a village stock past 80% feeds Mastery instead (+1% output and XP per rank).,Allumé : ce qui dépasserait 80 % d’un stock du village nourrit la Maîtrise (+1 % de production et d’XP par rang).,开启后：村庄库存超过80%的部分转入精通（每阶产量和经验+1%）。
+RESSOURCES_PERTE_HEURE,-%.2f/h,-%.2f/h,-%.2f/小时
+RESSOURCES_DEBIT,Output +%.2f/h · Fuel -%.2f/h,Production +%.2f/h · Carburant -%.2f/h,产出 +%.2f/小时 · 燃料 -%.2f/小时
+RESSOURCES_PLAFOND,max %d,max %d,上限 %d
+RESSOURCES_ESSENCES,Biome Essences,Essences de biome,生态精华
+RESSOURCES_LIEES,"account-bound, not tradable","liée au compte, non échangeable",绑定账号，不可交易
+RESSOURCES_COUVEUSES,Incubators,Couveuses,孵化器
+COUVEUSE_PLACE,Slot %d · %s,Place %d · %s,%d号 · %s
+COUVEUSE_DEBLOQUER,Unlock 2nd,Débloquer la 2e,解锁第2台
+COUVEUSE_AIDE,Once and for all: two eggs incubate at the same time.,Une fois pour toutes : deux œufs couvent en même temps.,永久解锁：两颗蛋同时孵化。
+CARBURANT_TITRE,Auto fuel,Carburant auto,自动燃料
+CARBURANT_FESTIN,Feast,Festin,盛宴
+CARBURANT_FESTIN_AIDE,On: the team eats dishes by itself for more XP and adventure power. Pauses when dishes run out and resumes on its own.,"Allumé : l’équipe mange seule des plats pour plus d’XP et de force en aventure. En pause sans plats, reprend toute seule.",开启后：队伍自动吃菜肴，获得更多经验和冒险力量。菜肴用完时暂停，有了会自动继续。
+CARBURANT_FESTIN_DEBIT,-%d dishes/h · XP +%d%% · Adv. +%d%%,-%d plats/h · XP +%d %% · Aventure +%d %%,-%d菜肴/小时 · 经验+%d%% · 冒险+%d%%
+CARBURANT_PAUSE,Paused: no dishes left,En pause : plus de plats,暂停：菜肴用完
+CARBURANT_SURCHAUFFE,Overheat,Surchauffe,过热
+CARBURANT_SURCHAUFFE_AIDE,Incubator speed ×%d. Burns resources while an egg incubates; rare draws never depend on it.,Couveuse ×%d. Brûle des ressources pendant que l’œuf couve ; le tirage des rares n’en dépend jamais.,孵化速度 ×%d。孵蛋时消耗资源；稀有掉落与此无关。
+CARBURANT_GRATUIT,free,gratuit,免费
+CARBURANT_PAR_OEUF,/h/egg,/h/œuf,/小时/蛋

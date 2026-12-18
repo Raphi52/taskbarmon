@@ -31,6 +31,11 @@ var objectif := "":
 			selection = id
 			_dernier_achat = ""
 var _effet := Label.new()
+## Bandeau de la Maîtrise du Village (AGENTS.md, Économie, point 4), posé en haut à droite du paysage.
+var maitrise := PanelContainer.new()
+var maitrise_titre := Label.new()
+var maitrise_barre := ProgressBar.new()
+var maitrise_auto := CheckButton.new()
 var _dernier_achat := ""
 var _achat: Array[int] = []
 
@@ -86,9 +91,11 @@ func _init(p: Partie) -> void:
 	tout_auto.pressed.connect(_automatique)
 	add_child(paysage)
 	var fond := PanelContainer.new()
-	fond.add_theme_stylebox_override("panel", cuir(16, 8))
+	fond.add_theme_stylebox_override("panel", cuir(16, 5))
 	add_child(fond)
 	var bas := VBoxContainer.new()
+	# La rangée de la Maîtrise doit tenir dans les 541 px de la page (tests/interface/test_metiers_caravane.gd).
+	bas.add_theme_constant_override("separation", 2)
 	fond.add_child(bas)
 	for poste: Dictionary in p.postes():
 		_batiment(bas, poste.id)
@@ -128,6 +135,68 @@ func _init(p: Partie) -> void:
 	_effet.hide()
 	_effet.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
 	_effet.add_theme_color_override("font_color", Style.VERT.lightened(0.4))
+	_construire_maitrise(bas)
+
+
+## Une rangée sous les commandes : sur le paysage, le bandeau cachait le toit de la ferme.
+func _construire_maitrise(bas: VBoxContainer) -> void:
+	maitrise.name = "Maitrise"
+	maitrise.add_theme_stylebox_override("panel", Style.boite(Color(Style.CONTOUR, 0.35), Color(Style.OR, 0.45), 1, 8, 10, 0))
+	bas.add_child(maitrise)
+	var ligne := HBoxContainer.new()
+	ligne.add_theme_constant_override("separation", 12)
+	maitrise.add_child(ligne)
+	maitrise_titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	maitrise_titre.add_theme_font_size_override("font_size", 14)
+	maitrise_titre.add_theme_color_override("font_color", Style.OR)
+	maitrise_titre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ligne.add_child(maitrise_titre)
+	jauge(maitrise_barre)
+	maitrise_barre.custom_minimum_size.x = 140
+	maitrise_barre.size_flags_horizontal = SIZE_EXPAND_FILL
+	maitrise_barre.size_flags_vertical = SIZE_SHRINK_CENTER
+	maitrise_barre.mouse_filter = MOUSE_FILTER_PASS
+	ligne.add_child(maitrise_barre)
+	maitrise_auto.name = "TropPlein"
+	maitrise_auto.add_theme_font_size_override("font_size", 13)
+	for couleur: String in ["font_color", "font_pressed_color", "font_focus_color"]:
+		maitrise_auto.add_theme_color_override(couleur, Style.CREME)
+	for couleur: String in ["font_hover_color", "font_hover_pressed_color"]:
+		maitrise_auto.add_theme_color_override(couleur, Style.OR)
+	maitrise_auto.toggled.connect(_basculer_maitrise)
+	ligne.add_child(maitrise_auto)
+
+
+## Zéro clic obligatoire : une fois allumé, le trop-plein part seul à la Maîtrise (scripts/jeu/partie.gd, _credit).
+func _basculer_maitrise(actif: bool) -> void:
+	partie.activer_maitrise_auto(actif)
+	_actualiser_maitrise()
+	modification.emit()
+
+
+func _actualiser_maitrise() -> void:
+	var c := partie.carburant
+	var bonus := roundi((c.facteur_maitrise() - 1.0) * 100)
+	maitrise_titre.text = Langues.texte("MAITRISE_TITRE", [c.rang, bonus])
+	var cout := c.cout_rang(c.rang)
+	maitrise_barre.max_value = cout
+	maitrise_barre.value = minf(c.jauge, cout)
+	maitrise_barre.tooltip_text = Langues.texte("MAITRISE_JAUGE", [floori(c.jauge), roundi(cout), c.rang + 1])
+	maitrise_auto.text = Langues.texte("MAITRISE_AUTO", [roundi(c.seuil() * 100)])
+	maitrise_auto.tooltip_text = Langues.texte("MAITRISE_AIDE")
+	maitrise_auto.set_pressed_no_signal(c.maitrise_auto)
+
+
+## Coût d'un palier : la ressource du bâtiment, puis la secondaire dès le niveau 5 (donnees/equilibrage.json).
+func prix(cout: Dictionary, payable: bool) -> String:
+	var morceaux: PackedStringArray = []
+	for r: String in cout:
+		if payable:
+			morceaux.append("%d %s" % [int(cout[r]), Langues.ressource(r)])
+		else:
+			morceaux.append("%s / %d %s" % [stock(float(partie.ressources.get(r, 0.0))), int(cout[r]), Langues.ressource(r)])
+	var detail := " + ".join(morceaux) if payable else " · ".join(morceaux)
+	return Langues.texte("VILLAGE_PAYER", [detail]) if payable else detail
 
 
 func _batiment(bas: VBoxContainer, id: String) -> void:
@@ -275,6 +344,7 @@ func actualiser(id_mon: int) -> void:
 		if _dernier_achat == objectif:
 			_effet.text = "%s · %s" % [nom(objectif), benefice(_achat[0], _achat[1], _achat[2], _achat[3])]
 	aide.add_theme_color_override("font_color", Style.CREME if refus == "" else Style.ROSE.lightened(0.55))
+	_actualiser_maitrise()
 	for poste: Dictionary in partie.postes():
 		var id: String = poste.id
 		var village := partie.village
@@ -283,7 +353,7 @@ func actualiser(id_mon: int) -> void:
 			if c.poste == id:
 				affectes.append(c)
 		_ouvriers(id, affectes)
-		var niveau := Langues.texte("FICHE_NIVEAU", [village.niveaux[id]])
+		var niveau := Langues.texte("VILLAGE_NIVEAU", [village.niveaux[id], village.niveau_max()])
 		cibles[id].text = nom(id)
 		cibles[id].tooltip_text = Langues.texte("VILLAGE_BOSS", [roundi(village.bonus_boss(id) * 100)])
 		var ressource := Langues.ressource(poste.ressource)
@@ -306,7 +376,8 @@ func actualiser(id_mon: int) -> void:
 		lignes[id].titre.text = "%s  ·  %s" % [nom(id), niveau]
 		lignes[id].etat.text = "%d/" % affectes.size() + Langues.texte("EXP_MAX", [
 			village.places(id), roundi(village.bonus(id) * 100)])
-		lignes[id].production.text = "%s  ·  %s\n%s" % [ressource, stock(partie.ressources[poste.ressource]), label.text]
+		lignes[id].production.text = "%s  ·  %s / %d\n%s" % [ressource, stock(partie.ressources[poste.ressource]),
+			roundi(partie.plafond_ressource(poste.ressource)), label.text]
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
 		var suivi := objectif == id
@@ -321,10 +392,8 @@ func actualiser(id_mon: int) -> void:
 		if offre.is_empty():
 			hausse.text = Langues.texte("VILLAGE_MAX")
 		else:
-			var cout: int = offre.cout[poste.ressource]
-			hausse.text = "%s\n%s" % [Langues.texte("VILLAGE_AMELIORER", [offre.places, roundi(offre.bonus * 100)]),
-				Langues.texte("EXP_PRIX", [cout, ressource]) if not hausse.disabled else
-				"%s / %d %s" % [stock(partie.ressources[poste.ressource]), cout, ressource]]
+			hausse.text = "%s\n%s" % [Langues.texte("VILLAGE_PALIER", [village.niveaux[id] + 1, offre.places,
+				roundi(offre.bonus * 100), roundi(offre.plafond_stock)]), prix(offre.cout, not hausse.disabled)]
 
 
 static func benefice(places: int, apres: int, bonus: int, futur: int) -> String:

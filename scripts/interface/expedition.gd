@@ -16,6 +16,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const CarnetVoyage := preload("res://scripts/interface/carnet_voyage.gd")
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const ENCRE := Style.CONTOUR
 const VERT := Color("20634f")
@@ -49,6 +50,12 @@ var _paysage := Control.new()
 var _boss := Portrait.new()
 var _preparation := Control.new()
 var carnet: CarnetVoyage
+## Biome de la carte montrée : l'Essence qu'on y gagne (donnees/aventure.json, biomes).
+var biome := PanelContainer.new()
+var _essence := TextureRect.new()
+var _nom_biome := Label.new()
+## Le dernier butin de biome (Essence ou pièce tombée sur un boss), vide tant que rien n'est tombé.
+var dernier_butin := {}
 
 
 func _init(p: Partie, r: Reglages, composition: MonEquipe) -> void:
@@ -57,6 +64,20 @@ func _init(p: Partie, r: Reglages, composition: MonEquipe) -> void:
 	groupe = composition
 	groupe.parcours = parcours
 	_construire()
+	partie.butin_obtenu.connect(_sur_butin)
+
+
+func _sur_butin(details: Dictionary) -> void:
+	dernier_butin = details
+	if is_visible_in_tree():
+		_actualiser_butin()
+
+
+func _actualiser_butin() -> void:
+	var texte: Label = _textes.butin
+	texte.visible = not dernier_butin.is_empty()
+	if texte.visible:
+		texte.text = Objets.butin(dernier_butin, partie.atelier.qualites)
 
 
 static func objectif(p: Partie, choix: String) -> String:
@@ -244,7 +265,8 @@ func _construire() -> void:
 	_bouton("precedente", Rect2(8, 99, 34, 33), func() -> void: _choisir_carte(numero - 1), 18).text = "←"
 	_bouton("suivante", Rect2(273, 99, 34, 33), func() -> void: _choisir_carte(numero + 1), 18).text = "→"
 	_texte("carte", Rect2(42, 97, 231, 35), 16, true)
-	_texte("boss", Rect2(7, 147, 177, 52), 14, true, Color.WHITE)
+	_texte("boss", Rect2(7, 139, 177, 46), 14, true, Color.WHITE)
+	_construire_biome()
 	_texte("richesse", Rect2(2, 215, 311, 29), 15, true)
 	_bouton("conseil", Rect2(9, 248, 297, 32), func() -> void: _choisir_carte(_conseil), 14, Style.PECHE)
 	_bouton("rester", Rect2(9, 287, 146, 36), func() -> void: _choisir_carte(numero)).toggle_mode = true
@@ -269,12 +291,38 @@ func _construire() -> void:
 			rang += 1
 	_texte("etat", Rect2(326, 284, 513, 33), 16, true, VERT)
 	_bouton("modifier", Rect2(348, 323, 468, 55), voir_equipe.emit, 18, Style.OR)
+	_texte("butin", Rect2(330, 381, 506, 20), 13, true, VERT)
+	_textes.butin.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_texte("prevision", Rect2(6, 403, 605, 30), 14, true)
 	_texte("debit", Rect2(6, 431, 605, 32), 17, true, VERT)
 	_texte("issue", Rect2(6, 464, 605, 29), 15, true)
 	_texte("residents", Rect2(6, 493, 605, 42), 14)
 	_bouton("lancer", Rect2(621, 414, 207, 72), _lancer, 16, MENTHE)
 	_bouton("fiche", Rect2(621, 493, 207, 36), func() -> void: voir_fiche.emit(equipe[place]))
+
+
+func _construire_biome() -> void:
+	biome.name = "Biome"
+	biome.position = Vector2(8, 189)
+	biome.custom_minimum_size = Vector2(176, 22)
+	biome.add_theme_stylebox_override("panel", Style.boite(Color(ENCRE, 0.88), Style.OR, 1, 11, 8, 0))
+	biome.mouse_filter = MOUSE_FILTER_PASS
+	_preparation.add_child(biome)
+	var ligne := HBoxContainer.new()
+	ligne.alignment = BoxContainer.ALIGNMENT_CENTER
+	ligne.add_theme_constant_override("separation", 5)
+	ligne.mouse_filter = MOUSE_FILTER_IGNORE
+	biome.add_child(ligne)
+	_essence.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_essence.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_essence.custom_minimum_size = Vector2(20, 20)
+	_essence.mouse_filter = MOUSE_FILTER_IGNORE
+	ligne.add_child(_essence)
+	_nom_biome.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	_nom_biome.add_theme_font_size_override("font_size", 13)
+	_nom_biome.add_theme_color_override("font_color", Style.CREME)
+	_nom_biome.mouse_filter = MOUSE_FILTER_IGNORE
+	ligne.add_child(_nom_biome)
 
 
 func _draw() -> void:
@@ -312,6 +360,8 @@ func actualiser() -> void:
 	for id: String in ["carte", "boss", "richesse", "actuel", "gain", "debit", "issue", "residents"]:
 		_textes[id].visible = disponible
 	_paysage.visible = disponible
+	biome.visible = disponible
+	_actualiser_butin()
 	if _projet.refus != "":
 		_textes.prevision.text = Langues.texte("NUR_TRAVAIL" if _projet.refus == "travail" else "EXP_AJOUTER")
 		Style.desactiver(_boutons.lancer, true)
@@ -382,6 +432,12 @@ func _actualiser_carte(cible: int) -> void:
 	var boss := Langues.nom_espece(partie.especes[carte.boss])
 	var acces := Langues.texte("EXP_OUVERTE") if carte.accessible else Langues.texte("EXP_FERMEE", [numero - 1])
 	_textes.boss.text = "%s\n%s" % [acces, Langues.texte("AVENTURE_BOSS", [boss])]
+	var essence := a.essence_de_carte(numero)
+	biome.visible = essence != ""
+	if biome.visible:
+		_essence.texture = Objets.illustration(essence)
+		_nom_biome.text = Langues.texte("BIOME_" + a.biome(numero).to_upper())
+		biome.tooltip_text = Langues.texte("BIOME_AIDE", [Langues.ressource(essence)])
 	if _boss.espece_id != carte.boss:
 		_boss.configurer(partie.especes[carte.boss], {"uid": 0, "stade": 1}, 0.0)
 		_boss.scale = Vector2.ONE * 1.65
@@ -530,5 +586,5 @@ func _dessiner_paysage() -> void:
 				Lisse.ligne(dessin, p - Vector2(0, 6), p + Vector2(0, 6), Style.OR, 3)
 				Lisse.ligne(dessin, p - Vector2(4, 0), p + Vector2(4, 0), Style.OR, 3)
 	Lisse.ellipse(dessin, Vector2(224, 107), Vector2(48, 9), Color(ENCRE, 0.4))
-	Lisse.rect(dessin, Rect2(6, 48, 176, 61), ENCRE, 13)
+	Lisse.rect(dessin, Rect2(6, 44, 176, 48), ENCRE, 13)
 	Lisse.rect(dessin, Rect2(36, 5, 239, 33), Color(Style.CREME, 0.95), 10)

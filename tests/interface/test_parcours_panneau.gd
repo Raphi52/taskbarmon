@@ -417,3 +417,162 @@ func test_douze_mons_la_naissance_et_les_clics_de_la_bande() -> void:
 		ui._appliquer_bande_masquee()
 	bande.free()
 	TranslationServer.set_locale(locale)
+
+
+## Onglet Ressources (Économie, Option D) : stock sur plafond, débit net des brûleurs, Essences, deux couveuses,
+## Festin et Surchauffe. Les cadres tiennent dans la page, sans se chevaucher, dans les trois langues.
+func test_ressources_plafond_debit_net_essences_couveuses_et_carburant() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.RESSOURCES])
+	verifier_egal(vue.essences.size(), 3, "les trois Essences de biome")
+	p.ressources["essence_rivages"] = 7.0
+	vue._remplir_ressources()
+	verifier_egal(vue.essences.essence_rivages.text, "7", "stock d'Essence")
+	verifier(vue.essences.essence_rivages.tooltip_text.contains(Panneau.Langues.texte("RESSOURCES_LIEES")), "liée au compte")
+	var minerai: Dictionary = vue._lignes_ressources.minerai
+	verifier_egal(minerai.plafond.text, Panneau.Langues.texte("RESSOURCES_PLAFOND", [roundi(p.plafond_ressource("minerai"))]),
+		"plafond dynamique")
+	# Festin : un clic l'allume ; sans plats, il attend (« en pause ») ; avec des plats, il brûle et le débit net baisse.
+	p.ressources.plats = 0.0
+	vue._remplir_ressources()
+	verifier(not p.carburant.festin, "Festin éteint au départ")
+	cas._cliquer(vue.festin)
+	verifier(p.carburant.festin and vue.festin.button_pressed, "Festin allumé")
+	verifier_egal(vue.etat_festin.text, Panneau.Langues.texte("CARBURANT_PAUSE"), "en pause sans plats")
+	p.ressources.plats = 500.0
+	vue._remplir_ressources()
+	var brule: float = p.consommation_par_heure().get("plats", 0.0)
+	verifier(brule > 0.0 and vue.etat_festin.text.contains(str(roundi(brule))), "débit de plats affiché")
+	var net: float = p.revenus().cuisine - brule
+	var cle := "RESSOURCES_PAR_HEURE" if net >= 0.0 else "RESSOURCES_PERTE_HEURE"
+	verifier_egal(vue._lignes_ressources.plats.rythme.text, Panneau.Langues.texte(cle, [absf(net)]), "débit net des plats")
+	# Surchauffe : ×3 choisi d'un clic, un seul bouton enfoncé, coût par œuf affiché.
+	cas._cliquer(vue.surchauffes[2])
+	verifier_egal(p.carburant.surchauffe, 3, "surchauffe ×3")
+	verifier_egal(vue.surchauffes.map(func(b: Button) -> bool: return b.button_pressed), [false, false, true], "un seul choix")
+	verifier_egal(vue._etat_surchauffe.text, Panneau.Langues.texte("CARBURANT_PAR_OEUF"), "débit par œuf")
+	cas._cliquer(vue.surchauffes[0])
+	verifier_egal(vue._etat_surchauffe.text, Panneau.Langues.texte("CARBURANT_GRATUIT"), "×1 gratuit")
+	# Deuxième couveuse : verrouillée et refusée sans le palier, puis ouverte d'un clic.
+	verifier(vue.debloquer_couveuse.is_visible_in_tree() and not vue.couveuses[1].etat.visible, "place 2 verrouillée")
+	var cout := p.cout_couveuse_2()
+	for r: String in cout:
+		p.ressources[r] = 0.0
+	vue._remplir_ressources()
+	verifier(vue.debloquer_couveuse.disabled, "trop cher sans le palier")
+	for r: String in cout:
+		p.ressources[r] = float(cout[r])
+	vue._remplir_ressources()
+	cas._disposer(vue)
+	cas._cliquer(vue.debloquer_couveuse)
+	verifier_egal(p.places_couveuse(), 2, "deux couveuses")
+	verifier(not vue.debloquer_couveuse.visible and vue.couveuses[1].etat.is_visible_in_tree(), "place 2 ouverte")
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		cas._disposer(vue)
+		var page: Rect2 = vue._pages[Panneau.Onglet.RESSOURCES].get_global_rect()
+		var cadres: Array[Rect2] = []
+		for ligne: Dictionary in vue._lignes_ressources.values():
+			cadres.append((ligne.nom as Control).get_parent().get_parent().get_global_rect())
+		for cle_bloc: String in ["RESSOURCES_ESSENCES", "RESSOURCES_COUVEUSES", "CARBURANT_TITRE"]:
+			var bloc := vue._pages[Panneau.Onglet.RESSOURCES].find_child(cle_bloc, true, false) as Control
+			verifier(bloc.get_combined_minimum_size().x <= bloc.size.x + 0.5, "%s sans débordement en %s" % [cle_bloc, code])
+			cadres.append(bloc.get_global_rect())
+		for i: int in cadres.size():
+			verifier(page.encloses(cadres[i]), "cadre %d dans la page en %s" % [i, code])
+			for j: int in range(i + 1, cadres.size()):
+				verifier(not cadres[i].intersects(cadres[j]), "cadres %d et %d séparés en %s" % [i, j, code])
+	cas._demonter()
+	Panneau.Langues.choisir(langue)
+
+
+## Expédition et Aventure : biome et Essence de chaque carte, ligne discrète du dernier butin de boss.
+func test_expedition_biome_de_la_carte_et_dernier_butin() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.charger_traductions()
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	vue.montrer_onglet(Panneau.Onglet.EXPEDITION)
+	cas._disposer(vue)
+	var e := vue.expedition
+	for n: int in [1, 5, 10]:
+		e._choisir_carte(n)
+		verifier_egal(e._nom_biome.text, Panneau.Langues.texte("BIOME_" + p.aventure.biome(n).to_upper()), "biome de la carte %d" % n)
+		verifier(e.biome.tooltip_text.contains(Panneau.Langues.ressource(p.aventure.essence_de_carte(n))), "Essence %d" % n)
+		verifier(e._essence.texture != null, "icône de l'Essence %d" % n)
+	verifier(not e._textes.butin.visible, "pas de butin avant le premier")
+	var piece: int = p.atelier.ajouter_piece("gants", 2)
+	p.butin_obtenu.emit({"carte": 1, "biome": "souterrains", "type": "boss", "essence": "essence_souterrains",
+		"essences": 3, "palier": 1, "qualite": 2, "recette": "gants", "piece": piece})
+	verifier(e._textes.butin.is_visible_in_tree(), "bannière du dernier butin")
+	verifier(e._textes.butin.text.contains("+3 " + Panneau.Langues.ressource("essence_souterrains"))
+		and e._textes.butin.text.contains(Panneau.Objets.nom("gants")), "Essence et pièce du boss")
+	verifier_egal(vue.aventure.dernier_butin.get("piece"), piece, "le direct garde aussi le dernier butin")
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		e.actualiser()
+		cas._disposer(vue)
+		var butin: Label = e._textes.butin
+		var mesure := butin.get_theme_font("font").get_string_size(butin.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			butin.get_theme_font_size("font_size")).x
+		verifier(mesure <= butin.size.x, "dernier butin entier en %s" % code)
+		verifier(e.biome.get_combined_minimum_size().x <= 184.0, "badge du biome dans la carte en %s" % code)
+	cas._demonter()
+	Panneau.Langues.choisir(langue)
+
+
+## Avec le reçu du retour en bas de Ressources, les cartes perdent leur dessin : cartes, brûleurs et reçu ne se
+## chevauchent jamais, dans les trois langues.
+func test_ressources_avec_le_recu_du_retour_sans_chevauchement() -> void:
+	var langue := TranslationServer.get_locale()
+	Panneau.Langues.charger_traductions()
+	var p := Panneau.Partie.new()
+	sans_chance(p)
+	p.nouvelle()
+	var bilan := p.simuler_hors_ligne(3600.0)
+	bilan["pleins"] = [] as Array[String]
+	var vue := SubViewport.new()
+	vue.size = Panneau.TAILLE
+	(Engine.get_main_loop() as SceneTree).root.add_child(vue)
+	var collection := Panneau.Collection.new()
+	collection.suivre(p)
+	var panneau := Panneau.new()
+	panneau.preparer(p, collection, Panneau.Reglages.new(), null, bilan)
+	vue.add_child(panneau)
+	verifier(panneau.bilan_retour != null, "reçu du retour construit")
+	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)
+	for code: String in Panneau.Langues.CODES:
+		Panneau.Langues.choisir(code)
+		_ranger(panneau)
+		var page: Rect2 = panneau._pages[Panneau.Onglet.RESSOURCES].get_global_rect()
+		var cadres: Array[Rect2] = [panneau.bilan_retour.get_global_rect()]
+		for ligne: Dictionary in panneau._lignes_ressources.values():
+			var carte := (ligne.nom as Control).get_parent().get_parent() as Control
+			var colonne := (ligne.nom as Control).get_parent() as Control
+			verifier(colonne.get_combined_minimum_size().y <= carte.size.y, "carte entière en %s" % code)
+			cadres.append(carte.get_global_rect())
+		for cle_bloc: String in ["RESSOURCES_ESSENCES", "RESSOURCES_COUVEUSES", "CARBURANT_TITRE"]:
+			var bloc := panneau._pages[Panneau.Onglet.RESSOURCES].find_child(cle_bloc, true, false) as Control
+			verifier(bloc.get_combined_minimum_size().y <= bloc.size.y + 0.5, "%s entier en %s" % [cle_bloc, code])
+			cadres.append(bloc.get_global_rect())
+		for i: int in cadres.size():
+			verifier(page.encloses(cadres[i]), "cadre %d dans la page en %s" % [i, code])
+			for j: int in range(i + 1, cadres.size()):
+				verifier(not cadres[i].intersects(cadres[j]), "cadres %d et %d séparés en %s" % [i, j, code])
+	vue.free()
+	Panneau.Langues.choisir(langue)
+
+
+static func _ranger(noeud: Node) -> void:
+	if noeud is Container:
+		noeud.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for enfant: Node in noeud.get_children():
+		if enfant is Control and enfant.visible:
+			_ranger(enfant)

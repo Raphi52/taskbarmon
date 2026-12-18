@@ -12,6 +12,7 @@ const Creature := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const MENTHE := Color("54eaa4")
 const ORANGE := Color("ff864f")
@@ -58,6 +59,10 @@ var _parcours: Array[Texture2D] = []
 var _paysage := Paysage.new()
 var _accueil := DUREE_ACCUEIL
 var _nom_equipe := ""
+## Essence du biome de la carte jouée (donnees/aventure.json, biomes), null hors biome.
+var essence: Texture2D
+## Le dernier butin de biome (Essence ou pièce tombée sur un boss), vide tant que rien n'est tombé.
+var dernier_butin := {}
 var _repos := ""
 var _temps := 0.0
 var _impact := 0.0
@@ -118,8 +123,14 @@ func _init(p: Partie) -> void:
 	_indications.draw.connect(_dessiner)
 	add_child(_indications)
 	_installer_carnet()
+	partie.butin_obtenu.connect(_sur_butin)
 	resized.connect(_placer)
 	visibility_changed.connect(_visibilite)
+
+
+func _sur_butin(details: Dictionary) -> void:
+	dernier_butin = details
+	_indications.queue_redraw()
 
 
 func _installer_carnet() -> void:
@@ -304,6 +315,8 @@ func actualiser(reprise := false) -> void:
 	compagnon.visible = etat == Etat.CAPTURE and not partie.aventuriers.has(compagnon.uid)
 	_socles.back().visible = adversaire.visible or gisement.visible or compagnon.visible
 	_itineraire(a.niveaux[niveau - 1])
+	var id_essence := a.essence_de_carte(niveau)
+	essence = Objets.illustration(id_essence) if id_essence != "" else null
 	gain = _butin(g)
 	_actualiser_carnet()
 	_placer()
@@ -492,7 +505,11 @@ func _losange(point: Vector2, couleur: Color, rayon: float) -> void:
 
 func _niveau() -> void:
 	_indications.draw_style_box(Style.cuir(), Rect2(16, 15, 376, 89))
-	_texte("%02d  ·  %s" % [niveau, nom_carte], Rect2(32, 23, 268, 29), 22, Style.CREME)
+	var titre_carte := Rect2(32, 23, 268, 29)
+	if essence != null:
+		_indications.draw_texture_rect(essence, Rect2(26, 21, 32, 32), false)
+		titre_carte = Rect2(62, 23, 238, 29)
+	_texte("%02d  ·  %s" % [niveau, nom_carte], titre_carte, 22, Style.CREME)
 	_texte("%d / %d" % [etape + 1, _parcours.size()], Rect2(306, 23, 73, 29), 19, Style.OR, true)
 	var origine := Vector2(49, 73)
 	var pas := Vector2.RIGHT * 45
@@ -517,6 +534,12 @@ func _niveau() -> void:
 				coche + Vector2(4, -3)]), Style.CONTOUR, 2)
 	_couronne(Vector2(265, 73))
 	_texte(_boss, Rect2(281, 56, 96, 34), 17, Style.OR, true)
+	if not dernier_butin.is_empty():
+		var ligne := Objets.butin(dernier_butin, partie.atelier.qualites)
+		var largeur := minf(376, _lettres.get_string_size(ligne, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28)
+		var cadre := Rect2(16, 108, largeur, 28)
+		_indications.draw_style_box(Style.boite(Color(Style.CONTOUR, 0.82), Style.OR, 1, 14, 0, 0), cadre)
+		_texte(ligne, cadre.grow_individual(-14, 0, -14, 0), 16, MENTHE, true)
 
 
 func _couronne(c: Vector2) -> void:

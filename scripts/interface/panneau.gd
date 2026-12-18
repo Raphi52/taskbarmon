@@ -34,6 +34,7 @@ const Atelier := preload("res://scripts/interface/atelier.gd")
 const Aventure := preload("res://scripts/interface/aventure.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
@@ -106,6 +107,21 @@ var _variantes := Label.new()
 ## Ressource → {nom, quantite, rythme} (Labels).
 var _lignes_ressources: Dictionary = {}
 var _oeuf: Label = null
+## Bas de l'onglet Ressources (AGENTS.md, Économie) : Essences de biome, couveuses et carburant automatique.
+## Essence → Label du stock.
+var essences: Dictionary = {}
+## Une entrée par place de couveuse : {etat: Label, barre: ProgressBar}.
+var couveuses: Array[Dictionary] = []
+var debloquer_couveuse := Button.new()
+var _cout_couveuse := HBoxContainer.new()
+var festin := CheckButton.new()
+var etat_festin := Label.new()
+## ×1, ×2, ×3 : un seul enfoncé.
+var surchauffes: Array[Button] = []
+var _debit_surchauffe := HBoxContainer.new()
+var _etat_surchauffe := Label.new()
+## [Label, clé] des titres de l'onglet Ressources à retraduire.
+var _titres_ressources: Array = []
 var _case_son: CheckButton = null
 var _rangee_volume := HBoxContainer.new()
 var _titre_volume := Label.new()
@@ -798,36 +814,222 @@ func _page_ressources() -> Control:
 	var avec_recu := bilan_retour != null
 	if avec_recu:
 		page.add_child(bilan_retour)
+	# Avec le reçu du retour (en bas, y = 337), les cartes perdent leur dessin pour laisser la place aux brûleurs.
+	var haut := 102.0
+	var hauteur := 126.0 if avec_recu else 246.0
 	var x := BilanRetour.MARGE
 	for poste: Dictionary in partie.postes():
 		var cadre := Panel.new()
-		var y := 171 if _lignes_ressources.size() % 2 == 0 else 156
-		cadre.position = Vector2(x, 106 if avec_recu else y)
-		cadre.size = Vector2(BilanRetour.LARGEUR, 218 if avec_recu else 310)
+		cadre.position = Vector2(x, haut)
+		cadre.size = Vector2(BilanRetour.LARGEUR, hauteur)
 		cadre.add_theme_stylebox_override("panel", Style.cuir())
 		page.add_child(cadre)
 		var colonne := VBoxContainer.new()
-		colonne.position = Vector2(10, 9 if avec_recu else 13)
-		colonne.size = cadre.size - Vector2(20, 26)
-		colonne.add_theme_constant_override("separation", 2 if avec_recu else 7)
+		colonne.position = Vector2(10, 6 if avec_recu else 12)
+		colonne.size = cadre.size - Vector2(20, 18 if avec_recu else 24)
+		colonne.alignment = BoxContainer.ALIGNMENT_CENTER
+		colonne.add_theme_constant_override("separation", 2 if avec_recu else 5)
 		cadre.add_child(colonne)
-		var illustration := TextureRect.new()
-		illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		illustration.texture = Style.illustration(poste.id)
-		illustration.custom_minimum_size.y = 90 if avec_recu else 150
-		colonne.add_child(illustration)
+		if not avec_recu:
+			var illustration := TextureRect.new()
+			illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			illustration.texture = Style.illustration(poste.id)
+			illustration.custom_minimum_size.y = 96
+			colonne.add_child(illustration)
 		var nom := Label.new()
-		_texte_clair(nom, 24 if avec_recu else 29)
+		_texte_clair(nom, 22 if avec_recu else 27)
 		colonne.add_child(nom)
-		var quantite := _pastille(26)
+		var quantite := _pastille(24)
 		colonne.add_child(quantite)
+		var bas := HBoxContainer.new()
+		bas.alignment = BoxContainer.ALIGNMENT_CENTER
+		bas.add_theme_constant_override("separation", 10)
+		colonne.add_child(bas)
 		var rythme := Label.new()
-		_texte_clair(rythme, 18 if avec_recu else 22)
-		colonne.add_child(rythme)
-		_lignes_ressources[poste.ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme, "poste": poste.id}
+		_texte_clair(rythme, 18 if avec_recu else 21)
+		bas.add_child(rythme)
+		var plafond := Label.new()
+		_texte_clair(plafond, 14)
+		plafond.add_theme_color_override("font_color", Style.OR)
+		bas.add_child(plafond)
+		_lignes_ressources[poste.ressource] = {"nom": nom, "quantite": quantite, "rythme": rythme, "plafond": plafond,
+			"poste": poste.id}
 		x += BilanRetour.PAS
+	var bande := HBoxContainer.new()
+	bande.position = Vector2(BilanRetour.MARGE, haut + hauteur + 8)
+	bande.size = Vector2(BilanRetour.PAS * partie.postes().size() - BilanRetour.ECART, 98 if avec_recu else 140)
+	bande.add_theme_constant_override("separation", BilanRetour.ECART)
+	page.add_child(bande)
+	_bloc_essences(bande)
+	_bloc_couveuses(bande)
+	_bloc_carburant(bande)
 	return page
+
+
+## Essences, couveuses, carburant : 1102 + 2 écarts = la largeur des quatre cartes (4 × 283 - 10).
+const LARGEURS_BAS := [262, 400, 440]
+
+
+## Un cadre de la bande du bas : son titre, puis ses rangées.
+func _bloc(bande: HBoxContainer, cle: String, largeur: float) -> VBoxContainer:
+	var cadre := PanelContainer.new()
+	cadre.name = cle
+	cadre.custom_minimum_size.x = largeur
+	cadre.add_theme_stylebox_override("panel", FicheMon.Village.cuir(12, 5))
+	bande.add_child(cadre)
+	var colonne := VBoxContainer.new()
+	colonne.alignment = BoxContainer.ALIGNMENT_CENTER
+	colonne.add_theme_constant_override("separation", 3)
+	cadre.add_child(colonne)
+	var titre := Label.new()
+	_texte_clair(titre, 15)
+	titre.add_theme_color_override("font_color", Style.OR)
+	colonne.add_child(titre)
+	_titres_ressources.append([titre, cle])
+	return colonne
+
+
+static func _icone(id: String, cote: float) -> TextureRect:
+	var image := TextureRect.new()
+	image.texture = Objets.illustration(id)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.custom_minimum_size = Vector2(cote, cote)
+	image.size_flags_vertical = SIZE_SHRINK_CENTER
+	return image
+
+
+func _petit(label: Label, taille := 14) -> Label:
+	label.add_theme_font_override("font", theme.get_font("font", "Button"))
+	label.add_theme_font_size_override("font_size", taille)
+	label.add_theme_color_override("font_color", Style.CREME)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return label
+
+
+func _bouton_compact(bouton: Button) -> Button:
+	bouton.add_theme_font_size_override("font_size", 14)
+	bouton.custom_minimum_size.y = 28
+	bouton.size_flags_vertical = SIZE_SHRINK_CENTER
+	return bouton
+
+
+## Montants avec l'icône vectorielle de chaque ressource (« 40 » à côté du minerai…).
+func _montants(boite: HBoxContainer, montants: Dictionary, prefixe := "") -> void:
+	for enfant: Node in boite.get_children():
+		enfant.free()
+	for id: String in montants:
+		boite.add_child(_icone(id, 16))
+		var nombre := _petit(Label.new(), 12)
+		nombre.text = prefixe + str(roundi(float(montants[id])))
+		nombre.tooltip_text = Langues.ressource(id)
+		nombre.mouse_filter = MOUSE_FILTER_PASS
+		boite.add_child(nombre)
+
+
+## Liées au compte, jamais sur le marché Steam (AGENTS.md, Économie, point 2).
+func _bloc_essences(bande: HBoxContainer) -> void:
+	var colonne := _bloc(bande, "RESSOURCES_ESSENCES", LARGEURS_BAS[0])
+	var ligne := HBoxContainer.new()
+	ligne.alignment = BoxContainer.ALIGNMENT_CENTER
+	ligne.add_theme_constant_override("separation", 4)
+	colonne.add_child(ligne)
+	for essence: String in partie.aventure.essences():
+		var icone := _icone(essence, 36)
+		icone.mouse_filter = MOUSE_FILTER_PASS
+		ligne.add_child(icone)
+		var nombre := _petit(Label.new(), 18)
+		nombre.custom_minimum_size.x = 30
+		nombre.mouse_filter = MOUSE_FILTER_PASS
+		ligne.add_child(nombre)
+		essences[essence] = nombre
+
+
+func _bloc_couveuses(bande: HBoxContainer) -> void:
+	var colonne := _bloc(bande, "RESSOURCES_COUVEUSES", LARGEURS_BAS[1])
+	var ligne := HBoxContainer.new()
+	ligne.add_theme_constant_override("separation", 12)
+	colonne.add_child(ligne)
+	for place: int in 2:
+		var case := VBoxContainer.new()
+		case.size_flags_horizontal = SIZE_EXPAND_FILL
+		case.alignment = BoxContainer.ALIGNMENT_CENTER
+		case.add_theme_constant_override("separation", 3)
+		ligne.add_child(case)
+		var etat := _petit(Label.new())
+		etat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		case.add_child(etat)
+		var barre := ProgressBar.new()
+		FicheMon.Village.jauge(barre)
+		barre.max_value = 1.0
+		barre.step = 0.0
+		case.add_child(barre)
+		couveuses.append({"etat": etat, "barre": barre})
+		if place == 1:
+			_bouton_compact(debloquer_couveuse)
+			debloquer_couveuse.name = "DebloquerCouveuse"
+			debloquer_couveuse.add_theme_stylebox_override("normal", Style.dore())
+			debloquer_couveuse.pressed.connect(_debloquer_couveuse)
+			case.add_child(debloquer_couveuse)
+			_cout_couveuse.alignment = BoxContainer.ALIGNMENT_CENTER
+			_cout_couveuse.add_theme_constant_override("separation", 2)
+			case.add_child(_cout_couveuse)
+
+
+## Festin (interrupteur) et Surchauffe (×1 à ×3) : une fois réglés, ils tournent seuls et attendent sans stock.
+func _bloc_carburant(bande: HBoxContainer) -> void:
+	var colonne := _bloc(bande, "CARBURANT_TITRE", LARGEURS_BAS[2])
+	var ligne := HBoxContainer.new()
+	ligne.add_theme_constant_override("separation", 8)
+	colonne.add_child(ligne)
+	festin.name = "Festin"
+	_bouton_compact(festin)
+	for couleur: String in ["font_color", "font_pressed_color", "font_focus_color"]:
+		festin.add_theme_color_override(couleur, Style.CREME)
+	for couleur: String in ["font_hover_color", "font_hover_pressed_color"]:
+		festin.add_theme_color_override(couleur, Style.OR)
+	festin.toggled.connect(_basculer_festin)
+	ligne.add_child(festin)
+	ligne.add_child(_petit(etat_festin, 13))
+	var reglage := HBoxContainer.new()
+	reglage.add_theme_constant_override("separation", 4)
+	colonne.add_child(reglage)
+	var titre := _petit(Label.new())
+	reglage.add_child(titre)
+	_titres_ressources.append([titre, "CARBURANT_SURCHAUFFE"])
+	var groupe := ButtonGroup.new()
+	for niveau: int in range(1, partie.carburant.niveaux_surchauffe() + 1):
+		var bouton := _bouton_compact(Button.new())
+		bouton.name = "Surchauffe%d" % niveau
+		bouton.text = "×%d" % niveau
+		bouton.toggle_mode = true
+		bouton.button_group = groupe
+		bouton.custom_minimum_size.x = 36
+		bouton.pressed.connect(_choisir_surchauffe.bind(niveau))
+		reglage.add_child(bouton)
+		surchauffes.append(bouton)
+	var espace := Control.new()
+	espace.custom_minimum_size.x = 4
+	reglage.add_child(espace)
+	_debit_surchauffe.add_theme_constant_override("separation", 2)
+	reglage.add_child(_debit_surchauffe)
+	reglage.add_child(_petit(_etat_surchauffe, 13))
+
+
+func _basculer_festin(actif: bool) -> void:
+	partie.activer_festin(actif)
+	_remplir_ressources()
+
+
+func _choisir_surchauffe(niveau: int) -> void:
+	partie.choisir_surchauffe(niveau)
+	_remplir_ressources()
+
+
+func _debloquer_couveuse() -> void:
+	if partie.debloquer_couveuse_2():
+		_remplir_ressources()
 
 
 func _page_reglages() -> Control:
@@ -1378,15 +1580,71 @@ func _remplir_ressources() -> void:
 	if bilan_retour != null:
 		bilan_retour.actualiser_conseil(reglages.objectif)
 	var gains := partie.revenus()
+	var brule := partie.consommation_par_heure()
 	for ressource: String in _lignes_ressources:
 		var ligne: Dictionary = _lignes_ressources[ressource]
 		(ligne["nom"] as Label).text = Langues.ressource(ressource)
 		(ligne["quantite"] as Label).text = FicheMon.Village.stock(partie.ressources[ressource])
-		(ligne["rythme"] as Label).text = Langues.texte("RESSOURCES_PAR_HEURE", [gains[ligne.poste]])
+		# Débit net : la production du village moins ce que brûlent le Festin et la Surchauffe.
+		var net: float = float(gains[ligne.poste]) - float(brule.get(ressource, 0.0))
+		var rythme := ligne["rythme"] as Label
+		rythme.text = Langues.texte("RESSOURCES_PAR_HEURE" if net >= 0.0 else "RESSOURCES_PERTE_HEURE", [absf(net)])
+		rythme.tooltip_text = Langues.texte("RESSOURCES_DEBIT", [float(gains[ligne.poste]), float(brule.get(ressource, 0.0))])
+		rythme.mouse_filter = MOUSE_FILTER_STOP
+		rythme.add_theme_color_override("font_color", Style.CREME if net >= 0.0 else Style.ROSE.lightened(0.5))
+		(ligne["plafond"] as Label).text = Langues.texte("RESSOURCES_PLAFOND", [roundi(partie.plafond_ressource(ressource))])
 	var taux := partie.avancement_oeuf()
 	_oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if taux < 0 else Langues.texte("RESSOURCES_OEUF", [int(taux * 100)])
 	_oeuf.tooltip_text = Langues.texte("NUR_AUTO", [_oeuf.text])
 	_oeuf.mouse_filter = MOUSE_FILTER_STOP
+	_remplir_economie()
+
+
+func _remplir_economie() -> void:
+	for pair: Array in _titres_ressources:
+		(pair[0] as Label).text = Langues.texte(pair[1])
+	for essence: String in essences:
+		var nombre := essences[essence] as Label
+		nombre.text = str(floori(float(partie.ressources.get(essence, 0.0))))
+		nombre.tooltip_text = "%s · %s" % [Langues.ressource(essence), Langues.texte("RESSOURCES_LIEES")]
+	var avancements := partie.avancement_oeufs()
+	var ouverte := partie.places_couveuse() > 1
+	for place: int in couveuses.size():
+		var etat := couveuses[place].etat as Label
+		var barre := couveuses[place].barre as ProgressBar
+		var avance: float = avancements[place] if place < avancements.size() else -1.0
+		var libre := place < partie.places_couveuse()
+		etat.visible = libre
+		barre.visible = libre
+		etat.text = Langues.texte("COUVEUSE_PLACE", [place + 1, Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avance < 0
+			else Langues.texte("RESSOURCES_OEUF", [int(avance * 100)])])
+		barre.value = maxf(avance, 0.0)
+	debloquer_couveuse.visible = not ouverte
+	_cout_couveuse.visible = not ouverte
+	if not ouverte:
+		debloquer_couveuse.text = Langues.texte("COUVEUSE_DEBLOQUER")
+		Style.desactiver(debloquer_couveuse, not partie.peut_debloquer_couveuse_2())
+		_montants(_cout_couveuse, partie.cout_couveuse_2())
+		debloquer_couveuse.tooltip_text = Langues.texte("COUVEUSE_AIDE")
+	var c := partie.carburant
+	festin.text = Langues.texte("CARBURANT_FESTIN")
+	festin.set_pressed_no_signal(c.festin)
+	festin.tooltip_text = Langues.texte("CARBURANT_FESTIN_AIDE")
+	var niveau := int(partie.village.niveaux.get("cuisine", 1))
+	var bonus := [roundi(c.plats_par_heure(niveau)), roundi(c.bonus_xp_festin(niveau, partie.village.niveau_max()) * 100),
+		roundi(c.bonus_aventure_festin(niveau, partie.village.niveau_max()) * 100)]
+	if c.festin and not partie.festin_actif():
+		etat_festin.text = Langues.texte("CARBURANT_PAUSE")
+		etat_festin.add_theme_color_override("font_color", Style.ROSE.lightened(0.5))
+	else:
+		etat_festin.text = Langues.texte("CARBURANT_FESTIN_DEBIT", bonus)
+		etat_festin.add_theme_color_override("font_color", Style.VERT.lightened(0.45) if c.festin else Style.CREME.darkened(0.25))
+	for i: int in surchauffes.size():
+		surchauffes[i].set_pressed_no_signal(c.surchauffe == i + 1)
+		surchauffes[i].tooltip_text = Langues.texte("CARBURANT_SURCHAUFFE_AIDE", [i + 1])
+	var cout := c.cout_surchauffe_par_heure()
+	_montants(_debit_surchauffe, cout, "-")
+	_etat_surchauffe.text = Langues.texte("CARBURANT_GRATUIT" if cout.is_empty() else "CARBURANT_PAR_OEUF")
 
 
 func _relire_demarrage() -> void:

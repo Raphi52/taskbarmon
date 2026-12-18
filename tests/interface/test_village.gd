@@ -271,3 +271,64 @@ func test_batiments_et_fiches_dans_les_trois_langues() -> void:
 		verifier(sols.max() - sols.min() >= 70, "entrées au sol en profondeur en %s" % code)
 	_demonter()
 	Langues.choisir(langue)
+
+
+## Économie (Option D) : niveau sur 10, coût secondaire dès le niveau 5, plafond du palier suivant, Maîtrise.
+func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
+	var langue := TranslationServer.get_locale()
+	_monter()
+	var v := panneau.fiche_mon.village
+	panneau.ouvrir_fiche(4)
+	_disposer(panneau)
+	v.selection = "mine"
+	v.actualiser(v.uid)
+	var hausse: Button = v.lignes.mine.hausse
+	verifier(v.lignes.mine.titre.text.contains(Langues.texte("VILLAGE_NIVEAU", [1, 10])), "niveau sur 10")
+	var offre := p.village.amelioration("mine")
+	verifier(hausse.text.contains(str(roundi(offre.plafond_stock))), "plafond du palier suivant annoncé")
+	verifier(v.lignes.mine.production.text.contains("/ %d" % roundi(p.plafond_ressource("minerai"))), "stock sur plafond")
+	# Niveau 5 : la ressource secondaire s'ajoute au prix, en clair et en manque.
+	p.village.niveaux.mine = 5
+	offre = p.village.amelioration("mine")
+	verifier_egal(offre.cout.size(), 2, "deux ressources au niveau 5")
+	for r: String in offre.cout:
+		p.ressources[r] = 0.0
+	v.actualiser(v.uid)
+	for r: String in offre.cout:
+		verifier(hausse.text.contains("/ %d %s" % [offre.cout[r], Langues.ressource(r)]), "manque de " + r)
+	verifier(hausse.disabled, "pas assez pour payer")
+	for r: String in offre.cout:
+		p.ressources[r] = float(offre.cout[r])
+	v.actualiser(v.uid)
+	verifier(not hausse.disabled and hausse.text.contains(" + "), "deux montants à payer")
+	_disposer(panneau)
+	_cliquer(hausse)
+	verifier_egal(p.village.niveaux.mine, 6, "achat au palier 5 → 6")
+	p.village.niveaux.mine = p.village.niveau_max()
+	v.actualiser(v.uid)
+	verifier(hausse.disabled and hausse.text == Langues.texte("VILLAGE_MAX"), "niveau 10 : plus d'offre")
+	# Maîtrise : rang, bonus, jauge, et l'interrupteur qui allume le trop-plein sans autre clic.
+	p.carburant.verser(p.carburant.cout_rang(0) + 250.0)
+	v.actualiser(v.uid)
+	verifier_egal(v.maitrise_titre.text, Langues.texte("MAITRISE_TITRE", [1, 1]), "rang 1, +1 %")
+	verifier_egal([v.maitrise_barre.value, v.maitrise_barre.max_value], [250.0, p.carburant.cout_rang(1)], "jauge du rang 2")
+	verifier(not p.carburant.maitrise_auto and not v.maitrise_auto.button_pressed, "trop-plein éteint au départ")
+	_disposer(panneau)
+	_cliquer(v.maitrise_auto)
+	verifier(p.carburant.maitrise_auto and v.maitrise_auto.button_pressed, "un clic allume le trop-plein")
+	_cliquer(v.maitrise_auto)
+	verifier(not p.carburant.maitrise_auto, "un second clic l'éteint")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		v.actualiser(v.uid)
+		_disposer(panneau)
+		var cadre := v.get_global_rect()
+		for c: Control in [v.maitrise_titre, v.maitrise_barre, v.maitrise_auto]:
+			verifier(cadre.encloses(c.get_global_rect()), "Maîtrise dans le village en %s" % code)
+		verifier(v.maitrise_titre.get_global_rect().end.x <= v.maitrise_barre.get_global_rect().position.x
+			and v.maitrise_barre.get_global_rect().end.x <= v.maitrise_auto.get_global_rect().position.x,
+			"titre, jauge et interrupteur sans chevauchement en %s" % code)
+		verifier(not v.paysage.get_global_rect().intersects(v.maitrise.get_global_rect()), "le paysage reste dégagé")
+		verifier(cadre.encloses(hausse.get_global_rect()), "offre entière en %s" % code)
+	_demonter()
+	Langues.choisir(langue)

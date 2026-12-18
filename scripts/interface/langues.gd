@@ -14,11 +14,13 @@ const CODES: Array[String] = ["en", "zh_CN", "fr"]
 const NOMS_NATIFS := {"en": "English", "zh_CN": "简体中文", "fr": "Français"}
 const MODELE_TRADUCTION := "res://traductions/interface.%s.translation"
 const CHEMIN_POLICE := "res://assets/polices/NotoSansSC-Regular.otf"
-## Clé de traduction de chaque métier (donnees/especes.json, metiers) et de chaque ressource (equilibrage.json).
+## Clé de traduction de chaque métier (donnees/especes.json, metiers) et de chaque ressource (equilibrage.json),
+## Essences de biome comprises (donnees/aventure.json, biomes).
 const CLES_METIERS := {"mine": "METIER_MINE", "ferme": "METIER_FERME", "atelier": "METIER_ATELIER",
 	"cuisine": "METIER_CUISINE"}
 const CLES_RESSOURCES := {"minerai": "RESSOURCE_MINERAI", "recolte": "RESSOURCE_RECOLTE", "outils": "RESSOURCE_OUTILS",
-	"plats": "RESSOURCE_PLATS"}
+	"plats": "RESSOURCE_PLATS", "essence_souterrains": "RESSOURCE_ESSENCE_SOUTERRAINS",
+	"essence_rivages": "RESSOURCE_ESSENCE_RIVAGES", "essence_hauteurs": "RESSOURCE_ESSENCE_HAUTEURS"}
 
 static var _chargees: bool = false
 

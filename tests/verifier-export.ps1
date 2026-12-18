@@ -1,8 +1,10 @@
 ﻿# Test d'intégration sans écran. Il met réellement à jour build\windows deux fois.
 param(
     [string]$Godot = (Join-Path $PSScriptRoot '..\.outils\godot\Godot_v4.7.2-stable_win64_console.exe'),
-    # Contrôle seul d'une distribution existante, y compris une sortie séparée.
-    [string]$Distribution
+    # Export local de confiance uniquement : après les contrôles statiques, Godot joue ses scripts.
+    [string]$Distribution,
+    # Le banc lit le texte en UTF-8. OS.execute perd les caractères chinois sur la sortie Windows.
+    [string]$JournalUtf8
 )
 $ErrorActionPreference = 'Stop'
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
@@ -10,6 +12,8 @@ $racine = Split-Path $PSScriptRoot
 $build = Join-Path $racine 'build'
 $jeu = Join-Path $build 'windows'
 $paquet = Join-Path $jeu 'TaskbarMon.pck'
+. "$racine\steam\verifier-distribution.ps1"
+. "$PSScriptRoot\steam\verifier-profils-pck.ps1"
 
 function Invoke-ExportTeste([int]$Code, [string[]]$Options, [string]$Motif) {
     $ErrorActionPreference = 'Continue'
@@ -23,8 +27,7 @@ function Invoke-ExportTeste([int]$Code, [string[]]$Options, [string]$Motif) {
 
 # Sans le projet, ni ses imports en cache, ni la liste fournie par Assert-Distribution.
 # Les PNG sources servent seulement de référence après décodage de la texture du paquet.
-function Test-ContenuPaquet([string]$Pck) {
-    $rep = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('Mon-export-' + [guid]::NewGuid()))
+function Test-ContenuPaquet([string]$Pck, [string]$Rep) {
     $sonde = Join-Path $rep 'contenu.gd'
     [IO.File]::WriteAllText($sonde, @'
 extends SceneTree
@@ -34,6 +37,17 @@ func _initialize() -> void:
     if not ProjectSettings.load_resource_pack(args[0]):
         quit(1)
         return
+    # Identifier le jeu avant --main-pack, sans démarrer ses scripts ni ses extensions.
+    var extension := "addons/godotsteam/godotsteam.gdextension"
+    if FileAccess.get_file_as_string("res://.godot/extension_list.cfg").strip_edges() != "res://" + extension \
+            or FileAccess.get_sha256("res://" + extension) != FileAccess.get_sha256(args[1].path_join(extension)):
+        refuser("Extension étrangère au projet.")
+        return
+    for chemin in ["project.binary", "scenes/bande.tscn.remap", "scripts/bande.gdc", "scripts/jeu/jeu.gdc",
+            "scripts/interface/collection.gdc", "scripts/interface/interface.gdc", "scripts/en_ligne/service_en_ligne.gdc"]:
+        if not FileAccess.file_exists("res://" + chemin):
+            refuser("Export de Taskbar Mon attendu : " + chemin)
+            return
     var recettes: Dictionary = lire("res://donnees/recettes.json").recettes
     var places := {}
     for recette: Dictionary in recettes.values():
@@ -83,7 +97,7 @@ func image_identique(chemin: String, source: String, taille: int) -> bool:
     if importation.load(chemin + ".import") != OK:
         return false
     var cible: String = importation.get_value("remap", "path", "")
-    if not cible.begins_with("res://.godot/imported/") or not FileAccess.file_exists(cible):
+    if cible.get_base_dir() != "res://.godot/imported" or not cible.ends_with(".ctex") or not FileAccess.file_exists(cible):
         return false
     var texture := load(cible) as Texture2D
     if texture == null or texture.get_size() != Vector2(taille, taille):
@@ -99,18 +113,35 @@ func refuser(motif: String) -> void:
     printerr(motif)
     quit(1)
 '@)
+    $ErrorActionPreference = 'Continue'
+    $journal = & $Godot --headless --quit --path $Rep --script $sonde -- $Pck $racine 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $journal | Write-Output
+    # Le banc et la console interactive peuvent utiliser des pages de codes différentes.
+    if ($code -ne 0 -or @($journal -cmatch '^PCK_OK ').Count -ne 1 -or $journal -match '^\s*(SCRIPT ERROR|ERROR):') {
+        throw 'Contenu réel du PCK non confirmé.'
+    }
+}
+
+function Test-PaquetWindows([string]$Dossier) {
+    Assert-DossierWindows $Dossier
+    $pck = (Resolve-Path -LiteralPath "$Dossier\TaskbarMon.pck").Path
+    $rep = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('Mon-export-' + [guid]::NewGuid()))
+    $itineraire = $env:APPDATA
+    $local = $env:LOCALAPPDATA
+    $lecture = $null
     try {
-        $ErrorActionPreference = 'Continue'
-        $journal = & $Godot --headless --quit --path $rep.FullName --script $sonde -- $Pck $racine 2>&1 | ForEach-Object { "$_" }
-        $code = $LASTEXITCODE
-        $journal | Write-Output
-        # Le banc et la console interactive peuvent utiliser des pages de codes différentes.
-        if ($code -ne 0 -or @($journal -cmatch '^PCK_OK ').Count -ne 1 -or $journal -match '^\s*(SCRIPT ERROR|ERROR):') {
-            throw 'Contenu réel du PCK non confirmé.'
-        }
+        # Garder le même paquet en lecture seule du premier pixel à la dernière panne.
+        $lecture = [IO.File]::OpenRead($pck)
+        Write-Output "$pck SHA256 $((Get-FileHash -InputStream $lecture).Hash)"
+        $env:APPDATA = $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path "$rep\profil").FullName
+        Test-ContenuPaquet $pck $rep.FullName
+        Test-ProfilsPaquet $pck $rep.FullName $Godot
     } finally {
-        Remove-Item -LiteralPath $sonde
-        [IO.Directory]::Delete($rep.FullName)
+        if ($lecture) { $lecture.Dispose() }
+        $env:APPDATA = $itineraire
+        $env:LOCALAPPDATA = $local
+        Remove-Item -LiteralPath $rep.FullName -Recurse -Force
     }
 }
 
@@ -137,8 +168,20 @@ function Test-RefusFichiersManquants([string[]]$Absents, [string]$Motif) {
     }
 }
 
+if ($JournalUtf8 -and !$Distribution) { throw 'Préciser -Distribution avec -JournalUtf8.' }
 if ($Distribution) {
-    Test-ContenuPaquet (Resolve-Path -LiteralPath "$Distribution\TaskbarMon.pck").Path
+    if ($JournalUtf8) {
+        $encodage = [Console]::OutputEncoding
+        try {
+            # PowerShell emploie aussi cette page de codes pour lire Godot.
+            [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+            Test-PaquetWindows $Distribution | Out-File -LiteralPath $JournalUtf8 -NoClobber -Encoding UTF8
+        } finally {
+            [Console]::OutputEncoding = $encodage
+        }
+    } else {
+        Test-PaquetWindows $Distribution
+    }
     exit 0
 }
 
@@ -151,7 +194,7 @@ Invoke-ExportTeste 0
 $date = (Get-Item -LiteralPath $paquet).LastWriteTimeUtc
 Invoke-ExportTeste 0
 if ((Get-Item -LiteralPath $paquet).LastWriteTimeUtc -le $date) { throw 'Paquet non renouvelé.' }
-Test-ContenuPaquet $paquet
+Test-PaquetWindows $jeu
 
 # Une erreur de préparation doit laisser le jeu en place, sans dossier de secours à nettoyer.
 $avant = @(Get-ChildItem -LiteralPath $jeu -Force | Get-FileHash)

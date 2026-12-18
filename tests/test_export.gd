@@ -68,11 +68,24 @@ func test_contenu_du_paquet_designe() -> void:
 	var moteur := OS.get_executable_path()
 	var console := moteur.get_basename().trim_suffix("_console") + "_console.exe"
 	var script := ProjectSettings.globalize_path("res://tests/verifier-export.ps1")
+	# OS.execute décode la console Windows avec une autre page de codes que PowerShell.
+	var journal := ProjectSettings.globalize_path("user://export-%d.log" % Time.get_ticks_usec())
 	var sortie := []
 	var code := OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass",
-		"-File", script, "-Godot", console, "-Distribution", dossier], sortie, true)
-	print("\n".join(sortie))
+		"-File", script, "-Godot", console, "-Distribution", dossier, "-JournalUtf8", journal], sortie, true)
+	if not sortie.is_empty():
+		print("\n".join(sortie))
 	verifier_egal(code, 0, "lecture du paquet désigné " + dossier)
+	if not FileAccess.file_exists(journal):
+		verifier(false, "journal de l’export manquant")
+		return
+	var texte := FileAccess.get_file_as_string(journal)
+	print(texte.strip_edges())
+	for langue: String in ["fr", "en", "zh_CN"]:
+		var traduction := load("res://traductions/interface.%s.translation" % langue) as Translation
+		var alerte := traduction.get_message("SAUVEGARDE_ECHEC")
+		verifier(not alerte.is_empty() and texte.contains("ALERTE_OK %s %s" % [langue, alerte]),
+			"alerte du paquet lisible dans le journal en " + langue)
 
 
 func test_un_dossier_sans_sonde_est_refuse_et_complet_accepte() -> void:

@@ -34,6 +34,8 @@ func _essayer() -> void:
 
 func _bloquer(chemin: String) -> void:
 	# Un dossier au nom du fichier de préparation interdit son ouverture en écriture.
+	var profil_a := cas.Session.chemin_profil(cas.local, str(cas.A)).get_base_dir()
+	cas.verifier_egal(chemin.get_base_dir(), profil_a, "panne dans le profil de A")
 	obstacle = chemin + ".%d.tmp" % OS.get_process_id()
 	print("OBSTACLE ", obstacle)
 	cas.verifier_egal(DirAccess.make_dir_absolute(obstacle), OK, "installation de la panne")
@@ -169,6 +171,14 @@ func _partie(retour: bool) -> void:
 	ui.fenetre_panneau().close_requested.emit()
 	cas.verifier(jeu.echec_sauvegarde and ui.panneau_ouvert() and p._etat_sauvegarde.is_visible_in_tree(),
 		"alerte toujours visible après un clic extérieur")
+	# Le contrôle Windows compare le libellé effectivement affiché au CSV du dépôt.
+	# Transporter les trois textes sans dépendre de la page de codes de la console.
+	for langue: String in ["en", "zh_CN", "fr"]:
+		ui.reglages.langue = langue
+		ui.reglages.appliquer()
+		p.rafraichir()
+		cas.verifier(p._etat_sauvegarde.is_visible_in_tree(), "alerte visible en " + langue)
+		print("ALERTE ", langue, " ", Marshalls.utf8_to_base64(p._etat_sauvegarde.text))
 	cas.verifier(not DirAccess.dir_exists_absolute(chemin_b.get_base_dir()) and cas.faux.cloud.is_empty()
 		and cas.faux.scores_par_compte.is_empty() and cas.faux.nombre_appels("getAllItems") == 1,
 		"aucune écriture, publication ou lecture d’inventaire chez B")
@@ -224,5 +234,7 @@ func _carnet(scenario: String) -> void:
 		cas.verifier(cas.jeu.chemin_sauvegarde == chemin_b and cas.bande.can_process()
 			and not cas.bande.get_node("Interface").collection.est_vue(cas.BOSS), "B sans tricopaga")
 		cas._changer(cas.A)
-	cas.verifier(cas.bande.get_node("Interface").collection.est_vue(cas.BOSS)
-		and cas.BOSS in cas.Partie.lire_json(chemin).vues, "tricopaga retrouvé chez A")
+	var visible: bool = cas.bande.get_node("Interface").collection.est_vue(cas.BOSS)
+	var enregistre: bool = cas.BOSS in cas.Partie.lire_json(chemin).vues
+	print("Découverte ", cas.BOSS, " chez A : visible=", visible, " enregistrée=", enregistre)
+	cas.verifier(visible and enregistre, "tricopaga retrouvé chez A")

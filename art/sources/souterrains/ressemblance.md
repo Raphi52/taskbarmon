@@ -40,6 +40,8 @@ Découpage, cadrage et variantes avec `outils-art/chaine.py` dans une racine tem
 
 **Avis** — Germe et feuillage communs. Les trois références ont un corps court et arrondi, tout comme Patatou dans le jeu, sous son chapeau. La patate douce de Vrilli dessine un crochet en S dès le premier stade. Ses feuilles nouées se déploient au-dessus de Vrillose et le petit arrosoir laisse place à un tuyau dorsal et sa pomme de cuivre.
 
+**Retouche du stade 1 · 18 décembre 2026** — La lèvre éclairée de l’arrosoir entoure une ouverture sombre. Un reflet en croissant suit le réservoir vert, avec une ombre côté patte. Le germe rappelle les nº 043 et 761 et Tanemon. Le corps en crochet, les deux feuilles nouées et l’arrosoir à deux feuilles le distinguent de leurs silhouettes ramassées. Teinte mesurée sur le stade 1 initial avec `analyser_corps` (337,1°), plage 20–40°, région connexe du corps passant par (254, 225). Bouche, nœud et arrosoir préservés. Variantes verte, bleue et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## serrile
 
 [Pokédex 557](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/557.png) · [Pokédex 214](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/214.png) · [Wormmon](https://digimon.net/reference_en/detail.php?directory_name=wormmon)

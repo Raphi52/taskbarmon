@@ -157,6 +157,8 @@ Découpage, cadrage et variantes avec `outils-art/chaine.py` dans une racine tem
 
 **Avis** — Germe et feuillage communs. Les trois références ont un corps court et arrondi, tout comme Patatou dans le jeu, sous son chapeau. La patate douce de Vrilli dessine un crochet en S dès le premier stade. Ses feuilles nouées se déploient au-dessus de Vrillose et le petit arrosoir laisse place à un tuyau dorsal et sa pomme de cuivre.
 
+**Retouche du stade 1 · 18 décembre 2026** — La lèvre éclairée de l’arrosoir entoure une ouverture sombre. Un reflet en croissant suit le réservoir vert, avec une ombre côté patte. Le germe rappelle les nº 043 et 761 et Tanemon. Le corps en crochet, les deux feuilles nouées et l’arrosoir à deux feuilles le distinguent de leurs silhouettes ramassées. Teinte mesurée sur le stade 1 initial avec `analyser_corps` (337,1°), plage 20–40°, région connexe du corps passant par (254, 225). Bouche, nœud et arrosoir préservés. Variantes verte, bleue et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## serrile
 
 [Pokédex 557](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/557.png) · [Pokédex 214](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/214.png) · [Wormmon](https://digimon.net/reference_en/detail.php?directory_name=wormmon)
@@ -212,6 +214,8 @@ J’ai également examiné 15 visuels de la [présentation officielle de Pocketp
 [Pokédex 226](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/226.png) · [Pokédex 458](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/458.png) · [Mantaraymon](https://digimon.net/cimages/digimon/mantaraymon.jpg)
 
 **Avis** — La largeur des nageoires est commune aux raies. Les deux pointes remontent, sans cornes devant les yeux. Une feuille termine la queue courte. Le sac germé forme le sommet du bébé, la serre voûtée et les deux pommes d’arrosoir élargissent l’évolution. Ni passager sous l’aile ni longue queue effilée.
+
+**Retouche du stade 1 · 18 décembre 2026** — Les deux bords roses éclairés suivent les pointes relevées. Le pli sombre reste sous les cinq marques ovales. Le sac germé et la queue courte en feuille se distinguent des appendices frontaux des nº 226 et 458 et des longues pointes de Mantaraymon. Cadrage du dessin ramené à 397 × 291 px. Teinte 349°, plage 11–21°, régions connexes des ailes, des traits des joues et de la queue, yeux et bouche protégés. Rampe de saturation 0,10–0,21 sur les reflets en haut, 0,22–0,38 en bas. Variantes verte, bleue et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
 
 ## loutis · Loutis et Meloutre
 
@@ -287,6 +291,8 @@ Lecture des planches de contrôle — « barre 48 px », « stade 1 », « rare 
 [Pokédex 399](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/399.png) · [Pokédex 505](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/505.png) · [Pokédex 819](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/819.png)
 
 **Avis** — Les incisives et le museau clair rappellent le 399. Mottine se tient debout, sans la collerette du 399, le masque du 505 ou la haute queue du 819. Le grand radis rond occupe le ventre du petit. Adulte, la marmotte en salopette pousse un semoir rose à roue unique. Le radis et sa roue distinguent aussi ce profil du tracteur de Patatou.
+
+**Retouche du stade 1 · 18 décembre 2026** — Les touffes de la joue, des pattes et du flanc se superposent avec une ombre douce. Les incisives restent le point commun avec le nº 399. Le radis serré contre le ventre, la queue courte et la pose debout la distinguent de sa collerette, du masque du nº 505 et de la queue haute du nº 819. Pelage à 19°, plage 14–29°, rampe de saturation 0,28–0,46, renforcée sur le ventre crème. La rampe de clarté supplémentaire est limitée aux yeux et au nez pour garder les ombres des touffes. Museau et queue protégés. Variantes verte, violette et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
 
 ## arroki · Arroki → Cornaverse
 

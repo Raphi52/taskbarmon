@@ -24,6 +24,8 @@ J’ai également examiné 15 visuels de la [présentation officielle de Pocketp
 
 **Avis** — La largeur des nageoires est commune aux raies. Les deux pointes remontent, sans cornes devant les yeux. Une feuille termine la queue courte. Le sac germé forme le sommet du bébé, la serre voûtée et les deux pommes d’arrosoir élargissent l’évolution. Ni passager sous l’aile ni longue queue effilée.
 
+**Retouche du stade 1 · 18 décembre 2026** — Les deux bords roses éclairés suivent les pointes relevées. Le pli sombre reste sous les cinq marques ovales. Le sac germé et la queue courte en feuille se distinguent des appendices frontaux des nº 226 et 458 et des longues pointes de Mantaraymon. Cadrage du dessin ramené à 397 × 291 px. Teinte 349°, plage 11–21°, régions connexes des ailes, des traits des joues et de la queue, yeux et bouche protégés. Rampe de saturation 0,10–0,21 sur les reflets en haut, 0,22–0,38 en bas. Variantes verte, bleue et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## loutis · Loutis et Meloutre
 
 [Pokédex 501](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/501.png) · [Pokédex 502](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/502.png) · [Pokédex 418](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/418.png)

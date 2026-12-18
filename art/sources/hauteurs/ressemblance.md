@@ -24,6 +24,8 @@ Lecture des planches de contrôle — « barre 48 px », « stade 1 », « rare 
 
 **Avis** — Les incisives et le museau clair rappellent le 399. Mottine se tient debout, sans la collerette du 399, le masque du 505 ou la haute queue du 819. Le grand radis rond occupe le ventre du petit. Adulte, la marmotte en salopette pousse un semoir rose à roue unique. Le radis et sa roue distinguent aussi ce profil du tracteur de Patatou.
 
+**Retouche du stade 1 · 18 décembre 2026** — Les touffes de la joue, des pattes et du flanc se superposent avec une ombre douce. Les incisives restent le point commun avec le nº 399. Le radis serré contre le ventre, la queue courte et la pose debout la distinguent de sa collerette, du masque du nº 505 et de la queue haute du nº 819. Pelage à 19°, plage 14–29°, rampe de saturation 0,28–0,46, renforcée sur le ventre crème. La rampe de clarté supplémentaire est limitée aux yeux et au nez pour garder les ombres des touffes. Museau et queue protégés. Variantes verte, violette et or. Même canal alpha pour les quatre portraits. Comparaison limitée aux illustrations citées ci-dessus. Voir `_retouches_stade1` dans `art/demandes.json` pour la référence et la demande de retouche ChatGPT.
+
 ## arroki · Arroki → Cornaverse
 
 [Pokédex 672](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/672.png) · [Pokédex 673](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/673.png) · [Pokédex 832](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/832.png) · [Goatmon](https://digimon.net/reference_en/detail.php?directory_name=goatmon)

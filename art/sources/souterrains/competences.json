@@ -1,0 +1,204 @@
+{
+  "especes": {
+    "mirelou": {
+      "ordre": ["a1", "p1", "p2", "p1", "p2", "p1", "a1", "p2", "a2", "a1", "a2", "p3", "a1", "a2", "p3", "a1", "a2", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2"],
+      "competences": [
+        { "id": "mirelou_a1", "rangs": 10, "effet": "etourdissement", "periode": 3, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Tape Snap", "fr": "Retour sec", "zh": "卷尺啪"},
+          "descriptions": {"en": "Every {periode} combat hits, Tapemole snaps the tape shut for {valeur} extra damage and blocks the counterattack.", "fr": "Tous les {periode} coups de combat, Mirelou rembobine son ruban d’un coup. +{valeur} dégâts, sans riposte.", "zh": "尺尺鼹每攻击{periode}次就啪地收回卷尺，额外造成{valeur}点伤害，敌人无法反击。"} },
+        { "id": "mirelou_a2", "rangs": 10, "effet": "gisement", "periode": 2, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Vein Finder", "fr": "Filon en vue", "zh": "矿脉瞭望"},
+          "descriptions": {"en": "Every {periode} digs, Scopemole spots a hidden vein. Haul +{valeur}.", "fr": "Tous les {periode} coups sur un gisement, Mirelong repère un filon caché. Butin +{valeur}.", "zh": "望远鼹每采集{periode}次就发现暗藏的矿脉，额外获得{valeur}份资源。"} },
+        { "id": "mirelou_p1", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Pocket Map", "fr": "Plan de poche", "zh": "袖珍地图"},
+          "descriptions": {"en": "A map of the tunnels increases gathering power on adventures by {valeur}%.", "fr": "Le plan des galeries augmente la force de récolte de {valeur} % en aventure.", "zh": "巷道地图让冒险采集力提高{valeur}%。"} },
+        { "id": "mirelou_p2", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "True North", "fr": "Plein nord", "zh": "指北针"},
+          "descriptions": {"en": "A well-tuned compass boosts adventure XP by {valeur}%.", "fr": "La boussole bien réglée augmente de {valeur} % l’XP gagnée en aventure.", "zh": "校准的罗盘让冒险经验提高{valeur}%。"} },
+        { "id": "mirelou_p3", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Fast Reel", "fr": "Bobine express", "zh": "飞转线轴"},
+          "descriptions": {"en": "A geared tape reel boosts mine output at home by {valeur}%.", "fr": "La bobine à engrenages augmente de {valeur} % la production à la mine au village.", "zh": "齿轮卷轴让村里的矿场产量提高{valeur}%。"} }
+      ]
+    },
+    "geobon": {
+      "ordre": ["a1", "p2", "a1", "p1", "a1", "p2", "p3", "p1", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "geobon_a1", "rangs": 10, "effet": "degats", "periode": 4, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Gem Hop", "fr": "Saut de gemme", "zh": "晶石弹跳"},
+          "descriptions": {"en": "Every {periode} combat hits, Geobob bounces a gem off the ground for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Géobon fait ricocher une gemme. +{valeur} dégâts.", "zh": "弹晶球每攻击{periode}次就弹起一颗晶石，额外造成{valeur}点伤害。"} },
+        { "id": "geobon_a2", "rangs": 10, "effet": "etourdissement", "periode": 2, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Sieve Shake", "fr": "Tamis fou", "zh": "摇摇筛"},
+          "descriptions": {"en": "Every {periode} combat hits, Siftking rattles the sieve for {valeur} extra damage and blocks the counterattack.", "fr": "Tous les {periode} coups de combat, Géoroi secoue son tamis. +{valeur} dégâts, sans riposte.", "zh": "筛晶王每攻击{periode}次就晃动金筛，额外造成{valeur}点伤害，敌人无法反击。"} },
+        { "id": "geobon_p1", "rangs": 3, "effet": "force", "valeurs": [4, 8, 12],
+          "noms": {"en": "Coil Power", "fr": "Ressort tendu", "zh": "蓄力弹簧"},
+          "descriptions": {"en": "A tightly wound spring boosts combat power by {valeur}%.", "fr": "Le ressort comprimé augmente la force au combat de {valeur} %.", "zh": "压紧的弹簧让战斗力提高{valeur}%。"} },
+        { "id": "geobon_p2", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Rock Cradle", "fr": "Écrin de roche", "zh": "岩晶护壳"},
+          "descriptions": {"en": "A thick geode shell reduces counterattack damage to the team by {valeur}%.", "fr": "La coque en pierre réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "厚厚的晶洞外壳让全队受到的反击伤害降低{valeur}%。"} },
+        { "id": "geobon_p3", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Gold Mesh", "fr": "Maille dorée", "zh": "金网篮"},
+          "descriptions": {"en": "A fine gold mesh increases gathering power on adventures by {valeur}%.", "fr": "Le panier à mailles fines augmente la force de récolte de {valeur} % en aventure.", "zh": "细密的金网篮让冒险采集力提高{valeur}%。"} }
+      ]
+    },
+    "boulot": {
+      "ordre": ["a1", "p1", "p3", "a1", "p1", "a1", "p2", "p3", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "boulot_a1", "rangs": 10, "effet": "degats", "periode": 2, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Nugget Roll", "fr": "Roule-pépite", "zh": "滚金球"},
+          "descriptions": {"en": "Every {periode} combat hits, Orebug rolls a nugget downhill for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Boulot lâche une pépite en pente. +{valeur} dégâts.", "zh": "滚球甲每攻击{periode}次就顺坡滚下矿球，额外造成{valeur}点伤害。"} },
+        { "id": "boulot_a2", "rangs": 10, "effet": "gisement", "periode": 2, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Drum Rush", "fr": "Plein rouleau", "zh": "压路开矿"},
+          "descriptions": {"en": "Every {periode} digs, Rollore cracks the ore with the roller. Haul +{valeur}.", "fr": "Tous les {periode} coups sur un gisement, Roulodor fend la roche au rouleau. Butin +{valeur}.", "zh": "碾矿甲每采集{periode}次就用滚筒碾开矿石，额外获得{valeur}份资源。"} },
+        { "id": "boulot_p1", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Slick Shell", "fr": "Dos ciré", "zh": "亮甲"},
+          "descriptions": {"en": "A polished shell boosts mine output at home by {valeur}%.", "fr": "La carapace cirée augmente de {valeur} % la production à la mine au village.", "zh": "打磨光滑的背甲让村里的矿场产量提高{valeur}%。"} },
+        { "id": "boulot_p2", "rangs": 3, "effet": "force", "valeurs": [4, 8, 12],
+          "noms": {"en": "Full Tread", "fr": "Gros crampons", "zh": "抓地轮"},
+          "descriptions": {"en": "A tire with extra grip boosts combat power by {valeur}%.", "fr": "Le pneu cranté augmente la force au combat de {valeur} %.", "zh": "防滑的轮胎让战斗力提高{valeur}%。"} },
+        { "id": "boulot_p3", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Gold Nose", "fr": "Flair en or", "zh": "嗅金术"},
+          "descriptions": {"en": "A nose for nuggets increases gathering power on adventures by {valeur}%.", "fr": "Le flair à pépites augmente la force de récolte de {valeur} % en aventure.", "zh": "寻金的嗅觉让冒险采集力提高{valeur}%。"} }
+      ]
+    },
+    "goutyl": {
+      "ordre": ["a1", "p1", "a1", "p2", "a1", "p1", "p2", "a1", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p3", "a1", "a2", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "goutyl_a1", "rangs": 10, "effet": "soin", "periode": 3, "valeurs": [3, 6, 9, 12, 15, 18, 21, 24, 27, 30],
+          "noms": {"en": "Spring Sip", "fr": "Gorgée fraîche", "zh": "泉水一口"},
+          "descriptions": {"en": "Every {periode} combat hits, Driplet shares a cup of spring water and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Goutyl partage sa tasse d’eau de source et rend {valeur} PV à l’équipe.", "zh": "滴尾螈每攻击{periode}次就分给大家一杯泉水，为全队恢复{valeur}点生命值。"} },
+        { "id": "goutyl_a2", "rangs": 10, "effet": "gisement", "periode": 3, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Pump Prime", "fr": "Coup de pompe", "zh": "抽水寻宝"},
+          "descriptions": {"en": "Every {periode} digs, Pumpuddle flushes out a buried gem. Haul +{valeur}.", "fr": "Tous les {periode} coups sur un gisement, Pompyl déloge une gemme à la pompe. Butin +{valeur}.", "zh": "泵泉螈每采集{periode}次就抽水冲出宝石，额外获得{valeur}份资源。"} },
+        { "id": "goutyl_p1", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Water Cushion", "fr": "Réserve souple", "zh": "水囊护盾"},
+          "descriptions": {"en": "A springy water tank reduces counterattack damage to the team by {valeur}%.", "fr": "Le réservoir souple réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "柔软的水囊让全队受到的反击伤害降低{valeur}%。"} },
+        { "id": "goutyl_p2", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "Drop Lens", "fr": "Loupe de rosée", "zh": "水滴镜"},
+          "descriptions": {"en": "A drop used as a lens boosts adventure XP by {valeur}%.", "fr": "La loupe en goutte d’eau augmente de {valeur} % l’XP gagnée en aventure.", "zh": "水滴放大镜让冒险经验提高{valeur}%。"} },
+        { "id": "goutyl_p3", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Tail Canteen", "fr": "Queue gourde", "zh": "储水尾"},
+          "descriptions": {"en": "Water stored in the tail boosts mine output at home by {valeur}%.", "fr": "La réserve de la queue augmente de {valeur} % la production à la mine au village.", "zh": "尾巴里的储水囊让村里的矿场产量提高{valeur}%。"} }
+      ]
+    },
+    "vrilli": {
+      "ordre": ["a1", "a1", "p2", "p3", "p2", "a1", "p1", "p2", "a2", "a1", "a2", "p1", "p3", "a1", "a2", "p1", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "vrilli_a1", "rangs": 10, "effet": "soin", "periode": 4, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Dew Shower", "fr": "Pluie de rosée", "zh": "晨露雨"},
+          "descriptions": {"en": "Every {periode} combat hits, Yamloop sprinkles fresh dew and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Vrilli arrose l’équipe de rosée et rend {valeur} PV à l’équipe.", "zh": "卷卷薯每攻击{periode}次就洒下清甜的晨露，为全队恢复{valeur}点生命值。"} },
+        { "id": "vrilli_a2", "rangs": 10, "effet": "degats", "periode": 3, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Hose Whirl", "fr": "Tuyau toupie", "zh": "水管旋风"},
+          "descriptions": {"en": "Every {periode} combat hits, Yamjet spins the sprinkler for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Vrillose fait tournoyer la pomme d’arrosage. +{valeur} dégâts.", "zh": "喷泉薯每攻击{periode}次就旋转喷头，额外造成{valeur}点伤害。"} },
+        { "id": "vrilli_p1", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Twinned Roots", "fr": "Racines jumelles", "zh": "双生薯"},
+          "descriptions": {"en": "A pair of twined roots boosts farm output at home by {valeur}%.", "fr": "La paire de racines nouées augmente de {valeur} % la production à la ferme au village.", "zh": "成对的薯根让村里的农场产量提高{valeur}%。"} },
+        { "id": "vrilli_p2", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Sprout Lift", "fr": "Lève-pousse", "zh": "起苗叉"},
+          "descriptions": {"en": "A broad garden fork increases gathering power on adventures by {valeur}%.", "fr": "La fourche à semis augmente la force de récolte de {valeur} % en aventure.", "zh": "宽头育苗叉让冒险采集力提高{valeur}%。"} },
+        { "id": "vrilli_p3", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "Leaf Log", "fr": "Carnet feuillu", "zh": "叶片笔记"},
+          "descriptions": {"en": "A notebook of pressed leaves boosts adventure XP by {valeur}%.", "fr": "Le carnet de feuilles séchées augmente de {valeur} % l’XP gagnée en aventure.", "zh": "叶片笔记本让冒险经验提高{valeur}%。"} }
+      ]
+    },
+    "serrile": {
+      "ordre": ["a1", "p3", "a1", "p1", "a1", "p3", "p2", "a1", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p1", "p2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "serrile_a1", "rangs": 10, "effet": "etourdissement", "periode": 3, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Pollen Pop", "fr": "Pouf de pollen", "zh": "花粉扑"},
+          "descriptions": {"en": "Every {periode} combat hits, Budglass pops a tulip out of its cloche for {valeur} extra damage and blocks the counterattack.", "fr": "Tous les {periode} coups de combat, Serrile fait jaillir une tulipe de sa cloche. +{valeur} dégâts, sans riposte.", "zh": "花罩虫每攻击{periode}次就让郁金香从罩里弹出，额外造成{valeur}点伤害，敌人无法反击。"} },
+        { "id": "serrile_a2", "rangs": 10, "effet": "soin", "periode": 3, "valeurs": [3, 6, 9, 12, 15, 18, 21, 24, 27, 30],
+          "noms": {"en": "Sweet Bloom", "fr": "Cœur de fleur", "zh": "甜花蜜"},
+          "descriptions": {"en": "Every {periode} combat hits, Bloomdome shares the nectar of a new bloom and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Serrarium distribue le nectar du matin et rend {valeur} PV à l’équipe.", "zh": "花房甲每攻击{periode}次就分享新花的蜜汁，为全队恢复{valeur}点生命值。"} },
+        { "id": "serrile_p1", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Bulb Bank", "fr": "Réserve de bulbes", "zh": "球根罐"},
+          "descriptions": {"en": "A pot of tulip bulbs increases gathering power on adventures by {valeur}%.", "fr": "Le pot de bulbes augmente la force de récolte de {valeur} % en aventure.", "zh": "一盆郁金香球根让冒险采集力提高{valeur}%。"} },
+        { "id": "serrile_p2", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Glass Garden", "fr": "Jardin de poche", "zh": "袖珍花房"},
+          "descriptions": {"en": "A tiny portable greenhouse boosts farm output at home by {valeur}%.", "fr": "La serre sur le dos augmente de {valeur} % la production à la ferme au village.", "zh": "背上的小花房让村里的农场产量提高{valeur}%。"} },
+        { "id": "serrile_p3", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Bell Guard", "fr": "Cloche de verre", "zh": "护苗罩"},
+          "descriptions": {"en": "A thick glass cloche reduces counterattack damage to the team by {valeur}%.", "fr": "La cloche de verre épais réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "厚实的玻璃罩让全队受到的反击伤害降低{valeur}%。"} }
+      ]
+    },
+    "blairelle": {
+      "ordre": ["a1", "p1", "a1", "p3", "p2", "a1", "p1", "p2", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "blairelle_a1", "rangs": 10, "effet": "degats", "periode": 4, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Pot Spin", "fr": "Pot toupie", "zh": "旋转陶罐"},
+          "descriptions": {"en": "Every {periode} combat hits, Claycub spins a clay pot for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Blairelle lance son pot en toupie. +{valeur} dégâts.", "zh": "泥陶獾每攻击{periode}次就飞转小陶罐，额外造成{valeur}点伤害。"} },
+        { "id": "blairelle_a2", "rangs": 10, "effet": "soin", "periode": 3, "valeurs": [3, 6, 9, 12, 15, 18, 21, 24, 27, 30],
+          "noms": {"en": "Heartware", "fr": "Vase de cœur", "zh": "暖心瓶"},
+          "descriptions": {"en": "Every {periode} combat hits, Kilnkin shapes a vase into a heart and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Blairgile tourne un vase en forme de cœur et rend {valeur} PV à l’équipe.", "zh": "旋陶獾每攻击{periode}次就拉坯做出爱心瓶，为全队恢复{valeur}点生命值。"} },
+        { "id": "blairelle_p1", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "Paw Print", "fr": "Patte signée", "zh": "爪印陶片"},
+          "descriptions": {"en": "A paw print in clay boosts adventure XP by {valeur}%.", "fr": "L’empreinte dans l’argile augmente de {valeur} % l’XP gagnée en aventure.", "zh": "陶泥上的爪印让冒险经验提高{valeur}%。"} },
+        { "id": "blairelle_p2", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Clay Cover", "fr": "Tuile bombée", "zh": "弧形陶瓦"},
+          "descriptions": {"en": "A curved roof tile reduces counterattack damage to the team by {valeur}%.", "fr": "La tuile en terre cuite réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "弯弯的陶瓦让全队受到的反击伤害降低{valeur}%。"} },
+        { "id": "blairelle_p3", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Wheel Rhythm", "fr": "Tour régulier", "zh": "匀速陶轮"},
+          "descriptions": {"en": "A steady potter’s wheel boosts workshop output at home by {valeur}%.", "fr": "Le tour à pédale augmente de {valeur} % la production à l’atelier au village.", "zh": "匀速转动的陶轮让村里的工坊产量提高{valeur}%。"} }
+      ]
+    },
+    "pliato": {
+      "ordre": ["a1", "p1", "p1", "p1", "p2", "a1", "p2", "a1", "a2", "a1", "a2", "p2", "p3", "a1", "a2", "p3", "a1", "a2", "p3", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "pliato_a1", "rangs": 10, "effet": "etourdissement", "periode": 3, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Squeeze Pop", "fr": "Pli claquant", "zh": "合奏啪"},
+          "descriptions": {"en": "Every {periode} combat hits, Foldillo snaps the bellows shut for {valeur} extra damage and blocks the counterattack.", "fr": "Tous les {periode} coups de combat, Pliato referme son soufflet d’un coup. +{valeur} dégâts, sans riposte.", "zh": "叠甲犰每攻击{periode}次就啪地合上风箱，额外造成{valeur}点伤害，敌人无法反击。"} },
+        { "id": "pliato_a2", "rangs": 10, "effet": "degats", "periode": 2, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Chord Wave", "fr": "Onde d’accord", "zh": "和弦浪"},
+          "descriptions": {"en": "Every {periode} combat hits, Bellodillo plays a booming chord for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Plisson joue un accord tonitruant. +{valeur} dégâts.", "zh": "风琴犰每攻击{periode}次就奏响洪亮的和弦，额外造成{valeur}点伤害。"} },
+        { "id": "pliato_p1", "rangs": 3, "effet": "force", "valeurs": [4, 8, 12],
+          "noms": {"en": "Fan Plates", "fr": "Dos en éventail", "zh": "扇形甲"},
+          "descriptions": {"en": "A fan of shell plates boosts combat power by {valeur}%.", "fr": "L’éventail d’écailles augmente la force au combat de {valeur} %.", "zh": "扇形的甲片让战斗力提高{valeur}%。"} },
+        { "id": "pliato_p2", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Tin Pleats", "fr": "Tôle plissée", "zh": "折叠铁皮"},
+          "descriptions": {"en": "A neatly folded metal strip boosts workshop output at home by {valeur}%.", "fr": "La bande de métal plissée augmente de {valeur} % la production à l’atelier au village.", "zh": "整齐折好的铁皮让村里的工坊产量提高{valeur}%。"} },
+        { "id": "pliato_p3", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "Fine Tuning", "fr": "Soufflet juste", "zh": "调音风箱"},
+          "descriptions": {"en": "A finely tuned bellows boosts adventure XP by {valeur}%.", "fr": "Le soufflet bien accordé augmente de {valeur} % l’XP gagnée en aventure.", "zh": "调好音的风箱让冒险经验提高{valeur}%。"} }
+      ]
+    },
+    "trufine": {
+      "ordre": ["a1", "p2", "p3", "a1", "a1", "p1", "p2", "p3", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p1", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "trufine_a1", "rangs": 10, "effet": "soin", "periode": 2, "valeurs": [3, 6, 9, 12, 15, 18, 21, 24, 27, 30],
+          "noms": {"en": "Cocoa Kiss", "fr": "Cuillerée câline", "zh": "可可之吻"},
+          "descriptions": {"en": "Every {periode} combat hits, Trufflet shares a spoonful of chocolate and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Trufine sert une cuillerée de chocolat et rend {valeur} PV à l’équipe.", "zh": "松露仔每攻击{periode}次就送上一勺巧克力，为全队恢复{valeur}点生命值。"} },
+        { "id": "trufine_a2", "rangs": 10, "effet": "etourdissement", "periode": 3, "valeurs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+          "noms": {"en": "Sticky Swirl", "fr": "Spirale collante", "zh": "黏心旋涡"},
+          "descriptions": {"en": "Every {periode} combat hits, Trufftart pipes a sticky chocolate swirl for {valeur} extra damage and blocks the counterattack.", "fr": "Tous les {periode} coups de combat, Trufondue dessine une spirale de chocolat collant. +{valeur} dégâts, sans riposte.", "zh": "酱心露每攻击{periode}次就挤出黏黏的巧克力圈，额外造成{valeur}点伤害，敌人无法反击。"} },
+        { "id": "trufine_p1", "rangs": 3, "effet": "metier", "valeurs": [6, 12, 18],
+          "noms": {"en": "Truffle Tray", "fr": "Truffe en robe", "zh": "纸托松露"},
+          "descriptions": {"en": "A pleated chocolate cup boosts kitchen output at home by {valeur}%.", "fr": "La caissette à truffes augmente de {valeur} % la production en cuisine au village.", "zh": "松露巧克力纸托让村里的厨房产量提高{valeur}%。"} },
+        { "id": "trufine_p2", "rangs": 3, "effet": "xp", "valeurs": [3, 6, 9],
+          "noms": {"en": "Sweet Notes", "fr": "Carnet sucré", "zh": "甜点手记"},
+          "descriptions": {"en": "A book of secret recipes boosts adventure XP by {valeur}%.", "fr": "Le carnet de recettes secrètes augmente de {valeur} % l’XP gagnée en aventure.", "zh": "秘制甜点食谱让冒险经验提高{valeur}%。"} },
+        { "id": "trufine_p3", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Soft Whip", "fr": "Mousse légère", "zh": "绵软奶油"},
+          "descriptions": {"en": "A cloud of whipped cream reduces counterattack damage to the team by {valeur}%.", "fr": "Le nuage de crème fouettée réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "云朵般的奶油让全队受到的反击伤害降低{valeur}%。"} }
+      ]
+    },
+    "cricuit": {
+      "ordre": ["a1", "a1", "p1", "p3", "p1", "p2", "a1", "p3", "a2", "a1", "a2", "p1", "p2", "p3", "a1", "a2", "p2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a1", "a2", "a2", "a2"],
+      "competences": [
+        { "id": "cricuit_a1", "rangs": 10, "effet": "degats", "periode": 3, "valeurs": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+          "noms": {"en": "Bun Dash", "fr": "Pain pressé", "zh": "飞奔餐包"},
+          "descriptions": {"en": "Every {periode} combat hits, Chirpuff sends a bun skidding for {valeur} extra damage.", "fr": "Tous les {periode} coups de combat, Cricuit fait glisser un petit pain. +{valeur} dégâts.", "zh": "面包蟋每攻击{periode}次就推出飞驰的小餐包，额外造成{valeur}点伤害。"} },
+        { "id": "cricuit_a2", "rangs": 10, "effet": "soin", "periode": 2, "valeurs": [3, 6, 9, 12, 15, 18, 21, 24, 27, 30],
+          "noms": {"en": "Heart Roll", "fr": "Pâte de cœur", "zh": "爱心面团"},
+          "descriptions": {"en": "Every {periode} combat hits, Chirproll rolls out heart-shaped dough and restores {valeur} HP to the team.", "fr": "Tous les {periode} coups de combat, Cricroûte étale la pâte en forme de cœur et rend {valeur} PV à l’équipe.", "zh": "擀面蟋每攻击{periode}次就擀出爱心面饼，为全队恢复{valeur}点生命值。"} },
+        { "id": "cricuit_p1", "rangs": 3, "effet": "force", "valeurs": [4, 8, 12],
+          "noms": {"en": "Croissant Kick", "fr": "Croissant musclé", "zh": "牛角劲"},
+          "descriptions": {"en": "A golden croissant boosts combat power by {valeur}%.", "fr": "Le croissant doré augmente la force au combat de {valeur} %.", "zh": "金黄的牛角包让战斗力提高{valeur}%。"} },
+        { "id": "cricuit_p2", "rangs": 3, "effet": "riposte", "valeurs": [4, 8, 12],
+          "noms": {"en": "Flour Puff", "fr": "Sac moelleux", "zh": "面粉垫"},
+          "descriptions": {"en": "A soft flour sack reduces counterattack damage to the team by {valeur}%.", "fr": "Le sac de farine bien rempli réduit de {valeur} % les dégâts des ripostes subies par l’équipe.", "zh": "松软的面粉袋让全队受到的反击伤害降低{valeur}%。"} },
+        { "id": "cricuit_p3", "rangs": 3, "effet": "recolte", "valeurs": [5, 10, 15],
+          "noms": {"en": "Wheat Bundle", "fr": "Gerbe de blé", "zh": "金麦捆"},
+          "descriptions": {"en": "A neatly bound wheat sheaf increases gathering power on adventures by {valeur}%.", "fr": "La gerbe de blé bien liée augmente la force de récolte de {valeur} % en aventure.", "zh": "扎紧的金麦捆让冒险采集力提高{valeur}%。"} }
+      ]
+    }
+  }
+}

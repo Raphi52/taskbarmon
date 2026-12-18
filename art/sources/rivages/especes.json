@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "metiers": [
+    "mine",
+    "ferme",
+    "atelier",
+    "cuisine"
+  ],
+  "especes": [
+    {
+      "id": "poulio",
+      "noms": {
+        "en": "Reelio",
+        "fr": "Poulio",
+        "zh": "轮轮蟹"
+      },
+      "noms_stade2": {
+        "en": "Crankrab",
+        "fr": "Treuilou",
+        "zh": "吊斗蟹"
+      },
+      "metier": "mine",
+      "images": {
+        "stade1": "res://assets/creatures/poulio/stade1.png",
+        "stade2": "res://assets/creatures/poulio/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/poulio/stade1-v1.png",
+          "stade2": "res://assets/creatures/poulio/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/poulio/stade1-v2.png",
+          "stade2": "res://assets/creatures/poulio/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/poulio/stade1-v3.png",
+          "stade2": "res://assets/creatures/poulio/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "oursel",
+      "noms": {
+        "en": "Brinip",
+        "fr": "Oursel",
+        "zh": "盐球球"
+      },
+      "noms_stade2": {
+        "en": "Siftkin",
+        "fr": "Tamisel",
+        "zh": "筛盐星"
+      },
+      "metier": "mine",
+      "images": {
+        "stade1": "res://assets/creatures/oursel/stade1.png",
+        "stade2": "res://assets/creatures/oursel/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/oursel/stade1-v1.png",
+          "stade2": "res://assets/creatures/oursel/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "violet",
+          "brillante": false,
+          "stade1": "res://assets/creatures/oursel/stade1-v2.png",
+          "stade2": "res://assets/creatures/oursel/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/oursel/stade1-v3.png",
+          "stade2": "res://assets/creatures/oursel/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "raizo",
+      "noms": {
+        "en": "Sowray",
+        "fr": "Raizo",
+        "zh": "芽芽鳐"
+      },
+      "noms_stade2": {
+        "en": "Sprinkray",
+        "fr": "Serraie",
+        "zh": "温室鳐"
+      },
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/raizo/stade1.png",
+        "stade2": "res://assets/creatures/raizo/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/raizo/stade1-v1.png",
+          "stade2": "res://assets/creatures/raizo/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/raizo/stade1-v2.png",
+          "stade2": "res://assets/creatures/raizo/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/raizo/stade1-v3.png",
+          "stade2": "res://assets/creatures/raizo/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "loutis",
+      "noms": {
+        "en": "Ottermel",
+        "fr": "Loutis",
+        "zh": "瓜獭"
+      },
+      "noms_stade2": {
+        "en": "Melonroll",
+        "fr": "Meloutre",
+        "zh": "推瓜獭"
+      },
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/loutis/stade1.png",
+        "stade2": "res://assets/creatures/loutis/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/loutis/stade1-v1.png",
+          "stade2": "res://assets/creatures/loutis/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "violet",
+          "brillante": false,
+          "stade1": "res://assets/creatures/loutis/stade1-v2.png",
+          "stade2": "res://assets/creatures/loutis/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/loutis/stade1-v3.png",
+          "stade2": "res://assets/creatures/loutis/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "heriz",
+      "noms": {
+        "en": "Ricelet",
+        "fr": "Hériz",
+        "zh": "秧鹭"
+      },
+      "noms_stade2": {
+        "en": "Paddyplume",
+        "fr": "Riziplume",
+        "zh": "挑秧鹭"
+      },
+      "metier": "ferme",
+      "images": {
+        "stade1": "res://assets/creatures/heriz/stade1.png",
+        "stade2": "res://assets/creatures/heriz/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/heriz/stade1-v1.png",
+          "stade2": "res://assets/creatures/heriz/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "turquoise",
+          "brillante": false,
+          "stade1": "res://assets/creatures/heriz/stade1-v2.png",
+          "stade2": "res://assets/creatures/heriz/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/heriz/stade1-v3.png",
+          "stade2": "res://assets/creatures/heriz/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "nacline",
+      "noms": {
+        "en": "Perlil",
+        "fr": "Nacline",
+        "zh": "珠贝贝"
+      },
+      "noms_stade2": {
+        "en": "Lustrella",
+        "fr": "Nacréole",
+        "zh": "琢珠贝"
+      },
+      "metier": "atelier",
+      "images": {
+        "stade1": "res://assets/creatures/nacline/stade1.png",
+        "stade2": "res://assets/creatures/nacline/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/nacline/stade1-v1.png",
+          "stade2": "res://assets/creatures/nacline/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "turquoise",
+          "brillante": false,
+          "stade1": "res://assets/creatures/nacline/stade1-v2.png",
+          "stade2": "res://assets/creatures/nacline/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/nacline/stade1-v3.png",
+          "stade2": "res://assets/creatures/nacline/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "craboc",
+      "noms": {
+        "en": "Clampip",
+        "fr": "Craboc",
+        "zh": "木钳蟹"
+      },
+      "noms_stade2": {
+        "en": "Viseclaw",
+        "fr": "Serracrabe",
+        "zh": "台钳蟹"
+      },
+      "metier": "atelier",
+      "images": {
+        "stade1": "res://assets/creatures/craboc/stade1.png",
+        "stade2": "res://assets/creatures/craboc/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/craboc/stade1-v1.png",
+          "stade2": "res://assets/creatures/craboc/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "bleu",
+          "brillante": false,
+          "stade1": "res://assets/creatures/craboc/stade1-v2.png",
+          "stade2": "res://assets/creatures/craboc/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/craboc/stade1-v3.png",
+          "stade2": "res://assets/creatures/craboc/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "pelou",
+      "noms": {
+        "en": "Soupeep",
+        "fr": "Pélou",
+        "zh": "汤嘴鹈"
+      },
+      "noms_stade2": {
+        "en": "Ladlebeak",
+        "fr": "Pélouche",
+        "zh": "大勺鹈"
+      },
+      "metier": "cuisine",
+      "images": {
+        "stade1": "res://assets/creatures/pelou/stade1.png",
+        "stade2": "res://assets/creatures/pelou/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "rose",
+          "brillante": false,
+          "stade1": "res://assets/creatures/pelou/stade1-v1.png",
+          "stade2": "res://assets/creatures/pelou/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "jaune",
+          "brillante": false,
+          "stade1": "res://assets/creatures/pelou/stade1-v2.png",
+          "stade2": "res://assets/creatures/pelou/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "platine",
+          "brillante": true,
+          "stade1": "res://assets/creatures/pelou/stade1-v3.png",
+          "stade2": "res://assets/creatures/pelou/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "macrou",
+      "noms": {
+        "en": "Puffbun",
+        "fr": "Macrou",
+        "zh": "酥嘴雀"
+      },
+      "noms_stade2": {
+        "en": "Bakerfin",
+        "fr": "Briochou",
+        "zh": "面包海雀"
+      },
+      "metier": "cuisine",
+      "images": {
+        "stade1": "res://assets/creatures/macrou/stade1.png",
+        "stade2": "res://assets/creatures/macrou/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "rouge",
+          "brillante": false,
+          "stade1": "res://assets/creatures/macrou/stade1-v1.png",
+          "stade2": "res://assets/creatures/macrou/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "vert",
+          "brillante": false,
+          "stade1": "res://assets/creatures/macrou/stade1-v2.png",
+          "stade2": "res://assets/creatures/macrou/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/macrou/stade1-v3.png",
+          "stade2": "res://assets/creatures/macrou/stade2-v3.png"
+        }
+      ]
+    },
+    {
+      "id": "algumi",
+      "noms": {
+        "en": "Kelpli",
+        "fr": "Algumi",
+        "zh": "海带芽"
+      },
+      "noms_stade2": {
+        "en": "Noodleaf",
+        "fr": "Algamaki",
+        "zh": "卷面藻"
+      },
+      "metier": "cuisine",
+      "images": {
+        "stade1": "res://assets/creatures/algumi/stade1.png",
+        "stade2": "res://assets/creatures/algumi/stade2.png"
+      },
+      "variantes": [
+        {
+          "indice": 1,
+          "teinte": "turquoise",
+          "brillante": false,
+          "stade1": "res://assets/creatures/algumi/stade1-v1.png",
+          "stade2": "res://assets/creatures/algumi/stade2-v1.png"
+        },
+        {
+          "indice": 2,
+          "teinte": "rose",
+          "brillante": false,
+          "stade1": "res://assets/creatures/algumi/stade1-v2.png",
+          "stade2": "res://assets/creatures/algumi/stade2-v2.png"
+        },
+        {
+          "indice": 3,
+          "teinte": "or",
+          "brillante": true,
+          "stade1": "res://assets/creatures/algumi/stade1-v3.png",
+          "stade2": "res://assets/creatures/algumi/stade2-v3.png"
+        }
+      ]
+    }
+  ]
+}

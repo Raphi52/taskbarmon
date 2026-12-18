@@ -978,8 +978,7 @@ func _preparer_demo() -> void:
 			partie.competences.automatique(creature)
 			creature["xp"] = partie.xp_pour_niveau(evolution_a - 1) - 2.0
 			break
-	partie._equipe_initiale()
-	partie.aventure.secondes_par_coup = maxi(1, roundi(partie.aventure.secondes_demo_par_coup * facteur_temps))
+	partie.preparer_aventure_demo(facteur_temps)
 	var duree: float = float(_regle("couveuse", "duree_heures", 3)) * 3600.0
 	partie.oeuf = {"espece": "tricopaga", "avancement": duree * float(regles.get("oeuf_avancement", 0.9)), "duree": duree}
 	partie.prochain_sauvage = float(regles.get("premier_sauvage_secondes_reelles", 6)) * facteur_temps

@@ -71,6 +71,7 @@ var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 var steam := ProprieteSteam.new()
 var demonstration := false
+var _trio_demo: Array[int] = []
 var version_future := false
 var conflit_sauvegarde := false
 var _chemin_lu := ""
@@ -475,14 +476,20 @@ func _priorites_du_tour() -> Dictionary:
 	if aventure.carte_ciblee != 0 or aventure.boss_vaincus.size() != aventure.niveaux.size() \
 			or aventure.carnet.carte(aventure.niveau).objectif != Aventure.RECOLTE:
 		return {}
-	var depart: Array = reglages.depart.especes
-	if aventuriers.size() != depart.size():
+	# La démo choisit trois aventuriers parmi sept Mons. Même une autre
+	# capture de la même espèce est un choix du joueur à respecter.
+	if demonstration:
+		if aventuriers != _trio_demo:
+			return {}
+	elif aventuriers.size() != reglages.depart.especes.size():
 		return {}
 	var choix := {}
 	for i: int in aventuriers.size():
 		var uid := aventuriers[i]
 		var membre := trouver(uid)
-		if membre.is_empty() or membre.espece != depart[i] or membre.priorite != _priorite(membre.espece):
+		if membre.is_empty() or membre.priorite != _priorite(membre.espece):
+			return {}
+		if not demonstration and membre.espece != reglages.depart.especes[i]:
 			return {}
 		choix[uid] = Aventure.RECOLTE
 	return choix
@@ -587,12 +594,14 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	for nom: String in credite:
 		par_minute[nom] = credite[nom] * 60.0 / cycle
 	var defaite: bool = essai.dernier_gain.defaite
+	# Le chrono prédit est celui du carnet. Le cycle, les stocks et les débits
+	# restent calculés avec le temps réellement écoulé au village.
 	return {"numero": numero, "nom": fiche.nom, "boss": fiche.boss, "accessible": numero <= aventure.niveau_debloque,
 		"richesse": richesse, "dominante": ressource_du_poste(dominante), "gains": gains,
 		"brut": brut, "credite": credite, "par_minute": par_minute, "vie_min": vie_min,
 		"recolte_parcours": essai.dernier_gain.get("recolte_parcours", 0),
 		"defaite": defaite, "etape_echec": essai.dernier_gain.etape if defaite else -1,
-		"duree": -1 if defaite else duree, "repos": essai.repos, "cycle": cycle}
+		"duree": -1 if defaite else essai.dernier_gain.temps_parcours, "repos": essai.repos, "cycle": cycle}
 
 
 func _besoins(cartes: Dictionary) -> Dictionary:
@@ -1267,6 +1276,12 @@ func choisir_priorite(uid: int, priorite: String) -> bool:
 		return false
 	c.priorite = priorite
 	return true
+
+
+func preparer_aventure_demo(facteur_temps: float) -> void:
+	_equipe_initiale()
+	_trio_demo = aventuriers.duplicate()
+	aventure.secondes_par_coup = maxi(1, roundi(aventure.secondes_demo_par_coup * facteur_temps))
 
 
 func _equipe_initiale() -> void:

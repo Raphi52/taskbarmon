@@ -1,4 +1,4 @@
-## Temps de jeu injecté à la vraie scène. Zéro accélération de démo, zéro compte Steam.
+## Temps injecté à la vraie scène. Parties normales et démo séparées, sans compte Steam.
 extends "res://tests/cas_de_test.gd"
 
 const Jeu := preload("res://scripts/jeu/jeu.gd")
@@ -36,24 +36,26 @@ func _ouvrir(v1: bool = false) -> void:
 	jeu.croisement.prochain_passage = 360.0
 
 
-func _monter() -> void:
+func _monter(demo: bool = false) -> void:
 	var reglage: String = ProjectSettings.get_setting(Jeu.REGLAGE_SAUVEGARDE)
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, fichier)
 	bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
+	jeu = bande.get_node("Jeu")
+	jeu.demo = demo
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, reglage)
 	bande.place_changee.emit(Vector2i(1064, Jeu.Bande.HAUTEUR))
-	jeu = bande.get_node("Jeu")
-	verifier(not jeu.demo and jeu.chemin_sauvegarde == fichier and jeu._service.mode == "local", "partie locale isolée")
+	verifier(jeu.demo == demo and jeu.partie.demonstration == demo and jeu.chemin_sauvegarde == fichier
+		and jeu._service.mode == "local" and jeu.partie.steam.compte.is_empty(), "partie locale isolée")
 
 
-func _seconde() -> void:
-	jeu._process(1.0)
+func _avancer(delta: float = 1.0) -> void:
+	jeu._process(delta)
 	if jeu._sauvage != null:
-		jeu._sauvage._process(1.0)
+		jeu._sauvage._process(delta)
 	for visiteur: Jeu.CreatureJeu in jeu.croisement.visuels:
-		visiteur._process(1.0)
-	jeu.croisement.avancer(1.0)
+		visiteur._process(delta)
+	jeu.croisement.avancer(delta)
 
 
 func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
@@ -66,12 +68,13 @@ func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
 
 func test_carnet_entier_sans_clic_avec_reprise() -> void:
 	_ouvrir()
+	verifier_egal(jeu.partie.aventure.secondes_par_coup, 3, "cadence normale")
 	var temps := 0
 	var trio := jeu.partie.aventuriers.duplicate()
 	var roles := _priorites(trio)
 	var reprise := false
 	while temps < 7200 and jeu.partie.aventure.carnet.total() < 30:
-		_seconde()
+		_avancer()
 		temps += 1
 		var a := jeu.partie.aventure
 		if temps == 573:
@@ -92,12 +95,118 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 	var records := p.aventure.carnet.vers_dict()
 	verifier(jeu.enregistrer(), "sauvegarde du carnet complet")
 	bande.free()
+	var temoin := _empreintes()
+	verifier(temoin.has("partie.json") and temoin.has("partie.json.bak"), "partie et secours présents")
+	_monter(true)
+	verifier_egal(jeu.partie.aventure.carnet.total(), 0, "la démo ignore le carnet normal")
+	for image: int in 30 * 15:
+		_avancer(1.0 / 30)
+	verifier(not jeu.partie.aventure.boss_vaincus.is_empty() and not jeu.enregistrer()
+		and jeu._service.tirages_demandes == 0, "victoire sans écriture ni tirage")
+	bande.free()
+	verifier_egal(_empreintes(), temoin, "partie, secours et collection intacts après la démo")
 	_monter()
 	var relue := jeu.partie.aventure
 	verifier_egal([relue.carnet.total(), relue.carnet.vers_dict()], [30, records], "trente tampons relus")
 	print("AUTONOME %d s, %d boss, %d/30 après reprise sans clic" % [
 		temps, relue.boss_vaincus.size(), relue.carnet.total()])
 	bande.free()
+
+
+func _empreintes() -> Dictionary:
+	var dossier := fichier.get_base_dir()
+	var empreintes := {}
+	for nom: String in DirAccess.get_files_at(dossier):
+		empreintes[nom] = FileAccess.get_sha256(dossier.path_join(nom))
+		verifier(not empreintes[nom].is_empty(), "empreinte lisible de " + nom)
+	verifier(DirAccess.get_directories_at(dossier).is_empty(), "aucun profil parallèle")
+	return empreintes
+
+
+func test_demo_sans_clic_trente_tampons_puis_redemarrage_vierge() -> void:
+	fichier = "user://tests/demo-%d/partie.json" % Time.get_ticks_usec()
+	_monter(true)
+	var p := jeu.partie
+	var a := p.aventure
+	var trio := p.aventuriers.duplicate()
+	var roles := _priorites(trio)
+	verifier_egal(trio.map(func(uid: int): return p.trouver(uid).espece),
+		["bouloche", "escarwagon", "patatou"], "les trois premiers Mons de la démo")
+	verifier_egal(roles, ["recolte", "combat", "combat"], "rôles de départ")
+	verifier_egal(jeu.facteur_temps, 60.0, "vitesse de la démo")
+	var images := 0
+	var lent := false
+	var records := {}
+	var captures := []
+	while images < 600 * 30 and a.carnet.total() < 30:
+		if a.repos > 0:
+			_avancer(1.0 / 30)
+			images += 1
+			continue
+		var numero := a.niveau
+		var prevu := p.prevoir_aventure()
+		var debut := images
+		var coups := 0
+		var brut := 0
+		var prises := 0
+		while a.repos == 0 and images < 600 * 30:
+			var id := a.id_rencontre
+			var restant := a.restant
+			_avancer(1.0 / 30)
+			images += 1
+			if id != a.id_rencontre or restant != a.restant:
+				coups += 1
+				verifier_egal(images - debut, coups * 24, "0,8 s visibles par coup")
+			if id != a.id_rencontre and a.dernier_gain.type == "ressource":
+				brut += a.dernier_gain.obtenu
+				prises += 1
+		if a.repos == 0 or a.dernier_gain.defaite:
+			continue
+		var chrono := coups * 3
+		var gain := a.dernier_gain
+		if gain.capture:
+			captures.append(gain.espece)
+			if captures.size() == 10:
+				print("DEMO dixième boss à %.1f s, %d/30" % [images / 30.0, a.carnet.total()])
+		verifier_egal([gain.type, gain.niveau, prises, gain.temps_parcours, gain.recolte_parcours],
+			["boss", numero, 2, chrono, brut], "tour mesuré carte %d" % numero)
+		verifier_egal([prevu.duree, prevu.recolte_parcours], [chrono, brut], "prévision carte %d" % numero)
+		verifier_egal([prevu.gains.back().seconde, prevu.repos, prevu.cycle],
+			[coups * 48, 144, (coups + 3) * 48], "temps du village et du repos carte %d" % numero)
+		var f := a.carnet.carte(numero)
+		if chrono > f.seuil_secondes and not records.has(numero):
+			verifier(not f.vitesse and not gain.nouveaux_tampons.has("vitesse"), "chrono trop lent refusé")
+			if not lent:
+				print("DEMO carte %d, chrono %d/%d s, vitesse=%s" % [numero, chrono, f.seuil_secondes, f.vitesse])
+			lent = true
+		var record: Array = records.get(numero, [chrono, brut])
+		records[numero] = [mini(record[0], chrono), maxi(record[1], brut)]
+		verifier_egal([f.record_secondes, f.record_recolte], records[numero], "seuls les records joués comptent")
+		verifier_egal([f.vitesse, f.recolte], [records[numero][0] <= f.seuil_secondes,
+			records[numero][1] >= f.seuil_recolte], "aucun tampon prématuré")
+	verifier_egal(captures, a.niveaux.map(func(n: Dictionary): return n.boss), "une capture de chaque boss")
+	verifier_egal(p.creatures.filter(func(c: Dictionary): return c.get("demo", false)).size(), 10,
+		"une seule variante de démonstration par boss")
+	for numero: int in range(1, 11):
+		var f := a.carnet.carte(numero)
+		print("DEMO carte %d : %d/%d s, %d/%d, %d/3" % [numero, f.record_secondes, f.seuil_secondes,
+			f.record_recolte, f.seuil_recolte, f.tampons])
+		verifier(f.boss and f.record_secondes > 0 and f.record_secondes <= f.seuil_secondes
+			and f.record_recolte >= f.seuil_recolte and f.tampons == 3, "trois défis carte %d" % numero)
+	verifier(lent, "au moins un tour réellement trop lent")
+	verifier_egal([p.aventuriers, _priorites(trio), a.boss_vaincus.size(), a.carnet.total()],
+		[trio, roles, 10, 30], "trio et rôles inchangés après les trente tampons")
+	verifier(p.sans_ecriture() and not jeu.enregistrer() and jeu.service_inventaire() == null
+		and jeu._service.tirages_demandes == 0 and p.steam.compte.is_empty() and p.steam.fiches().is_empty(),
+		"ni fichier ni objet Steam")
+	print("DEMO %.1f s, %d boss, %d/30 sans clic" % [images / 30.0, a.boss_vaincus.size(), a.carnet.total()])
+	bande.free()
+	verifier(not DirAccess.dir_exists_absolute(fichier.get_base_dir()), "aucun fichier avant réouverture")
+	_monter(true)
+	var vierge := jeu.partie.aventure
+	verifier_egal([vierge.boss_vaincus.size(), vierge.carnet.total()], [0, 0], "réouverture vierge")
+	bande.free()
+	verifier(not DirAccess.dir_exists_absolute(fichier.get_base_dir()), "aucun dossier créé en démo")
 
 
 func _priorites(trio: Array) -> Array:
@@ -107,23 +216,53 @@ func _priorites(trio: Array) -> Array:
 func test_retour_du_carnet_respecte_la_carte_et_les_roles_choisis() -> void:
 	var p := Partie.new()
 	p.nouvelle()
-	var a := p.aventure
 	for seconde: int in 3600:
 		p.avancer(1, true)
-		if a.carnet.carte(10).vitesse:
+		if p.aventure.carnet.carte(10).vitesse:
 			break
+	_verifier_choix(p)
+
+
+func test_demo_respecte_la_carte_les_roles_et_un_autre_escarwagon() -> void:
+	fichier = "user://tests/choix-demo-%d/partie.json" % Time.get_ticks_usec()
+	_monter(true)
+	var p := jeu.partie
+	for coup: int in 750:
+		_avancer(0.8)
+		if p.aventure.carnet.carte(10).vitesse:
+			break
+	var equipe := p.aventuriers.duplicate()
+	var autre := equipe.duplicate()
+	autre[1] = p.aventure.boss_vaincus.escarwagon
+	verifier(autre != equipe and p.choisir_aventuriers(autre), "Escarwagon capturé à la place du premier")
+	verifier_egal(p.prevoir_aventure().forces, p.prevoir_cartes().forces, "le trio choisi garde ses rôles")
+	verifier(p.choisir_aventuriers(equipe), "retour au trio initial")
+	_verifier_choix(p)
+	bande.free()
+
+
+func _verifier_choix(p: Partie) -> void:
+	var a := p.aventure
 	verifier_egal(a.carnet.carte(10).objectif, "recolte", "chrono du sommet gagné")
 	var automatique := p.prevoir_aventure()
-	verifier_egal(automatique.forces, p.prevoir_aventure(p.aventuriers,
-		{1: "recolte", 2: "recolte", 3: "recolte"}).forces, "récolte prévue sur la carte libre")
-	verifier(p.choisir_priorite(1, "combat"), "priorité personnalisée")
+	var priorites := {}
+	for uid: int in p.aventuriers:
+		priorites[uid] = "recolte"
+	verifier_egal(automatique.forces, p.prevoir_aventure(p.aventuriers, priorites).forces,
+		"récolte prévue sur la carte libre")
+	var premier := p.aventuriers[0]
+	verifier(p.choisir_priorite(premier, "combat"), "priorité personnalisée")
 	verifier_egal(p.prevoir_aventure().forces, p.prevoir_cartes().forces, "priorité conservée")
-	verifier(p.choisir_priorite(1, "recolte") and a.choisir_carte(10), "boucle manuelle au sommet")
+	verifier(p.choisir_priorite(premier, "recolte") and a.choisir_carte(10), "boucle manuelle au sommet")
 	var manuel := p.prevoir_aventure()
-	verifier_egal(manuel.forces, p.prevoir_cartes().forces, "priorités normales en boucle manuelle")
-	p.avancer(a.repos + manuel.duree, true)
-	verifier_egal([a.niveau, a.carte_ciblee, a.dernier_gain.recolte_parcours],
-		[10, 10, manuel.recolte_parcours], "pas de détour automatique en boucle manuelle")
+	var cartes := p.prevoir_cartes()
+	verifier_egal(manuel.forces, cartes.forces, "priorités normales en boucle manuelle")
+	verifier_egal(manuel.duree, cartes.cartes[10].duree, "même chrono prévu dans le carnet")
+	var rencontre := a.id_rencontre
+	p.avancer(a.repos + manuel.cycle - manuel.repos, true)
+	verifier(a.id_rencontre > rencontre and a.repos == manuel.repos, "nouveau tour joué en entier")
+	verifier_egal([a.niveau, a.carte_ciblee, a.dernier_gain.recolte_parcours, a.dernier_gain.temps_parcours],
+		[10, 10, manuel.recolte_parcours, manuel.duree], "pas de détour automatique en boucle manuelle")
 
 
 func _parcours(v1: bool, optimiser: bool) -> int:
@@ -150,7 +289,7 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 		var id := a.id_rencontre
 		var attaque: bool = a.cible.type == "boss" and a.secondes + 1 == a.secondes_par_coup
 		var avant := p.revenus() if attaque else {}
-		_seconde()
+		_avancer()
 		temps += 1
 		if carnet and temps == 90:
 			verifier(jeu._sauvage != null, "la première sauvage entre sur la bande à 90 s")
@@ -227,7 +366,7 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	_ouvrir()
 	var p := jeu.partie
 	for i: int in 150:
-		_seconde()
+		_avancer()
 		if not p.aventure.boss_vaincus.is_empty():
 			break
 	var copie := Partie.new()
@@ -241,7 +380,7 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	for i: int in 250:
 		if p.prevoir_reproduction(4, 5).refus == "":
 			break
-		_seconde()
+		_avancer()
 	verifier(p.reproduire(4, 5) and p.fabriquer("panier"), "nurserie et atelier payés ensemble")
 	jeu._process(2.5)
 	# Horloge de test en avance sur l'heure murale : la réouverture immédiate
@@ -291,7 +430,7 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 	for i: int in 1200:
 		if p.aventure.boss_vaincus.has("ratelou"):
 			break
-		_seconde()
+		_avancer()
 	# Le premier parent transmet son espèce. Réunir la ferme d'Ornisoc et le combat de Ratelou.
 	var a := p.trouver(p.aventure.boss_vaincus.ornisoc)
 	var b := p.trouver(p.aventure.boss_vaincus.ratelou)
@@ -304,7 +443,7 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 			break
 		generations += 1
 		for seconde: int in int(p.reglages.nurserie.duree_secondes):
-			_seconde()
+			_avancer()
 		bebe = p.creatures.back()
 		verifier(bebe.has("ascendance") and bebe.espece == a.espece and bebe.variante == 0, "bébé commun local")
 		if bebe.potentiel.combat == 100 and bebe.potentiel[poste] == 100 \
@@ -330,7 +469,7 @@ func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
 	sans_chance(p)
 	var a := p.aventure
 	for i: int in 90:
-		_seconde()
+		_avancer()
 		if not a.boss_vaincus.is_empty():
 			break
 	verifier_egal(a.boss_vaincus.size(), 1, "première capture avant les rejeux")
@@ -345,7 +484,7 @@ func test_rejouer_le_meme_niveau_ne_cumule_ni_boss_ni_stocks_sans_fin() -> void:
 	for tour: int in 12:
 		verifier(a.rejouer(1), "rejeu du premier niveau")
 		for i: int in 90:
-			_seconde()
+			_avancer()
 			if a.niveau == 2:
 				break
 		verifier_egal(victoires.size(), tour + 1, "une seule victoire par rejeu")

@@ -12,7 +12,10 @@ var etapes: Array
 var priorites: Dictionary
 var recolte: Dictionary
 var vie_max: int
+## La cadence de la démo ralentit les coups dans le temps accéléré du village.
+## Le carnet mesure chaque coup dans l'unité de temps du jeu normal.
 var secondes_par_coup: int
+var _secondes_chrono_par_coup: int
 var secondes_demo_par_coup: float
 var niveau := 1
 var niveau_debloque := 1
@@ -52,7 +55,8 @@ func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Ca
 	priorites = regles.priorites
 	recolte = regles.recolte
 	vie_max = int(regles.vie_equipe)
-	secondes_par_coup = maxi(1, int(regles.secondes_par_coup))
+	_secondes_chrono_par_coup = maxi(1, int(regles.secondes_par_coup))
+	secondes_par_coup = _secondes_chrono_par_coup
 	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
 	for fiche: Dictionary in niveaux:
 		specialites[fiche.boss] = float(fiche.bonus_metier)
@@ -452,7 +456,11 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		_entrer(repli)
 	elif cible.type == "boss":
 		dernier_gain.capture = not boss_vaincus.has(cible.espece)
-		dernier_gain.temps_parcours = maxi(0, _temps_parcours)
+		# La victoire tombe sur un coup entier. Garder les fractions en secondes
+		# de simulation jusque-là pour les suspensions et les reprises de carte.
+		@warning_ignore("integer_division")
+		var coups := maxi(0, _temps_parcours) / secondes_par_coup
+		dernier_gain.temps_parcours = coups * _secondes_chrono_par_coup
 		dernier_gain.recolte_parcours = _recolte_parcours
 		var suivant: int = mini(niveaux.size(), niveau + 1)
 		# Une fois le chrono du sommet acquis, repartir du premier défi manquant.

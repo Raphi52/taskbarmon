@@ -15,6 +15,9 @@ Pour jouer sous Windows, garder ensemble les cinq fichiers du dossier exporté. 
 lancer `.\TaskbarMon.exe -- --sans-steam` pour retrouver sa partie locale. Pour essayer le jeu
 à vitesse accélérée sans lire ni écrire la partie, lancer `.\TaskbarMon.exe -- --sans-steam --demo`.
 La démo peut rester ouverte à côté d’une partie normale.
+En démo, le village avance 60 fois plus vite et les coups restent espacés de 0,8 s à l’écran.
+Pour comparer les records aux mêmes objectifs, le carnet compte 3 s par coup comme en partie normale.
+Les 30 tampons se gagnent sans clic. À chaque ouverture, la démo repart à 0/30.
 
 ### Mettre à jour la version Windows
 
@@ -213,7 +216,11 @@ Chaque lancement utilise son propre dossier temporaire. Une cible absente ou une
 Le [parcours complet](tests/jeu/test_parcours_complet.gd) monte `scenes/bande.tscn` avec une sauvegarde de
 test neuve puis une v1. La ligne `AUTONOME` mesure les **30/30 sans clic**, sans fabrication,
 sans changement d’équipe et sans Steam, avec une relance en cours de récolte puis une seconde
-lecture du carnet complet. Les dix boss sont capturés en 573 s dans ce scénario.
+lecture du carnet complet après un passage en démo. Les dix boss sont capturés en 573 s dans ce scénario.
+Avec `-Cible tests/jeu/test_parcours_complet.gd`, les lignes `DEMO` donnent aussi les chronos et les récoltes
+des dix cartes. Le test compte les coups et les deux gisements de chaque tour, vérifie le refus d’un
+chrono trop lent, puis rouvre la démo sans sauvegarde. Il compare les empreintes des fichiers de la partie
+normale avant et après le passage en démo.
 
 Le [parcours avec intervention](tests/interface/test_parcours_carnet.gd) produit les lignes `VOYAGE`.
 Après les dix boss, il rejoue les dix cartes avec un panier et deux brassards (**20/30**), puis trois

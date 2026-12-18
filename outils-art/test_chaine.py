@@ -1,9 +1,10 @@
-"""Test de la chaîne d'images (dessin lisse, 512 px), sans réseau : images sources fabriquées ici.
+"""Tests hors ligne de la chaîne d'images sur des dessins d'essai et les originaux du dépôt.
 
 Lancer : python -I -m unittest discover -s outils-art -p "test_*.py"   (code 0 = vert)
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import sys
@@ -516,6 +517,65 @@ class DecoupeIcones(unittest.TestCase):
         self.assertLess(couverts[1], chaine.DISQUE_COUVERT, "le triangle n'est pas un disque")
         for c in couverts[2:]:
             self.assertGreater(c, 0.97)
+
+
+class Originaux(unittest.TestCase):
+    """Les trois séries archivées et leurs planches doivent redonner les PNG distribués."""
+
+    sources = chaine.RACINE / "art" / "sources"
+    series = ("souterrains", "rivages", "hauteurs")
+
+    def especes(self, serie: str) -> set[str]:
+        fichier = self.sources / serie / "especes.json"
+        self.assertTrue(fichier.is_file(), f"Archive absente ou incomplète : {fichier}")
+        ids = {e["id"] for e in json.loads(fichier.read_text("utf-8"))["especes"]}
+        self.assertEqual(len(ids), 10, serie)
+        return ids
+
+    def comparer_png(self, source: Path, chemin_livre: str):
+        livre = chaine.RACINE / "assets" / chemin_livre
+        self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
+                         hashlib.sha256(livre.read_bytes()).hexdigest(), str(source))
+
+    def test_archives_identiques_aux_png_livres(self):
+        competences = chaine.lire_competences()
+        for serie in self.series:
+            with self.subTest(serie=serie):
+                dossier = self.sources / serie
+                ids = self.especes(serie)
+                portraits = {f"creatures/{e}/stade{s}{v}.png" for e in ids
+                             for s in (1, 2) for v in ("", "-v1", "-v2", "-v3")}
+                icones = {f"icones/{i}.png" for e in ids for i in competences[e].values()}
+                self.assertEqual(len(icones), 50)
+                documents = {"especes.json", "competences.json", "demandes.json", "ressemblance.md"}
+                fichiers = {p.relative_to(dossier).as_posix() for p in dossier.rglob("*") if p.is_file()}
+                self.assertEqual(fichiers, documents | portraits | icones)
+                for nom in sorted(portraits | icones):
+                    self.comparer_png(dossier / nom, nom.replace("icones/", "competences/"))
+
+    def test_planches_reproduisent_les_150_icones(self):
+        with tempfile.TemporaryDirectory() as temporaire:
+            racine = Path(temporaire)
+            (racine / "donnees").mkdir()
+            shutil.copyfile(chaine.RACINE / "donnees/competences.json", racine / "donnees/competences.json")
+            # Ne copier que les planches : une icône individuelle serait prioritaire sur la découpe.
+            dossier = racine / "art/sources/competences"
+            dossier.mkdir(parents=True)
+            ids = sorted(e for serie in self.series for e in self.especes(serie))
+            self.assertEqual(len(set(ids)), 30)
+            for espece in ids:
+                planche = self.sources / "competences" / f"{espece}.png"
+                self.assertTrue(planche.is_file(), f"Planche absente : {planche.name}")
+                shutil.copyfile(planche, dossier / planche.name)
+
+            self.assertEqual(chaine.nettoyer_icones(ids, racine), 0)
+            competences = chaine.lire_competences(racine)
+            attendus = {f"{i}.png" for e in ids for i in competences[e].values()}
+            self.assertEqual(len(attendus), 150)
+            sortie = racine / "assets/competences"
+            self.assertEqual({p.name for p in sortie.iterdir()}, attendus)
+            for nom in sorted(attendus):
+                self.comparer_png(sortie / nom, f"competences/{nom}")
 
 
 class ChaineIcones(unittest.TestCase):

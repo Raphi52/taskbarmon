@@ -97,6 +97,20 @@ func test_a_b_a_a_chaud_puis_relances_sans_inventaire() -> void:
 	verifier(not FileAccess.file_exists(local), "aucune sauvegarde commune créée")
 
 
+func test_ecriture_impossible_pendant_le_changement_de_compte() -> void:
+	# Le refus réel de FileAccess produit un push_error. L'isoler pour exiger
+	# cette erreur précise sans en tolérer d'autres dans le banc.
+	var moteur := OS.get_executable_path()
+	if OS.get_name() == "Windows":
+		moteur = moteur.get_basename().trim_suffix("_console") + "_console.exe"
+	var sortie := []
+	var code := OS.execute(moteur, ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+		"--quit-after", "10", "--script", "res://tests/steam/panne_bascule.gd", "--", "--sans-steam"], sortie, true)
+	var journal := "\n".join(sortie)
+	verifier(code == 0 and journal.contains("BASCULE_OK") and journal.count("ERROR:") == 1
+		and journal.contains("ERROR: Sauvegarde impossible (user://tests/profils-"), journal)
+
+
 func test_ancien_fichier_et_secours_restent_locaux_meme_avec_une_trace_steam() -> void:
 	var p := Partie.new()
 	p.nouvelle()

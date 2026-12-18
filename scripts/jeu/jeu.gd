@@ -103,7 +103,7 @@ func _ready() -> void:
 	if _service == null:
 		_service = get_node_or_null(^"/root/ServiceEnLigne") as Service
 	if not demo and _service != null:
-		_service.compte_verifie.connect(_changer_profil)
+		_service.accepter_profil = _changer_profil
 		_service.inventaire_lu.connect(_inventaire)
 		_service.inventaire_indisponible.connect(_inventaire)
 		_service.inventaire_en_verification.connect(_inventaire)
@@ -158,11 +158,16 @@ func _ouvrir_partie() -> void:
 
 ## Une coupure garde la partie ouverte. Seule une nouvelle identité vérifiée la remplace.
 ## Recréer aussi les vues qui conservent une référence à la partie ou des UID propres à celle-ci.
-func _changer_profil() -> void:
+func _changer_profil() -> bool:
 	var suivant := _service.compte_progression()
-	if suivant.is_empty() or suivant == _compte or _sortie_preparee:
-		return
-	enregistrer()
+	if suivant.is_empty() or _sortie_preparee:
+		return false
+	if suivant == _compte:
+		return true
+	# Un profil déjà protégé en lecture seule n'a rien à écrire. Sinon,
+	# conserver la partie et son alerte tant que la sauvegarde échoue.
+	if not partie.sans_ecriture() and not enregistrer():
+		return false
 	partie.victoire_boss.disconnect(_sur_victoire)
 	partie.creature_ajoutee.disconnect(_sur_creature_ajoutee)
 	partie.postes_changes.disconnect(_synchroniser)
@@ -194,6 +199,7 @@ func _changer_profil() -> void:
 	_ouvrir_partie()
 	bande.add_child(scene_interface.instantiate())
 	bande.replacer(true)
+	return true
 
 
 func _process(delta: float) -> void:

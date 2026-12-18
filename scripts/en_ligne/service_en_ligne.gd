@@ -11,8 +11,6 @@ extends Node
 const EquipeFantome := preload("res://scripts/croisement/equipe_fantome.gd")
 const InventaireSteam := preload("res://scripts/en_ligne/inventaire_steam.gd")
 
-## L'identité précède toute demande d'objets. Une panne ne désigne jamais un autre joueur.
-signal compte_verifie()
 signal inventaire_lu(rares: Array[Dictionary])
 signal inventaire_indisponible()
 signal inventaire_en_verification()
@@ -59,6 +57,8 @@ const RESULTAT_OK := 1
 const RESULTAT_EN_ATTENTE := 22  # https://partner.steamgames.com/doc/api/steam_api#EResult
 const PERIODE_INVENTAIRE := 300.0
 
+## Le jeu doit avoir pu quitter l'ancien profil avant tout échange du nouveau.
+var accepter_profil: Callable
 ## Nombre de tirages demandés depuis le lancement (journal et tests).
 var tirages_demandes: int = 0
 ## « local » ou « steam ».
@@ -295,9 +295,15 @@ func _connecter_compte() -> bool:
 	etat_steam = "test_480" if _app_id == APP_TEST else "jeu"
 	mode = "steam"
 	raison_local = ""
+	if etat_steam == "jeu" and accepter_profil.is_valid() and not accepter_profil.call():
+		# La vérification périodique relira l'identité avant de réessayer.
+		# En attendant, même l'équipe-fantôme ne doit pas partir sous ce compte.
+		mode = "local"
+		etat_steam = "indisponible"
+		raison_local = "changement de profil en attente"
+		return false
 	print("Steam connecté (app %d), état %s." % [_app_id, etat_steam])
 	if etat_steam == "jeu":
-		compte_verifie.emit()
 		inventaire_en_verification.emit()
 		actualiser_inventaire()
 	_chercher_classement()

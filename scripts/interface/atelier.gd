@@ -136,35 +136,39 @@ func _construire_fiche() -> void:
 	detail = Pose.texte(self, Rect2(668, 137, 190, 62), 13, Style.CONTOUR, false, HORIZONTAL_ALIGNMENT_LEFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	for i: int in 2:
-		var x := 534 + i * 168
-		var c := CaseObjet.new(56)
-		c.position = Vector2(x, 216)
-		c.mouse_filter = MOUSE_FILTER_IGNORE
-		c.focus_mode = FOCUS_NONE
-		add_child(c)
-		var titre := Pose.texte(self, Rect2(x + 62, 218, 98, 22), 13, Style.CREME, false, HORIZONTAL_ALIGNMENT_LEFT)
-		var compte := Pose.texte(self, Rect2(x + 62, 239, 98, 28), 18, ASSEZ, true, HORIZONTAL_ALIGNMENT_LEFT)
-		ingredients.append({"case": c, "titre": titre, "compte": compte})
-	_titre_chances = Pose.texte(self, Rect2(534, 279, 326, 20), 13, Style.OR)
+	_titre_chances = Pose.texte(self, Rect2(534, 326, 326, 20), 13, Style.OR)
 	for rang: int in partie.atelier.qualites.size():
-		var l := Pose.texte(self, Rect2(530 + rang * 67, 303, 64, 46), 16, Style.CONTOUR)
+		var l := Pose.texte(self, Rect2(530 + rang * 67, 348, 64, 46), 16, Style.CONTOUR)
 		l.mouse_filter = MOUSE_FILTER_PASS
 		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		l.add_theme_stylebox_override("normal", Style.boite(Style.CREME, Objets.couleur(rang), 3, 10, 0, 4))
 		noms_qualites.append(Pose.texte(l, Rect2(3, 20, 58, 23), 11, Style.CONTOUR, false))
 		chances.append(l)
-	_possede = Pose.texte(self, Rect2(534, 354, 326, 22), 13, Style.CREME, false)
-	moins = Pose.bouton(self, Rect2(534, 382, 54, 50), _changer_quantite.bind(-1), 24)
+	_possede = Pose.texte(self, Rect2(534, 395, 326, 22), 13, Style.CREME, false)
+	moins = Pose.bouton(self, Rect2(534, 420, 54, 42), _changer_quantite.bind(-1), 24)
 	moins.text = "−"
-	nombre = Pose.texte(self, Rect2(592, 382, 112, 50), 26, Style.CREME)
+	nombre = Pose.texte(self, Rect2(592, 420, 112, 42), 26, Style.CREME)
 	nombre.add_theme_stylebox_override("normal", Style.boite(Color("1f110e8c"), Style.OR, 1, 12, 0, 0))
-	plus = Pose.bouton(self, Rect2(708, 382, 54, 50), _changer_quantite.bind(1), 24)
+	plus = Pose.bouton(self, Rect2(708, 420, 54, 42), _changer_quantite.bind(1), 24)
 	plus.text = "+"
-	maximum = Pose.bouton(self, Rect2(770, 382, 90, 50), func() -> void:
+	maximum = Pose.bouton(self, Rect2(770, 420, 90, 42), func() -> void:
 		quantite = maxi(1, partie.fabricables(recette))
 		actualiser(), 15, Style.OR)
-	fabriquer = Pose.bouton(self, Rect2(534, 442, 326, 78), _commander, 20, Color("9ceac4"))
+	fabriquer = Pose.bouton(self, Rect2(534, 468, 326, 52), _commander, 18, Color("9ceac4"))
+
+
+func _ajouter_ingredient() -> void:
+	var ligne := Control.new()
+	ligne.mouse_filter = MOUSE_FILTER_IGNORE
+	ligne.size = Vector2(326, 36)
+	add_child(ligne)
+	var c := CaseObjet.new(36)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.focus_mode = FOCUS_NONE
+	ligne.add_child(c)
+	var titre := Pose.texte(ligne, Rect2(46, 0, 171, 36), 14, Style.CREME, false, HORIZONTAL_ALIGNMENT_LEFT)
+	var compte := Pose.texte(ligne, Rect2(222, 0, 104, 36), 18, ASSEZ, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	ingredients.append({"ligne": ligne, "case": c, "titre": titre, "compte": compte})
 
 
 func _construire_commandes() -> void:
@@ -300,6 +304,29 @@ func _actualiser_recettes() -> void:
 		b.set_pressed_no_signal(id == recette)
 
 
+## Les lignes se partagent la même hauteur pour garder les boutons en place d'une recette à l'autre.
+func _actualiser_ingredients(prix: Dictionary) -> void:
+	var ressources := prix.keys()
+	while ingredients.size() < ressources.size():
+		_ajouter_ingredient()
+	for i: int in ingredients.size():
+		var vue := ingredients[i]
+		var ligne: Control = vue.ligne
+		ligne.visible = i < ressources.size()
+		if not ligne.visible:
+			continue
+		var centre := 206 + (i + 0.5) * 120 / ressources.size()
+		ligne.position = Vector2(534, centre - ligne.size.y / 2)
+		var ressource: String = ressources[i]
+		var stock: float = partie.ressources[ressource]
+		vue.case.afficher(Objets.illustration(ressource), 0)
+		vue.titre.text = Langues.ressource(ressource)
+		Pose.ajuster(vue.titre, 14)
+		vue.compte.text = "%d/%d" % [floori(stock), prix[ressource]]
+		Pose.ajuster(vue.compte, 18)
+		vue.compte.add_theme_color_override("font_color", ASSEZ if stock >= prix[ressource] else MANQUE)
+
+
 func _actualiser_fiche() -> void:
 	var a := partie.atelier
 	var modele: Dictionary = a.recettes[recette]
@@ -310,16 +337,7 @@ func _actualiser_fiche() -> void:
 	effet.tooltip_text = Objets.bonus(modele, modele.bonus)
 	Pose.ajuster(effet, 16)
 	detail.text = Objets.detail(recette)
-	var prix := a.prix(recette, quantite)
-	for i: int in ingredients.size():
-		var ressource: String = prix.keys()[i]
-		var vue := ingredients[i]
-		var stock: float = partie.ressources[ressource]
-		vue.case.afficher(Objets.illustration(ressource), 0)
-		vue.titre.text = Langues.ressource(ressource)
-		vue.compte.text = "%d/%d" % [floori(stock), prix[ressource]]
-		Pose.ajuster(vue.compte, 18)
-		vue.compte.add_theme_color_override("font_color", ASSEZ if stock >= prix[ressource] else MANQUE)
+	_actualiser_ingredients(a.prix(recette, quantite))
 	_titre_chances.text = Langues.texte("ATELIER_CHANCES")
 	var parts := a.chances()
 	for rang: int in chances.size():
@@ -348,22 +366,30 @@ func _actualiser_fiche() -> void:
 
 
 func _actualiser_achat(modele: Dictionary) -> void:
+	var atelier := partie.atelier
 	var possibles := partie.fabricables(recette)
-	var place := partie.atelier.disponible(recette)
+	var pleine := atelier.file.size() >= atelier.capacite
 	nombre.text = str(quantite)
 	Style.desactiver(moins, quantite <= 1)
 	Style.desactiver(plus, quantite >= possibles)
 	Style.desactiver(maximum, quantite >= possibles)
 	maximum.text = Langues.texte("ATELIER_MAX")
-	if not place:
+	if not atelier.recette_debloquee(recette):
+		var carte := Langues.texte("CARNET_CARTE", [atelier.carte_requise(recette)])
+		fabriquer.text = Langues.texte("EXP_DEBLOQUER", [carte])
+	elif pleine:
 		fabriquer.text = Langues.texte("ATELIER_PLEIN")
 	elif possibles == 0:
 		fabriquer.text = Langues.texte("ATELIER_MANQUE", [_manque(modele)])
 	else:
 		fabriquer.text = "%s%s\n%s" % [Langues.texte("ATELIER_CREER"), "  ×%d" % quantite if quantite > 1 else "",
 			Langues.duree(float(modele.secondes) * quantite)]
-	Pose.ajuster_bouton(fabriquer, 20)
-	Style.desactiver(fabriquer, not place or possibles == 0)
+	Pose.ajuster_bouton(fabriquer, 18)
+	# Si les manques tiennent mal sur une ligne, garder le nom et le nombre du dernier ingrédient ensemble.
+	if fabriquer.get_theme_font_size("font_size") < 14 and fabriquer.text.contains(" + "):
+		fabriquer.text = "\n+ ".join(fabriquer.text.rsplit(" + ", true, 1))
+		Pose.ajuster_bouton(fabriquer, 18)
+	Style.desactiver(fabriquer, pleine or possibles == 0)
 
 
 func _manque(modele: Dictionary) -> String:

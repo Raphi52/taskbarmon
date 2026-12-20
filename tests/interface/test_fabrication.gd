@@ -69,10 +69,18 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 			verifier(a.recette == id and b.button_pressed and a.illustration.texture == image, "choisie " + contexte)
 			verifier_egal([a.nom.text, a.detail.text], [Objets.nom(id), Objets.detail(id)], "textes " + contexte)
 			verifier(a.effet.text.contains(str(roundi(100 * modele.bonus))), "effet " + contexte)
-			for i: int in 2:
-				var ressource: String = modele.cout.keys()[i]
-				verifier(a.ingredients[i].titre.text == Langues.ressource(ressource)
-					and a.ingredients[i].compte.text.ends_with("/%d" % modele.cout[ressource]), "ingrédient " + contexte)
+			var attendus := {}
+			for ressource: String in modele.cout:
+				attendus[Langues.ressource(ressource)] = "%d/%d" % [floori(p.ressources[ressource]), modele.cout[ressource]]
+			var affiches := {}
+			for vue: Dictionary in a.ingredients:
+				var visible: bool = vue.titre.is_visible_in_tree()
+				verifier(vue.compte.is_visible_in_tree() == visible and vue.case.is_visible_in_tree() == visible,
+					"icône, nom et quantité ensemble " + contexte)
+				if visible:
+					verifier(not affiches.has(vue.titre.text), "ingrédient unique " + contexte)
+					affiches[vue.titre.text] = vue.compte.text
+			verifier_egal(affiches, attendus, "tous les ingrédients et leurs stocks " + contexte)
 			verifier_egal(debordements(a), [] as Array[String], "place des textes " + contexte)
 			cas._cliquer(a.fabriquer)
 			numero += 1
@@ -81,6 +89,23 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 			cas.panneau._process(1)
 			verifier_egal(p.atelier.pieces.get(numero), id, "livrée " + contexte)
 			verifier_egal(a.dernieres[0].contenu, {"id": numero}, "première des dernières pièces " + contexte)
+	_fin()
+
+
+func test_recette_verrouillee_file_vide_indique_la_carte_requise() -> void:
+	_ouvrir(9999.0)
+	p.aventure.niveau_debloque = 1
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		for id: String in ["arrosoir", "gants"]:
+			cas._cliquer(a.onglets[a.page_de(id)])
+			cas._cliquer(a.boutons[id])
+			var carte := Langues.texte("CARNET_CARTE", [p.atelier.carte_requise(id)])
+			verifier(a.recette == id and a.fabriquer.disabled and a.fabriquer.text.contains(carte)
+				and not a.fabriquer.text.contains(Langues.texte("ATELIER_PLEIN")), "carte requise " + code + " " + id)
+			cas._cliquer(a.fabriquer)
+			verifier(p.atelier.file.is_empty(), "aucune commande verrouillée")
 	_fin()
 
 
@@ -115,6 +140,58 @@ func test_annulation_indique_la_place_a_liberer() -> void:
 	verifier(not b.disabled and b.tooltip_text.contains("+8") and b.tooltip_text.contains("+6"), "remboursement complet")
 	cas._cliquer(b)
 	verifier(p.atelier.file.is_empty() and p.ressources.recolte == p.reglages.plafond_stock, "annulée sans perte")
+	_fin()
+
+
+func test_essence_seule_manquante_puis_prix_de_trois_arrosoirs() -> void:
+	_ouvrir()
+	p.aventure.niveau_debloque = p.atelier.carte_requise("arrosoir")
+	p.ressources.recolte = 101.75
+	p.ressources.minerai = 93.25
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		p.ressources.essence_rivages = 1.75
+		cas.panneau.rafraichir()
+		cas._cliquer(a.boutons.arrosoir)
+		var essence := Langues.ressource("essence_rivages")
+		verifier(a.fabriquer.disabled and a.fabriquer.text == Langues.texte("ATELIER_MANQUE", ["1 " + essence]),
+			"seule l'Essence manque " + code)
+		var manquants := {}
+		for vue: Dictionary in a.ingredients:
+			if vue.compte.is_visible_in_tree() and vue.compte.get_theme_color("font_color") == Panneau.Atelier.MANQUE:
+				manquants[vue.titre.text] = vue.compte.text
+		verifier_egal(manquants, {essence: "1/2"}, "stock insuffisant en rouge " + code)
+		p.ressources.essence_rivages = 6.75
+		a.actualiser()
+		cas._cliquer(a.maximum)
+		verifier(a.quantite == 3 and not a.fabriquer.disabled, "maximum limité par l'Essence " + code)
+		var prix := {}
+		for vue: Dictionary in a.ingredients:
+			if vue.compte.is_visible_in_tree():
+				verifier_egal(vue.compte.get_theme_color("font_color"), Panneau.Atelier.ASSEZ, "stock suffisant " + code)
+				prix[vue.titre.text] = vue.compte.text
+		verifier_egal(prix, {Langues.ressource("recolte"): "101/72", Langues.ressource("minerai"): "93/48",
+			essence: "6/6"}, "trois fois le coût, stocks inchangés " + code)
+	_fin()
+
+
+func test_manques_multiples_lisibles_avec_essence() -> void:
+	_ouvrir(0.0)
+	p.aventure.niveau_debloque = p.atelier.carte_requise("gants")
+	cas._cliquer(a.boutons.gants)
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for plats: int in [0, 70]:
+			p.ressources.plats = float(plats)
+			cas.panneau.rafraichir()
+			var manques := ["130 " + Langues.ressource("recolte")]
+			if plats == 0:
+				manques.append("70 " + Langues.ressource("plats"))
+			manques.append("3 " + Langues.ressource("essence_hauteurs"))
+			var attendu := Langues.texte("ATELIER_MANQUE", [" + ".join(manques)])
+			verifier_egal(a.fabriquer.text.replace("\n", " "), attendu, "manques complets " + code)
+			verifier(a.fabriquer.get_theme_font_size("font_size") >= 14 and a.fabriquer.text.count("\n") <= 1,
+				"manques lisibles " + code + " " + attendu)
 	_fin()
 
 

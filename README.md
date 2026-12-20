@@ -79,7 +79,10 @@ Les découvertes des deux copies de la même collection se cumulent, y compris l
    de l’équipe et de la richesse de la carte. Pour repartir, choisir **Resume map** avec le numéro
    proposé, puis **Apply changes**.
    **Replay** sur la bande ne rejoue la carte qu’une fois.
-4. **Améliorer le village** — Quand la mine affiche **Ready**, ouvrir **Expedition → Upgrade · Mine → Pay 12 Ore**.
+4. **Améliorer le village** — Dans **Expedition**, vérifier les deux lignes du coût pour atteindre le niveau 5
+   ou un niveau supérieur. Avec 28 400 minerais et 6 265,75 outils, la mine de niveau 9 indique
+   **934.25 to go** sur la ligne des outils, même sans équipe. Quand la mine affiche **Ready**, choisir
+   **Upgrade · Mine** dans **Expedition** puis payer le montant indiqué dans **Village**.
    **Mine → 3** indique le prochain niveau visé. **Got** indique le dernier gain reçu, pas le stock.
 
 ### Les 30 tampons du carnet
@@ -91,7 +94,8 @@ Les découvertes des deux copies de la même collection se cumulent, y compris l
    rapporte trois tampons permanents, indépendants des étoiles des rares. Capturer le **Boss**, finir dans
    le temps indiqué (**Time**, hors repos et absence) et récolter au moins la quantité indiquée (**Haul**,
    les deux gisements même à stock plein). Seuls les tours gagnés comptent. Les deux records peuvent
-   venir de tours différents.
+   venir de tours différents. Le carnet garde la durée du tour qui a donné la meilleure récolte.
+   Les anciennes parties conservent leurs records même si cette durée n’était pas enregistrée.
 3. Pour retenter la première carte, choisir **Set up a repeat · Map 1**. Si un autre choix est en attente,
    confirmer avec **Switch to map 1**. Régler **Fight** ou **Gather** pour chaque Mon, puis cliquer sur
    **Apply changes** dans **Expedition**. Seules les cartes débloquées peuvent être lancées.
@@ -99,22 +103,28 @@ Les découvertes des deux copies de la même collection se cumulent, y compris l
 **Vérifier en jeu.** Sur une partie neuve, laisser le trio de départ capturer Knitpaca sans intervenir.
 Le carnet passe à **1/30** et propose **Firefly Forge**. Sélectionner **Honey Mine** pour lire
 **Caught**, **36 s** et **26** dans la colonne **Best**. Les records restent visibles après avoir
-quitté puis relancé le jeu. Une fois les dix boss capturés, le carnet propose de refaire Honey Mine
-en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ramène le trio à **Star Peak**.
+quitté puis relancé le jeu. Dès la dixième capture, le trio repart vers **Honey Mine**. Le premier
+défi demande **21 s** ou moins. Le trio met **15 s** après **9 s** de repos, soit **24 s** jusqu’au
+11ᵉ tampon. Pour quitter une boucle choisie à la main, sélectionner **Resume map** avec le numéro
+proposé, puis **Apply changes**.
 
 ### Progression
 
 - **Aventure** — Chaque niveau alterne
   deux combats et deux récoltes avant le boss. La première victoire capture ce boss et améliore son métier.
   Après une défaite, l'équipe s'entraîne au niveau précédent puis revient. Rejouer rapporte de l'expérience et
-  des ressources, sans doubler le boss local ni son bonus. Après le dixième boss, le trio continue au sommet.
-  Une fois le chrono du sommet acquis, il revient sur les cartes encore incomplètes. Le trio de départ
-  aux priorités par défaut passe temporairement en récolte pour les défis de butin. Les priorités enregistrées
+  des ressources, sans doubler le boss local ni son bonus. Dès la dixième capture, le trio parcourt
+  les cartes encore incomplètes à tour de rôle. Il revient sur une carte si son défi reste à gagner.
+  Avec les réglages de départ, il passe temporairement en récolte pour les défis de butin. Les priorités enregistrées
   restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, le sommet se répète.
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Les résidents produisent en plus de l’équipe en expédition.
-  Les stocks sont plafonnés à
-  9 999 par ressource. Un ancien excédent reste disponible jusqu'à sa dépense.
+  Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec
+  le bâtiment correspondant. La Maîtrise automatique reçoit les nouveaux gains au-delà de 80 % du plafond.
+  Un ancien excédent reste disponible. Avec cette option, la mine de niveau 9 garde **28 400** minerais.
+  Le passage au niveau 10 coûte **27 000** minerais et **7 200** outils. Le seuil de l’atelier
+  de niveau 1 est de **7 999,2** outils.
+  On peut donc garder la Maîtrise active pour les [neuf améliorations de chacun des quatre bâtiments](tests/jeu/test_carburant_maitrise.gd).
 - **Couveuse et Nurserie** — La couveuse consomme automatiquement du minerai, des récoltes et des outils.
   Dans **Collection**, passer de **Stats** à **Nursery** puis cliquer sur deux Mons de la grille : le premier devient
   le parent A, le second le parent B. Le survol montre ce que donnerait le bébé. **Start incubation** réserve les deux
@@ -150,9 +160,15 @@ en **21 s** ou moins. Le bouton **Resume map 10** suivi de **Apply changes** ram
    double-clic, un clic droit ou un glisser-déposer l’équipe. Une pièce portée par un autre Mon s’échange.
    **Equip best** choisit les meilleures pièces libres pour ce que fait ce Mon. La flèche verte les signale.
    Dans **My Team**, cliquer une des six cases du Mon ouvre l’inventaire au bon endroit.
-4. **Fusionner** — Trois pièces identiques en donnent une de la qualité suivante, même si l’une est portée.
-   **Fuse all** traite tout le sac. Le total de fusions possibles est écrit sur le bouton.
-5. **Recycler ou garder** — **Recycle** rend une partie du prix. Dès la qualité Rare, il faut confirmer.
+4. **Affûter** — Dans **Inventory**, sélectionner une pièce, vérifier le prix et le gain, puis cliquer
+   sur **Sharpen**. Chaque clic paie un rang sur cet exemplaire, jusqu’à **+15**. Il faut des ressources
+   et l’Essence du palier de la pièce. Passer un casque commun de +14 à +15 coûte 23 minerais,
+   8 outils et 15 Essences des Souterrains. Son bonus de mine passe de 29 % à 30 %.
+5. **Fusionner** — Trois pièces identiques et le prix affiché donnent une pièce de la qualité suivante.
+   **Fuse all** indique le coût du lot. À stock nul, les deux fusions et l’affûtage restent bloqués.
+   Avec trois brassards communs, le sac affiche **Missing 2 Ore + 2 Crops**. Une seule fusion
+   consomme les trois exemplaires, deux minerais et deux récoltes.
+6. **Recycler ou garder** — **Recycle** rend une partie du prix. Dès la qualité Rare, il faut confirmer.
    **Lock** protège une pile de la fusion et du recyclage.
    Si le stock ne peut pas tout recevoir, le recyclage et l’annulation restent bloqués.
    Survole le bouton pour voir combien de place libérer. Tu peux recycler une seule pièce si son gain tient.
@@ -178,7 +194,8 @@ Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur *
 - **Attaques sur la bande** — Une attaque part seule tous les N coups de l’aventure : dégâts en plus, soin de
   l’équipe, étourdissement sans riposte ou butin en plus sur un gisement. Le Mon fait alors un geste avec son
   outil, avec une traînée jaune (première attaque) ou cyan (seconde). Aucun clic n’est demandé, rien n’est payant.
-- **Vérifier** — `tests/jeu/test_competences.gd` vérifie les règles et la campagne : 10 boss en 573 s sans clic.
+- **Vérifier** — `tests/jeu/test_competences.gd` contrôle les règles des compétences. La ligne `RYTHME`
+  du [parcours complet](tests/jeu/test_parcours_complet.gd) situe la première évolution dans la campagne.
   `tests/interface/test_arbre_competences.gd` vérifie la branche peinte, les trois langues et le lecteur d’écran,
   y compris après un changement de langue panneau ouvert.
 
@@ -216,16 +233,55 @@ Chaque lancement utilise son propre dossier temporaire. Une cible absente ou une
 Le [parcours complet](tests/jeu/test_parcours_complet.gd) monte `scenes/bande.tscn` avec une sauvegarde de
 test neuve puis une v1. La ligne `AUTONOME` mesure les **30/30 sans clic**, sans fabrication,
 sans changement d’équipe et sans Steam, avec une relance en cours de récolte puis une seconde
-lecture du carnet complet après un passage en démo. Les dix boss sont capturés en 573 s dans ce scénario.
+lecture du carnet complet après un passage en démo.
+
+Sur une partie neuve, les temps ci-dessous sont cumulés en secondes de jeu ouvert, repos compris.
+Le trio garde ses priorités de départ et laisse les pièces gagnées dans le sac.
+
+| Étape sans intervention | Temps depuis le départ |
+|---|---:|
+| Premier boss | 36 s |
+| Première éclosion | 3 795 s |
+| Premier Mon du trio au stade 2 | 4 338 s |
+| Dixième boss, puis départ vers la première carte | 4 518 s |
+| 11ᵉ tampon | 4 542 s |
+| Carnet complet, retour au sommet | 7 794 s |
+
+La ligne `RYTHME` indique la plus longue attente du parcours, **1 299 s** entre les tampons 8 et 9.
+La ligne `PIC` mesure les **1 041 s** entre les deux derniers boss. Après les dix captures, le trio
+gagne le tampon suivant en **24 s**, mais attend **786 s** entre les tampons 20 et 21.
+Le test vérifie que la première évolution survient après une heure et avant le dixième boss.
+Il ne garantit pas un tampon toutes les trois minutes.
+
+Avec deux ou trois récolteurs dès le départ, les dix boss tombent respectivement à **4 773 s**
+et **5 127 s**. Avec trois récolteurs, le trio subit **5, 9 et 4 défaites** sur les cartes 5, 6 et 7,
+puis gagne les trois dernières cartes du premier coup.
+
+La [mesure sur huit heures](tests/jeu/test_economie.gd) utilise la graine 13 pour reproduire les tirages.
+Bouloche atteint le niveau 10 à **4 479 s**, après la première évolution du trio. Le sac reçoit
+**23 pièces**, dont **0 légendaire**. Dans un essai séparé avec trois brassards communs fabriqués
+après le premier boss, le trio capture le dixième à **2 634 s**.
+
+Les lignes `BRASSARD` et `TEMPS` isolent l’effet d’un seul brassard, livré à **39 s**.
+Sur la même sauvegarde, le trio termine en **4 518 s** si la pièce reste dans le sac et en
+**3 600 s** si le troisième Mon la porte, soit **918 s** gagnées. La partie migrée du format v1
+atteint les dix captures en **4 374 s**.
+
 Avec `-Cible tests/jeu/test_parcours_complet.gd`, les lignes `DEMO` donnent aussi les chronos et les récoltes
 des dix cartes. Le test compte les coups et les deux gisements de chaque tour, vérifie le refus d’un
 chrono trop lent, puis rouvre la démo sans sauvegarde. Il compare les empreintes des fichiers de la partie
-normale avant et après le passage en démo.
+normale avant et après le passage en démo. En démo, le dixième boss tombe à **143,2 s** (15/30)
+et le carnet se termine à **335,2 s**. Ces temps correspondent à la démo accélérée.
 
 Le [parcours avec intervention](tests/interface/test_parcours_carnet.gd) produit les lignes `VOYAGE`.
-Après les dix boss, il rejoue les dix cartes avec un panier et deux brassards (**20/30**), puis trois
-paniers et trois priorités **Gather**. La ligne `VOYAGE complet` doit confirmer **30/30** après
-rechargement et le banc doit sortir avec le code 0.
+Après les dix boss, commander dans l’ordre un panier, deux brassards puis deux paniers.
+Rejouer **Star Peak** pendant la fabrication. Équiper le premier Mon d’un panier et les deux autres
+d’un brassard chacun. Rejouer les dix cartes pour les chronos (**20/30**), puis donner un panier
+à chacun et choisir **Gather** pour les trois Mons. Rejouer les dix cartes pour les récoltes.
+La ligne `VOYAGE complet` doit confirmer **30/30** après rechargement. Le temps varie selon la qualité
+des pièces. Avec cinq pièces communes, le carnet est complet en **5 772 s** depuis le départ, repos
+compris, soit **2 022 s** de moins que le parcours automatique. Avec deux brassards peu communs
+et trois paniers communs, le même parcours prend **5 751 s**.
 
 Le [contrôle du panneau](tests/interface/test_parcours_panneau.gd) couvre les clics, les deux extrémités de
 la liste et les trois langues. Les règles de travail se trouvent dans [AGENTS.md](AGENTS.md).

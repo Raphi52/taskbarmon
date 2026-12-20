@@ -224,6 +224,9 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	var interface := _monter()
 	var jeu := _jeu()
 	var p := jeu.partie
+	# Une pièce gagnée en chemin occupe déjà le premier numéro de l'inventaire.
+	p.butin_actif = true
+	p.hasard_butin.seed = 471
 	for i: int in 150:
 		if p.aventure.boss_vaincus.has("tricopaga"):
 			break
@@ -237,9 +240,16 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)
 	var rythme: Label = panneau._lignes_ressources.minerai.rythme
 	verifier_egal(rythme.text, Langues.texte("RESSOURCES_PAR_HEURE", [p.revenus().mine]), "taux de la mine")
-	sans_chance(p)
+	var butin := p.atelier.pieces.duplicate()
+	verifier(not butin.is_empty(), "butin naturel reçu avant la commande")
 	panneau.montrer_onglet(Panneau.Onglet.ATELIER)
 	panneau.atelier.fabriquer.pressed.emit()
+	verifier_egal(p.atelier.file.size(), 1, "une seule commande payée")
+	if p.atelier.file.is_empty():
+		_demonter()
+		return
+	var brassard: int = p.atelier.file.front().id
+	verifier(not butin.has(brassard), "la commande réserve un autre numéro")
 	var relue := Jeu.Partie.new()
 	relue.depuis_dict(Jeu.Partie.lire_json(jeu.chemin_sauvegarde))
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "paiement et file enregistrés ensemble avant fermeture")
@@ -248,10 +258,14 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	panneau.montrer_onglet(Panneau.Onglet.INVENTAIRE)
 	panneau.inventaire.ouvrir(3, "corps")
 	panneau.inventaire.cases[0].pressed.emit()
+	verifier_egal(panneau.inventaire.piece, brassard, "le filtre Corps sélectionne le brassard fabriqué")
 	panneau.inventaire.equiper.pressed.emit()
 	relue.depuis_dict(Jeu.Partie.lire_json(jeu.chemin_sauvegarde))
 	verifier_egal(relue.trouver(uid).poste, "mine", "boss toujours à la mine")
-	verifier_egal(relue.porteur(1), 3, "brassard relu sur le troisième Mon sans sauvegarde périodique")
+	verifier_egal([relue.atelier.pieces.get(brassard), relue.porteur(brassard)], ["brassard", 3],
+		"brassard relu sur le troisième Mon sans sauvegarde périodique")
+	for id: int in butin:
+		verifier_egal([relue.atelier.pieces.get(id), relue.porteur(id)], [butin[id], 0], "butin conservé dans le sac")
 	verifier_egal(relue.vers_dict(), p.vers_dict(), "toute la partie rejouable")
 	_demonter()
 

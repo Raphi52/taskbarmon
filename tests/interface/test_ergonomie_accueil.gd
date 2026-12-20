@@ -13,6 +13,7 @@ const Panneau := preload("res://scripts/interface/panneau.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Sons := preload("res://scripts/interface/sons.gd")
+const Souris := preload("res://tests/interface/test_village.gd")
 
 const LARGEUR := 1920
 
@@ -238,6 +239,88 @@ func test_sons_enrichis_et_volume_reglages() -> void:
 	verifier(AudioServer.is_bus_mute(bus), "son recoupé proprement")
 	_demonter()
 	Langues.choisir(langue_avant)
+
+
+func _etape_faite(panneau: Panneau, index: int) -> bool:
+	var cadre := panneau._accueil_etapes[index].get_theme_stylebox("normal") as StyleBoxFlat
+	return cadre.border_color == Panneau.Style.VERT
+
+
+func test_observer_le_premier_boss_avant_et_apres_la_progression_auto() -> void:
+	Langues.charger_traductions()
+	for auto: bool in [false, true]:
+		var cas := Souris.new()
+		var p := cas.p
+		p.hasard.seed = 35
+		p.nouvelle()
+		var collection := Panneau.Collection.new()
+		collection.suivre(p)
+		var vue := cas.panneau
+		cas.vue.size = Panneau.TAILLE
+		(Engine.get_main_loop() as SceneTree).root.add_child(cas.vue)
+		vue.preparer(p, collection, Reglages.new(), null)
+		cas.vue.add_child(vue)
+		cas.vue.notify_mouse_entered()
+		if auto:
+			for i: int in 150:
+				if p.aventure.niveau_debloque > 1:
+					break
+				p.avancer(1.0, true)
+			verifier_egal(p.aventure.niveau_debloque, 2, "carte 2 débloquée sans action")
+		cas._disposer(vue)
+		verifier(vue.aventure.is_visible_in_tree() and vue._bandeau_accueil.is_visible_in_tree(), "déjà sur Aventure")
+		verifier_egal(_etape_faite(vue, 0), auto, "la victoire sur le boss garde son indicateur")
+		verifier(not _etape_faite(vue, 1), "la progression seule ne valide pas Équipe & Expédition")
+		var a := p.aventure
+		var avant := [a.niveau, a.niveau_progression, a.niveau_debloque, a.carte_ciblee, vue.expedition._destination]
+		cas._cliquer(vue._accueil_etapes[0])
+		var carnet := vue.expedition.carnet
+		verifier(carnet != null and carnet.is_visible_in_tree() and not vue._bandeau_accueil.is_visible_in_tree(),
+			"le premier clic ouvre le carnet devant Aventure")
+		if carnet != null:
+			var boss: String = a.niveaux[0].boss
+			verifier(carnet.numero == 1 and carnet._cartes[0].has_focus() and carnet._cartes[0].button_pressed,
+				"première carte active au clavier")
+			verifier(carnet._boss.is_visible_in_tree() and carnet._boss.espece_id == boss
+				and carnet._textes.nom.is_visible_in_tree() and carnet._textes.nom.text.contains(Langues.nom_espece(p.especes[boss])),
+				"le portrait et le nom du premier boss sont affichés")
+		verifier_egal([a.niveau, a.niveau_progression, a.niveau_debloque, a.carte_ciblee, vue.expedition._destination],
+			avant, "observer ne change ni progression ni destination")
+		cas._cliquer(vue._direct)
+		verifier(not _etape_faite(vue, 1), "le seul carnet du boss ne vaut pas préparation")
+		cas._cliquer(vue._accueil_etapes[1])
+		verifier(vue.expedition._preparation.is_visible_in_tree(), "l'étape 2 ouvre la préparation même après le carnet")
+		cas._cliquer(vue._direct)
+		verifier(_etape_faite(vue, 1), "la visite valide l'étape 2, y compris dès la carte 1")
+		verifier(not _etape_faite(vue, 2), "l'amélioration reste à faire")
+		cas._demonter()
+
+
+func test_observer_le_boss_preserve_la_cible_et_la_preparation_en_attente() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var a := cas.p.aventure
+	verifier(a.choisir_carte(2), "une boucle existe déjà sur la carte 2")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	vue.expedition._choisir_carte(1)
+	cas._cliquer(vue._direct)
+	verifier(_etape_faite(vue, 1), "la visite directe d'Expédition compte aussi")
+	cas._cliquer(vue._accueil_etapes[0])
+	verifier_egal([a.niveau, a.carte_ciblee, vue.expedition._destination], [2, 2, 1],
+		"le carnet laisse intactes la boucle et la préparation en attente")
+	cas._demonter()
+
+
+func test_visite_equipe_par_onglet_reste_marquee_a_la_reouverture() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	ui.panneau()._boutons_onglets[Panneau.Onglet.EQUIPE].pressed.emit()
+	verifier(ui.panneau().mon_equipe.is_visible_in_tree(), "visite de Mon équipe")
+	ui.fermer_panneau()
+	ui.ouvrir_panneau()
+	verifier(_etape_faite(ui.panneau(), 1), "visite retenue malgré la fermeture du panneau")
+	_demonter()
 
 
 func test_bandeau_accueil_trois_etapes_et_acquittement() -> void:

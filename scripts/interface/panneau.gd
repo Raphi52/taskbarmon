@@ -90,6 +90,8 @@ var _grille: GridContainer = null
 var _guide_collection := Label.new()
 var _retour_collection := Button.new()
 var _pile := ""
+## La vitrine regroupe les Mons, mais deux exemplaires peuvent échanger leur disponibilité.
+var _refus_affiches: Dictionary[int, String] = {}
 var _selection := ""
 var _active: Carte
 var _cadre_portrait := Panel.new()
@@ -142,6 +144,7 @@ var _etat_sauvegarde := Label.new()
 var _echec_sauvegarde := false
 const CLES_VUES := ["BANDE_AVENTURE", "ONGLET_VILLAGE", "BANDE_DEUX", "BANDE_GRAND"]
 const CLES_ACCUEIL := ["ACCUEIL_ETAPE_1", "ACCUEIL_ETAPE_2", "ACCUEIL_ETAPE_3"]
+const VISITE_EQUIPE := &"accueil_equipe_visitee"
 var _titre_langue: Label = null
 var _boutons_langues: Dictionary = {}
 var _bandeau_accueil := Panel.new()
@@ -220,8 +223,9 @@ func montrer_collection(vue: Vue) -> void:
 
 
 func _ouvrir_carnet(numero: int) -> void:
-	montrer_onglet(Onglet.EXPEDITION)
+	# Entrer directement dans le carnet ne constitue pas une visite de la préparation.
 	expedition.ouvrir_carnet(numero)
+	montrer_onglet(Onglet.EXPEDITION)
 
 
 ## Les onglets gardent Tab pour la première commande de la page, notamment le carnet.
@@ -516,6 +520,10 @@ func _construire() -> void:
 
 
 func _construire_accueil(pages: Control) -> void:
+	if not reglages.accueil_vu and partie.aventure.boss_vaincus.is_empty():
+		partie.victoire_boss.connect(_actualiser_accueil.unbind(3), CONNECT_ONE_SHOT)
+	mon_equipe.visibility_changed.connect(_suivre_visite_equipe)
+	expedition._preparation.visibility_changed.connect(_suivre_visite_equipe)
 	_bandeau_accueil.name = "BandeauAccueil"
 	_bandeau_accueil.position = Vector2(302, 450)
 	_bandeau_accueil.size = Vector2(498, 84)
@@ -567,13 +575,19 @@ func _construire_accueil(pages: Control) -> void:
 		_accueil_etapes.append(bouton)
 
 
+## Le panneau est recréé à chaque ouverture. Les réglages vivent toute la session.
+func _suivre_visite_equipe() -> void:
+	if _pret and (mon_equipe.is_visible_in_tree() or expedition._preparation.is_visible_in_tree()):
+		reglages.set_meta(VISITE_EQUIPE, true)
+
+
 func _actualiser_accueil() -> void:
 	_bandeau_accueil.visible = not reglages.accueil_vu and aventure.visible
 	_accueil_titre.text = Langues.texte("ACCUEIL_TITRE")
 	_accueil_fermer.text = Langues.texte("ACCUEIL_COMPRIS")
 	var etats := [
 		not partie.aventure.boss_vaincus.is_empty(),
-		partie.aventure.niveau_debloque > 1 or partie.aventure.carte_ciblee > 0,
+		reglages.has_meta(VISITE_EQUIPE),
 		partie.village.niveaux.values().any(func(n: int) -> bool: return int(n) > 1),
 	]
 	for i: int in _accueil_etapes.size():
@@ -588,8 +602,11 @@ func _actualiser_accueil() -> void:
 
 func _sur_etape_accueil(index: int) -> void:
 	_son_clic()
-	if index == 1:
+	if index == 0:
+		_ouvrir_carnet(1)
+	elif index == 1:
 		montrer_onglet(Onglet.EXPEDITION)
+		expedition.montrer_preparation()
 	elif index == 2:
 		montrer_onglet(Onglet.VILLAGE)
 
@@ -1280,6 +1297,7 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 	_guide_collection.position = Vector2(29 if _pile.is_empty() else 235, 102)
 	_guide_collection.size = Vector2(792 - _guide_collection.position.x, 29)
 	combinateur.espece = _pile
+	_refus_affiches.clear()
 	if _pile.is_empty():
 		_remplir_vitrine(ids, groupes, nombre_steam)
 	else:
@@ -1292,8 +1310,12 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		_agrandir(_grille.get_child(0))
 	if sous_guide:
 		_focus_avant_guide = _active
-	elif reprendre_clavier and _active != null and _active.focus_mode != FOCUS_NONE and _active.is_visible_in_tree():
-		_active.grab_focus()
+	elif reprendre_clavier and _active != null and _active.is_visible_in_tree():
+		if _active.focus_mode != FOCUS_NONE:
+			_active.grab_focus()
+		elif _machine != null:
+			# Un duel vient de bloquer la carte. Ne pas déplacer Entrée sur un autre Mon.
+			_vues_collection[Vue.COMBINATEUR if _machine == combinateur else Vue.NURSERIE].grab_focus()
 
 
 func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int) -> void:
@@ -1307,13 +1329,24 @@ func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int
 		var fiche := collection.fiche(id)
 		if not groupe.is_empty() and not fiche.has("portrait"):
 			fiche = collection.fiche_exemplaire(groupe[0])
+		var duellistes := 0
 		if _machine != null:
-			groupe = groupe.filter(func(c: Dictionary) -> bool: return _machine.refus(c.uid) == "")
+			var libres: Array[Dictionary] = []
+			for c: Dictionary in groupe:
+				match _relever_refus(c.uid):
+					"":
+						libres.append(c)
+					"duel":
+						duellistes += 1
+			groupe = libres
 			# Un seul Mon libre : la carte est la sienne, un clic le fait entrer.
 			if groupe.size() == 1:
 				fiche = collection.fiche_exemplaire(groupe[0])
 		var carte := _carte(fiche, groupe.size())
-		_espece_en_vitrine(carte, _nombre_aspects(groupe))
+		if _machine == null:
+			_espece_en_vitrine(carte, _nombre_aspects(groupe))
+		else:
+			_libres_en_vitrine(carte, duellistes)
 		_grille.add_child(carte)
 		if _selection.is_empty() and collection.est_obtenue(id):
 			_selection = id
@@ -1343,7 +1376,7 @@ func _remplir_pile(exemplaires: Array) -> void:
 		carte.niveau.add_theme_color_override("font_color", Style.OR)
 		carte.boite.add_child(carte.niveau)
 		if _machine != null:
-			carte.refus = _machine.refus(c.uid)
+			carte.refus = _relever_refus(c.uid)
 			if carte.refus != "":
 				_bloquer(carte, _motif(carte))
 		carte.actualiser_niveau(c)
@@ -1375,15 +1408,24 @@ func _marquer_choisies() -> void:
 		carte.choisie = especes.has(carte.fiche.id) if _pile.is_empty() else _machine.choix.has(carte.uid)
 
 
-## Un duel se termine, un œuf éclot : la même grille doit suivre sans recharger la page.
+func _relever_refus(uid: int) -> String:
+	var refus := _machine.refus(uid)
+	_refus_affiches[uid] = refus
+	return refus
+
+
+## Comparer chaque exemplaire, même ceux cachés par le filtre de la vitrine.
 func _suivre_machine() -> void:
 	_machine.actualiser()
+	for uid: int in _refus_affiches:
+		if _refus_affiches[uid] != _machine.refus(uid):
+			# Le suivi du clavier remonterait au début avant la mise en page des nouvelles cartes.
+			var defilement := _grille.get_parent() as ScrollContainer
+			var position_y := defilement.scroll_vertical
+			_remplir_collection()
+			defilement.scroll_vertical = position_y
+			return
 	_marquer_choisies()
-	if not _pile.is_empty():
-		for carte: Carte in _grille.get_children():
-			if carte.refus != _machine.refus(carte.uid):
-				_remplir_collection()
-				return
 
 
 ## Les trois Mons n'existent plus.
@@ -1483,7 +1525,7 @@ func _carte(fiche: Dictionary, nombre: int) -> Carte:
 		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	carte.vignette = Vignette.new(fiche, carte.etat)
 	carte.boite.add_child(carte.vignette)
-	var nom := Label.new()
+	var nom := carte.nom
 	nom.name = "Nom"
 	_texte_clair(nom, Style.TAILLE_TEXTE)
 	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1513,9 +1555,6 @@ func _nombre_aspects(groupe: Array) -> int:
 
 
 func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
-	if _machine != null:
-		_libres_en_vitrine(carte)
-		return
 	var obtenues: Array[bool] = []
 	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
 		obtenues.append(collection.a_la_rare(carte.fiche.id, variante))
@@ -1538,14 +1577,18 @@ func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 		carte.actualiser_niveau(partie.fiche(carte.uid))
 
 
-func _libres_en_vitrine(carte: Carte) -> void:
+func _libres_en_vitrine(carte: Carte, duellistes: int) -> void:
 	var libres := Label.new()
 	_texte_clair(libres, Style.TAILLE_TEXTE)
 	libres.add_theme_color_override("font_color", Style.OR)
 	libres.text = _machine.etiquette(carte.nombre)
+	if duellistes > 0:
+		libres.text += "\n%s ×%d" % [Langues.texte("COMBI_DUEL"), duellistes]
 	carte.boite.add_child(libres)
-	carte.tooltip_text = "%s\n%s" % [carte.titre, libres.text]
+	carte.tooltip_text = "%s\n%s" % [carte.nom.text, libres.text]
 	if carte.nombre < _machine.minimum:
+		if duellistes > 0:
+			carte.refus = "duel"
 		_bloquer(carte, libres.text)
 
 
@@ -1781,6 +1824,7 @@ class Carte:
 	var statut: String
 	var boite := VBoxContainer.new()
 	var vignette: Vignette
+	var nom := Label.new()
 	var niveau: Label
 	## Déjà dans le cadre de droite, ou pourquoi il n'y entre pas (code, puis texte montré à la place du niveau).
 	var choisie := false:
@@ -1820,6 +1864,8 @@ class Carte:
 			detail += " · " + Langues.texte("INFOBULLE_RARE")
 		niveau.text = detail if motif.is_empty() else motif
 		tooltip_text = "%s\n%s" % [titre, detail]
+		if not motif.is_empty():
+			tooltip_text += "\n" + motif
 
 	func activer(active: bool) -> void:
 		_active = active

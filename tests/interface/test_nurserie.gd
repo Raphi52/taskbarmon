@@ -127,6 +127,52 @@ func test_choisir_dans_une_pile_et_remplacer_le_parent_b() -> void:
 	jeu._demonter()
 
 
+func test_duel_en_vitrine_suit_le_seul_parent_libre_meme_a_nombre_constant() -> void:
+	var jeu := Souris.new()
+	jeu._monter()
+	var p := jeu.p
+	var a: int = p.ajouter_creature("ratelou", 4, 0, "capture").uid
+	var b: int = p.ajouter_creature("ratelou", 9, 0, "capture").uid
+	var n := _ouvrir(jeu)
+	var vue := jeu.panneau
+	var en_duel: Array[int] = [a]
+	p.en_duel = func(uid: int) -> bool: return en_duel.has(uid)
+	vue._process(1.1)
+	jeu._disposer(vue)
+	var carte := _carte(jeu, "ratelou")
+	verifier_egal([carte.nombre, carte.uid], [1, b], "le seul libre remplace la pile")
+	jeu._cliquer(carte)
+	verifier(vue._pile.is_empty() and n.choix == [b, 0] and carte.choisie, "un clic place le bon parent")
+	if not vue._pile.is_empty():
+		jeu._demonter()
+		return
+	en_duel[0] = b
+	vue._process(1.1)
+	jeu._disposer(vue)
+	carte = _carte(jeu, "ratelou")
+	verifier_egal([carte.nombre, carte.uid, carte.choisie, n.choix], [1, a, false, [0, 0]],
+		"à nombre constant le portrait, la marque et le parent suivent l'échange")
+	jeu._cliquer(carte)
+	verifier_egal(n.choix, [a, 0], "le remplaçant est sélectionnable")
+	en_duel.append(a)
+	vue._process(1.1)
+	jeu._disposer(vue)
+	carte = _carte(jeu, "ratelou")
+	verifier(carte.nombre == 0 and not carte.choisie and carte.focus_mode == Control.FOCUS_NONE
+		and carte.tooltip_text.contains(Langues.texte("COMBI_DUEL")), "aucun parent libre, duel expliqué")
+	jeu._cliquer(carte)
+	verifier_egal(n.choix, [0, 0], "clic refusé")
+	p.en_duel = Callable()
+	vue._process(1.1)
+	jeu._disposer(vue)
+	carte = _carte(jeu, "ratelou")
+	verifier(carte.nombre == 2 and carte.motif.is_empty() and carte.tooltip_text.ends_with(n.etiquette(2)),
+		"deux libres, plus de refus")
+	jeu._cliquer(carte)
+	verifier(vue._pile == "ratelou" and n.choix == [0, 0] and not n._incube(), "pile accessible sans lancer d'œuf")
+	jeu._demonter()
+
+
 func test_choisir_les_parents_au_clavier() -> void:
 	var jeu := Souris.new()
 	jeu._monter()

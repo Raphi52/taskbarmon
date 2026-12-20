@@ -104,6 +104,53 @@ func test_un_mon_occupe_est_grise_et_une_espece_trop_rare_ne_s_ouvre_pas() -> vo
 	cas._demonter()
 
 
+func test_duel_en_vitrine_passe_sous_le_minimum_puis_rouvre_la_pile() -> void:
+	var cas := _ouvert()
+	var vue := cas.panneau
+	var uids := _uids(cas, "ratelou")
+	var avant := cas.p.creatures.size()
+	verifier(cas.p.choisir_aventuriers([uids[0]]), "trois libres au départ")
+	vue.rafraichir()
+	cas._disposer(vue)
+	cas._cliquer(_carte(cas, "ratelou"))
+	cas._cliquer(_carte(cas, uids[1]))
+	cas._cliquer(vue._retour_collection)
+	var carte := _carte(cas, "ratelou")
+	verifier(carte.choisie and carte.nombre == 3, "la pile est marquée")
+	carte.grab_focus()
+	cas.p.en_duel = func(uid: int) -> bool: return uid == uids[1]
+	vue._process(1.1)
+	cas._disposer(vue)
+	carte = _carte(cas, "ratelou")
+	verifier_egal(carte.nombre, 2, "le duel retire un exemplaire libre dans la grille générale")
+	verifier_egal(carte.tooltip_text.get_slice("\n", 0), (carte.boite.get_node("Nom") as Label).text,
+		"l'infobulle porte le nom de la pile, même quand son portrait a évolué")
+	verifier(not carte.choisie and vue.combinateur.choix.is_empty(), "la dernière marque disparaît")
+	verifier(vue._vues_collection[Panneau.Vue.COMBINATEUR].has_focus(), "si la pile devient interdite, le clavier revient au mode")
+	verifier(carte.focus_mode == Control.FOCUS_NONE and not carte.motif.is_empty()
+		and carte.tooltip_text.contains(Panneau.Langues.texte("COMBI_DUEL"))
+		and carte.tooltip_text.contains(vue.combinateur.etiquette(2)), "pile bloquée, raison et compte à jour")
+	var id := carte.get_instance_id()
+	vue._process(1.1)
+	verifier_egal(_carte(cas, "ratelou").get_instance_id(), id, "la grille stable n'est pas reconstruite")
+	cas._cliquer(carte)
+	verifier(vue._pile.is_empty(), "aucune entrée avec deux libres")
+	if not vue._pile.is_empty():
+		cas._demonter()
+		return
+	cas.p.en_duel = Callable()
+	vue._process(1.1)
+	cas._disposer(vue)
+	carte = _carte(cas, "ratelou")
+	verifier(carte.nombre == 3 and carte.motif.is_empty() and not carte.choisie
+		and carte.focus_mode == Control.FOCUS_ALL and carte.tooltip_text.ends_with(vue.combinateur.etiquette(3)),
+		"pile disponible sans replacer le Mon")
+	cas._cliquer(carte)
+	verifier_egal(vue._pile, "ratelou", "la pile s'ouvre de nouveau")
+	verifier_egal(cas.p.creatures.size(), avant, "aucune combinaison")
+	cas._demonter()
+
+
 func test_un_clic_place_les_trois_plus_faibles_sans_toucher_a_l_equipe() -> void:
 	var cas := _ouvert()
 	var vue := cas.panneau

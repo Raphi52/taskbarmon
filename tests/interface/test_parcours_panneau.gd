@@ -120,6 +120,79 @@ func test_raccourci_expedition_depuis_equipe_ouvre_la_preparation() -> void:
 	cas._demonter()
 
 
+func test_duel_dans_la_grille_generale_garde_le_clavier_et_le_defilement() -> void:
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var espece: String = vue.collection.ids()[12]
+	var uid: int = cas.p.ajouter_creature(espece, 4, 0, "capture").uid
+	for i: int in 3:
+		cas.p.ajouter_creature(espece, 5, 0, "capture")
+	var defilement := vue._grille.get_parent() as ScrollContainer
+	for mode: Panneau.Vue in [Panneau.Vue.COMBINATEUR, Panneau.Vue.NURSERIE]:
+		vue.montrer_collection(mode)
+		cas._disposer(vue)
+		var carte := vue._grille.get_node("Carte_" + espece) as Panneau.Carte
+		carte.grab_focus()
+		defilement.scroll_vertical = 250
+		var nombre := carte.nombre
+		for duel: bool in [true, false]:
+			cas.p.en_duel = func(id: int) -> bool: return duel and id == uid
+			vue._process(1.1)
+			cas._disposer(vue)
+			carte = vue._grille.get_node("Carte_" + espece) as Panneau.Carte
+			verifier_egal(carte.nombre, nombre - int(duel), "le compteur suit le duel en vitrine")
+			verifier(carte.has_focus() and vue._active == carte, "l'espèce encore accessible garde le clavier")
+			verifier_egal(defilement.scroll_vertical, 250, "la vitrine reste sur la même ligne")
+	cas._demonter()
+
+
+func test_duel_dans_une_longue_pile_garde_le_clavier_et_le_defilement() -> void:
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	var ids: Array[int] = []
+	for i: int in 20:
+		ids.append(cas.p.ajouter_creature("ratelou", 4, 0, "capture").uid)
+	var defilement := vue._grille.get_parent() as ScrollContainer
+	for mode: Panneau.Vue in [Panneau.Vue.COMBINATEUR, Panneau.Vue.NURSERIE]:
+		vue.montrer_collection(mode)
+		cas._disposer(vue)
+		cas._cliquer(vue._grille.get_node("Carte_ratelou"))
+		cas._disposer(vue)
+		var cible := "Carte_%d" % ids[11]
+		var voisine := "Carte_%d" % ids[12]
+		defilement.scroll_vertical = 250
+		cas._disposer(vue)
+		cas._cliquer(vue._grille.get_node(cible))
+		cas._cliquer(vue._grille.get_node(voisine))
+		var y := defilement.scroll_vertical
+		verifier(y > 0 and vue._machine.choix.has(ids[11]) and vue._machine.choix.has(ids[12]), "deux choix après défilement")
+		for duel: bool in [true, false]:
+			cas.p.en_duel = func(uid: int) -> bool: return duel and uid == ids[11]
+			vue._process(1.1)
+			cas._disposer(vue)
+			var carte := vue._grille.get_node(cible) as Panneau.Carte
+			var gardee := vue._grille.get_node(voisine) as Panneau.Carte
+			verifier(gardee.has_focus() and gardee.choisie and vue._machine.choix.has(ids[12]), "clavier et sélection conservés")
+			verifier_egal(defilement.scroll_vertical, y, "même position après le changement de disponibilité")
+			verifier(not carte.choisie and not vue._machine.choix.has(ids[11]), "le Mon retiré ne revient pas tout seul")
+			verifier_egal(carte.refus, "duel" if duel else "", "refus de l'exemplaire")
+			verifier_egal(carte.focus_mode, Control.FOCUS_NONE if duel else Control.FOCUS_ALL, "clavier selon disponibilité")
+			var raison := Panneau.Langues.texte("COMBI_DUEL")
+			verifier_egal(carte.niveau.text, raison if duel else carte.detail, "raison puis retour du niveau")
+			verifier_egal(carte.tooltip_text.contains(raison), duel, "l'infobulle suit le refus")
+			var id := carte.get_instance_id()
+			vue._process(1.1)
+			verifier_egal(vue._grille.get_node(cible).get_instance_id(), id, "aucun remplacement sans changement")
+			cas._cliquer(carte)
+			verifier_egal(vue._machine.choix.has(ids[11]), not duel, "clic refusé puis accepté")
+		cas.p.en_duel = Callable()
+		cas._cliquer(vue._retour_collection)
+	verifier_egal(ids.filter(func(uid: int) -> bool: return not cas.p.trouver(uid).is_empty()).size(), 20, "aucun Mon consommé")
+	cas._demonter()
+
+
 func test_collection_clavier_entre_dans_la_pile_et_retrouve_le_meme_mon() -> void:
 	Panneau.Langues.charger_traductions()
 	var cas := Village.new()

@@ -244,6 +244,42 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	Langues.choisir(langue)
 
 
+func test_survol_du_meme_poste_compare_les_deux_debits_nets() -> void:
+	var langue := TranslationServer.get_locale()
+	_monter()
+	var uid: int = p.aventure.boss_vaincus.tricopaga
+	verifier(p.deplacer(uid, "mine"), "mineur affecté")
+	p.ressources.merge({"minerai": 5.0, "recolte": 5.0, "plats": 5.0}, true)
+	p.activer_festin(true)
+	p.choisir_surchauffe(3)
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": 3600.0}
+	var village := panneau.fiche_mon.village
+	var brut: float = p.revenus().mine
+	var prix: float = p.carburant.cout_surchauffe_par_heure().minerai
+	var festin := p.carburant.plats_par_heure(1)
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for actif: bool in [false, true]:
+			_bouger(Vector2(4, 4))
+			p.ressources.outils = 5.0 if actif else 0.0
+			var stock := p.ressources.duplicate()
+			var cout := prix if actif else 0.0
+			panneau.ouvrir_fiche(uid)
+			_disposer(panneau)
+			_bouger(village.cibles.mine.get_global_rect().get_center())
+			verifier_egal(village._survol, "mine", "survol du même poste")
+			verifier_egal(village.lignes.mine.taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % (brut - cout)]),
+				"surchauffe sans faux écart en " + code)
+			verifier_egal(village.lignes.cuisine.taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % -festin]),
+				"Festin sans faux écart en " + code)
+			_bouger(village.cibles.ferme.get_global_rect().get_center())
+			var gain := "%.2f → %.2f" % [brut - cout, 0.0 - cout]
+			verifier_egal(village.lignes.mine.taux.text, Langues.texte("VILLAGE_TAUX", [gain]), "départ du mineur en " + code)
+			verifier_egal([p.trouver(uid).poste, p.ressources, p.revenus().mine], ["mine", stock, brut], "survol sans effet")
+	_demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_batiments_et_fiches_dans_les_trois_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	_monter()

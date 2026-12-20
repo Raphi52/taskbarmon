@@ -603,7 +603,11 @@ func comparer(numero: int, poste: String, projet: Dictionary, reel: Dictionary) 
 	if partie.creatures.size() == equipe.size() and variation.is_empty():
 		habitants = Langues.texte("EXP_SANS_RESIDENT")
 	elif variation.is_empty():
-		habitants = Langues.texte("EXP_RESIDENTS", [Village.nom(poste), projet.revenus[poste] / 60.0])
+		var net: float = projet.revenus[poste] / 60.0
+		if net < 0.0:
+			habitants = "%s · %s %.2f%s" % [Langues.texte("ONGLET_VILLAGE"), Village.nom(poste), net, Langues.texte("EXP_MINUTE")]
+		else:
+			habitants = Langues.texte("EXP_RESIDENTS", [Village.nom(poste), net])
 	else:
 		var separateur := "\n" if variation.size() > 2 else " · "
 		habitants = Langues.texte("EXP_ECART") + separateur + "  ·  ".join(variation)

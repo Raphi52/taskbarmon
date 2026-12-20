@@ -269,6 +269,42 @@ func _verifier_cadre(t: Panneau.MonEquipe) -> void:
 			verifier(l.get_minimum_size().y <= l.size.y and l.get_rect().end.y <= 467, "hauteur du bilan " + l.text)
 
 
+func test_debit_des_residents_dans_les_trois_vues() -> void:
+	var langue := TranslationServer.get_locale()
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var p := cas.p
+	verifier(p.deplacer(p.aventure.boss_vaincus.tricopaga, "mine"), "un résident à la mine")
+	vue.reglages.objectif = "mine"
+	p.ressources.merge({"minerai": 5.0, "recolte": 5.0}, true)
+	p.choisir_surchauffe(3)
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": 3600.0}
+	var brut: float = p.revenus().mine
+	var tarif: float = p.carburant.cout_surchauffe_par_heure().minerai
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for actif: bool in [false, true]:
+			p.ressources.outils = 5.0 if actif else 0.0
+			var stock := p.ressources.duplicate()
+			var cout := tarif if actif else 0.0
+			var net := brut - cout
+			vue.montrer_onglet(Panneau.Onglet.RESSOURCES)
+			var rythme: Label = vue._lignes_ressources.minerai.rythme
+			var cle := "RESSOURCES_PERTE_HEURE" if net < 0.0 else "RESSOURCES_PAR_HEURE"
+			verifier_egal(rythme.text, Langues.texte(cle, [absf(net)]), "Ressources en " + code)
+			verifier_egal(rythme.tooltip_text, Langues.texte("RESSOURCES_DEBIT", [brut, cout]), "détail brut et carburant")
+			vue.montrer_onglet(Panneau.Onglet.EQUIPE)
+			var habitants: String = vue.mon_equipe._textes.residents.text
+			var montant := "%+.2f" % (net / 60.0) + Langues.texte("EXP_MINUTE")
+			verifier(habitants.contains(montant) and not habitants.contains("+-"), "débit signé en %s : %s" % [code, habitants])
+			vue.montrer_onglet(Panneau.Onglet.EXPEDITION)
+			verifier_egal(vue.expedition._textes.residents.text, habitants, "même débit dans Expédition")
+			verifier_egal(p.ressources, stock, "ouvrir les vues ne débite rien")
+	cas._demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_prevision_tient_dans_les_trois_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	Langues.choisir("fr")

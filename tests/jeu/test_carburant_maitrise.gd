@@ -122,6 +122,89 @@ func test_surchauffe_x3_brule_en_continu_et_s_arrete_seule() -> void:
 	verifier_egal(q.oeuf.avancement, 210.0, "reprise seule dès que le minerai revient")
 
 
+func test_surchauffe_prevue_seulement_si_le_prochain_pas_est_payable() -> void:
+	var p := _neuve()
+	p.choisir_surchauffe(3)
+	verifier_egal(p.consommation_par_heure(), {}, "aucune dépense à vide")
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": 90.0}
+	var tarif := p.carburant.cout_surchauffe_par_heure()
+	for nom: String in tarif:
+		p.ressources[nom] = Partie._quantite(tarif[nom] / 3600.0)
+	var seuil: float = p.ressources.outils
+	p.ressources.outils = Partie._quantite(seuil - 0.00001)
+	var avant := p.ressources.duplicate()
+	verifier_egal(p.consommation_par_heure(), {}, "un ingrédient juste sous le seuil bloque toute la chauffe")
+	verifier_egal(p.prevoir_aventure().revenus, p.revenus(), "aucun retrait fictif dans la prévision")
+	verifier_egal(p.prevoir_cartes().hypotheses.surchauffe, 1, "sans stock la prévision reste à vitesse normale")
+	verifier_egal(p.secondes_avant_eclosion(true), 30, "vitesse normale sans outils")
+	p.avancer(1.0, true)
+	verifier_egal([p.oeuf.avancement, p.ressources], [3.0, avant], "aucun paiement partiel")
+	p.ressources.outils = seuil
+	avant = p.ressources.duplicate()
+	var bruts := p.revenus()
+	var projet := p.prevoir_cartes()
+	verifier_egal(projet.hypotheses.surchauffe, 3, "la prévision reprend la surchauffe au seuil")
+	verifier_egal(projet.get("revenus_bruts"), bruts, "la simulation conserve la production brute")
+	verifier_egal(projet.revenus.mine, bruts.mine - tarif.minerai, "le village annonce le net")
+	verifier_egal(p.secondes_avant_eclosion(true), 10, "reprise au seuil exact")
+	verifier_egal([p.ressources, p.oeuf.avancement], [avant, 3.0], "prévoir ne paie ni ne couve")
+	p.avancer(1.0, true)
+	verifier_egal(p.oeuf.avancement, 12.0, "un pas accéléré après réapprovisionnement")
+	for nom: String in tarif:
+		verifier_egal(p.ressources[nom], 0.0, "un paiement exact pour " + nom)
+	p.choisir_surchauffe(1)
+	p.ressources.merge(avant, true)
+	verifier_egal(p.consommation_par_heure(), {}, "surchauffe éteinte même avec du stock")
+
+
+func test_surchauffe_commune_aux_seuls_oeufs_en_cours() -> void:
+	var p := _vide()
+	p.choisir_surchauffe(3)
+	p.carburant.couveuse_2 = true
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": 90.0}
+	p.oeufs.append({})
+	var tarif := p.carburant.cout_surchauffe_par_heure()
+	for nom: String in tarif:
+		p.ressources[nom] = Partie._quantite(tarif[nom] / 3600.0)
+	verifier_egal(p.consommation_par_heure(), tarif, "une place vide ne brûle rien")
+	p.oeufs[1] = {"espece": "baobo", "avancement": 90.0, "duree": 90.0}
+	verifier_egal(p.consommation_par_heure(), tarif, "un œuf achevé par un clic ne chauffe plus")
+	p.oeufs[1].avancement = 0.0
+	var avant := p.ressources.duplicate()
+	verifier_egal(p.consommation_par_heure(), {}, "assez pour un œuf mais pas pour les deux")
+	p.avancer(1.0, true)
+	verifier_egal([p.ressources, p.oeuf.avancement, p.oeufs[1].avancement], [avant, 3.0, 3.0], "pause commune")
+	for nom: String in tarif:
+		p.ressources[nom] = Partie._quantite(2.0 * tarif[nom] / 3600.0)
+	var debit := p.consommation_par_heure()
+	for nom: String in tarif:
+		verifier_egal(debit.get(nom), 2.0 * tarif[nom], "deux œufs actifs pour " + nom)
+	p.avancer(1.0, true)
+	verifier_egal([p.oeuf.avancement, p.oeufs[1].avancement], [12.0, 12.0], "reprise commune")
+	verifier_egal(p.consommation_par_heure(), {}, "arrêt immédiat à épuisement")
+
+
+func test_surchauffe_derniere_fraction_avant_eclosion() -> void:
+	var p := _vide()
+	p.choisir_surchauffe(3)
+	p.oeuf = {"espece": "capioche", "avancement": 85.5, "duree": 90.0}
+	var tarif := p.carburant.cout_surchauffe_par_heure()
+	for nom: String in tarif:
+		p.ressources[nom] = Partie._quantite(tarif[nom] * 0.5 / 3600.0)
+	verifier_egal(p.consommation_par_heure(), tarif, "la dernière fraction est payable")
+	verifier_egal(p.secondes_avant_eclosion(true), 1, "une demi-seconde accélérée suffit")
+	# Le nouveau mineur produit déjà pendant le reste de la seconde.
+	var a_la_naissance := {}
+	p.creature_ajoutee.connect(func(_c: Dictionary, origine: String) -> void:
+		if origine == "eclosion":
+			a_la_naissance.merge(p.ressources), CONNECT_ONE_SHOT)
+	p.avancer(1.0, true)
+	verifier(p.oeuf.is_empty(), "éclosion au pas annoncé")
+	verifier_egal(p.consommation_par_heure(), {}, "plus de débit après éclosion")
+	for nom: String in tarif:
+		verifier_egal(a_la_naissance.get(nom), 0.0, "seule la dernière fraction est payée pour " + nom)
+
+
 func test_deuxieme_couveuse_deux_oeufs_en_meme_temps() -> void:
 	var p := _vide()
 	verifier_egal(p.places_couveuse(), 1, "une place au départ")

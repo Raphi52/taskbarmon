@@ -325,7 +325,7 @@ func actualiser(id_mon: int) -> void:
 	cibles.auto.text = Langues.texte("ROLE_AUTO")
 	tout_auto.text = Langues.texte("VILLAGE_AUTO")
 	tout_auto.tooltip_text = Langues.texte("VILLAGE_AUTO_AIDE")
-	var taux := partie.revenus()
+	var taux := partie.revenus_nets(partie.revenus())
 	var duree := partie.duree_parcours()
 	var projet := partie.prevoir(uid, _survol) if _survol != "" else {}
 	var refus: String = projet.get("refus", "")

@@ -448,7 +448,7 @@ func _ajuster_couveuses() -> void:
 func _oeufs_en_cours() -> int:
 	var nombre := 0
 	for o: Dictionary in oeufs:
-		if not o.is_empty():
+		if not o.is_empty() and o.avancement < o.duree:
 			nombre += 1
 	return nombre
 
@@ -458,12 +458,30 @@ func consommation_par_heure() -> Dictionary:
 	var conso := {}
 	if festin_actif():
 		conso.plats = carburant.plats_par_heure(_niveau_cuisine())
-	var en_cours := _oeufs_en_cours()
-	if en_cours > 0 and carburant.surchauffe > 1:
-		var cout := carburant.cout_surchauffe_par_heure()
-		for nom: String in cout:
-			conso[nom] = float(conso.get(nom, 0.0)) + float(cout[nom]) * en_cours
+	var chauffe := _pas_surchauffe(1.0, _vitesse_couveuse(true))
+	if not chauffe.is_empty():
+		var debit := _cout_surchauffe(3600.0, chauffe.nombre)
+		for nom: String in debit:
+			conso[nom] = float(conso.get(nom, 0.0)) + debit[nom]
 	return conso
+
+
+## Devis sans paiement, commun à tous les œufs jusqu'à la première éclosion.
+## Le dernier pas peut coûter moins qu'une seconde entière.
+func _pas_surchauffe(secondes: float, vitesse: float) -> Dictionary:
+	if carburant.surchauffe <= 1 or vitesse <= 0.0:
+		return {}
+	var nombre := _oeufs_en_cours()
+	if nombre == 0:
+		return {}
+	var acceleree := vitesse * carburant.vitesse_surchauffe()
+	if acceleree <= vitesse:
+		return {}
+	var duree := minf(secondes, _prochaine_eclosion(acceleree))
+	var cout := _cout_surchauffe(duree, nombre)
+	if not peut_payer(cout):
+		return {}
+	return {"nombre": nombre, "vitesse": acceleree, "secondes": duree, "cout": cout}
 
 
 ## Coût de la surchauffe de `nombre` œufs pendant `secondes`, {} au niveau 1.
@@ -740,7 +758,8 @@ func prevoir_cartes(equipe: Array = aventuriers, priorites: Dictionary = {}) -> 
 	projet.besoins = _besoins(cartes)
 	projet.hypotheses = {"tour_complet": true, "xp": true, "repos": true,
 		"plafond_stock": reglages.get("plafond_stock", INF), "revenus_constants": true,
-		"gains_du_trio_seul": true, "depenses": false, "festin": festin_actif(), "surchauffe": carburant.surchauffe,
+		"gains_du_trio_seul": true, "depenses": false, "festin": festin_actif(),
+		"surchauffe": 1 if _pas_surchauffe(1.0, _vitesse_couveuse(true)).is_empty() else carburant.surchauffe,
 		"trop_plein": carburant.maitrise_auto, "maitrise_rang": carburant.rang}
 	return projet
 
@@ -763,13 +782,9 @@ func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: 
 	for id: int in equipe:
 		membres.append(trouver(id))
 	var forces := _forces_equipe(membres, priorites)
-	# Revenus nets : le Festin et la surchauffe brûlent une part de la production.
-	var nets := revenus(repartition)
-	var conso := consommation_par_heure()
-	for poste: Dictionary in postes():
-		nets[poste.id] -= float(conso.get(poste.ressource, 0.0))
+	var bruts := revenus(repartition)
 	return {"refus": "", "equipe": equipe, "poste": repartition.get(uid, ""),
-		"forces": forces, "revenus": nets}
+		"forces": forces, "revenus": revenus_nets(bruts), "revenus_bruts": bruts}
 
 
 ## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
@@ -886,6 +901,15 @@ func revenus(repartition: Dictionary = {}) -> Dictionary:
 	return taux
 
 
+## Le solde affiché ne modifie ni la production de la simulation ni les stocks.
+func revenus_nets(bruts: Dictionary) -> Dictionary:
+	var nets := bruts.duplicate()
+	var conso := consommation_par_heure()
+	for poste: Dictionary in postes():
+		nets[poste.id] -= float(conso.get(poste.ressource, 0.0))
+	return nets
+
+
 func _niveau_max() -> int:
 	return maxi(1, int(_regle("niveaux", "niveau_max", 30)))
 
@@ -937,16 +961,14 @@ func _verifier_evolution(creature: Dictionary) -> bool:
 ## Le dernier ingrédient fixe l'instant où la couveuse peut payer. Mesurer
 ## les quantités avec la même précision que le stock, y compris au seuil.
 func _attente_couveuse(cout: Dictionary) -> float:
-	var taux := revenus()
-	# Les brûleurs allumés ralentissent le remplissage (débit net).
-	var conso := consommation_par_heure()
+	var taux := revenus_nets(revenus())
 	var attente := 0.0
 	for poste: Dictionary in postes():
 		var nom: String = poste.ressource
 		var manque := _quantite(float(cout.get(nom, 0.0)) - float(ressources.get(nom, 0.0)))
 		if manque <= 0.0:
 			continue
-		var debit := _quantite((taux[poste.id] - float(conso.get(nom, 0.0))) / 3600.0)
+		var debit := _quantite(taux[poste.id] / 3600.0)
 		if debit <= 0.0:
 			return INF
 		attente = maxf(attente, manque / debit)
@@ -960,10 +982,8 @@ func _vitesse_couveuse(ouvert: bool) -> float:
 ## Vitesse affichée : avec la surchauffe si le stock la paie en ce moment.
 func _vitesse_annoncee(ouvert: bool) -> float:
 	var vitesse := _vitesse_couveuse(ouvert)
-	var en_cours := _oeufs_en_cours()
-	if carburant.surchauffe > 1 and en_cours > 0 and peut_payer(_cout_surchauffe(1.0, en_cours)):
-		vitesse *= carburant.vitesse_surchauffe()
-	return vitesse
+	var chauffe := _pas_surchauffe(1.0, vitesse)
+	return chauffe.get("vitesse", vitesse)
 
 
 ## L'œuf le plus avancé, {} si toutes les places sont vides.
@@ -1027,16 +1047,12 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 			if attente > 0.0:
 				pas = minf(pas, attente)
 		var vitesse := _vitesse_couveuse(ouvert)
-		var en_cours := _oeufs_en_cours()
-		if en_cours > 0 and vitesse > 0.0:
-			var normal := minf(pas, _prochaine_eclosion(vitesse))
-			pas = normal
-			var vite := vitesse * carburant.vitesse_surchauffe()
-			if vite > vitesse:
-				var chauffe := minf(pas, _prochaine_eclosion(vite))
-				if payer(_cout_surchauffe(chauffe, en_cours)):
-					pas = chauffe
-					vitesse = vite
+		var chauffe := _pas_surchauffe(pas, vitesse)
+		if not chauffe.is_empty() and payer(chauffe.cout):
+			pas = chauffe.secondes
+			vitesse = chauffe.vitesse
+		elif vitesse > 0.0:
+			pas = minf(pas, _prochaine_eclosion(vitesse))
 		_travailler(pas)
 		secondes -= pas
 		if vitesse > 0.0:
@@ -1057,8 +1073,8 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 func _prochaine_eclosion(vitesse: float) -> float:
 	var prochaine := INF
 	for o: Dictionary in oeufs:
-		if not o.is_empty():
-			prochaine = minf(prochaine, maxf(0.0, (o.duree - o.avancement) / vitesse))
+		if not o.is_empty() and o.avancement < o.duree:
+			prochaine = minf(prochaine, (o.duree - o.avancement) / vitesse)
 	return prochaine
 
 

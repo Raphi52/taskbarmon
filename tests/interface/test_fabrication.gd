@@ -286,17 +286,53 @@ func test_manque_file_pleine_et_achat_refuse() -> void:
 	_fin()
 
 
-func test_chances_de_qualite_et_dernieres_pieces() -> void:
+func test_chances_de_qualite_dans_les_trois_langues() -> void:
 	_ouvrir()
 	p.atelier.qualites = Panneau.Partie.lire_json("res://donnees/recettes.json").qualites
-	for niveau: int in [1, 2, 3]:
-		p.village.niveaux.atelier = niveau
-		a.actualiser()
-		var parts := p.atelier.chances()
-		for rang: int in parts.size():
-			verifier_egal(a.chances[rang].text, Objets.pourcent(parts[rang] / 100.0), "chance %d au niveau %d" % [rang, niveau])
-			verifier(a.chances[rang].tooltip_text.contains(str(roundi(100 * p.atelier.bonus(a.recette, rang)))), "bonus de cette qualité")
-		verifier(a.batiment.text.contains(str(niveau)) and a.batiment.text.contains(str(100 - parts[0])), "niveau de l'atelier")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		# Épique se débloque au niveau 2, Légendaire au niveau 4.
+		for niveau: int in range(1, p.village.niveau_max() + 1):
+			p.village.niveaux.atelier = niveau
+			a.actualiser()
+			var parts := p.atelier.chances(niveau)
+			var contexte := "%s niveau %d" % [code, niveau]
+			for rang: int in parts.size():
+				_verifier_chance(rang, parts[rang], contexte)
+			verifier(a.batiment.text.contains(str(niveau)) and a.batiment.text.contains(str(100 - parts[0])), contexte)
+	_fin()
+
+
+func _verifier_chance(rang: int, part: int, contexte: String) -> void:
+	var valeur := a.chances[rang]
+	var nom := a.noms_qualites[rang]
+	var qualite := Objets.qualite(rang, p.atelier.qualites)
+	var bonus := Objets.bonus(p.atelier.recettes[a.recette], p.atelier.bonus(a.recette, rang))
+	contexte += " " + qualite
+	verifier_egal(valeur.text, Objets.pourcent(part / 100.0), "chance " + contexte)
+	verifier_egal(nom.text, qualite, "nom " + contexte)
+	verifier_egal(valeur.tooltip_text, qualite + "\n" + bonus, "infobulle " + contexte)
+	var boite := valeur.get_theme_stylebox("normal") as StyleBoxFlat
+	verifier_egal(boite.border_color, Objets.couleur(rang), "bord " + contexte)
+	var fond := boite.bg_color * valeur.modulate * valeur.self_modulate
+	verifier(valeur.get_global_rect().grow(-3).encloses(nom.get_global_rect()), "nom dans le cadre " + contexte)
+	if not is_equal_approx(fond.a, 1.0):
+		verifier(false, "fond translucide sous le pourcentage et le nom " + contexte)
+		return
+	var papier := fond.srgb_to_linear().get_luminance()
+	for texte: Label in [valeur, nom]:
+		# Le nom hérite de modulate du pourcentage, mais pas de self_modulate.
+		var encre := texte.get_theme_color("font_color") * texte.modulate * texte.self_modulate
+		if texte == nom:
+			encre *= valeur.modulate
+		var lettres := fond.blend(encre).srgb_to_linear().get_luminance()
+		var contraste := (maxf(papier, lettres) + 0.05) / (minf(papier, lettres) + 0.05)
+		verifier(contraste >= 4.5, "%s %s contraste %.2f" % [contexte, texte.text, contraste])
+		verifier((lettres > papier) == (part == 0), "contraste inversé à 0 % " + contexte)
+
+
+func test_dernieres_pieces_et_acces_au_village() -> void:
+	_ouvrir()
 	p.atelier._livrer(40, "toque", 3)
 	p.atelier._livrer(41, "casque", 0)
 	a.actualiser()

@@ -127,6 +127,62 @@ func test_trio_anime_face_aux_trois_cibles_et_progression_village_cache() -> voi
 	_demonter()
 
 
+## Lire l'encre dans les textures utilisées par draw_string, y compris la police
+## de secours. La hauteur de ligne inclut du blanc et ne mesure pas le « /5 ».
+func _encre_du_titre(texte: String, taille: int) -> Rect2i:
+	var ligne := TextLine.new()
+	ligne.add_string(texte, Bande.police(), taille)
+	var serveur := TextServerManager.get_primary_interface()
+	var cle := Vector2i(taille, 0)
+	var encre := Rect2i()
+	for glyphe: Dictionary in serveur.shaped_text_get_glyphs(ligne.get_rid()):
+		var fonte: RID = glyphe.font_rid
+		var index: int = glyphe.index
+		var uv := Rect2i(serveur.font_get_glyph_uv_rect(fonte, cle, index))
+		if not uv.has_area():
+			continue
+		var atlas := serveur.font_get_texture_image(fonte, cle, serveur.font_get_glyph_texture_idx(fonte, cle, index))
+		var trace := atlas.get_region(uv).get_used_rect()
+		trace.position += Vector2i(serveur.font_get_glyph_offset(fonte, cle, index) + glyphe.offset)
+		encre = encre.merge(trace) if encre.has_area() else trace
+	return encre
+
+
+func test_marge_du_niveau_dans_le_lisere_dore() -> void:
+	_monter()
+	var langue := TranslationServer.get_locale()
+	var vue := jeu.affichage
+	var taille := vue.TAILLE_TITRE_COMPACT
+	verifier_egal(taille, 10, "corps du niveau compact")
+	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 3})
+	for code: String in Reglages.Langues.CODES:
+		Reglages.Langues.choisir(code)
+		# La pointe du 7 descend encore un pixel sous le 5 dans Georgia.
+		var texte := Reglages.Langues.texte("AVENTURE_NIVEAU", [7]) + "  1/5"
+		var encre := _encre_du_titre(texte, taille)
+		verifier(encre.has_area(), code + " : glyphes du niveau")
+		for largeur: int in range(320, 481):
+			_vue("aventure", largeur)
+			var bouton := vue._bouton()
+			var cadre := vue._cadre_titre(texte, bouton.position.x - vue.MARGE_OBJECTIF)
+			var zone := vue._zone_titre(cadre)
+			var base := vue._ligne_de_base(zone, taille)
+			var interieur := cadre.grow(-2) # Encre extérieure et liseré de Bande.cuir.
+			var haut := base + encre.position.y - interieur.position.y
+			var bas := interieur.end.y - base - encre.end.y
+			var cas := "%s à %d px" % [texte, largeur]
+			verifier(vue._hauteur == 48 and vue._mesure(texte, taille) <= zone.size.x, cas + " : taille inchangée")
+			verifier(vue.alerte and cadre.end.x < bouton.position.x, cas + " : place pour le rejeu et l'alerte")
+			for mon: Jeu.CreatureJeu in vue.heros.values():
+				var sommet := mon.position.y - vue.position.y - mon.scale.y * Jeu.CreatureJeu.HAUTEUR_IMAGE
+				verifier(sommet >= cadre.end.y, cas + " : personnage sous le cadre")
+			if haut < 1 or bas < 1:
+				verifier(false, "%s : marges haut/bas %d/%d px" % [cas, haut, bas])
+				break
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
 func test_la_bande_distingue_le_palier_vise_du_niveau_paye() -> void:
 	_monter()
 	var langue := TranslationServer.get_locale()

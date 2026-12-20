@@ -395,6 +395,18 @@ class ChaineComplete(unittest.TestCase):
         self.assertTrue(any("ligne de base" in p for p in problemes), problemes)
         self.assertTrue(any("marge" in p for p in problemes), problemes)
 
+    def test_controle_refuse_un_dessin_valide_du_mauvais_stade(self):
+        # Les PNG ont la bonne taille, les marges et les pieds restent en place.
+        inversions = [("essai0", "stade2", "stade1"), ("essai1", "stade1", "stade2")]
+        inversions += [(f"essai{i + 1}", f"stade2-v{i}", f"stade1-v{i}") for i in (1, 2, 3)]
+        for espece, source, cible in inversions:
+            shutil.copyfile(self.image(espece, source), self.image(espece, cible))
+
+        problemes = chaine.verifier(self.racine, nombre=10)
+        for espece, _, cible in inversions:
+            with self.subTest(espece=espece, cible=cible):
+                self.assertTrue(any(f"{espece}/{cible}.png" in p and "étendue" in p for p in problemes), problemes)
+
     def test_controle_voit_une_variante_identique(self):
         shutil.copyfile(self.image("essai4", "stade1"), self.image("essai4", "stade1-v2"))
         self.assertIn("essai4 stade 1 : une variante identique à l'image normale", chaine.verifier(self.racine, nombre=10))
@@ -536,6 +548,22 @@ class Originaux(unittest.TestCase):
         livre = chaine.RACINE / "assets" / chemin_livre
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
                          hashlib.sha256(livre.read_bytes()).hexdigest(), str(source))
+
+    def test_pelages_recales_sur_les_portraits_du_stade_1(self):
+        # Les PNG livrés sont réduits après coloration. En inversant ces deux opérations,
+        # les bords lissés peuvent différer, mais les mêmes zones doivent changer de couleur.
+        for espece in chaine.CORPS_STADE1:
+            dossier = chaine.RACINE / "assets" / "creatures" / espece
+            with Image.open(dossier / "stade1.png") as image:
+                base = np.asarray(image)
+            corps, masque = chaine.pelage(espece, base)
+            for rang in (1, 2, 3):
+                with self.subTest(espece=espece, rang=rang):
+                    with Image.open(dossier / f"stade1-v{rang}.png") as image:
+                        livre = np.asarray(image)
+                    regenere = chaine.variante(base, corps, rang, masque)
+                    np.testing.assert_array_equal(regenere[..., 3], livre[..., 3])
+                    self.assertLess(chaine.ecart_moyen(regenere, livre), 3)
 
     def test_archives_identiques_aux_png_livres(self):
         competences = chaine.lire_competences()

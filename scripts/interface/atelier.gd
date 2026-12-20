@@ -151,9 +151,8 @@ func _construire_fiche() -> void:
 		var l := Pose.texte(self, Rect2(530 + rang * 67, 303, 64, 46), 16, Style.CONTOUR)
 		l.mouse_filter = MOUSE_FILTER_PASS
 		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		var teinte := Objets.couleur(rang)
-		l.add_theme_stylebox_override("normal", Style.boite(Style.CREME.lerp(teinte, 0.34), teinte, 3, 10, 0, 4))
-		noms_qualites.append(Pose.texte(l, Rect2(3, 24, 58, 18), 11, Style.CONTOUR, false))
+		l.add_theme_stylebox_override("normal", Style.boite(Style.CREME, Objets.couleur(rang), 3, 10, 0, 4))
+		noms_qualites.append(Pose.texte(l, Rect2(3, 20, 58, 23), 11, Style.CONTOUR, false))
 		chances.append(l)
 	_possede = Pose.texte(self, Rect2(534, 354, 326, 22), 13, Style.CREME, false)
 	moins = Pose.bouton(self, Rect2(534, 382, 54, 50), _changer_quantite.bind(-1), 24)
@@ -324,11 +323,19 @@ func _actualiser_fiche() -> void:
 	_titre_chances.text = Langues.texte("ATELIER_CHANCES")
 	var parts := a.chances()
 	for rang: int in chances.size():
-		chances[rang].text = Objets.pourcent(parts[rang] / 100.0)
-		noms_qualites[rang].text = Objets.qualite(rang, a.qualites)
-		Pose.ajuster(noms_qualites[rang], 12)
-		chances[rang].modulate.a = 1.0 if parts[rang] > 0 else 0.4
-		chances[rang].tooltip_text = "%s\n%s" % [Objets.qualite(rang, a.qualites), Objets.bonus(modele, a.bonus(recette, rang))]
+		var chance := chances[rang]
+		var qualite := noms_qualites[rang]
+		chance.text = Objets.pourcent(parts[rang] / 100.0)
+		qualite.text = Objets.qualite(rang, a.qualites)
+		Pose.ajuster(qualite, 12)
+		# À 0 %, inverser le contraste sans atténuer le nom, enfant du pourcentage.
+		var disponible := parts[rang] > 0
+		var boite := chance.get_theme_stylebox("normal") as StyleBoxFlat
+		boite.bg_color = Style.CREME.lerp(boite.border_color, 0.34) if disponible else Style.CONTOUR
+		var encre := Style.CONTOUR if disponible else Style.CREME
+		chance.add_theme_color_override("font_color", encre)
+		qualite.add_theme_color_override("font_color", encre)
+		chance.tooltip_text = "%s\n%s" % [qualite.text, Objets.bonus(modele, a.bonus(recette, rang))]
 	var portes := partie.porteurs()
 	var total := 0
 	var sur_mons := 0

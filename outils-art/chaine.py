@@ -447,6 +447,16 @@ CORPS_STADE1 = {
 }
 
 
+# Limites alpha des peintures sur lesquelles CORPS_STADE1 a été tracé, avant cadrage à 80 %.
+# Comme Image.getbbox() : gauche, haut, droite et bas exclus. Les marges varient selon le dessin.
+CADRES_PELAGE_STADE1 = {
+    "baobo": (9, 53, 503, 504), "bouloche": (8, 63, 503, 504),
+    "bricolin": (8, 50, 503, 504), "capioche": (8, 40, 503, 504),
+    "escarwagon": (8, 30, 504, 504), "ornisoc": (9, 41, 503, 504),
+    "patatou": (9, 33, 503, 504), "poelpe": (15, 8, 497, 504),
+    "ratelou": (8, 54, 503, 504), "tricopaga": (17, 10, 494, 504),
+}
+
 # Écarts de teinte (°) où un pixel quitte le pelage. Les pelages violets ont des reflets roses : sans une plage plus
 # large, ils resteraient en taches.
 PLAGES_PELAGE = {"bouloche": (45, 62), "bricolin": (45, 75)}
@@ -569,7 +579,15 @@ def pelage(espece: str, rgba: np.ndarray, stade: int = 1) -> tuple[dict, np.ndar
         (dessin.ellipse if len(reserve) == 4 else dessin.polygon)(reserve, fill=0)
     corps = {"genre": "pale"} if teinte is None else {
         "genre": "colore", "teinte": teinte, "plage": plages.get(espece, PLAGES_PELAGE.get(espece, (28, 55)))}
-    return corps, ndimage.gaussian_filter(np.asarray(masque, np.float32) / 255, sigma=2)
+    poids = ndimage.gaussian_filter(np.asarray(masque, np.float32) / 255, sigma=2)
+    if stade == 1 and espece in CADRES_PELAGE_STADE1:
+        # Recaler ensemble pelage, réserves et bords doux sur le dessin réellement chargé.
+        haut, bas, gauche, droite = boite(rgba[..., 3])
+        source = Image.fromarray(poids).crop(CADRES_PELAGE_STADE1[espece])
+        reduit = source.resize((droite - gauche, bas - haut), Image.LANCZOS)
+        poids = np.zeros_like(poids)
+        poids[haut:bas, gauche:droite] = np.clip(np.asarray(reduit), 0, 1)
+    return corps, poids
 
 
 def nettoyer_espece(source: Path, espece: str, racine: Path = RACINE) -> dict:
@@ -832,13 +850,14 @@ def planche(racine: Path = RACINE, sortie: Path | None = None) -> Path:
 
 
 # --- Contrôle des données ----------------------------------------------------------------------------------------
-def controler_image(res: str, chemin: Path) -> tuple[list[str], np.ndarray | None]:
+def controler_image(res: str, chemin: Path, stade: int) -> tuple[list[str], np.ndarray | None]:
     """Problèmes d'une image de créature (taille, transparence, cadrage) et ses pixels si elle est lisible."""
     with Image.open(chemin) as image:
         if image.size != (TAILLE, TAILLE):
             return [f"{res} : {image.size} au lieu de {TAILLE}²"], None
         if image.mode != "RGBA":
             return [f"{res} : mode {image.mode} au lieu de RGBA (fond transparent)"], None
+        limites = image.getchannel("A").getbbox()
         pixels = np.asarray(image)
     alpha = pixels[..., 3]
     problemes = []
@@ -847,6 +866,11 @@ def controler_image(res: str, chemin: Path) -> tuple[list[str], np.ndarray | Non
         problemes.append(f"{res} : dessin dans la marge de {MARGE} px (fond non transparent ou mauvais cadrage)")
     if not alpha[bas - 1].any():
         problemes.append(f"{res} : pieds hors de la ligne de base (ligne {bas - 1})")
+    attendu = round((TAILLE - 2 * MARGE) * ECHELLE_STADE[stade])
+    gauche, haut, droite, bas = limites or (0, 0, 0, 0)
+    etendue = max(droite - gauche, bas - haut)
+    if etendue != attendu:
+        problemes.append(f"{res} : étendue visible de {etendue} px au lieu de {attendu} px au stade {stade}")
     return problemes, pixels
 
 
@@ -884,7 +908,7 @@ def verifier(racine: Path = RACINE, nombre: int = 40) -> list[str]:
                 if not res or not vers_fichier(racine, res).exists():
                     problemes.append(f"{nom} : image absente {res!r}")
                     continue
-                trouves, pixels = controler_image(res, vers_fichier(racine, res))
+                trouves, pixels = controler_image(res, vers_fichier(racine, res), stade)
                 problemes += trouves
                 if pixels is not None:
                     vues.append(pixels)

@@ -19,6 +19,10 @@ const NUIT := Color("0a132a")
 ## La patte occupe les 55 derniers pixels. Garder un intervalle libre même après arrondi à la grille de clic.
 const MARGE_DROITE := 64.0
 const TAILLE_MIN := 9
+## À 10 px, « 第7关 » occupe 13 lignes entre le haut de 第 et la pointe du 7.
+## Garder une ligne libre de chaque côté de l'encre, en plus des deux bords de 2 px.
+const HAUTEUR_TITRE_COMPACT := 19.0
+const TAILLE_TITRE_COMPACT := 10
 ## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
 const MARGE_OBJECTIF := 7
 const DUREE_ACCUEIL := 2.4
@@ -372,7 +376,8 @@ func animer(delta: float) -> void:
 	var pas := (_terrain - espace - 4.0) / (heros.size() + 1)
 	_decalage_outil = clampf(pas * 0.5 - (10 if compacte else 18), 0, 27)
 	var sol := _hauteur - 5.5
-	var plafond := 18.5 if bandeau or not compacte else 15.5
+	var plafond := HAUTEUR_TITRE_COMPACT + 0.5 if compacte and not bandeau else 18.5
+	# Réserver le rebond pour que la cible garde sa taille pendant son entrée.
 	var hauteur := minf(sol - plafond - 1.6, pas - 1.0)
 	_centre_coup = Vector2(_terrain - pas - 2 - espace * 0.5, (sol + plafond) * 0.5)
 	_point = Vector2(_terrain - 2 - pas * 0.5, sol)
@@ -523,6 +528,10 @@ func _mesure(texte: String, taille: int) -> float:
 	return _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 
 
+func _ligne_de_base(cadre: Rect2, taille: int) -> float:
+	return roundf(cadre.get_center().y + (_police.get_ascent(taille) - _police.get_descent(taille)) * 0.5)
+
+
 ## Les noms et les quantités sont indivisibles. À la taille minimale, comprimer
 ## seulement la largeur des glyphes si la police de secours prend plus de place.
 func _texte(texte: String, cadre: Rect2, taille: int, couleur := CREME, contour := 0) -> void:
@@ -532,9 +541,7 @@ func _texte(texte: String, cadre: Rect2, taille: int, couleur := CREME, contour 
 		taille -= 1
 	var w := _mesure(texte, taille)
 	var ratio := minf(1, cadre.size.x / maxf(1, w))
-	var milieu := cadre.get_center()
-	var base := (_police.get_ascent(taille) - _police.get_descent(taille)) * 0.5
-	var p := Vector2(milieu.x - w * ratio * 0.5, milieu.y + base).round()
+	var p := Vector2(roundf(cadre.get_center().x - w * ratio * 0.5), _ligne_de_base(cadre, taille))
 	draw_set_transform(p, 0, Vector2(ratio, 1))
 	if contour > 0:
 		draw_string_outline(_police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, contour, ENCRE)
@@ -733,12 +740,22 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var roles := Langues.texte("EXP_EQUIPE", [combattants, heros.size() - combattants])
 	if _mesure(texte + " · " + roles, 10) <= place:
 		texte += " · " + roles
-	var w := minf(place + 4, _mesure(texte, 11) + 10)
-	# Les bords lissés des étiquettes restent à l'intérieur du verger même
-	# lorsqu'un message d'ami remplace toute la ligne du haut.
-	var cadre := Rect2(2, 2, w, 13 if compacte else 16)
+	var cadre := _cadre_titre(texte, place)
 	Bande.cuir(self, cadre)
-	_texte(texte, cadre.grow(-2), 10 if compacte else 11, OR)
+	_texte(texte, _zone_titre(cadre), TAILLE_TITRE_COMPACT if compacte else 11, OR)
+
+
+func _cadre_titre(texte: String, place: float) -> Rect2:
+	var w := minf(place + 4, _mesure(texte, 11) + 10)
+	return Rect2(2, 0, w, HAUTEUR_TITRE_COMPACT) if compacte else Rect2(2, 2, w, 16)
+
+
+func _zone_titre(cadre: Rect2) -> Rect2:
+	var interieur := cadre.grow(-2)
+	if compacte:
+		# Le centrage typographique de Georgia pose la pointe du 7 un pixel trop bas.
+		interieur.position.y -= 1
+	return interieur
 
 
 func _nom_cible() -> String:

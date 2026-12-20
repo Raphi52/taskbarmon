@@ -73,10 +73,30 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 	var trio := jeu.partie.aventuriers.duplicate()
 	var roles := _priorites(trio)
 	var reprise := false
+	var evolution := 0
+	var campagne := 0
+	var tampons := 0
+	var dernier_tampon := 0
+	var attente_max := 0
+	var palier := 0
 	while temps < 7200 and jeu.partie.aventure.carnet.total() < 30:
 		_avancer()
 		temps += 1
 		var a := jeu.partie.aventure
+		if evolution == 0:
+			for uid: int in trio:
+				if jeu.partie.trouver(uid).stade >= 2:
+					evolution = temps
+					break
+		if campagne == 0 and a.boss_vaincus.size() == a.niveaux.size():
+			campagne = temps
+		var total := a.carnet.total()
+		if total > tampons:
+			if temps - dernier_tampon > attente_max:
+				attente_max = temps - dernier_tampon
+				palier = tampons
+			dernier_tampon = temps
+			tampons = total
 		if temps == 573:
 			verifier_egal([a.boss_vaincus.size(), a.carnet.total()], [10, 10], "campagne initiale inchangée")
 		if not reprise and a.carnet.total() >= 20 and a.etape == 1 and a.secondes == 1:
@@ -87,6 +107,8 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 			verifier_egal(jeu.partie.aventure.vers_dict(), etat, "même filon et mêmes records à la reprise")
 			reprise = true
 	var p := jeu.partie
+	print("RYTHME premier stade 2 à %d s, dix boss à %d s, attente max entre tampons %d s à %d/30, fin à %d s" % [
+		evolution, campagne, attente_max, palier, temps])
 	verifier(reprise, "reprise pendant les défis")
 	verifier_egal([p.aventuriers, _priorites(trio), p.atelier.pieces.size()], [trio, roles, 0],
 		"aucun équipement ni changement des préférences du trio")

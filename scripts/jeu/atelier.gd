@@ -31,7 +31,7 @@ var file: Array[Dictionary] = []
 var pieces: Dictionary = {}
 var rangs: Dictionary = {}
 var verrous: Dictionary = {}
-## Rang d'affûtage par pièce (1..affutage_max). Chaque rang ajoute `bonus_par_rang` du bonus de la pièce.
+## Rang d'affûtage par pièce (1..affutage_max). Chaque rang rapporte au moins un point de bonus.
 var affutages: Dictionary = {}
 var affutage_max: int
 var bonus_par_rang: float
@@ -186,8 +186,10 @@ func rang(piece: int) -> int:
 
 ## Le pour cent affiché est exactement celui qui est appliqué, affûtage compris.
 func bonus(recette: String, rang_voulu: int, affutage_voulu := 0) -> float:
-	var affute := 1.0 + bonus_par_rang * affutage_voulu
-	return roundf(100.0 * float(recettes[recette].bonus) * float(qualites[rang_voulu].facteur) * affute) / 100.0
+	var points := 100.0 * float(recettes[recette].bonus) * float(qualites[rang_voulu].facteur)
+	# Même une petite pièce commune progresse à chaque rang malgré l'affichage en pourcents entiers.
+	var par_rang := maxf(1.0, points * bonus_par_rang)
+	return roundf(points + par_rang * affutage_voulu) / 100.0
 
 
 func bonus_piece(piece: int) -> float:
@@ -208,7 +210,7 @@ func facteur(c: Dictionary, effet: String) -> float:
 		if id == 0 or emplacement(id) != place:
 			continue
 		if recettes[pieces[id]].effet == effet:
-			resultat *= 1.0 + bonus_piece(id)
+			resultat += bonus_piece(id)
 	return resultat
 
 

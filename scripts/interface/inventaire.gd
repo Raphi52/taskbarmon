@@ -18,11 +18,11 @@ const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
 const COLONNES := 8
-const RANGEES := 4
-const COTE := 64
+const RANGEES := 3
+const COTE := 62
 const ECART := 6
 const PANNEAUX := [Rect2(12, 10, 222, 521), Rect2(242, 10, 322, 521), Rect2(572, 10, 592, 521)]
-const FICHE := Rect2(584, 346, 568, 173)
+const FICHE := Rect2(584, 314, 568, 205)
 ## Trois cases de chaque côté du Mon, dans l'ordre d'Objets.PLACES. Le dessin pâle dit ce qui manque.
 const CASES_PAR_COTE := 3
 const COTE_TENUE := 66
@@ -45,10 +45,15 @@ var places := {}
 var cases: Array[CaseObjet] = []
 var onglets := {}
 var tout_fusionner: Button
+var prix_lot: Label
+var _lot_affiche := {}
+var _prix_affutage := {}
+var _prix_fusion := {}
 var au_mieux: Button
 var tout_retirer: Button
 var equiper: Button
-var fusionner: Button
+var fusionner := Pose.BoutonSuivi.new()
+var affuter := Pose.BoutonSuivi.new()
 var recycler := Pose.BoutonSuivi.new()
 var recycler_pile := Pose.BoutonSuivi.new()
 ## Ce que le recyclage rend, en images : le même dessin qu'à la fabrication.
@@ -198,37 +203,39 @@ func _construire_sac() -> void:
 		onglets[cle] = b
 		x += large + 4
 	tout_fusionner = Pose.bouton(self, Rect2(946, 19, 200, 40), _tout_fusionner, 15, Style.OR)
-	_defilement = _liste(Rect2(590, 66, 568, RANGEES * COTE + (RANGEES - 1) * ECART), _grille, COLONNES, ECART)
+	prix_lot = Pose.texte(self, Rect2(590, 59, 556, 55), 13, Style.CREME)
+	_defilement = _liste(Rect2(590, 114, 568, RANGEES * COTE + (RANGEES - 1) * ECART), _grille, COLONNES, ECART)
 	_defilement.set_drag_forwarding(Callable(), _accepte_retrait, _recevoir_retrait)
 
 
 func _construire_fiche() -> void:
-	apercu = CaseObjet.new(94)
-	apercu.position = FICHE.position + Vector2(12, 12)
+	apercu = CaseObjet.new(66)
+	apercu.position = FICHE.position + Vector2(26, 8)
 	apercu.mouse_filter = MOUSE_FILTER_IGNORE
 	apercu.focus_mode = FOCUS_NONE
 	add_child(apercu)
-	cadenas = Pose.bouton(self, Rect2(FICHE.position + Vector2(12, 118), Vector2(94, 46)), _basculer_cadenas, 12)
-	var x := FICHE.position.x + 120
-	nom_piece = Pose.texte(self, Rect2(x, 354, 244, 28), 20, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
-	qualite = Pose.texte(self, Rect2(x, 381, 244, 20), 14, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
-	effet = Pose.texte(self, Rect2(x, 403, 244, 26), 16, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
-	detail = Pose.texte(self, Rect2(x, 432, 244, 82), 13, Style.CONTOUR, false, HORIZONTAL_ALIGNMENT_LEFT)
+	cadenas = Pose.bouton(self, Rect2(594, 392, 98, 34), _basculer_cadenas, 12)
+	var x := FICHE.position.x + 116
+	nom_piece = Pose.texte(self, Rect2(x, 315, 246, 27), 18, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
+	qualite = Pose.texte(self, Rect2(x, 342, 246, 23), 14, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
+	effet = Pose.texte(self, Rect2(x, 365, 246, 23), 15, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
+	detail = Pose.texte(self, Rect2(x, 388, 246, 40), 13, Style.CONTOUR, false, HORIZONTAL_ALIGNMENT_LEFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	equiper = Pose.bouton(self, Rect2(952, 355, 190, 48), _equiper, 15, Color("9ceac4"))
-	fusionner = Pose.bouton(self, Rect2(952, 408, 190, 48), _fusionner, 14, Style.OR)
-	Pose.bouton(self, Rect2(952, 461, 190, 48), _recycler.bind(false), 14, Style.CREME, recycler)
+	equiper = Pose.bouton(self, Rect2(952, 323, 190, 46), _equiper, 15, Color("9ceac4"))
+	Pose.bouton(self, Rect2(594, 433, 270, 77), _affuter, 14, Color("9ceac4"), affuter)
+	Pose.bouton(self, Rect2(872, 433, 270, 77), _fusionner, 14, Style.OR, fusionner)
+	Pose.bouton(self, Rect2(952, 376, 190, 50), _recycler.bind(false), 14, Style.CREME, recycler)
 	# Le libellé monte, les ressources rendues prennent la moitié basse du bouton.
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		recycler.get_theme_stylebox(etat).content_margin_bottom = 22
-	for i: int in 2:
+	for i: int in 3:
 		var part := Control.new()
 		part.mouse_filter = MOUSE_FILTER_IGNORE
 		recycler.add_child(part)
 		rendus.append({"part": part, "image": Pose.image(part, Rect2(0, 24, 19, 19)),
 			"texte": Pose.texte(part, Rect2(20, 23, 36, 20), 13, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)})
-	Pose.bouton(self, Rect2(1090, 461, 52, 48), _recycler.bind(true), 14, Style.CREME, recycler_pile)
+	Pose.bouton(self, Rect2(1090, 376, 52, 50), _recycler.bind(true), 14, Style.CREME, recycler_pile)
 	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 14), Vector2(492, 88)), 16, Style.CONTOUR)
 	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fabriquer = Pose.bouton(self, Rect2(758, 456, 220, 46), func() -> void: fabrication.emit(), 16, Style.OR)
@@ -280,9 +287,14 @@ func _choisir_place(place: String) -> void:
 		_viser(portee)
 
 
+## Une pièce qui rejoint une pile après affûtage reste sélectionnée.
+func _exemplaire(c: CaseObjet) -> int:
+	return piece if c.contenu.ids.has(piece) else c.contenu.ids[0]
+
+
 func _choisir_case(c: CaseObjet) -> void:
 	if not c.contenu.is_empty():
-		_viser(c.contenu.ids[0])
+		_viser(_exemplaire(c))
 
 
 # --- Gestes -------------------------------------------------------------------------------------------------------
@@ -296,7 +308,7 @@ static func _geste_rapide(evt: InputEvent) -> bool:
 func _geste_case(evt: InputEvent, c: CaseObjet) -> void:
 	if _geste_rapide(evt) and not c.contenu.is_empty():
 		accept_event()
-		_donner(uid, c.contenu.ids[0])
+		_donner(uid, _exemplaire(c))
 
 
 func _geste_place(evt: InputEvent, place: String) -> void:
@@ -319,7 +331,7 @@ func _saisir(source: Control, id: int) -> Dictionary:
 
 
 func _saisir_case(_point: Vector2, c: CaseObjet) -> Variant:
-	return null if c.contenu.is_empty() else _saisir(c, c.contenu.ids[0])
+	return null if c.contenu.is_empty() else _saisir(c, _exemplaire(c))
 
 
 func _saisir_place(_point: Vector2, place: String) -> Variant:
@@ -403,11 +415,19 @@ func _tout_retirer() -> void:
 	_si_change(change)
 
 
+func _affuter() -> void:
+	_si_change(_prix_affutage == partie.cout_affutage(piece) and partie.affuter(piece))
+
+
 func _fusionner() -> void:
-	_si_change(partie.fusionner(piece))
+	_si_change(_prix_fusion == partie.cout_fusion(piece) and partie.fusionner(piece))
 
 
 func _tout_fusionner() -> void:
+	# Une livraison ou une dépense entre l'affichage et le clic peut changer le prix du lot.
+	if _lot_affiche != partie.prevoir_fusions():
+		actualiser()
+		return
 	_si_change(partie.fusionner_tout() > 0)
 
 
@@ -447,7 +467,7 @@ func _nom_de(c: Dictionary) -> String:
 	return Langues.nom_espece(partie.especes[c.espece], c.stade)
 
 
-## Une pile = même recette, même qualité, même cadenas. Une pièce portée reste seule, avec son porteur.
+## Les exemplaires d'un même rang d'affûtage s'empilent. Une pièce portée reste seule.
 func groupes(place := "") -> Array[Dictionary]:
 	var a := partie.atelier
 	var porteurs := partie.porteurs()
@@ -456,7 +476,7 @@ func groupes(place := "") -> Array[Dictionary]:
 		if place != "" and a.emplacement(id) != place:
 			continue
 		var ferme: bool = a.verrous.has(id)
-		var cle := [a.pieces[id], a.rang(id), ferme, porteurs.get(id, 0)]
+		var cle := [a.pieces[id], a.rang(id), ferme, porteurs.get(id, 0), a.affutage(id)]
 		if not par_cle.has(cle):
 			par_cle[cle] = {"ids": [], "recette": cle[0], "rang": cle[1], "verrou": ferme, "porteur": cle[3]}
 		par_cle[cle].ids.append(id)
@@ -604,10 +624,15 @@ func _actualiser_valeurs(c: Dictionary) -> void:
 		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else (HAUSSE if ecart > 0 else BAISSE))
 
 
+func _nom_piece(id: int) -> String:
+	var nom := Objets.nom(partie.atelier.pieces[id])
+	var rang := partie.atelier.affutage(id)
+	return nom + (" +%d" % rang if rang > 0 else "")
+
+
 func _resume(id: int) -> String:
-	var recette: String = partie.atelier.pieces[id]
-	var modele: Dictionary = partie.atelier.recettes[recette]
-	return "%s\n%s · %s\n%s" % [Objets.nom(recette), Objets.qualite(partie.atelier.rang(id), partie.atelier.qualites),
+	var modele: Dictionary = partie.atelier.recettes[partie.atelier.pieces[id]]
+	return "%s\n%s · %s\n%s" % [_nom_piece(id), Objets.qualite(partie.atelier.rang(id), partie.atelier.qualites),
 		Objets.emplacement(modele.emplacement), Objets.bonus(modele, partie.atelier.bonus_piece(id))]
 
 
@@ -617,6 +642,9 @@ func _case(i: int) -> CaseObjet:
 		neuve.pressed.connect(_choisir_case.bind(neuve))
 		neuve.gui_input.connect(_geste_case.bind(neuve))
 		neuve.set_drag_forwarding(_saisir_case.bind(neuve), _accepte_retrait, _recevoir_retrait)
+		var rang := Pose.texte(neuve, Rect2(3, COTE - 22, 27, 19), 12, Style.CREME)
+		rang.name = "Affutage"
+		rang.add_theme_stylebox_override("normal", Style.boite(Style.CONTOUR, Style.OR, 1, 8, 0, 0))
 		_grille.add_child(neuve)
 		cases.append(neuve)
 	return cases[i]
@@ -628,9 +656,26 @@ func _actualiser_sac() -> void:
 		onglets[cle].tooltip_text = Langues.texte("INV_TOUT") if cle == "" else Objets.emplacement(cle)
 		onglets[cle].accessibility_name = onglets[cle].tooltip_text
 	onglets[""].text = Langues.texte("INV_TOUT")
-	var possibles := partie.fusions_possibles()
+	_lot_affiche = partie.prevoir_fusions()
+	var possibles: int = _lot_affiche.nombre
 	tout_fusionner.text = Langues.texte("INV_TOUT_FUSIONNER") + ("  ·  %d" % possibles if possibles > 0 else "")
-	tout_fusionner.tooltip_text = Langues.texte("INV_FUSION_AIDE", [partie.atelier.fusion])
+	var aide := Langues.texte("INV_FUSION_AIDE", [partie.atelier.fusion])
+	var suivant: Dictionary = _lot_affiche.suivant
+	prix_lot.text = aide
+	if possibles > 0:
+		prix_lot.text = Langues.texte("INV_PRIX_LOT", [Langues.quantites(_lot_affiche.cout, 4)])
+	elif not suivant.is_empty():
+		prix_lot.text = Langues.texte("INV_PRIX_SUIVANT", [Langues.quantites(suivant)])
+	if not suivant.is_empty():
+		var reste := partie.ressources.duplicate()
+		for nom: String in _lot_affiche.cout:
+			reste[nom] -= _lot_affiche.cout[nom]
+		var manque := Langues.manques(suivant, reste)
+		prix_lot.text += "\n" + Langues.texte("INV_MANQUE_SUIVANT" if possibles > 0 else "ATELIER_MANQUE",
+			[Langues.quantites(manque, 0, true)])
+	Pose.ajuster(prix_lot, 13)
+	tout_fusionner.tooltip_text = aide if prix_lot.text == aide else prix_lot.text + "\n" + aide
+	tout_fusionner.accessibility_name = tout_fusionner.text + " · " + prix_lot.text
 	Style.desactiver(tout_fusionner, possibles == 0)
 	# La tenue du Mon affiché est déjà à côté de lui.
 	var liste := groupes(filtre).filter(func(g: Dictionary) -> bool: return g.porteur != uid)
@@ -639,6 +684,12 @@ func _actualiser_sac() -> void:
 		var b := _case(i)
 		b.visible = i < nombre
 		b.contenu = liste[i] if i < liste.size() else {}
+		var marque: Label = b.get_node("Affutage")
+		var rang := 0 if b.contenu.is_empty() else partie.atelier.affutage(b.contenu.ids[0])
+		marque.visible = rang > 0
+		if marque.visible:
+			marque.text = "+%d" % rang
+			marque.position.x = 3 if b.contenu.porteur == 0 else COTE - 30
 		if b.contenu.is_empty():
 			_vider_case(b)
 		else:
@@ -672,7 +723,7 @@ func _remplir_case(b: CaseObjet) -> void:
 
 
 func _actualiser_fiche(c: Dictionary) -> void:
-	for controle: Control in [apercu, cadenas, nom_piece, qualite, effet, detail, equiper, fusionner, recycler, recycler_pile]:
+	for controle: Control in [apercu, cadenas, nom_piece, qualite, effet, detail, equiper, affuter, fusionner, recycler, recycler_pile]:
 		controle.visible = piece != 0
 	_aide.visible = piece == 0
 	fabriquer.visible = piece == 0
@@ -684,19 +735,21 @@ func _actualiser_fiche(c: Dictionary) -> void:
 	var groupe := _groupe_de(piece)
 	var modele: Dictionary = a.recettes[groupe.recette]
 	apercu.afficher(Objets.illustration(groupe.recette), groupe.rang)
-	nom_piece.text = Objets.nom(groupe.recette)
-	Pose.ajuster(nom_piece, 20)
+	nom_piece.text = _nom_piece(piece)
+	Pose.ajuster(nom_piece, 18)
 	qualite.text = Objets.qualite(groupe.rang, a.qualites) + " · " + Objets.emplacement(modele.emplacement)
 	qualite.add_theme_color_override("font_color", Objets.couleur(groupe.rang).darkened(0.42))
 	effet.text = Objets.bonus(modele, a.bonus_piece(piece))
-	Pose.ajuster(effet, 16)
+	Pose.ajuster(effet, 15)
 	detail.text = Objets.detail(groupe.recette)
 	if groupe.porteur != 0 and groupe.porteur != uid:
-		detail.text = Langues.texte("TENUE_PORTE", [_nom_de(partie.fiche(groupe.porteur))]) + "\n" + detail.text
+		qualite.text += " · " + Langues.texte("TENUE_PORTE", [_nom_de(partie.fiche(groupe.porteur))])
+	Pose.ajuster(qualite, 14)
 	cadenas.text = Langues.texte("INV_OUVRIR" if a.verrous.has(piece) else "INV_FERMER")
 	cadenas.tooltip_text = Langues.texte("INV_CADENAS_AIDE")
 	Pose.ajuster_bouton(cadenas, 13)
 	_actualiser_equiper(c, groupe, modele.emplacement)
+	_actualiser_affutage(groupe)
 	_actualiser_fusion(groupe)
 	_actualiser_recyclage(groupe)
 
@@ -711,29 +764,62 @@ func _actualiser_equiper(c: Dictionary, groupe: Dictionary, place: String) -> vo
 	Pose.ajuster_bouton(equiper, 16)
 
 
+func _actualiser_affutage(groupe: Dictionary) -> void:
+	var a := partie.atelier
+	var rang := a.affutage(piece)
+	var cout := partie.cout_affutage(piece)
+	_prix_affutage = cout
+	if cout.is_empty():
+		affuter.text = "%s +%d" % [Langues.texte("INV_AFFUTAGE_MAX"), rang]
+	else:
+		var suivant := a.bonus(groupe.recette, groupe.rang, rang + 1)
+		affuter.text = "%s +%d → +%d · +%s → +%s\n%s" % [Langues.texte("INV_AFFUTER"), rang, rang + 1,
+			Objets.pourcent(a.bonus_piece(piece)), Objets.pourcent(suivant), Langues.quantites(cout, 2)]
+	_prix_action(affuter, cout, partie.peut_affuter(piece))
+
+
 func _actualiser_fusion(groupe: Dictionary) -> void:
 	var a := partie.atelier
-	fusionner.tooltip_text = Langues.texte("INV_FUSION_AIDE", [a.fusion])
-	if groupe.rang >= a.qualites.size() - 1:
+	var cout := partie.cout_fusion(piece)
+	_prix_fusion = cout
+	if cout.is_empty():
 		fusionner.text = Langues.texte("INV_MAX")
-		Style.desactiver(fusionner, true)
 	else:
-		var presents := mini(partie.matieres(piece).size() + 1, a.fusion)
-		fusionner.text = "%s %d/%d\n%s +%s" % [Langues.texte("INV_FUSIONNER"), presents, a.fusion,
-			Objets.qualite(groupe.rang + 1, a.qualites), Objets.pourcent(a.bonus(groupe.recette, groupe.rang + 1))]
-		Style.desactiver(fusionner, presents < a.fusion)
-	Pose.ajuster_bouton(fusionner, 14)
+		var matieres := partie.matieres(piece).slice(0, a.fusion - 1)
+		var affutage := a.affutage(piece)
+		for id: int in matieres:
+			affutage = maxi(affutage, a.affutage(id))
+		var suivant := a.bonus(groupe.recette, groupe.rang + 1, affutage)
+		fusionner.text = "%s %d/%d · %s +%s\n%s" % [Langues.texte("INV_FUSIONNER"), matieres.size() + 1,
+			a.fusion, Objets.qualite(groupe.rang + 1, a.qualites), Objets.pourcent(suivant), Langues.quantites(cout, 2)]
+	_prix_action(fusionner, cout, partie.peut_fusionner(piece), Langues.texte("INV_FUSION_AIDE", [a.fusion]))
+
+
+func _prix_action(bouton: Pose.BoutonSuivi, cout: Dictionary, possible: bool, aide := "") -> void:
+	var manque := Langues.manques(cout, partie.ressources)
+	if not manque.is_empty():
+		aide = Langues.texte("ATELIER_MANQUE", [Langues.quantites(manque, 2, true)])
+	bouton.informer(aide)
+	bouton.accessibility_name = bouton.text + (" · " + aide if aide != "" else "")
+	Pose.ajuster_bouton(bouton, 14)
+	Style.desactiver(bouton, not possible)
 
 
 func _actualiser_recyclage(groupe: Dictionary) -> void:
-	var valeur := partie.atelier.valeur(groupe.recette, groupe.rang)
+	var a := partie.atelier
+	var valeur := a.valeur(groupe.recette, groupe.rang)
+	var affute := a.valeur_affutage(groupe.recette, a.affutage(piece))
+	for id: String in affute:
+		valeur[id] = int(valeur.get(id, 0)) + int(affute[id])
 	var possible := partie.consommable(piece)
 	if not possible or (_a_confirmer.size() > 1 and _a_confirmer != groupe.ids):
 		_a_confirmer.clear()
 	recycler_pile.visible = possible and groupe.ids.size() > 1
 	recycler_pile.text = "×%d" % groupe.ids.size()
 	if recycler_pile.visible:
-		var pile := partie.atelier.valeur(groupe.recette, groupe.rang, groupe.ids.size())
+		var pile := valeur.duplicate()
+		for id: String in pile:
+			pile[id] *= groupe.ids.size()
 		var manque_pile := partie.place_a_liberer(pile)
 		Style.desactiver(recycler_pile, not manque_pile.is_empty())
 		var aide := Langues.texte("INV_RECYCLER_PILE")
@@ -755,13 +841,21 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		recycler.text = Langues.texte("ATELIER_PLACE")
 		possible = false
 	Pose.ajuster_bouton(recycler, 14)
+	var largeur := minf(57.0, (recycler.size.x - 12) / valeur.size())
 	for i: int in rendus.size():
+		var vue := rendus[i]
+		vue.part.visible = i < valeur.size()
+		if not vue.part.visible:
+			continue
 		var ressource: String = valeur.keys()[i]
-		rendus[i].image.texture = Objets.illustration(ressource)
-		rendus[i].texte.text = "+%d" % (valeur[ressource] if possible else 0)
-		# Les pièces T3 rendent jusqu'à trois chiffres : la taille se réduit plutôt que de déborder.
-		Pose.ajuster(rendus[i].texte, 13)
-		rendus[i].part.position.x = recycler.size.x / 2 - 54 + i * 57
-		rendus[i].part.modulate.a = 1.0 if possible else 0.5
+		vue.image.texture = Objets.illustration(ressource)
+		vue.texte.text = "+%d" % (valeur[ressource] if possible else 0)
+		var cote := 16 if largeur < 50.0 else 19
+		vue.image.size = Vector2(cote, cote)
+		vue.texte.position.x = cote
+		vue.texte.size.x = largeur - cote
+		Pose.ajuster(vue.texte, 13)
+		vue.part.position.x = recycler.size.x / 2 + largeur * (i - valeur.size() / 2.0)
+		vue.part.modulate.a = 1.0 if possible else 0.5
 	recycler.accessibility_name = recycler.text + " · " + recycler.tooltip_text
 	Style.desactiver(recycler, not possible)

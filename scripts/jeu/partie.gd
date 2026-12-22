@@ -51,6 +51,14 @@ const PRECISION := float(Atelier.UNITES_PAR_SECONDE)
 var aventure: Aventure
 var competences := Competences.new(lire_json(Competences.CHEMIN))
 var _regles_aventure: Dictionary
+## Bonus de récolte avant le passage au cumul additif (donnees/recettes.json avant le rééquilibrage).
+## Uniquement pour vérifier un ancien carnet, jamais pour équiper ou produire.
+const BONUS_HISTORIQUES := {
+	"panier": 0.6, "casque": 0.5, "gants": 1.1, "tablier": 1.15, "toque": 0.5, "arrosoir": 0.7,
+	"plastron": 0.75, "cuirasse": 1.05, "bourgeon": 0.7, "champignon": 1.2, "grelot": 0.75,
+	"foulard": 1.1, "collier": 0.4, "sacoche": 0.5, "hotte": 0.8, "ailes": 1.2, "bottes": 1.1,
+	"sabots": 0.4, "patins": 0.8, "chaussons": 0.75}
+var _bonus_historiques: Dictionary = {}
 var village: Village
 var atelier: Atelier
 var aventuriers: Array[int] = []
@@ -86,8 +94,8 @@ var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Tirages du butin de biome, séparés des sauvages et de la fabrication pour ne pas décaler leurs suites.
 var hasard_butin: RandomNumberGenerator = RandomNumberGenerator.new()
-## Toujours vrai en jeu. Le banc l'éteint (tests/lanceur_tests.gd) : ses scénarios comptent les pièces une à une.
-var butin_actif := not bool(ProjectSettings.get_setting("taskbar_mon/sans_butin_de_biome", false))
+## Les scénarios qui isolent la fabrication peuvent couper les tirages sur leur seule partie.
+var butin_actif := true
 var steam := ProprieteSteam.new()
 var demonstration := false
 var _trio_demo: Array[int] = []
@@ -141,6 +149,7 @@ func nouvelle() -> void:
 	aventure.depuis_dict({})
 	village.depuis_dict({})
 	atelier.depuis_dict({})
+	_bonus_historiques.clear()
 	duels.entrees.clear()
 	aventuriers.clear()
 	fraction_seconde = 0.0
@@ -190,6 +199,7 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 	var pas: int = floori(total)
 	fraction_seconde = _quantite(total - pas)
 	for i: int in pas:
+		var festin := festin_actif()
 		_travailler_et_couver(1.0, true)
 		_incuber(1.0)
 		prochain_sauvage = _quantite(prochain_sauvage - 1.0)
@@ -198,11 +208,11 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 			if not especes.is_empty():
 				sauvage_apparue.emit({"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()})
 		# La victoire sauvegarde immédiatement, après toutes les horloges de cette seconde.
-		_explorer(resultat.speciales)
+		_explorer(resultat.speciales, festin)
 	return resultat
 
 
-func _explorer(speciales: Array) -> void:
+func _explorer(speciales: Array, festin: bool) -> void:
 	var equipe: Array[Dictionary] = []
 	for uid: int in aventuriers:
 		var membre: Dictionary = trouver(uid)
@@ -211,9 +221,9 @@ func _explorer(speciales: Array) -> void:
 	if equipe.is_empty():
 		return
 	# Un record joué pendant le Festin reste crédible même une fois le Festin éteint (Carnet).
-	if festin_actif():
+	if festin:
 		carburant.festin_niveau = maxi(carburant.festin_niveau, _niveau_cuisine())
-	var forces := _forces_equipe(equipe, _priorites_du_tour())
+	var forces := _forces_equipe(equipe, _priorites_du_tour(), festin)
 	var seconde := aventure.avancer(forces[aventure.aptitude()], forces)
 	# fix-ok: Jeu._process ne lit pas le retour d'avancer. La bande reçoit aussi les coups simultanés.
 	for attaque: Dictionary in seconde.speciales:
@@ -225,15 +235,17 @@ func _explorer(speciales: Array) -> void:
 	var ressource := ressource_du_poste(gain.poste)
 	ressources[ressource] = _appliquer_gain(gain, ressources[ressource], ressource)
 	for membre: Dictionary in equipe:
-		gagner_xp(membre, _xp_aventure(membre, gain.xp))
+		gagner_xp(membre, _xp_aventure(membre, gain.xp, festin))
+	var capture := {}
 	if gain.type == "boss":
 		aventure.carnet.enregistrer(gain)
-		var capture := {}
 		if gain.capture:
 			aventure.boss_vaincus[gain.espece] = prochain_uid
 			capture = ajouter_creature(gain.espece, 1, 0, "boss")
-		victoire_boss.emit(gain.espece, gain.id_rencontre, capture)
 	_butin_de_biome(gain)
+	if gain.type == "boss":
+		# Jeu sauvegarde dès ce signal. Le tirage et son état doivent déjà être acquis.
+		victoire_boss.emit(gain.espece, gain.id_rencontre, capture)
 
 
 ## Essences et pièce directe : liées au compte, jamais dans l'inventaire Steam.
@@ -292,14 +304,14 @@ func _rattraper(duree: float, pas: float) -> void:
 	while duree > 0.0:
 		var morceau: float = minf(pas, duree)
 		# Le Festin et la Maîtrise peuvent changer d'un morceau à l'autre.
-		var xp_seconde := _xp_travail_par_seconde() * facteur_xp()
+		var facteur := facteur_xp()
 		# La production et les postes peuvent changer à chaque niveau.
-		if xp_seconde > 0.0:
-			for c: Dictionary in creatures:
-				if c.poste != "" and c.niveau < maximum:
-					var manque := _quantite(xp_pour_niveau(c.niveau) - c.xp)
-					if manque > 0.0:
-						morceau = minf(morceau, manque / xp_seconde)
+		for c: Dictionary in creatures:
+			if c.poste != "" and c.niveau < maximum:
+				var xp_seconde := _xp_travail_par_seconde(c.niveau) * facteur
+				var manque := _quantite(xp_pour_niveau(c.niveau) - c.xp)
+				if manque > 0.0 and xp_seconde > 0.0:
+					morceau = minf(morceau, manque / xp_seconde)
 		# Dès la naissance à la nurserie, les parents peuvent retravailler.
 		if not reproduction.oeuf.is_empty() and reproduction.oeuf.restant > 0.0:
 			morceau = minf(morceau, reproduction.oeuf.restant)
@@ -371,15 +383,25 @@ func _appliquer_gain(gain: Dictionary, avant: float, ressource: String = "", ver
 	return apres
 
 
-func _xp_travail_par_seconde() -> float:
-	return float(_regle("travail", "xp_par_heure", 30.0)) / 3600.0
+func _xp_travail_par_seconde(niveau: int) -> float:
+	var travail: Dictionary = reglages.get("travail", {})
+	var taux := float(travail.get("xp_par_heure", 30.0))
+	# fix-ok: en jeu ouvert le palier du niveau 9 abaissait le poste à 9 XP/h face à 104,3 en aventure.
+	if _hors_ligne:
+		var paliers: Dictionary = travail.get("xp_par_heure_hors_ligne", {})
+		taux = float(paliers.get(str(niveau), taux))
+	return taux / 3600.0
 
 
 # --- Carburant automatique et Maîtrise ---------------------------------------------------------------------
 
-## Le Festin nourrit l'équipe tant que la Cuisine a des plats ; sans plats, il attend en silence.
+## Le Festin paie une seconde entière avant la production de la Cuisine.
 func festin_actif() -> bool:
-	return carburant.festin and float(ressources.get("plats", 0.0)) > 0.0
+	return carburant.festin and float(ressources.get("plats", 0.0)) >= _cout_festin(1.0)
+
+
+func _cout_festin(secondes: float) -> float:
+	return _quantite(carburant.plats_par_heure(_niveau_cuisine()) * secondes / 3600.0)
 
 
 func _niveau_cuisine() -> int:
@@ -387,14 +409,14 @@ func _niveau_cuisine() -> int:
 
 
 ## XP du travail et de l'aventure : Festin (s'il brûle) puis Maîtrise.
-func facteur_xp() -> float:
-	var festin := 1.0 + carburant.bonus_xp_festin(_niveau_cuisine(), village.niveau_max()) if festin_actif() else 1.0
+func facteur_xp(actif: bool = festin_actif()) -> float:
+	var festin := 1.0 + carburant.bonus_xp_festin(_niveau_cuisine(), village.niveau_max()) if actif else 1.0
 	return festin * carburant.facteur_maitrise()
 
 
 ## Dégâts et récolte en aventure pendant le Festin.
-func facteur_festin_aventure() -> float:
-	return 1.0 + carburant.bonus_aventure_festin(_niveau_cuisine(), village.niveau_max()) if festin_actif() else 1.0
+func facteur_festin_aventure(actif: bool = festin_actif()) -> float:
+	return 1.0 + carburant.bonus_aventure_festin(_niveau_cuisine(), village.niveau_max()) if actif else 1.0
 
 
 ## Le plus fort Festin qui a nourri une aventure : borne des records. Sans Festin joué, les bornes restent serrées.
@@ -445,9 +467,9 @@ func _ajuster_couveuses() -> void:
 		oeufs.resize(places_couveuse())
 
 
-func _oeufs_en_cours() -> int:
+static func _oeufs_en_cours(places: Array[Dictionary]) -> int:
 	var nombre := 0
-	for o: Dictionary in oeufs:
+	for o: Dictionary in places:
 		if not o.is_empty() and o.avancement < o.duree:
 			nombre += 1
 	return nombre
@@ -468,18 +490,19 @@ func consommation_par_heure() -> Dictionary:
 
 ## Devis sans paiement, commun à tous les œufs jusqu'à la première éclosion.
 ## Le dernier pas peut coûter moins qu'une seconde entière.
-func _pas_surchauffe(secondes: float, vitesse: float) -> Dictionary:
+func _pas_surchauffe(secondes: float, vitesse: float, places: Array[Dictionary] = oeufs,
+		stocks: Dictionary = ressources) -> Dictionary:
 	if carburant.surchauffe <= 1 or vitesse <= 0.0:
 		return {}
-	var nombre := _oeufs_en_cours()
+	var nombre := _oeufs_en_cours(places)
 	if nombre == 0:
 		return {}
 	var acceleree := vitesse * carburant.vitesse_surchauffe()
 	if acceleree <= vitesse:
 		return {}
-	var duree := minf(secondes, _prochaine_eclosion(acceleree))
+	var duree := minf(secondes, _prochaine_eclosion(acceleree, places))
 	var cout := _cout_surchauffe(duree, nombre)
-	if not peut_payer(cout):
+	if not _payable(cout, stocks):
 		return {}
 	return {"nombre": nombre, "vitesse": acceleree, "secondes": duree, "cout": cout}
 
@@ -493,23 +516,10 @@ func _cout_surchauffe(secondes: float, nombre: int) -> Dictionary:
 	return cout
 
 
-func _bruler_festin(secondes: float) -> bool:
-	if not festin_actif():
-		return false
-	var besoin := _quantite(carburant.plats_par_heure(_niveau_cuisine()) * secondes / 3600.0)
-	crediter("plats", -minf(besoin, float(ressources.plats)))
-	return true
-
-
-func _travailler(secondes: float) -> void:
+func _travailler(secondes: float, festin: bool) -> void:
 	if secondes <= 0.0:
 		return
-	# Le Festin brûle sur le stock du début du pas ; la Cuisine le remplit ensuite.
-	var festin := _bruler_festin(secondes)
-	var facteur := carburant.facteur_maitrise()
-	if festin:
-		facteur *= 1.0 + carburant.bonus_xp_festin(_niveau_cuisine(), village.niveau_max())
-	var xp := _xp_travail_par_seconde() * secondes * facteur
+	var duree_xp := secondes * facteur_xp(festin)
 	var reorganiser := false
 	for creature: Dictionary in creatures:
 		var poste: String = creature["poste"]
@@ -517,6 +527,7 @@ func _travailler(secondes: float) -> void:
 			continue
 		var ressource: String = ressource_du_poste(poste)
 		crediter(ressource, production_par_seconde(creature) * secondes)
+		var xp := _xp_travail_par_seconde(creature.niveau) * duree_xp
 		if _ajouter_xp(creature, xp, true):
 			reorganiser = true
 	# Tous ont travaillé le même intervalle sur leur poste de départ.
@@ -555,15 +566,29 @@ func _forces_avec_bonus(creature: Dictionary, priorite: String, bonus: Dictionar
 	return valeurs
 
 
-func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}) -> Dictionary:
-	var forces := {"attaques": [], "riposte": 0}
+func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}, festin: bool = festin_actif()) -> Dictionary:
+	var forces := {"attaques": [], "riposte": 0, "effectif": membres.size(), "recolteurs": 0}
+	var tous_evolues := true
+	var facteur := facteur_festin_aventure(festin)
 	for membre: Dictionary in membres:
 		var bonus := competences.bonus(membre)
+		if membre.stade < 2:
+			tous_evolues = false
 		forces.attaques.append_array(bonus.attaques)
 		forces.riposte += bonus.riposte
-		var valeurs := _forces_avec_bonus(membre, priorites.get(membre.uid, membre.priorite), bonus)
+		var priorite: String = priorites.get(membre.uid, membre.priorite)
+		if priorite == Aventure.RECOLTE:
+			forces.recolteurs += 1
+		var valeurs := _forces_avec_bonus(membre, priorite, bonus, facteur)
 		for cle: String in valeurs:
 			forces[cle] = float(forces.get(cle, 0.0)) + float(valeurs[cle])
+	# Les prévisions jouent sur une aventure neuve. Transmettre les acquis de
+	# la vraie équipe pour les y appliquer aussi, sans changer ses priorités.
+	if forces.recolteurs > 1:
+		if aventure.boss_vaincus.size() == aventure.niveaux.size():
+			forces.appui = aventure.priorites.appui_apres_campagne
+		elif tous_evolues:
+			forces.appui = aventure.priorites.appui_normal
 	return forces
 
 
@@ -584,25 +609,82 @@ func _forces_max_recolte(mon: Dictionary) -> Dictionary:
 	return _forces_avec_bonus(porteur, Aventure.RECOLTE, {"force": 0, "recolte": passif}, _facteur_festin_max())
 
 
+## Figer une seule fois les pièces qui existaient avant la réduction des bonus.
+## Leurs qualités et affûtages restent vérifiables même après une vente ou une fusion.
+func _relire_bonus_historiques(donnees: Dictionary) -> void:
+	_bonus_historiques.clear()
+	var archive: Variant = donnees.get("bonus_historiques")
+	if not donnees.has("bonus_historiques") and donnees.has("atelier"):
+		var catalogue := lire_json("res://donnees/recettes.json")
+		for nom: String in BONUS_HISTORIQUES:
+			catalogue.recettes[nom].bonus = BONUS_HISTORIQUES[nom]
+		var ancien := Atelier.new(catalogue)
+		ancien.depuis_dict(donnees.atelier)
+		archive = {}
+		for nom: String in BONUS_HISTORIQUES:
+			archive[nom] = ancien.meilleurs_bonus(nom)
+	if not archive is Dictionary:
+		return
+	for nom: String in BONUS_HISTORIQUES:
+		if not archive.get(nom) is Array:
+			continue
+		var nombre := atelier.meilleurs_rangs(nom).size()
+		var plafond := roundf(100.0 * float(BONUS_HISTORIQUES[nom]) * 3.0 * 1.75) / 100.0
+		for valeur: Variant in archive[nom].slice(0, nombre):
+			if (valeur is float or valeur is int) and is_finite(valeur) and valeur > 0 and valeur <= plafond:
+				_bonus_historiques.get_or_add(nom, []).append(float(valeur))
+
+
 ## Un facteur par membre du trio. Pour chaque emplacement, la meilleure
 ## pièce va au plus fort, la suivante au deuxième, etc. Les gants et le
 ## panier se disputent la main, le casque multiplie l'effet du panier.
-func _bonus_des_pieces(poste: String) -> Array[float]:
+func _bonus_des_pieces(poste: String, historique := false) -> Array[float]:
 	var par_place := {}
+	var recolte := {}
+	var metier := {}
 	for nom: String in atelier.recettes:
 		var recette: Dictionary = atelier.recettes[nom]
 		if recette.effet == poste or (poste != Aventure.COMBAT and recette.effet == Aventure.RECOLTE):
 			# Qualité et affûtage : un record joué avec une pièce affûtée reste crédible.
-			for bonus: float in atelier.meilleurs_bonus(nom):
+			var disponibles: Array = _bonus_historiques.get(nom, []) if historique else atelier.meilleurs_bonus(nom)
+			for bonus: float in disponibles:
 				par_place.get_or_add(recette.emplacement, []).append(bonus)
+				if not historique:
+					var effet := recolte if recette.effet == Aventure.RECOLTE else metier
+					effet.get_or_add(recette.emplacement, []).append(bonus)
 	var facteurs: Array[float] = []
 	facteurs.resize(Aventure.MAX_AVENTURIERS)
 	facteurs.fill(1.0)
-	for bonus: Array in par_place.values():
-		bonus.sort()
-		for i: int in mini(bonus.size(), facteurs.size()):
-			facteurs[i] *= 1.0 + bonus[-1 - i]
+	for liste: Array in par_place.values():
+		_cumuler_meilleurs(facteurs, liste, historique)
+	if historique:
+		return facteurs
+	# (1 + récolte) × (1 + métier) : après les bonus simples, borner les produits
+	# entre emplacements distincts. Une seule combinaison par paire et par porteur.
+	var paires := {}
+	for liste: Array in metier.values():
+		liste.sort()
+	for place: String in recolte:
+		var a: Array = recolte[place]
+		a.sort()
+		for autre: String in metier:
+			if place == autre:
+				continue
+			var b: Array = metier[autre]
+			var cle := [place, autre] if place < autre else [autre, place]
+			var produits: Array = paires.get_or_add(cle, [])
+			for i: int in mini(a.size(), b.size()):
+				produits.append(a[-1 - i] * b[-1 - i])
+	for produits: Array in paires.values():
+		_cumuler_meilleurs(facteurs, produits, false)
 	return facteurs
+
+
+static func _cumuler_meilleurs(facteurs: Array[float], valeurs: Array, historique: bool) -> void:
+	valeurs.sort()
+	for i: int in mini(valeurs.size(), facteurs.size()):
+		var bonus: float = valeurs[-1 - i]
+		facteurs[i] += bonus * facteurs[i] if historique else bonus
 
 
 ## Une vente confirmée laisse un numéro vacant. Seules les variantes des
@@ -634,6 +716,10 @@ func _attaques_gisement() -> Dictionary:
 	var facteurs := {}
 	for poste: String in Caracteristiques.APTITUDES:
 		facteurs[poste] = _bonus_des_pieces(poste)
+		if not _bonus_historiques.is_empty():
+			var anciens := _bonus_des_pieces(poste, true)
+			for i: int in anciens.size():
+				facteurs[poste][i] = maxf(facteurs[poste][i], anciens[i])
 	var libre := {"valeur": 0}
 	var avec_attaque := {}
 	var profils := {"libre": libre}
@@ -701,8 +787,8 @@ func _attaques_gisement() -> Dictionary:
 		"avec_attaque": avec_attaque, "profils": profils.values()}
 
 
-func _xp_aventure(membre: Dictionary, xp: int) -> float:
-	return xp * (1.0 + competences.bonus(membre).xp / 100.0) * facteur_xp()
+func _xp_aventure(membre: Dictionary, xp: float, festin: bool = festin_actif()) -> float:
+	return xp * (1.0 + competences.bonus(membre).xp / 100.0) * facteur_xp(festin)
 
 
 func duree_parcours(equipe: Array = aventuriers) -> int:
@@ -787,6 +873,30 @@ func _projection(equipe: Array[int], priorites: Dictionary, uid: int = 0, role: 
 		"forces": forces, "revenus": revenus_nets(bruts), "revenus_bruts": bruts}
 
 
+## Une seconde du village à revenus constants. Seuls les œufs déjà présents couvent :
+## chaque éclosion libère sa place sans achat, tirage ni nouveau travailleur.
+func _prevoir_production(stocks: Dictionary, production: Dictionary, places: Array[Dictionary], vitesse: float) -> void:
+	var reste := 1.0
+	while reste > 0.0:
+		var pas := reste
+		var allure := vitesse
+		if not places.is_empty():
+			var chauffe := _pas_surchauffe(reste, vitesse, places, stocks)
+			if not chauffe.is_empty():
+				pas = chauffe.secondes
+				allure = chauffe.vitesse
+				for nom: String in chauffe.cout:
+					stocks[nom] = _quantite(stocks[nom] - chauffe.cout[nom])
+			elif vitesse > 0.0:
+				pas = minf(reste, _prochaine_eclosion(vitesse, places))
+		for nom: String in production:
+			stocks[nom] = _credit(stocks[nom], production[nom] * pas, nom).apres
+		for i: int in range(places.size() - 1, -1, -1):
+			if _avancer_oeuf(places[i], pas, allure):
+				places.remove_at(i)
+		reste -= pas
+
+
 ## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
 ## En défaite : les prises acquises restent visibles, le temps va jusqu'au repli inclus.
 func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictionary:
@@ -814,16 +924,34 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	var gains: Array[Dictionary] = []
 	var duree := 0
 	var vie_min := essai.vie_max
+	# Chaque carte part du même village et fait évoluer ses propres stocks et œufs.
+	var stocks := ressources.duplicate()
+	var places: Array[Dictionary] = []
+	for o: Dictionary in oeufs:
+		if not o.is_empty() and o.avancement < o.duree:
+			places.append(o.duplicate())
+	var vitesse := _vitesse_couveuse(true)
+	var production := {}
+	for poste: Dictionary in postes():
+		if projet.revenus_bruts[poste.id] > 0.0:
+			production[poste.ressource] = _quantite(projet.revenus_bruts[poste.id] / 3600.0)
+	var festin := festin_actif()
+	var prix := _cout_festin(1.0)
 	while essai.repos == 0:
+		var nourri: bool = carburant.festin and stocks.get("plats", 0.0) >= prix
+		if nourri != festin:
+			festin = nourri
+			forces = _forces_equipe(membres, priorites, festin)
+		if nourri:
+			stocks.plats = _quantite(stocks.plats - prix)
+		_prevoir_production(stocks, production, places, vitesse)
 		var gain: Dictionary = essai.avancer(forces[essai.aptitude()], forces).gain
 		duree += 1
 		if gain.is_empty():
 			continue
 		vie_min = mini(vie_min, gain.vie)
 		var nom := ressource_du_poste(gain.poste)
-		var production: float = projet.revenus[gain.poste] * duree / 3600.0
-		var avant: float = _credit(ressources[nom], credite[nom] + production, nom).apres
-		_appliquer_gain(gain, avant, nom, false)
+		stocks[nom] = _appliquer_gain(gain, stocks[nom], nom, false)
 		maitrise = _quantite(maitrise + gain.maitrise)
 		brut[nom] += gain.obtenu
 		credite[nom] = _quantite(credite[nom] + gain.credite)
@@ -832,10 +960,10 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 		if essai.repos == 0:
 			var monte := false
 			for membre: Dictionary in membres:
-				if _ajouter_xp(membre, _xp_aventure(membre, gain.xp), false):
+				if _ajouter_xp(membre, _xp_aventure(membre, gain.xp, festin), false):
 					monte = true
 			if monte:
-				forces = _forces_equipe(membres, priorites)
+				forces = _forces_equipe(membres, priorites, festin)
 	var cycle := duree + essai.repos
 	for nom: String in credite:
 		par_minute[nom] = credite[nom] * 60.0 / cycle
@@ -850,19 +978,32 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 		"duree": -1 if defaite else essai.dernier_gain.temps_parcours, "repos": essai.repos, "cycle": cycle}
 
 
+## Le coût commence par la ressource locale. Dès qu'elle suffit, guider vers
+## le premier autre ingrédient manquant, même en l'absence d'aventuriers.
+func besoin_amelioration(id: String) -> Dictionary:
+	var offre := village.amelioration(id)
+	if offre.is_empty():
+		return {}
+	var nom := ressource_du_poste(id)
+	for res: String in offre.cout:
+		if ressources[res] < offre.cout[res]:
+			nom = res
+			break
+	var stock: float = ressources[nom]
+	offre.merge({"ressource": nom, "stock": stock, "manque": _quantite(maxf(0.0, offre.cout[nom] - stock)),
+		"niveau": village.niveaux[id], "places_actuelles": village.places(id), "bonus_actuel": village.bonus(id),
+		"carte": 0, "par_minute": 0.0})
+	return offre
+
+
 func _besoins(cartes: Dictionary) -> Dictionary:
 	var besoins := {}
 	for poste: Dictionary in postes():
-		var offre := village.amelioration(poste.id)
+		var offre := besoin_amelioration(poste.id)
 		if offre.is_empty():
 			continue
-		var nom: String = poste.ressource
-		var stock: float = ressources[nom]
-		var manque := _quantite(maxf(0.0, offre.cout[nom] - stock))
-		offre.merge({"ressource": nom, "stock": stock, "manque": manque, "niveau": village.niveaux[poste.id],
-			"places_actuelles": village.places(poste.id), "bonus_actuel": village.bonus(poste.id),
-			"carte": 0, "par_minute": 0.0})
-		if manque > 0.0:
+		if offre.manque > 0.0:
+			var nom: String = offre.ressource
 			for carte: Dictionary in cartes.values():
 				if carte.accessible and not carte.defaite and carte.par_minute[nom] > offre.par_minute:
 					offre.carte = carte.numero
@@ -921,6 +1062,9 @@ func _niveau_evolution() -> int:
 ## XP pour passer du niveau `niveau` au suivant.
 func xp_pour_niveau(niveau: int) -> float:
 	var regles: Dictionary = reglages.get("niveaux", {})
+	var paliers: Array = regles.get("xp_avant_evolution", [])
+	if niveau >= 1 and niveau < _niveau_evolution() and niveau <= paliers.size():
+		return float(paliers[niveau - 1])
 	return _quantite(float(regles.get("xp_base", 20.0)) * pow(float(regles.get("croissance", 1.25)), niveau - 1))
 
 
@@ -1025,6 +1169,16 @@ func _pondre(cout: Dictionary, duree: float) -> bool:
 ## minerai, de récolte ou d'outils. Un œuf éclot à l'instant exact, et une place vide se remplit dès que la
 ## caisse peut payer, au milieu d'un pas si besoin.
 func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
+	# Une éclosion peut fractionner le pas. Débiter une seule fois, avant les revenus.
+	# Hors ligne, payer seulement les secondes couvertes, puis continuer sans bonus.
+	var festin := festin_actif()
+	var nourri := secondes if festin else 0.0
+	if festin:
+		var prix_festin := _cout_festin(secondes)
+		if prix_festin > ressources.plats:
+			nourri = secondes * float(ressources.plats) / prix_festin
+			prix_festin = ressources.plats
+		crediter("plats", -prix_festin)
 	_ajuster_couveuses()
 	# Un clic peut avoir achevé un œuf avant le début de ce pas.
 	for i: int in oeufs.size():
@@ -1039,7 +1193,7 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 	var attendu := false
 	while secondes > 0.0:
 		var vide := pondre and _pondre(cout, duree)
-		var pas := secondes
+		var pas := minf(secondes, nourri) if nourri > 0.0 else secondes
 		var attente := INF
 		if vide and not attendu:
 			attendu = true
@@ -1052,17 +1206,13 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 			pas = chauffe.secondes
 			vitesse = chauffe.vitesse
 		elif vitesse > 0.0:
-			pas = minf(pas, _prochaine_eclosion(vitesse))
-		_travailler(pas)
+			pas = minf(pas, _prochaine_eclosion(vitesse, oeufs))
+		_travailler(pas, nourri > 0.0)
+		nourri = maxf(0.0, nourri - pas)
 		secondes -= pas
 		if vitesse > 0.0:
 			for i: int in oeufs.size():
-				var o := oeufs[i]
-				if o.is_empty():
-					continue
-				var restant: float = (o.duree - o.avancement) / vitesse
-				o.avancement = _quantite(o.avancement + pas * vitesse)
-				if pas >= restant or o.avancement >= o.duree:
+				if _avancer_oeuf(oeufs[i], pas, vitesse):
 					_eclore(i, ouvert)
 					attendu = false
 		# La place vide se paie à l'instant où le dernier ingrédient arrive, même en fin de pas.
@@ -1070,9 +1220,17 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 			_pondre(cout, duree)
 
 
-func _prochaine_eclosion(vitesse: float) -> float:
+static func _avancer_oeuf(o: Dictionary, pas: float, vitesse: float) -> bool:
+	if o.is_empty() or vitesse <= 0.0:
+		return false
+	var restant: float = (o.duree - o.avancement) / vitesse
+	o.avancement = _quantite(o.avancement + pas * vitesse)
+	return pas >= restant or o.avancement >= o.duree
+
+
+static func _prochaine_eclosion(vitesse: float, places: Array[Dictionary]) -> float:
 	var prochaine := INF
-	for o: Dictionary in oeufs:
+	for o: Dictionary in places:
 		if not o.is_empty() and o.avancement < o.duree:
 			prochaine = minf(prochaine, (o.duree - o.avancement) / vitesse)
 	return prochaine
@@ -1213,9 +1371,13 @@ func combiner(uids: Array[int]) -> Dictionary:
 
 
 func peut_payer(cout: Dictionary) -> bool:
+	return _payable(cout, ressources)
+
+
+static func _payable(cout: Dictionary, stock: Dictionary) -> bool:
 	for nom: String in cout:
 		var prix := float(cout[nom])
-		if not ressources.has(nom) or not is_finite(prix) or prix < 0.0 or float(ressources[nom]) < prix:
+		if not stock.has(nom) or not is_finite(prix) or prix < 0.0 or float(stock[nom]) < prix:
 			return false
 	return true
 
@@ -1380,7 +1542,8 @@ func meilleure_piece(uid: int, place: String) -> int:
 	var score := utilite(c)
 	for piece: int in pieces_libres(place):
 		var essai := utilite(avec_piece(c, place, piece))
-		if essai > score and not is_equal_approx(essai, score):
+		# La priorité pèse 1000 dans le score. Une tolérance relative effacerait les petits gains secondaires.
+		if essai > score and not is_zero_approx(essai - score):
 			choix = piece
 			score = essai
 	return choix
@@ -1465,6 +1628,10 @@ func _consommables(recette: String, rang: int) -> Array[int]:
 
 
 func fusions_possibles() -> int:
+	return prevoir_fusions().nombre
+
+
+func prevoir_fusions() -> Dictionary:
 	var portees := porteurs()
 	var nombres := {}
 	for id: int in atelier.pieces:
@@ -1472,6 +1639,8 @@ func fusions_possibles() -> int:
 			var cle := [atelier.pieces[id], atelier.rang(id)]
 			nombres[cle] = int(nombres.get(cle, 0)) + 1
 	var budget := ressources.duplicate()
+	var depenses := {}
+	var suivant := {}
 	var total := 0
 	for rang: int in atelier.qualites.size() - 1:
 		for recette: String in atelier.recettes:
@@ -1484,13 +1653,16 @@ func fusions_possibles() -> int:
 						payable = false
 						break
 				if not payable:
+					if suivant.is_empty():
+						suivant = cout
 					break
 				for nom: String in cout:
 					budget[nom] = _quantite(float(budget[nom]) - float(cout[nom]))
+					depenses[nom] = int(depenses.get(nom, 0)) + int(cout[nom])
 				disponibles -= atelier.fusion
 				nombres[[recette, rang + 1]] = int(nombres.get([recette, rang + 1], 0)) + 1
 				total += 1
-	return total
+	return {"nombre": total, "cout": depenses, "suivant": suivant}
 
 
 func recycler(liste: Array[int]) -> int:
@@ -1511,12 +1683,12 @@ func verrouiller(liste: Array[int], ferme: bool) -> void:
 			atelier.verrous.erase(piece)
 
 
-## Œuf réchauffé (clic sur la couveuse) : quelques minutes d'avance pour le plus avancé. Faux si la couveuse est vide.
+## Le clic réchauffe l'œuf le plus avancé. Faux si la couveuse est vide.
 func rechauffer_oeuf() -> bool:
 	var suivi := _oeuf_suivi()
 	if suivi.is_empty():
 		return false
-	suivi["avancement"] = _quantite(float(suivi["avancement"]) + float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0)
+	suivi["avancement"] = _quantite(float(suivi["avancement"]) + _secondes_de_pouce())
 	return true
 
 
@@ -1831,22 +2003,25 @@ func coup_de_pouce(uid: int) -> Dictionary:
 	var creature: Dictionary = trouver(uid)
 	if creature.is_empty() or reproduction.reserve(uid):
 		return {}
-	var regles: Dictionary = reglages.get("coup_de_pouce", {})
-	var xp: float = float(regles.get("xp", 2))
+	var xp := float(_regle("coup_de_pouce", "xp", 0.05))
 	gagner_xp(creature, xp)
 	if creature["poste"] == "":
 		return {"ressource": "", "quantite": 0.0, "xp": xp}
 	var ressource: String = ressource_du_poste(creature["poste"])
-	var quantite: float = production_par_seconde(creature) * float(regles.get("recolte_minutes", 3)) * 60.0
+	var quantite: float = production_par_seconde(creature) * _secondes_de_pouce()
 	return {"ressource": ressource, "quantite": crediter(ressource, quantite), "xp": xp}
 
 
-## Récolte d'un poste (clic sur le poste) : quelques minutes du travail de tous ceux qui y sont.
+func _secondes_de_pouce() -> float:
+	return float(_regle("coup_de_pouce", "recolte_minutes", 0.075)) * 60.0
+
+
+## Le clic sur un poste récolte une fraction du travail de tous ses occupants.
 func recolter_poste(poste_id: String) -> float:
 	var quantite: float = 0.0
 	for creature: Dictionary in creatures:
 		if creature["poste"] == poste_id:
-			quantite += production_par_seconde(creature) * float(_regle("coup_de_pouce", "recolte_minutes", 3)) * 60.0
+			quantite += production_par_seconde(creature) * _secondes_de_pouce()
 	var ressource: String = ressource_du_poste(poste_id)
 	return crediter(ressource, quantite) if ressource != "" else 0.0
 
@@ -1864,6 +2039,7 @@ func vers_dict() -> Dictionary:
 		if creature.has("ascendance"):
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
+		"bonus_historiques": _bonus_historiques.duplicate(true),
 		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
@@ -1894,6 +2070,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	# Avant le Carnet, qui borne ses records avec le Festin déjà joué. Anciennes sauvegardes : tout éteint.
 	carburant.depuis_dict(donnees.get("carburant", {}))
 	atelier.depuis_dict(donnees.get("atelier", {}))
+	_relire_bonus_historiques(donnees)
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)
 	combinateur.depuis_dict(donnees.get("fondus"), especes, _niveau_max())
 	fraction_seconde = _quantite(clampf(float(donnees.get("fraction_seconde", 0.0)), 0.0, 1.0))
@@ -1942,7 +2119,10 @@ func depuis_dict(donnees: Dictionary) -> void:
 	steam = ProprieteSteam.new()
 	if donnees.get("steam") is Dictionary:
 		steam.depuis_dict(self, donnees.steam)
-	aventure.relire_parcours(parcours)
+	# fix-ok: la carte seule ne distingue pas deux combats entamés. Depuis le
+	# changement de PV, Partie écrit aussi cette archive, même vide.
+	var format_pv := Aventure.Resistances.ACTUELLES if donnees.has("bonus_historiques") else Aventure.Resistances.ANCIENNES
+	aventure.relire_parcours(parcours, format_pv)
 	# Les sauvegardes d'avant le carburant : une seule place, l'ancien champ « oeuf ».
 	var places: Array = donnees.oeufs if donnees.get("oeufs") is Array and not donnees.oeufs.is_empty() \
 		else [donnees.get("oeuf", {})]

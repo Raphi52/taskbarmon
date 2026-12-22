@@ -33,11 +33,11 @@ func test_credit_fractionnaire_et_stock_plein() -> void:
 	p.avancer(12.0, true)
 	v.actualiser(true)
 	verifier_egal(p.aventure.dernier_gain.credite, 0.25, "stock presque plein")
-	verifier_egal(v.gain, "+0.25 Minerai · +%d XP" % p.aventure.dernier_gain.xp, "quantité réellement créditée")
+	verifier_egal(v.gain, "+0.25 Minerai · +%s XP" % p.aventure.dernier_gain.xp, "quantité réellement créditée")
 	verifier(p.aventure.rejouer(1), "autre passage")
 	p.avancer(12.0, true)
 	v.actualiser(true)
-	verifier_egal(v.gain, "Minerai · Stock plein · +%d XP" % p.aventure.dernier_gain.xp, "aucun faux gain de stock")
+	verifier_egal(v.gain, "Minerai · Stock plein · +%s XP" % p.aventure.dernier_gain.xp, "aucun faux gain de stock")
 	v.free()
 	TranslationServer.set_locale(langue)
 
@@ -52,12 +52,14 @@ func test_capture_et_quantites_en_anglais() -> void:
 	v.actualiser(true)
 	verifier_egal(v.titre, "Enemy · Pandarine", "première cible")
 	verifier_egal(v._nom_equipe, "Team 3/3", "effectif et non avancement de la carte")
-	p.avancer(36, true)
-	v.actualiser(true)
-	verifier_egal(v.titre, "Caught Knitpaca!", "capture du premier boss")
-	p.avancer(18, true)
-	v.actualiser(true)
-	verifier_egal(v.gain, "Got +1 Tool · +4 XP", "gain du combat précédent pendant la récolte")
+	# Secondes jouées une à une jusqu'aux événements réels, sans lire de prévision ni de texte.
+	var a := p.aventure
+	var secondes := _jusqu_a(p, v, "boss")
+	verifier(secondes > 0 and secondes < 60, "première capture avant une minute, %d s" % secondes)
+	verifier_egal([a.dernier_gain.espece, a.dernier_gain.capture], ["tricopaga", true], "capture jouée")
+	verifier_egal(v.titre, "Caught Knitpaca!", "capture du premier boss à la seconde de la prise")
+	_jusqu_a(p, v, "ennemi")
+	verifier_egal(v.gain, "Got +1 Tool · +0.2 XP", "gain des deux coups du combat suivant la capture")
 	var unites := {"atelier": ["Tool", "Tools"], "cuisine": ["Dish", "Dishes"],
 		"ferme": ["Crop", "Crops"], "mine": ["Ore", "Ore"]}
 	for poste: String in unites:
@@ -69,6 +71,25 @@ func test_capture_et_quantites_en_anglais() -> void:
 			verifier_egal(Panneau.Langues.recu(id, recu), attendu, "bande et Expédition " + id)
 	v.free()
 	TranslationServer.set_locale(langue)
+
+
+## Avance seconde par seconde jusqu'au prochain événement du type demandé. Le texte
+## affiché juste avant l'événement doit rester celui de l'ancien état.
+func _jusqu_a(p: Panneau.Partie, v: Panneau.Aventure, type: String) -> int:
+	var a := p.aventure
+	var secondes := 0
+	while secondes < 600:
+		var id: int = a.dernier_gain.get("id_rencontre", 0)
+		var titre := v.titre
+		var gain := v.gain
+		p.avancer(1.0, true)
+		secondes += 1
+		v.actualiser(true)
+		if id != a.dernier_gain.get("id_rencontre", 0) and a.dernier_gain.get("type") == type:
+			verifier(titre != v.titre or gain != v.gain, "l'affichage change à l'événement %s" % type)
+			return secondes
+	verifier(false, "aucun événement %s en 600 s" % type)
+	return secondes
 
 
 func test_nom_du_parent_evolue_et_espece_du_bebe() -> void:
@@ -172,7 +193,7 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 		verifier_egal([v.niveau, v.etape, v.vie, v.restant, v.total], [a.niveau, a.etape, a.vie, a.restant, a.cible.total], "deux jauges et niveau")
 		if a.etape == 4:
 			verifier_egal(v.titre, "Boss · Râtelou", "boss du niveau 6")
-			verifier_egal(v.gain, "+%d Récolte · +%d XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "crédit du gisement et XP")
+			verifier_egal(v.gain, "+%d Récolte · +%s XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "crédit du gisement et XP")
 		v._process(v.DUREE_IMPACT + 0.01)
 		verifier_egal(v.degats, 0, "éclat éteint entre deux coups")
 	verifier(tous.size() == 2 and a.repos > 0 and a.dernier_gain.get("capture", false), "capture après le filon et le boss")
@@ -181,7 +202,7 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 	p.avancer(a.repos, true)
 	v._process(1)
 	verifier_egal(v.niveau, a.niveau, "départ sur la carte suivante sans nouveau clic")
-	verifier_egal(v.gain, "+%d Récolte · +%d XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "reçu du boss conservé")
+	verifier_egal(v.gain, "+%d Récolte · +%s XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "reçu du boss conservé")
 	verifier(p.choisir_aventuriers([1]), "équipe seule")
 	a.depuis_dict({"niveau": 10, "niveau_debloque": 10, "etape": 4, "id_rencontre": 200})
 	v._process(1)

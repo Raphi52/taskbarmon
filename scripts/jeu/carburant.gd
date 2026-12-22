@@ -2,7 +2,7 @@
 ## brûleurs, sans toucher aux stocks. scripts/jeu/partie.gd paie, crédite et applique les bonus.
 ## Rien ne s'achète ni ne part sur le marché Steam : tout reste lié au compte.
 ##
-## - Festin (interrupteur) : tant que la Cuisine a des plats, il en brûle un débit horaire proportionnel à son
+## - Festin (interrupteur) : tant que la Cuisine a des plats, il en brûle un débit horaire fixé selon son
 ##   niveau ; en échange, XP et forces d'aventure montent selon ce niveau. Sans plats, il attend en silence.
 ## - Surchauffe de la couveuse (1, 2 ou 3) : au-delà de 1, chaque œuf qui couve brûle minerai, récolte et outils
 ##   pour aller plus vite. Le tirage des rares (Steam) n'en dépend jamais.
@@ -70,7 +70,8 @@ static func _part(niveau: int, niveau_max: int) -> float:
 
 
 func plats_par_heure(niveau_cuisine: int) -> float:
-	return float(_festin().get("plats_par_heure_par_niveau", 12)) * maxi(1, niveau_cuisine)
+	var couts: Array = _festin().get("plats_par_heure", [12])
+	return float(couts[clampi(niveau_cuisine - 1, 0, couts.size() - 1)])
 
 
 func bonus_xp_festin(niveau_cuisine: int, niveau_max: int) -> float:

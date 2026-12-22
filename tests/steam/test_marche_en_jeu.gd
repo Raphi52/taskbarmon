@@ -604,23 +604,28 @@ func test_changement_de_compte_et_reconnexion_sans_transfert() -> void:
 	var c := _instance(-2)
 	var uid: int = p.aventure.boss_vaincus[BOSS]
 	verifier(p.steam.porter(p, c.uid, uid), "tenue initiale")
-	p.gagner_xp(p.trouver(uid), 8)
-	p.atelier.pieces = {1: "brassard", 2: "panier", 3: "toque"}
-	for id: int in p.atelier.pieces:
+	p.gagner_xp(p.trouver(uid), p.xp_pour_niveau(1) + 1.0)
+	var tenue := {}
+	for recette: String in ["brassard", "panier", "toque"]:
+		var id := p.atelier.ajouter_piece(recette, 0)
 		verifier(p.equiper(uid, id), "tenue du premier compte")
+		tenue[id] = uid
+	var toque: int = p.equipements(uid).tete
+	var pieces := p.atelier.pieces.duplicate()
 	verifier(p.deplacer(uid, "reserve"), "réserve explicite")
 	var avant := p.creatures.duplicate(true)
 	faux.connecte = false
 	service._process(2)
 	verifier(p.steam.portee(uid).is_empty() and not p.steam.confirmee(c.uid), "déconnecté, apparence suspendue")
 	verifier_egal(p.creatures, avant, "aucune perte déconnecté")
-	verifier(p.retirer(uid, "tete") and p.equiper(1, 3), "la toque reste disponible")
+	verifier(p.retirer(uid, "tete") and p.equiper(1, toque), "la toque reste disponible")
+	tenue[toque] = 1
 	faux.connecte = true
 	service._process(2)
 	verifier(not p.steam.confirmee(c.uid), "la connexion seule ne suffit pas")
 	faux.run_callbacks()
 	verifier_egal(p.steam.portee(uid).objet_steam, "18446744073709551614", "identifiant non signé exact")
-	verifier_egal(p.porteurs(), {1: uid, 2: uid, 3: 1}, "le retour ne reprend pas la toque")
+	verifier_egal(p.porteurs(), tenue, "le retour ne reprend pas la toque")
 	faux.mon_id += 1
 	service._process(2)
 	faux.run_callbacks()
@@ -637,8 +642,8 @@ func test_changement_de_compte_et_reconnexion_sans_transfert() -> void:
 	service._process(2)
 	faux.run_callbacks()
 	p = jeu.partie
-	verifier_egal([p.trouver(uid).xp, p.trouver(uid).consigne, p.porteurs()], [8.0, "reserve", {1: uid, 2: uid, 3: 1}],
-		"le premier compte retrouve son Mon et ses trois pièces")
+	verifier_egal([p.trouver(uid).niveau, p.trouver(uid).xp, p.trouver(uid).consigne, p.porteurs(), p.atelier.pieces],
+		[2, 1.0, "reserve", tenue, pieces], "le premier compte retrouve son Mon, sa tenue et son butin")
 	verifier_egal(p.steam.portee(uid).objet_steam, "18446744073709551614", "préférence du premier compte restaurée")
 	_fermer()
 

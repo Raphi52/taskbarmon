@@ -109,6 +109,19 @@ func test_le_moteur_rend_chaque_cle_dans_les_trois_langues() -> void:
 	TranslationServer.set_locale(avant)
 
 
+func test_prix_avec_essence_et_experience_fractionnaire() -> void:
+	var avant := TranslationServer.get_locale()
+	var prix := {"recolte": 1.25, "minerai": 3, "essence_rivages": 4}
+	for cas: Array in [["fr", "2 Récolte + 3 Minerai\n4 Essence des Rivages", "Affûter"],
+			["en", "2 Crops + 3 Ore\n4 Shore Essence", "Sharpen"],
+			["zh_CN", "2 作物 + 3 矿石\n4 海岸精华", "强化"]]:
+		Langues.choisir(cas[0])
+		verifier_egal(Langues.quantites(prix, 2), cas[1], "les trois ingrédients en " + cas[0])
+		verifier_egal(Langues.texte("INV_AFFUTER"), cas[2], "action en " + cas[0])
+		verifier(Langues.texte("AVENTURE_XP", [0.2]).contains("+0.2"), "XP en dixièmes " + cas[0])
+	TranslationServer.set_locale(avant)
+
+
 ## Le CSV permet de contrôler les illustrations même avant l'arrivée des recettes dans l'atelier.
 func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
 	var table := _table()
@@ -149,6 +162,22 @@ func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
 			verifier(not details.has(detail), "détail en double en %s : %s" % [code, detail])
 			noms[nom] = id
 			details[detail] = id
+	TranslationServer.set_locale(avant)
+
+
+func test_recus_convertis_fractionnaires_et_anciens_dans_les_trois_langues() -> void:
+	var avant := TranslationServer.get_locale()
+	for cas: Array in [["fr", "Minerai", "Reçu +0.004 Minerai", "+0.996 Maîtrise", "Reçu +1 Outil", "+0.2 XP"],
+			["en", "Ore", "Got +0.004 Ore", "+0.996 Mastery", "Got +1 Tool", "+0.2 XP"],
+			["zh_CN", "矿石", "已得 +0.004 矿石", "精通 +0.996", "已得 +1 工具", "+0.2经验"]]:
+		Langues.choisir(cas[0])
+		var recu := {"quantite": 1, "credite": 0.004, "maitrise": 0.996}
+		verifier_egal(Langues.recu("minerai", recu), cas[2] + " · " + cas[3], "partage " + cas[0])
+		recu.credite = 0.0
+		verifier_egal(Langues.recu("minerai", recu), cas[1] + " → " + cas[3], "conversion totale " + cas[0])
+		verifier_egal(Langues.recu("outils", {"quantite": 1}), cas[4], "ancien compteur " + cas[0])
+		verifier_egal(Langues.recu("minerai", {"quantite": 0, "credite": 0.004}), cas[2], "ancien crédit " + cas[0])
+		verifier_egal(Langues.texte("AVENTURE_XP", [0.2]), cas[5], "XP fractionnaire " + cas[0])
 	TranslationServer.set_locale(avant)
 
 

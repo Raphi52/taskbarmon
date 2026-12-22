@@ -176,10 +176,23 @@ func test_ancienne_sauvegarde_relue_avec_essences_a_zero() -> void:
 
 # --- Affûtage -----------------------------------------------------------------------------------------------------
 
+func test_apercu_des_fusions_en_chaine_au_prix_paye() -> void:
+	var p := _neuve()
+	for i: int in 9:
+		p.atelier.ajouter_piece("casque", 0)
+	_remplir(p)
+	var avant := p.vers_dict()
+	var offre := p.prevoir_fusions()
+	verifier_egal([offre.nombre, p.fusions_possibles(), p.vers_dict()], [4, 4, avant], "trois fusions puis une sans dépense anticipée")
+	verifier_egal(p.fusionner_tout(), offre.nombre, "nombre de fusions jouées")
+	for nom: String in p.ressources:
+		verifier_egal(avant.ressources[nom] - p.ressources[nom], offre.cout.get(nom, 0), "prix cumulé " + nom)
+
+
 func test_affutage_de_plus_un_a_plus_quinze() -> void:
 	var p := _neuve()
 	_remplir(p)
-	var casque: int = _fabriquer(p, "casque")[0]
+	var casque := p.atelier.ajouter_piece("casque", p.atelier.qualites.size() - 1)
 	var a := p.atelier
 	verifier_egal(a.affutage(casque), 0, "pièce neuve non affûtée")
 	verifier_egal(p.cout_affutage(casque), {"minerai": 2, "outils": 1, "essence_souterrains": 1}, "coût du +1")
@@ -192,7 +205,7 @@ func test_affutage_de_plus_un_a_plus_quinze() -> void:
 			paye[nom] = int(paye.get(nom, 0)) + int(cout[nom])
 		verifier(p.affuter(casque), "affûtage +%d" % rang)
 		verifier_egal(a.affutage(casque), rang, "rang +%d" % rang)
-		verifier(is_equal_approx(a.bonus_piece(casque), roundf(100.0 * 0.5 * (1.0 + 0.05 * rang)) / 100.0),
+		verifier(is_equal_approx(a.bonus_piece(casque), roundf(100.0 * base * (1.0 + 0.05 * rang)) / 100.0),
 			"+%d %% du bonus au rang +%d" % [5 * rang, rang])
 	verifier_egal(a.bonus_piece(casque), roundf(100.0 * base * 1.75) / 100.0, "+75 % au rang +15")
 	verifier_egal(p.cout_affutage(casque), {}, "rien au-delà de +15")

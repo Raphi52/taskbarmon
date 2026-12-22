@@ -36,6 +36,29 @@ func _relue(p: Partie) -> Partie:
 	return suite
 
 
+func test_festin_reste_accessible_et_significatif_pour_un_cuisinier_du_niveau_du_poste() -> void:
+	var precedent := 0.0
+	for niveau: int in range(1, 11):
+		var p := _vide()
+		p.village.niveaux.cuisine = niveau
+		var mon := p.ajouter_creature("baobo", niveau, 0, "capture")
+		mon.potentiel.cuisine = 0
+		var brut: float = p.revenus().cuisine
+		var cout := p.carburant.plats_par_heure(niveau)
+		var part := cout / brut
+		if niveau in [1, 5, 10]:
+			print("Festin niv %d : %.0f / %.3f plats/h (%.1f %%)" % [niveau, cout, brut, 100.0 * part])
+		verifier(cout > precedent and part >= 0.15 and part <= 0.75, "un cuisinier suffit au niveau %d" % niveau)
+		verifier(niveau == 1 or part >= 0.25, "coût significatif dès le niveau 2")
+		verifier(niveau < 5 or part >= 0.4, "au moins 40 % d'un cuisinier à partir du niveau 5")
+		precedent = cout
+		p.activer_festin(true)
+		p.crediter("plats", cout / 60.0)
+		verifier_egal(p.consommation_par_heure().plats, cout, "coût annoncé")
+		p.simuler_hors_ligne(60.0)
+		verifier(absf(p.ressources.plats - brut / 60.0) < 0.001, "une minute de Festin payée au niveau %d" % niveau)
+
+
 func test_festin_brule_les_plats_s_arrete_seul_et_reprend_seul() -> void:
 	var p := _vide()
 	verifier(not p.carburant.festin and not p.festin_actif(), "Festin éteint au départ")
@@ -47,7 +70,7 @@ func test_festin_brule_les_plats_s_arrete_seul_et_reprend_seul() -> void:
 	verifier(p.festin_actif(), "des plats : le Festin brûle")
 	verifier(is_equal_approx(p.facteur_xp(), 1.3) and is_equal_approx(p.facteur_festin_aventure(), 1.15),
 		"Cuisine niv 1 : +30 % XP, +15 % aventure")
-	# Débit horaire proportionnel au niveau de la Cuisine : 12 plats/h au niveau 1.
+	# Le premier niveau reste à 12 plats/h.
 	p.simuler_hors_ligne(1800.0)
 	verifier(is_equal_approx(p.ressources.plats, 4.0), "6 plats brûlés en 30 min (reste %.3f)" % p.ressources.plats)
 	p.village.niveaux.cuisine = p.village.niveau_max()
@@ -205,6 +228,93 @@ func test_surchauffe_derniere_fraction_avant_eclosion() -> void:
 		verifier_egal(a_la_naissance.get(nom), 0.0, "seule la dernière fraction est payée pour " + nom)
 
 
+func _carte_en_surchauffe() -> Partie:
+	var p := _neuve()
+	p.butin_actif = false
+	p.choisir_surchauffe(3)
+	p.ressources.minerai = p.plafond_ressource("minerai")
+	p.ressources.recolte = 3.0
+	p.ressources.outils = 3.0
+	p.oeuf = {"espece": "baobo", "avancement": 85.5, "duree": 90.0}
+	return p
+
+
+func _etat_prevision(p: Partie) -> Array:
+	return [p.vers_dict(), p.hasard.state, p.hasard_butin.state, p.atelier.hasard.state]
+
+
+## Le tour réel fixe les instants et les montants, indépendamment des deux prévisions.
+func _verifier_tour(p: Partie, cas: String) -> void:
+	var signaux: Array[String] = []
+	p.oeuf_commence.connect(func(_o: Dictionary) -> void: signaux.append("ponte"))
+	p.creature_ajoutee.connect(func(_c: Dictionary, origine: String) -> void: signaux.append(origine))
+	p.maitrise_montee.connect(func(_rang: int) -> void: signaux.append("maîtrise"))
+	var avant := _etat_prevision(p).duplicate(true)
+	var carte: Dictionary = p.prevoir_cartes().cartes[1]
+	verifier(_etat_prevision(p) == avant and signaux.is_empty(), cas + " : cartes sans effet")
+	var solo := p.prevoir_aventure()
+	verifier(_etat_prevision(p) == avant and signaux.is_empty(), cas + " : aventure sans effet")
+	verifier_egal([solo.gains, solo.credite, solo.maitrise], [carte.gains, carte.credite, carte.maitrise],
+		cas + " : même prévision pour la carte en cours")
+	var secondes := 0
+	var recus: Array = []
+	var minerai := 0.0
+	var maitrise := 0.0
+	while p.aventure.repos == 0 and secondes < 600:
+		var id := p.aventure.id_rencontre
+		p.avancer(1.0, true)
+		secondes += 1
+		if p.aventure.id_rencontre == id:
+			continue
+		var gain := p.aventure.dernier_gain
+		var nom := p.ressource_du_poste(gain.poste)
+		recus.append([secondes, nom, gain.credite])
+		if nom == "minerai":
+			minerai = Partie._quantite(minerai + gain.credite)
+		maitrise = Partie._quantite(maitrise + gain.maitrise)
+	verifier(p.aventure.repos > 0 and not recus.is_empty() and carte.brut.minerai > 0, cas + " : tour joué")
+	var annonces: Array = []
+	for gain: Dictionary in carte.gains:
+		annonces.append([gain.seconde, gain.ressource, gain.credite])
+	verifier_egal(annonces, recus, cas + " : crédits à chaque rencontre")
+	verifier_egal([carte.credite.minerai, carte.maitrise], [minerai, maitrise], cas + " : minerai et Maîtrise")
+
+
+func test_previsions_au_plafond_apres_la_derniere_fraction() -> void:
+	for court: bool in [true, false]:
+		for limite: bool in [true, false]:
+			var p := _carte_en_surchauffe()
+			if not court:
+				p.oeuf = {"espece": "baobo", "avancement": 0.0, "duree": 3600.0}
+			if limite:
+				p.ressources.outils = 3.0 * p._cout_surchauffe(1.0, 1).outils
+			var cas := ("éclosion à 0,5 s" if court else "œuf long") + (" / 3 s" if limite else " / réserve large")
+			_verifier_tour(p, cas)
+			verifier_egal(p.oeuf.is_empty(), court, cas + " : aucune ponte de remplacement")
+
+
+func test_previsions_fraction_payable_et_deux_eclosions_decalees() -> void:
+	var p := _carte_en_surchauffe()
+	p.ressources.outils = p._cout_surchauffe(0.5, 1).outils
+	_verifier_tour(p, "juste la dernière demi-seconde")
+	verifier_egal(p.ressources.outils, 0.0, "fraction payée au seuil exact")
+	p = _carte_en_surchauffe()
+	p.carburant.couveuse_2 = true
+	p.oeufs.append({"espece": "baobo", "avancement": 83.25, "duree": 90.0})
+	_verifier_tour(p, "deux œufs à 0,5 s puis 0,75 s")
+	verifier_egal(p.oeufs, [{}, {}], "les deux places se libèrent dans la même seconde")
+
+
+func test_previsions_pause_et_reprise_avec_la_production_de_l_atelier() -> void:
+	var p := _carte_en_surchauffe()
+	p.oeuf.avancement = 0.0
+	p.ressources.outils = 0.0
+	p.ajouter_creature("bricolin", 10, 0, "capture")
+	verifier(p.revenus().atelier > 0.0 and p.consommation_par_heure().is_empty(), "pas d'avance sur les outils")
+	_verifier_tour(p, "reprise après production d'outils")
+	verifier(p.oeuf.is_empty() and p.ressources.outils > 0.0, "reprise et éclosion avant le repos")
+
+
 func test_deuxieme_couveuse_deux_oeufs_en_meme_temps() -> void:
 	var p := _vide()
 	verifier_egal(p.places_couveuse(), 1, "une place au départ")
@@ -263,6 +373,53 @@ func test_trop_plein_au_dela_de_80_pour_cent_va_a_la_maitrise_sans_rien_perdre()
 	p.carburant.rang = rang
 	verifier(absf(avec / sans - (1.0 + 0.01 * rang)) < 0.001, "production ×(1 + 1 %% × %d rangs)" % rang)
 	verifier(is_equal_approx(p.facteur_xp(), 1.0 + 0.01 * rang), "XP globale +1 % par rang")
+
+
+func test_chaque_poste_finance_ses_neuf_achats_avec_le_trop_plein_actif() -> void:
+	# Le fournisseur de la seconde ressource reste au niveau 1, quel que soit l'ordre choisi.
+	for id: String in ["mine", "ferme", "atelier", "cuisine"]:
+		var p := _neuve()
+		p.activer_maitrise_auto(true)
+		for niveau: int in range(2, 11):
+			var palier := "%s niv %d" % [id, niveau]
+			var cout: Dictionary = p.village.amelioration(id).cout
+			verifier_egal(cout.size(), 2 if niveau >= 5 else 1, palier + " nombre de ressources")
+			var reste := p.ressources.duplicate()
+			for nom: String in cout:
+				var seuil := Partie._quantite(p.plafond_ressource(nom) * 0.8)
+				var verse := p.carburant.verse
+				p.crediter(nom, seuil - 0.25 - p.ressources[nom])
+				verifier_egal([p.ressources[nom], p.carburant.verse], [seuil - 0.25, verse], palier + " sous le seuil")
+				verifier_egal(p.crediter(nom, 0.5), 0.25, palier + " gain à cheval sur le seuil")
+				verifier_egal([p.ressources[nom], p.carburant.verse], [seuil, verse + 0.25], palier + " surplus converti")
+				verifier(cout[nom] <= seuil, "%s : %s coûte %d pour %.2f disponibles" % [palier, nom, cout[nom], seuil])
+				reste[nom] = Partie._quantite(seuil - cout[nom])
+			var avant := p.carburant.verse
+			var besoin: Dictionary = p.prevoir_cartes().besoins[id]
+			verifier_egal([besoin.cout, besoin.manque, besoin.carte], [cout, 0.0, 0], palier + " prévu payable")
+			verifier(p.ameliorer(id), palier + " payé avec les gains")
+			verifier_egal([p.village.niveaux[id], p.ressources, p.carburant.verse],
+				[niveau, reste, avant], palier + " débit exact, sans versement supplémentaire")
+		verifier_egal(p.village.plafond_stock(id), 40000.0, id + " plafond final")
+
+
+func test_projection_puis_depense_d_un_ancien_stock_avec_maitrise() -> void:
+	var p := _neuve()
+	p.village.niveaux.mine = 9
+	p.ressources.minerai = 36000.5
+	p.activer_maitrise_auto(true)
+	p = _relue(p)
+	var avant := p.vers_dict()
+	var carte: Dictionary = p.prevoir_cartes().cartes[1]
+	verifier(carte.brut.minerai > 0, "la mine donne du minerai")
+	verifier_egal([carte.credite.minerai, carte.maitrise], [0.0, float(carte.brut.minerai)], "seuls les gains iront à la Maîtrise")
+	verifier_egal(p.vers_dict(), avant, "la prévision ne touche ni au stock ni à la Maîtrise")
+	p.crediter("minerai", carte.brut.minerai)
+	verifier_egal([p.ressources.minerai, p.carburant.verse], [36000.5, carte.maitrise], "ancien surplus intact")
+	var cout: Dictionary = p.village.amelioration("mine").cout
+	p.crediter("outils", cout.outils)
+	verifier(p.ameliorer("mine"), "ancien stock dépensable")
+	verifier_egal(p.ressources.minerai, 36000.5 - cout.minerai, "le solde ancien reste disponible")
 
 
 func test_vingt_quatre_heures_sans_gaspillage_et_hors_ligne_plafonne_a_huit_heures() -> void:

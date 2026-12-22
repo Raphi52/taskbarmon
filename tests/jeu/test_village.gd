@@ -3,6 +3,77 @@ extends "res://tests/cas_de_test.gd"
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
+func test_besoin_de_la_mine_et_paiement_du_dernier_outil() -> void:
+	var p := Partie.new()
+	sans_chance(p)
+	p.nouvelle()
+	p.village.niveaux.mine = 4
+	p.aventure.niveau_debloque = 2
+	var cartes := {1: {"numero": 1, "accessible": true, "defaite": false,
+			"par_minute": {"minerai": 9.0, "outils": 0.0, "recolte": 1.0, "plats": 0.0}},
+		2: {"numero": 2, "accessible": true, "defaite": false,
+			"par_minute": {"minerai": 1.0, "outils": 5.0, "recolte": 0.0, "plats": 0.0}}}
+	var offre_initiale: Dictionary = p._besoins(cartes).mine
+	verifier_egal([offre_initiale.ressource, offre_initiale.manque, offre_initiale.carte],
+		["minerai", 450.0, 1], "priorité au minerai quand les deux ressources manquent")
+	p.ressources.minerai = 450.0
+	for outils: float in [0.0, 149.0, 150.0 - 1.0 / Partie.PRECISION, 150.0]:
+		p.ressources.outils = outils
+		var avant := p.ressources.duplicate()
+		var offre: Dictionary = p._besoins(cartes).mine
+		var pret := outils == 150.0
+		verifier_egal(offre.cout, {"minerai": 450, "outils": 150}, "prix du niveau 5")
+		verifier_egal(offre.manque == 0.0, p.peut_payer(offre.cout), "même seuil que la caisse à %s outils" % outils)
+		if not pret:
+			verifier_egal([offre.ressource, offre.stock, offre.carte], ["outils", outils, 2], "carte des outils")
+			verifier_egal(offre.manque, Partie._quantite(150.0 - outils), "montant manquant exact")
+		else:
+			verifier_egal(offre.carte, 0, "aucun conseil superflu")
+		verifier_egal(p.ressources, avant, "aucun débit en consultant")
+		verifier_egal(p.ameliorer("mine"), pret, "achat au dernier outil")
+		if not pret:
+			verifier_egal(p.ressources, avant, "refus sans aucun prélèvement")
+	verifier_egal([p.village.niveaux.mine, p.ressources.minerai, p.ressources.outils], [5, 0.0, 0.0], "prix intégral")
+
+
+## Même mineur pendant une heure. On ne compte ni le butin des combats ni les captures.
+## Le poste et chaque créature ont leur propre délai dans jeu.gd.
+func _heure_de_mine(poste: bool, caresse: bool) -> Dictionary:
+	var p := Partie.new()
+	sans_chance(p)
+	p.hasard.seed = 13
+	p.nouvelle()
+	var mineur := p.ajouter_creature("capioche", 5, 0, "capture")
+	var attente := int(p.reglages.coup_de_pouce.attente_secondes)
+	var xp := 0.0
+	for seconde: int in 3600:
+		if seconde % attente == 0:
+			if poste:
+				p.recolter_poste("mine")
+			if caresse:
+				p.coup_de_pouce(mineur.uid)
+		p._travailler_et_couver(1.0, true)
+	for niveau: int in range(5, mineur.niveau):
+		xp += p.xp_pour_niveau(niveau)
+	return {"minerai": p.ressources.minerai, "xp": xp + mineur.xp}
+
+
+func test_une_heure_de_clics_reste_un_appoint_meme_en_cumulant_les_caresses() -> void:
+	var seul := _heure_de_mine(false, false)
+	var poste := _heure_de_mine(true, false)
+	var caresse := _heure_de_mine(false, true)
+	var cumul := _heure_de_mine(true, true)
+	print("Mine 1 h : auto %.3f, poste %.3f (×%.3f), caresses %.3f, cumul %.3f (×%.3f), XP %.3f → %.3f" %
+		[seul.minerai, poste.minerai, poste.minerai / seul.minerai, caresse.minerai, cumul.minerai,
+		cumul.minerai / seul.minerai, seul.xp, cumul.xp])
+	verifier(seul.minerai > 0 and seul.xp > 0, "travail automatique sans clic")
+	verifier(poste.minerai > seul.minerai and caresse.minerai > seul.minerai, "les deux gestes aident")
+	verifier(cumul.minerai > maxf(poste.minerai, caresse.minerai) and cumul.minerai <= seul.minerai * 1.2,
+		"poste et caresses ensemble : au plus 20 % de minerai en plus")
+	verifier_egal(poste.xp, seul.xp, "pas d'XP au clic sur le poste")
+	verifier(cumul.xp > seul.xp and cumul.xp <= seul.xp * 1.2, "caresses : au plus 20 % d'XP en plus")
+
+
 func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 	var p := Partie.new()
 	sans_chance(p)
@@ -88,6 +159,39 @@ func test_remplacement_direct_et_prevision_sans_eviction_implicite() -> void:
 	verifier_egal(p.aventuriers, [1, 3, 2], "ordre choisi")
 
 
+func test_dix_niveaux_par_credits_avec_maitrise_et_voisins_au_niveau_un() -> void:
+	for poste: Dictionary in Partie.new().postes():
+		var p := Partie.new()
+		p.nouvelle()
+		p.activer_maitrise_auto(true)
+		verifier_egal(p.carburant.seuil(), 0.8, "seuil de Maîtrise inchangé")
+		var id: String = poste.id
+		for niveau: int in range(2, 11):
+			var cout: Dictionary = p.village.amelioration(id).cout
+			var cas := "%s niv %d" % [id, niveau]
+			verifier(cout.has(poste.ressource) and (niveau < 5 or cout.has(poste.ressource_secondaire)),
+				cas + " deux ressources à partir du niveau 5")
+			for nom: String in cout:
+				var avant: float = p.ressources[nom]
+				var verse := p.carburant.verse
+				var plafond := p.plafond_ressource(nom)
+				var seuil := plafond * p.carburant.seuil()
+				verifier(cout[nom] <= seuil, "%s : %s coûte %d pour %.1f disponibles" % [cas, nom, cout[nom], seuil])
+				var ajoute := p.crediter(nom, plafond)
+				verifier(is_equal_approx(avant + ajoute, seuil), cas + " stock au seuil " + nom)
+				verifier(is_equal_approx(ajoute + p.carburant.verse - verse, plafond),
+					cas + " tout le surplus rejoint la Maîtrise " + nom)
+			var stocks := p.ressources.duplicate()
+			if niveau == 10:
+				print("Maîtrise 80 %% : %s, prix %s, disponibles %.1f / %.1f" %
+					[cas, cout, stocks[poste.ressource], stocks[poste.ressource_secondaire]])
+			verifier(p.ameliorer(id) and p.village.niveaux[id] == niveau and p.carburant.maitrise_auto,
+				cas + " acheté sans couper la Maîtrise")
+			for nom: String in cout:
+				verifier(is_equal_approx(p.ressources[nom], stocks[nom] - cout[nom]), cas + " solde exact " + nom)
+		verifier(p.village.amelioration(id).is_empty(), id + " au maximum")
+
+
 func test_les_quatre_batiments_et_les_dix_boss() -> void:
 	var p := Partie.new()
 	p.nouvelle()
@@ -147,8 +251,13 @@ func test_plafond_stock_evolutif_par_ressource_et_excedent_ancien() -> void:
 	p.crediter("minerai", 5000.0)
 	verifier_egal(p.ressources.minerai, plafond_niv2, "nouveau plafond utilisable aussitôt")
 	# Un ancien excédent au-dessus du plafond reste dépensable sans bloquer ni fondre.
-	p.ressources.recolte = 15000.0
+	var ancienne := p.vers_dict()
+	ancienne.ressources.recolte = 15000.0
+	p.depuis_dict(ancienne)
 	verifier_egal(p.crediter("recolte", 25.0), 0.0, "aucun gain au-delà du plafond")
+	p.activer_maitrise_auto(true)
+	verifier_egal(p.crediter("recolte", 25.0), 0.0, "seul le nouveau gain part à la Maîtrise")
+	verifier_egal(p.carburant.verse, 25.0, "le stock ancien ne se convertit pas")
 	verifier_egal(p.ressources.recolte, 15000.0, "ancien excédent préservé")
 	verifier(p.payer({"recolte": 50}), "excédent dépensable")
 	verifier_egal(p.ressources.recolte, 14950.0, "dépense débitée de l'excédent")

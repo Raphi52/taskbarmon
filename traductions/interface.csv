@@ -52,7 +52,8 @@ CARTE_PIC_ETOILES,Star Peak,Pic des étoiles,星辰峰
 GAIN_OUTIL,Tool,Outil,工具
 GAIN_RECOLTE,Crop,Récolte,作物
 GAIN_PLAT,Dish,Plat,菜肴
-GAIN_RECU,Got +%d %s,Reçu +%d %s,已得 +%d %s
+GAIN_RECU,Got +%s %s,Reçu +%s %s,已得 +%s %s
+GAIN_MAITRISE,+%s Mastery,+%s Maîtrise,精通 +%s
 GAIN_PLEIN,%s · Full,%s · Stock plein,%s · 已满
 BANDE_EQUIPE,Team,Équipe,队伍
 BANDE_ABSENTS,On expedition · %d,En expédition · %d,远征中 · %d
@@ -208,7 +209,7 @@ AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s
 AVENTURE_BOSS,Boss · %s,Boss · %s,首领 · %s
 AVENTURE_CAPTURE,Caught %s!,%s capturé !,已捕获%s！
 AVENTURE_REPLI,Back to map %d,Repli · Niv. %d,撤退 · 第%d关
-AVENTURE_XP,+%d XP,+%d XP,+%d经验
+AVENTURE_XP,+%s XP,+%s XP,+%s经验
 AVENTURE_VIDE,Pick your team in Expedition,Aucun équipier · Compose ton équipe dans Expédition,暂无队员 · 在远征中组队
 AVENTURE_BUTIN,Got +%s %s,+%s %s,+%s%s
 AVENTURE_SANS_GAIN,No loot yet,Pas encore de gain,暂无收益
@@ -347,6 +348,7 @@ ATELIER_POURCENT,%d%%,%d %%,%d%%
 ATELIER_BONUS,%s +%d%%,%s +%d %%,%s +%d%%
 ATELIER_CREER,Craft,Fabriquer,制作
 ATELIER_PLEIN,Queue full,File pleine,队列已满
+ATELIER_CARTE,Unlock map %d,Débloquer la carte %d,解锁第 %d 关
 ATELIER_EQUIPER,Equip,Équiper,装备
 ATELIER_REMPLACER,Replace,Remplacer,替换
 ATELIER_RETIRER,Unequip,Retirer,卸下
@@ -373,6 +375,11 @@ INV_TOUT,All,Tout,全部
 INV_TOUT_FUSIONNER,Fuse all,Tout fusionner,全部合成
 INV_FUSION_AIDE,%d identical pieces become one of the next quality.,%d pièces identiques en donnent une de la qualité suivante.,%d件相同装备合成一件更高品质的装备。
 INV_FUSIONNER,Fuse,Fusionner,合成
+INV_AFFUTER,Sharpen,Affûter,强化
+INV_AFFUTAGE_MAX,Max sharpening,Affûtage maximal,强化已满
+INV_PRIX_LOT,Total cost · %s,Coût total · %s,总消耗 · %s
+INV_PRIX_SUIVANT,Next fusion · %s,Prochaine fusion · %s,下一次合成 · %s
+INV_MANQUE_SUIVANT,Missing for next fusion · %s,Manque pour la suivante · %s,下次合成还缺 · %s
 INV_MAX,Top quality,Qualité maximale,已达最高品质
 INV_AU_MIEUX,Equip best,Équiper au mieux,一键装备
 INV_AU_MIEUX_AIDE,Best free pieces for what this Mon is doing now.,Les meilleures pièces libres pour ce que fait ce Mon.,为该伙伴当前的工作选择最佳可用装备。
@@ -448,7 +455,7 @@ MAITRISE_JAUGE,%d / %d points to rank %d,%d / %d points vers le rang %d,%d / %d 
 MAITRISE_AUTO,Overflow >%d%% auto,Trop-plein >%d %% auto,溢出>%d%%自动
 MAITRISE_AIDE,On: anything that would fill a village stock past 80% feeds Mastery instead (+1% output and XP per rank).,Allumé : ce qui dépasserait 80 % d’un stock du village nourrit la Maîtrise (+1 % de production et d’XP par rang).,开启后：村庄库存超过80%的部分转入精通（每阶产量和经验+1%）。
 RESSOURCES_PERTE_HEURE,-%.2f/h,-%.2f/h,-%.2f/小时
-RESSOURCES_DEBIT,Output +%.2f/h · Fuel -%.2f/h,Production +%.2f/h · Carburant -%.2f/h,产出 +%.2f/小时 · 燃料 -%.2f/小时
+RESSOURCES_DEBIT,Output +%.2f/h · Fuel %.2f/h,Production +%.2f/h · Carburant %.2f/h,产出 +%.2f/小时 · 燃料 %.2f/小时
 RESSOURCES_PLAFOND,max %d,max %d,上限 %d
 RESSOURCES_ESSENCES,Biome Essences,Essences de biome,生态精华
 RESSOURCES_LIEES,"account-bound, not tradable","liée au compte, non échangeable",绑定账号，不可交易

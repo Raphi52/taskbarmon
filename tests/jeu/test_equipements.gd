@@ -36,6 +36,37 @@ func _minerai_du_premier_filon(p: Partie) -> float:
 	return gain
 
 
+func test_quatre_legendaires_de_cuisine_du_neuf_au_plus_quinze() -> void:
+	var p := _neuve()
+	var mon := p.ajouter_creature("baobo", 1, 0, "capture")
+	var base: float = p.revenus().cuisine
+	var pieces: Array[int] = []
+	for nom: String in ["toque", "cuirasse", "foulard", "chaussons"]:
+		var id := p.atelier.ajouter_piece(nom, 4)
+		verifier(p.equiper(mon.uid, id), "légendaire portée " + nom)
+		pieces.append(id)
+	var neuf := p.atelier.facteur(mon, "cuisine")
+	var avec: float = p.revenus().cuisine
+	for ressource: String in p.ressources:
+		p.crediter(ressource, p.plafond_ressource(ressource))
+	for id: int in pieces:
+		for rang: int in 15:
+			verifier(p.affuter(id), "affûtage payé +%d de %s" % [rang + 1, p.atelier.pieces[id]])
+	var affute := p.atelier.facteur(mon, "cuisine")
+	var maximum: float = p.revenus().cuisine
+	print("Cuisine 4 légendaires : sans %.3f, +0 %.3f (×%.2f), +15 %.3f (×%.2f) plats/h" %
+		[base, avec, neuf, maximum, affute])
+	verifier(neuf >= 2.0 and neuf <= 4.0 and affute > neuf and affute <= 6.0,
+		"quatre légendaires : ×2 à ×4 neuves et au plus ×6 à +15")
+	verifier(absf(avec / base - neuf) < 0.002 and absf(maximum / base - affute) < 0.002,
+		"rendements appliqués au cuisinier à l'arrondi du débit par seconde près")
+	verifier_egal(p.atelier.facteur(mon, "mine"), 1.0, "aucun gain hors spécialité")
+	var relue := Partie.new()
+	relue.depuis_dict(JSON.parse_string(JSON.stringify(p.vers_dict())))
+	verifier_egal(relue.equipements(mon.uid), p.equipements(mon.uid), "les quatre objets restent portés")
+	verifier_egal(relue.revenus().cuisine, maximum, "qualités et affûtages conservés")
+
+
 func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 	var p := _neuve()
 	var tenue := {"main": 1, "corps": 2, "tete": 3, "cou": 4, "dos": 5, "pieds": 6}
@@ -52,11 +83,12 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 		verifier(p.equiper(1, id), "pièce %d portée" % id)
 	verifier_egal(p.equipements(1), tenue, "six pièces distinctes sur le premier Mon")
 	var forces := p.forces_aventure(p.trouver(1))
-	# Le panier et la sacoche multiplient toutes les récoltes, les autres pièces un seul effet.
-	var recolte := 1.6 * 1.5
-	verifier(is_equal_approx(forces.mine, base.mine * recolte * 1.5 * 2.1), "casque et bottes à la mine")
-	verifier(is_equal_approx(forces.ferme, base.ferme * recolte * 1.75), "grelot à la ferme")
-	verifier(is_equal_approx(forces.combat, base.combat * 1.5), "seul le brassard renforce le combat")
+	# Panier et sacoche s'additionnent, de même que casque et bottes. Le métier reste distinct.
+	var recolte := 1.0 + p.atelier.bonus_piece(1) + p.atelier.bonus_piece(5)
+	var mine := 1.0 + p.atelier.bonus_piece(3) + p.atelier.bonus_piece(6)
+	verifier(is_equal_approx(forces.mine, base.mine * recolte * mine), "casque et bottes à la mine")
+	verifier(is_equal_approx(forces.ferme, base.ferme * recolte * (1.0 + p.atelier.bonus_piece(4))), "grelot à la ferme")
+	verifier(is_equal_approx(forces.combat, base.combat * (1.0 + p.atelier.bonus_piece(2))), "seul le brassard renforce le combat")
 	verifier(p.sauvegarder(CHEMIN, 1000), "tenue complète sur disque")
 	var suite := Partie.new()
 	suite.charger(CHEMIN, 1000)
@@ -71,8 +103,9 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 		"seul le dos change")
 	verifier_egal(suite.pieces_libres(), [5], "seule la sacoche rejoint le sac")
 	var avec_cape := suite.forces_aventure(suite.trouver(1))
-	verifier(is_equal_approx(avec_cape.mine, forces.mine / 1.5), "bonus de la sacoche retiré")
-	verifier(is_equal_approx(avec_cape.combat, forces.combat * 2.15), "bonus de la cape appliqué")
+	verifier(is_equal_approx(avec_cape.mine, base.mine * mine * (1.0 + p.atelier.bonus_piece(1))), "bonus de la sacoche retiré")
+	verifier(is_equal_approx(avec_cape.combat, forces.combat + base.combat * p.atelier.bonus_piece(7)),
+		"la cape ajoute sa part du combat de base")
 	for place: String in tenue:
 		verifier(suite.retirer(1, place), "retrait de " + place)
 	verifier_egal(suite.forces_aventure(suite.trouver(1)), base, "tous les bonus ont disparu")
@@ -83,6 +116,31 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 	verifier_egal(suite.equiper_au_mieux(1), 6, "six places améliorées")
 	verifier_egal(suite.equipements(1), tenue, "le récolteur préfère la sacoche à la cape")
 	verifier_egal(suite.equiper_au_mieux(1), 0, "aucun changement au deuxième passage")
+
+
+func test_prix_du_lot_avec_enchainement_budget_et_exclusions() -> void:
+	for budget: float in [0.0, 5.5, 100.0]:
+		var p := _neuve()
+		# Onze brassards libres : oublier une seule exclusion autoriserait une quatrième fusion commune.
+		for id: int in range(1, 14):
+			p.atelier._livrer(id, "brassard", 0)
+		verifier(p.equiper(1, 1), "premier brassard équipé")
+		p.verrouiller([2], true)
+		p.ressources.minerai = budget
+		var avant := p.ressources.duplicate()
+		var sac := p.atelier.vers_dict().duplicate(true)
+		var nombre := 4 if budget == 100.0 else (2 if budget > 0 else 0)
+		verifier_egal(p.fusions_possibles(), nombre, "trois communes puis une peu commune si le budget suffit")
+		verifier(p.has_method("prevoir_fusions"), "le calcul doit aussi fournir le coût avant le clic")
+		if not p.has_method("prevoir_fusions"):
+			return
+		var lot: Dictionary = p.call("prevoir_fusions")
+		verifier_egal([lot.nombre, p.ressources, p.atelier.vers_dict()], [nombre, avant, sac], "prévoir ne consomme rien")
+		verifier_egal(p.fusionner_tout(), nombre, "nombre de fusions payé")
+		for cle: String in avant:
+			verifier_egal(avant[cle] - p.ressources[cle], float(lot.cout.get(cle, 0)), "débit annoncé " + cle)
+		verifier_egal([p.porteur(1), p.atelier.verrous.has(2), p.atelier.rang(1), p.atelier.rang(2)],
+			[1, true, 0, 0], "ni la pièce portée ni la pièce protégée ne changent")
 
 
 func test_trois_pieces_compatibles_sur_le_meme_mon() -> void:
@@ -150,9 +208,9 @@ func test_panier_et_casque_ensemble_en_prevision_et_sur_le_terrain() -> void:
 	for id: int in [1, 2, 3]:
 		verifier(p.equiper(1, id), "tenue complète")
 	var projet := p.prevoir_aventure()
-	verifier(is_equal_approx(projet.forces.mine, base.mine * 1.5 * 1.6), "mine et panier")
-	verifier(is_equal_approx(projet.forces.ferme, base.ferme * 1.6), "le casque ne renforce pas la ferme")
-	verifier(is_equal_approx(projet.forces.combat, base.combat * 1.5), "le brassard seul renforce le combat")
+	verifier(is_equal_approx(projet.forces.mine, base.mine * 1.15 * 1.14), "mine et panier")
+	verifier(is_equal_approx(projet.forces.ferme, base.ferme * 1.14), "le casque ne renforce pas la ferme")
+	verifier(is_equal_approx(projet.forces.combat, base.combat * 1.15), "le brassard seul renforce le combat")
 	verifier_egal(p.prevoir_cartes().cartes[1].gains, projet.gains, "même prévision sur la carte et dans l'équipe")
 	var village := p.prevoir_aventure([2, 3])
 	verifier(p.retirer(1, "main"), "retirer le panier")

@@ -46,8 +46,19 @@ var compacte := false
 var bandeau := false
 var alerte := false
 ## Libellé court fourni par le choix de destination (sans effet sur la simulation).
-var objectif := ""
+var objectif := "":
+	set(valeur):
+		objectif = valeur
+		_objectif_court = valeur.replace(" → ", "→").replace(" · ", " ")
+		_largeur_courte = _police.get_string_size(_objectif_court, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x
+		_largeur_etroite = _police_etroite.get_string_size(_objectif_court, HORIZONTAL_ALIGNMENT_LEFT, -1, TAILLE_MIN).x
+var _objectif_court := ""
+var _largeur_courte := 0.0
+var _largeur_etroite := 0.0
+var _titre_etroit := ""
 var unite_objectif := ""
+## Avec deux ingrédients, l'unité reste indispensable même à côté de Rejouer.
+var besoin_objectif := PackedStringArray()
 var _terrain := 0.0
 var _separe := false
 var _hauteur := 0.0
@@ -87,6 +98,7 @@ var _precedent := 0
 var _point := Vector2.ZERO
 var _centre_coup := Vector2.ZERO
 var _police := Bande.police()
+var _police_etroite := Style.police("Calibri")
 
 
 func _ready() -> void:
@@ -156,11 +168,14 @@ func _bouton() -> Rect2:
 	var fin := _terrain - (16 if alerte else 2)
 	var gain := partie.aventure.dernier_gain
 	var x := fin - w
-	if not objectif.is_empty() and not gain.is_empty() and not gain.defaite:
-		x = maxf(x, _mesure(_objectif_court(), TAILLE_MIN) + MARGE_OBJECTIF)
+	if not objectif.is_empty() and besoin_objectif.is_empty() and not gain.is_empty() and not gain.defaite:
+		x = maxf(x, _largeur_courte + MARGE_OBJECTIF)
 		if x + w > fin:
 			var texte := Langues.texte("AVENTURE_REJOUER", [partie.aventure.niveau - 1])
 			w = maxf(fin - x, _mesure(texte, TAILLE_MIN) + 4)
+			if compacte and x + w > fin:
+				# Laisser l'alerte devant le butin sans comprimer le titre, même pour Workshop.
+				x = maxf(fin - w, _largeur_etroite + MARGE_OBJECTIF)
 	return Rect2(x, 2, w, 13 if compacte else 16)
 
 
@@ -505,18 +520,25 @@ func _texte_gain(gain: Dictionary, place: float) -> String:
 	return complet if _police.get_string_size(complet, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= place else quantite
 
 
-func _objectif_court() -> String:
-	return objectif.replace(" → ", "→").replace(" · ", " ")
-
-
-## Seuls les espaces et l'unité sont facultatifs. Garder le stock ou l'état prêt.
+## Garder le rapport stock/prix tant qu'il tient, puis le manque avec son unité.
 func _objectif_compact(place: float, avec_unite := false) -> String:
-	var court := _objectif_court()
+	_titre_etroit = ""
+	var court := _objectif_court
 	if avec_unite and not unite_objectif.is_empty():
 		for texte: String in [objectif + " " + unite_objectif, court + " " + unite_objectif]:
 			if _mesure(texte, TAILLE_MIN) <= place:
 				return texte
-	return objectif if _mesure(objectif, TAILLE_MIN) <= place else court
+	if _mesure(objectif, TAILLE_MIN) <= place:
+		return objectif
+	if _largeur_courte <= place:
+		return court
+	if not compacte:
+		return court if besoin_objectif.is_empty() else besoin_objectif[0]
+	for texte: String in besoin_objectif:
+		if _mesure(texte, TAILLE_MIN) <= place:
+			return texte
+	_titre_etroit = court if besoin_objectif.is_empty() else besoin_objectif[-1]
+	return _titre_etroit
 
 
 func _xp_a_part(gain: Dictionary, recu: String) -> String:
@@ -524,12 +546,18 @@ func _xp_a_part(gain: Dictionary, recu: String) -> String:
 	return "" if recu.ends_with(xp) else xp
 
 
+## Si même la forme courte déborde à côté de Rejouer, garder les chiffres
+## entiers et les deux décimales dans une police naturellement plus étroite.
+func _police_texte(texte: String, taille: int) -> Font:
+	return _police_etroite if taille == TAILLE_MIN and texte == _titre_etroit else _police
+
+
 func _mesure(texte: String, taille: int) -> float:
-	return _police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	return _police_texte(texte, taille).get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 
 
-func _ligne_de_base(cadre: Rect2, taille: int) -> float:
-	return roundf(cadre.get_center().y + (_police.get_ascent(taille) - _police.get_descent(taille)) * 0.5)
+func _ligne_de_base(cadre: Rect2, taille: int, police: Font = _police) -> float:
+	return roundf(cadre.get_center().y + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5)
 
 
 ## Les noms et les quantités sont indivisibles. À la taille minimale, comprimer
@@ -539,13 +567,14 @@ func _texte(texte: String, cadre: Rect2, taille: int, couleur := CREME, contour 
 		return
 	while taille > TAILLE_MIN and _mesure(texte, taille) > cadre.size.x:
 		taille -= 1
-	var w := _mesure(texte, taille)
+	var police := _police_texte(texte, taille)
+	var w := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 	var ratio := minf(1, cadre.size.x / maxf(1, w))
-	var p := Vector2(roundf(cadre.get_center().x - w * ratio * 0.5), _ligne_de_base(cadre, taille))
+	var p := Vector2(roundf(cadre.get_center().x - w * ratio * 0.5), _ligne_de_base(cadre, taille, police))
 	draw_set_transform(p, 0, Vector2(ratio, 1))
 	if contour > 0:
-		draw_string_outline(_police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, contour, ENCRE)
-	draw_string(_police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+		draw_string_outline(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, contour, ENCRE)
+	draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

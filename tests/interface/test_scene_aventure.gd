@@ -3,12 +3,14 @@ extends "res://tests/cas_de_test.gd"
 
 const Vue := preload("res://scripts/interface/aventure.gd")
 const Langues := Vue.Langues
+const Panneau := preload("res://scripts/interface/panneau.gd")
+const TAILLE_VUE := Vector2(1176, 541)
 
 
 func _ouvrir(p: Vue.Partie) -> Vue:
 	var v := Vue.new(p)
 	v.theme = Vue.Style.theme()
-	v.size = Vector2(1176, 541)
+	v.size = TAILLE_VUE
 	(Engine.get_main_loop() as SceneTree).root.add_child(v)
 	v.actualiser(true)
 	return v
@@ -21,6 +23,48 @@ func _jusqu_au_repos(v: Vue) -> void:
 		if v.partie.aventure.repos > 0:
 			return
 	verifier(false, "repos jamais atteint")
+
+
+func test_recu_du_premier_combat_en_aventure_et_expedition() -> void:
+	var langue := TranslationServer.get_locale()
+	Langues.choisir("fr")
+	for cas: Array in [[9200.0, true, 0.0, 1.0, "Minerai → +1 Maîtrise"],
+			[9199.75, true, 0.25, 0.75, "+0.25 Minerai · +0.75 Maîtrise"],
+			[11500.0, false, 0.0, 0.0, "Minerai · Stock plein"]]:
+		var p := Vue.Partie.new()
+		p.hasard.seed = 7
+		p.nouvelle()
+		p.village.niveaux.mine = 2
+		p.ressources.minerai = cas[0]
+		p.activer_maitrise_auto(cas[1])
+		for i: int in 60:
+			p.avancer(1, true)
+			if not p.aventure.dernier_gain.is_empty():
+				break
+		var g := p.aventure.dernier_gain
+		verifier_egal([g.credite, g.maitrise], [cas[2], cas[3]], "répartition du butin")
+		verifier_egal(p.carburant.verse, g.maitrise, "un seul versement en jeu")
+		var avant := p.vers_dict()
+		var collection := Panneau.Collection.new()
+		collection.suivre(p)
+		var panneau := Panneau.new()
+		panneau.preparer(p, collection, Panneau.Reglages.new(), null)
+		(Engine.get_main_loop() as SceneTree).root.add_child(panneau)
+		var xp := " · +%s XP" % g.xp
+		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
+		verifier_egal(panneau.aventure.gain, cas[4] + xp, "reçu Aventure")
+		var cadre := Vue.CADRE_GAIN
+		var echelle := TAILLE_VUE / Vue.REPERE
+		var zone := Rect2(cadre.position * echelle, cadre.size * echelle)
+		verifier(not zone.intersects(panneau._bandeau_accueil.get_rect()), "reçu dégagé dès les Premiers pas")
+		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION)
+		var etiquette: Label = panneau.expedition._textes.gain
+		var prefixe := "Reçu " if g.credite > 0 else ""
+		verifier_egal(etiquette.text, prefixe + cas[4] + xp, "reçu Expédition")
+		verifier(etiquette.get_minimum_size().x <= 309, "gain et XP dans la colonne Expédition")
+		panneau.free()
+		verifier_egal(p.vers_dict(), avant, "consulter les deux vues ne reverse ni gain, ni Maîtrise, ni XP")
+	TranslationServer.set_locale(langue)
 
 
 func test_compagnon_et_reprise() -> void:
@@ -90,7 +134,10 @@ func test_cinq_etapes_et_dix_paysages() -> void:
 	var v := _ouvrir(p)
 	var lieux := {}
 	var etapes := {}
-	for i: int in 900:
+	# Observer chaque coup, y compris les replis. Dès la fin du repos,
+	# le paysage suivant doit être installé avant le premier coup.
+	var secondes := 0
+	while secondes < 8 * 3600:
 		if a.repos == 0:
 			lieux[v._paysage.lieu] = true
 			verifier_egal(v._paysage.lieu, a.niveaux[a.niveau - 1].nom, "paysage de la rencontre")
@@ -102,8 +149,10 @@ func test_cinq_etapes_et_dix_paysages() -> void:
 				verifier(visuel != null and v._parcours[a.etape] == visuel, "repère de la vraie cible")
 		if lieux.size() == a.niveaux.size():
 			break
-		p.avancer(1, true)
-		v._process(1)
+		var pas := a.repos if a.repos > 0 else a.secondes_par_coup
+		p.avancer(pas, true)
+		v._process(pas)
+		secondes += pas
 	verifier_egal([lieux.size(), etapes.size()], [10, 5], "les dix lieux et le premier trajet sans intervention")
 	v.free()
 

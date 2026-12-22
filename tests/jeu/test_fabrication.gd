@@ -18,6 +18,7 @@ func _neuve() -> Partie:
 
 func test_commande_atomique_et_file_bornee() -> void:
 	var p := _neuve()
+	p.hasard_butin.seed = 471 # Une toque tombe pendant la première commande.
 	p.ressources.recolte = 0.0
 	var avant := p.vers_dict()
 	verifier(not p.fabriquer("brassard") and not p.fabriquer("absent"), "deuxième ingrédient absent ou recette inconnue")
@@ -31,12 +32,13 @@ func test_commande_atomique_et_file_bornee() -> void:
 	verifier_egal(p.vers_dict(), avant, "file pleine sans débit")
 	verifier(not p.equiper(1, 1), "objet en chantier")
 	p.avancer(12.0, true)
-	verifier_egal(p.atelier.pieces, {1: "brassard"}, "seul le premier existe")
+	verifier_egal(p.atelier.pieces, {1: "brassard", 6: "toque"}, "une seule livraison et le butin hors de la file")
 	verifier(p.equiper(1, 1) and not p.equiper(2, 1), "une seule attribution")
 	verifier(not p.equiper(42, 1) and not p.retirer(2), "porteurs contrôlés")
 	verifier(p.retirer(1) and p.equiper(2, 1), "retrait puis réattribution")
 	p.avancer(48.0, true)
-	verifier_egal(p.atelier.pieces.size(), 5, "une pièce par commande")
+	verifier_egal(p.atelier.pieces, {1: "brassard", 2: "brassard", 3: "brassard", 4: "brassard",
+		5: "brassard", 6: "toque"}, "cinq commandes livrées aux numéros réservés, butin conservé")
 	verifier(not p.equiper(2, 3), "deux brassards ne peuvent pas occuper le corps")
 	for valeur: float in p.ressources.values():
 		verifier(valeur >= 0.0, "stocks positifs")
@@ -44,6 +46,7 @@ func test_commande_atomique_et_file_bornee() -> void:
 
 func test_reprise_file_avec_fractions_et_rattrapage() -> void:
 	var p := _neuve()
+	p.hasard_butin.seed = 471 # La même prise, après les trois numéros réservés.
 	p.oeuf = {"espece": "capioche", "avancement": 10760.75, "duree": 10800.0}
 	for id: String in ["brassard", "casque", "panier"]:
 		verifier(p.fabriquer(id), "commande acceptée")
@@ -58,9 +61,10 @@ func test_reprise_file_avec_fractions_et_rattrapage() -> void:
 	suite.charger(CHEMIN, 1018.125)
 	verifier_egal(suite.oeuf.avancement, 14.875, "éclosion à 3,25 s et temps restant à l'œuf suivant")
 	verifier_egal(suite.atelier.secondes_restantes(), 14.5, "seconde fin hors ligne et demi-seconde reportée")
-	verifier_egal(suite.atelier.pieces, {1: "brassard", 2: "casque"}, "ordre de fabrication")
+	verifier_egal(suite.atelier.pieces, {1: "brassard", 2: "casque", 4: "toque"}, "ordre de fabrication et butin relu")
 	suite.avancer(14.5, true)
-	verifier_egal(suite.atelier.pieces.size(), 3, "dernière pièce au bon instant")
+	verifier_egal(suite.atelier.pieces, {1: "brassard", 2: "casque", 3: "panier", 4: "toque"},
+		"dernière pièce au bon instant sans écraser la toque")
 	var etat := p.vers_dict()
 	etat.creatures[0].equipements.corps = 1
 	etat.atelier.file.append(etat.atelier.file[0].duplicate())
@@ -72,12 +76,13 @@ func test_reprise_file_avec_fractions_et_rattrapage() -> void:
 	verifier_egal(suite.atelier.secondes_restantes(), 1200.0, "file plafonnée à huit heures")
 
 
-func _chronometrer(p: Partie, etape: int) -> int:
-	p.aventure.depuis_dict({"etape": etape})
+func _chronometrer(p: Partie, etape: int, carte := 1) -> int:
+	p.aventure.depuis_dict({"etape": etape, "niveau": carte, "niveau_debloque": carte})
 	var secondes := 0
 	while p.aventure.etape == etape and secondes < 60:
 		p.avancer(1.0, true)
 		secondes += 1
+	verifier(p.aventure.etape == etape + 1, "étape franchie sur la carte %d" % carte)
 	return secondes
 
 
@@ -89,20 +94,29 @@ func test_effet_mesure_du_combat_de_la_recolte_et_du_metier() -> void:
 		var recette := "brassard" if etape == 0 else "panier"
 		verifier(p.fabriquer(recette), "pièce payée")
 		p.simuler_hors_ligne(p.atelier.recettes[recette].secondes)
-		var temoin := Partie.new()
-		temoin.depuis_dict(p.vers_dict())
-		var avant := _chronometrer(temoin, etape)
-		verifier(p.equiper(3, 1), "pièce portée en aventure")
-		var apres := _chronometrer(p, etape)
-		verifier(apres < avant, "étape plus rapide")
-		print("Atelier : %s, %d s -> %d s" % [recette, avant, apres])
+		# Un coup ne se fractionne pas. Mesurer tout le palier T1 et comparer à niveau égal sur chaque carte.
+		var avant := 0
+		var apres := 0
+		var depart := p.vers_dict()
+		for carte: int in range(1, 4):
+			var temoin := Partie.new()
+			temoin.depuis_dict(depart)
+			p.depuis_dict(depart)
+			verifier(p.equiper(3, 1), "pièce portée en aventure")
+			var sans := _chronometrer(temoin, etape, carte)
+			var avec := _chronometrer(p, etape, carte)
+			verifier(avec <= sans, "aucun ralentissement sur la carte %d" % carte)
+			avant += sans
+			apres += avec
+		verifier(apres < avant, "moins de temps pour franchir les trois étapes T1 avec " + recette)
+		print("Atelier T1 : %s, %d s -> %d s" % [recette, avant, apres])
 	var mine := _neuve()
 	verifier(mine.deplacer(1, "mine"), "mineur au village")
 	verifier(mine.fabriquer("casque"), "casque commandé")
 	mine.simuler_hors_ligne(18.0)
 	var base: float = mine.revenus().mine
 	verifier(mine.equiper(1, 1), "mineur équipé")
-	verifier(is_equal_approx(mine.revenus().mine, base * 1.5), "bonus de métier")
+	verifier(is_equal_approx(mine.revenus().mine, base * 1.15), "casque commun : +15 % de métier")
 	verifier(mine.retirer(1), "casque repris")
 	verifier_egal(mine.revenus().mine, base, "effet réversible")
 

@@ -81,6 +81,7 @@ func test_coups_et_recoltes_jusqu_a_la_capture_sans_changer_la_partie() -> void:
 		var temoin := Vue.Partie.new()
 		temoin.depuis_dict(p.vers_dict())
 		temoin.hasard.state = p.hasard.state
+		temoin.hasard_butin.state = p.hasard_butin.state
 		var gains := {}
 		for image: int in 1800:
 			var id := a.id_rencontre
@@ -137,6 +138,7 @@ func test_le_trio_avance_et_la_cible_entre_par_la_droite() -> void:
 		var temoin := Vue.Partie.new()
 		temoin.depuis_dict(p.vers_dict())
 		temoin.hasard.state = p.hasard.state
+		temoin.hasard_butin.state = p.hasard_butin.state
 		var arrivees := {}
 		for image: int in 2400:
 			var id := a.id_rencontre

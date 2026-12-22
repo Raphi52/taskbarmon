@@ -55,7 +55,7 @@ func _personnaliser(stock: int, uid: int, espece: String) -> void:
 	p.atelier.pieces = {1: "brassard"}
 	verifier(p.equiper(uid, 1) and p.choisir_aventuriers([uid]), "tenue et choix personnel")
 	p.oeuf = {"espece": espece, "duree": 3600.0, "avancement": float(stock)}
-	p.gagner_xp(p.trouver(uid), 20.0)
+	p.gagner_xp(p.trouver(uid), p.xp_pour_niveau(1))
 
 
 func _retrouver(stock: int, uid: int, espece: String, avance := 0.0) -> void:

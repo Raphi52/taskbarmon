@@ -89,7 +89,7 @@ func _mesurer(p: Partie, carte: Dictionary) -> Dictionary:
 	return {"secondes": secondes, "filons": filons, "prises": prises, "vie_min": vie_min}
 
 
-## Comparaison à inventaire vide, après paiement de Mine 2. Le même trio et les mêmes
+## Comparaison sans équipement porté, après paiement de Mine 2. Le même trio et les mêmes
 ## résidents sont restaurés avant chaque essai. Les replis comptent dans le délai.
 func _chrono_mine(depart: Dictionary, numero: int, recolteurs: int) -> Dictionary:
 	var p := Partie.new()
@@ -103,12 +103,16 @@ func _chrono_mine(depart: Dictionary, numero: int, recolteurs: int) -> Dictionar
 	var cout: int = offre.cout.minerai
 	var chrono := Partie.new()
 	chrono.depuis_dict(p.vers_dict())
+	var attendu := {}
+	for nom: String in p.ressources:
+		attendu[nom] = roundi(p.ressources[nom] * Partie.PRECISION)
+	p.butin_obtenu.connect(func(gain: Dictionary) -> void:
+		attendu[gain.essence] += gain.essences * Partie.PRECISION)
 	var tour := _mesurer(p, p.prevoir_cartes().cartes[numero])
 	# Recompter seconde par seconde le travail des résidents, y compris les
 	# changements de niveau et l'arrivée éventuelle d'un boss au village.
-	var attendu := {}
 	for nom: String in p.ressources:
-		attendu[nom] = roundi(tour.prises.get(nom, 0) * Partie.PRECISION)
+		attendu[nom] += roundi(tour.prises.get(nom, 0) * Partie.PRECISION)
 	var delai := 0
 	for seconde: int in range(1, 901):
 		if seconde <= tour.secondes:
@@ -135,18 +139,26 @@ func _chrono_mine(depart: Dictionary, numero: int, recolteurs: int) -> Dictionar
 	return tour
 
 
-func test_une_utilite_par_composition_sur_trois_cartes_a_niveau_identique() -> void:
+## Isoler le niveau de la composition. Les vrais replis et le temps pour y arriver sont mesurés dans test_economie.
+func _au_pic() -> Partie:
 	var p := _neuve()
-	for seconde: int in 3600:
-		if p.aventure.niveau == 10 and p.aventure.repos == 0:
-			break
-		p.avancer(1, true)
+	jusqu_au_boss(p, 9)
+	p.avancer(p.aventure.repos, true)
 	verifier_egal([p.aventuriers, p.creatures.size(), p.aventure.niveau], [[1, 2, 3], 12, 10], "mêmes douze Mons")
 	for uid: int in p.aventuriers:
-		verifier_egal(p.trouver(uid).niveau, 7, "même niveau au départ")
+		var mon := p.trouver(uid)
+		while mon.niveau < 10:
+			p.gagner_xp(mon, p.xp_pour_niveau(mon.niveau) - mon.xp)
+		verifier_egal([mon.niveau, mon.stade], [10, 2], "même niveau et même stade au départ")
+	return p
+
+
+func test_une_utilite_par_composition_sur_trois_cartes_a_niveau_identique() -> void:
+	var p := _au_pic()
 	verifier(p.ameliorer("mine"), "premier palier payé sur les gains du parcours")
 	for nom: String in p.ressources:
 		p.ressources[nom] = 0.0
+	p.ressources.minerai = p.village.amelioration("mine").cout.minerai - 26
 	var depart := p.vers_dict()
 	var essais := {}
 	for numero: int in [1, 3, 10]:
@@ -159,9 +171,10 @@ func test_une_utilite_par_composition_sur_trois_cartes_a_niveau_identique() -> v
 	verifier(mine[2].delai < mini(mine[1].delai, mine[3].delai), "1+2 finance la Mine plus vite à la Mine de miel")
 	verifier(baie[3].delai < mini(baie[1].delai, baie[2].delai) and baie[3].vie_min > 0,
 		"trois récolteurs atteignent le palier les premiers à la Baie")
-	verifier(pic[1].secondes < pic[2].secondes and pic[1].vie_min > pic[2].vie_min and pic[2].vie_min > 0,
-		"2+1 bat le boss du Pic plus vite et conserve davantage de vie")
-	verifier(pic[3].vie_min == 0 and pic[3].delai > pic[1].delai, "le repli et le retour automatique coûtent du temps")
+	verifier(pic[1].vie_min > pic[2].vie_min and pic[2].vie_min > 0 and pic[1].secondes < pic[2].secondes,
+		"au stade 2, deux combattants gagnent le Pic plus vite et gardent plus de vie")
+	verifier(pic[3].vie_min > 0 and pic[3].delai > pic[1].delai and pic[3].prises.minerai > pic[2].prises.minerai
+		and pic[2].prises.minerai > pic[1].prises.minerai, "plus de récolteurs augmentent les prises, au prix du temps")
 
 
 func test_seul_le_potentiel_individuel_change_le_credit_du_meme_filon() -> void:
@@ -215,11 +228,7 @@ func test_deux_besoins_inversent_le_choix_des_le_premier_boss() -> void:
 
 
 func test_deux_cartes_avec_les_memes_ressources_inversent_le_meilleur_rendement() -> void:
-	var p := _neuve()
-	for seconde: int in 3600:
-		if p.aventure.niveau == 10 and p.aventure.repos == 0:
-			break
-		p.avancer(1.0, true)
+	var p := _au_pic()
 	verifier_egal(p.aventure.niveau_debloque, 10, "toutes les cartes sont en concurrence")
 	# Les deux besoins sont placés à la même distance du prochain palier.
 	for nom: String in ["minerai", "recolte"]:
@@ -227,7 +236,7 @@ func test_deux_cartes_avec_les_memes_ressources_inversent_le_meilleur_rendement(
 	var projet := p.prevoir_cartes()
 	var mine: int = projet.besoins.mine.carte
 	var ferme: int = projet.besoins.ferme.carte
-	verifier_egal([mine, ferme], [10, 6], "le pic pour la mine, les vergers pour la ferme")
+	verifier_egal([mine, ferme], [10, 1], "le Pic pour la mine, les tours courts de la Mine de miel pour la ferme")
 	var mesures := {}
 	for numero: int in [mine, ferme]:
 		var essai := Partie.new()
@@ -240,7 +249,10 @@ func test_deux_cartes_avec_les_memes_ressources_inversent_le_meilleur_rendement(
 		var nom: String = besoin.ressource
 		var choix: Dictionary = mesures[besoin.carte]
 		var autre: Dictionary = mesures[ferme if besoin.carte == mine else mine]
-		verifier(choix.filons[nom] > autre.filons[nom] and autre.filons[nom] > 0, "plus par gisement de " + nom)
+		# Le Pic a les deux plus gros gisements de cette paire. Son tour plus
+		# long ne se rentabilise pourtant que pour le minerai.
+		verifier(mesures[mine].filons[nom] > mesures[ferme].filons[nom] and mesures[ferme].filons[nom] > 0,
+			"volume par gisement distinct du débit de " + nom)
 		verifier(choix.prises[nom] * autre.secondes > autre.prises[nom] * choix.secondes, "plus par minute de " + nom)
 		for carte: Dictionary in projet.cartes.values():
 			verifier(besoin.par_minute >= carte.par_minute[nom], "rendement maximal devant " + carte.nom)
@@ -258,16 +270,37 @@ func test_prevision_des_dix_tours_avec_niveaux_et_limites() -> void:
 	p.village.niveaux.mine = p.village.niveau_max()
 	verifier(not p.prevoir_cartes().besoins.has("mine"), "aucun palier fictif")
 	p.ressources.minerai = p.plafond_ressource("minerai") - 1.25
-	for numero: int in range(1, 11):
+	# La comparaison annonce les revenus à dépenses nulles. Distinguer le débit du trio des achats d'œufs.
+	p.reglages.couveuse.duree_heures = 0.0
+	var secondes := 0
+	var revers := 0
+	while p.aventure.boss_vaincus.size() < 10 and secondes < 8 * 3600:
+		var numero := p.aventure.niveau
+		var nouveau := not p.aventure.boss_vaincus.has(p.aventure.niveaux[numero - 1].boss)
+		var avant := p.aventure.boss_vaincus.size()
 		var offre := p.prevoir_cartes()
 		verifier_egal(p.prevoir_aventure().gains, offre.cartes[numero].gains, "même calcul que le placement")
-		_mesurer(p, offre.cartes[numero])
-		verifier_egal(p.aventure.boss_vaincus.size(), numero, "un boss de plus")
-	verifier_egal(p.aventure.niveau, 10, "continuation au dernier niveau")
+		secondes += _mesurer(p, offre.cartes[numero]).secondes
+		var perdu: bool = offre.cartes[numero].defaite
+		revers += int(perdu)
+		verifier_egal(p.aventure.boss_vaincus.size(), avant + int(nouveau and not perdu), "seule la première victoire capture")
+	verifier(revers > 0 and p.aventure.boss_vaincus.size() == 10, "les prévisions couvrent revers et victoires des dix cartes")
+	verifier_egal(p.aventure.niveau, 1, "premier défi dès la dixième capture")
 	for numero: int in range(10, 0, -1):
 		verifier(p.aventure.choisir_carte(numero) and p.aventure.niveau == numero, "libre choix " + str(numero))
 	p.aventure.reprendre_progression()
-	verifier_egal([p.aventure.niveau, p.aventure.carte_ciblee], [10, 0], "reprise au sommet")
+	verifier_egal([p.aventure.niveau, p.aventure.carte_ciblee], [1, 0], "reprise du premier défi")
+
+
+func test_prevision_si_le_festin_sepuise_en_plein_tour() -> void:
+	var p := _neuve()
+	p.activer_festin(true)
+	p.ressources.plats = 2.0 * Partie._quantite(p.carburant.plats_par_heure(1) / 3600.0)
+	var avant := p.vers_dict()
+	var carte: Dictionary = p.prevoir_cartes().cartes[1]
+	verifier_egal(p.vers_dict(), avant, "les plats restent en caisse pendant la prévision")
+	_mesurer(p, carte)
+	verifier(not p.festin_actif(), "la deuxième seconde a épuisé les plats avant le premier coup")
 
 
 func test_equipe_envisagee_et_defaite_puis_repli_sans_perdre_la_cible() -> void:

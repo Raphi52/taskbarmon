@@ -401,8 +401,10 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 	verifier_egal([p.ressources, p.village.niveaux, a.boss_vaincus, a.dernier_gain.credite],
 		[ancienne.ressources.merged(ESSENCES_A_ZERO), ancienne.village, ancienne.aventure.boss_vaincus, 3.0],
 		"dernier butin relu sans recrédit")
+	var force_nue: float = p.stats(p.avec_piece(p.trouver(3), "corps", 0)).combat
+	var restant := 73 - roundi(force_nue * (1.0 + p.atelier.recettes.brassard.bonus))
 	p.avancer(0.75, true)
-	verifier_egal(a.restant, 52, "le coup du seul porteur du brassard tombe à la bonne seconde")
+	verifier_egal(a.restant, restant, "le brassard historique applique le bonus actuel à la bonne seconde")
 	verifier_egal(p.equipements(3), {"main": 0, "corps": 1, "tete": 0, "cou": 0, "dos": 0, "pieds": 0}, "le brassard historique rejoint le corps")
 	for nom: String in p.ressources:
 		p.crediter(nom, 20.0)
@@ -416,7 +418,7 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 	sans_chance(suite)
 	suite.charger(CHEMIN, MAINTENANT)
 	verifier_egal([suite.aventuriers, suite.trouver(2).poste, suite.porteur(1), suite.aventure.restant],
-		[[3, 1, 4], "cuisine", 3, 52], "trio, consigne, équipement et rencontre relus")
+		[[3, 1, 4], "cuisine", 3, restant], "trio, consigne, équipement et rencontre relus")
 	verifier_egal(suite.equipements(3), {"main": 2, "corps": 1, "tete": 3, "cou": 0, "dos": 0, "pieds": 0}, "tenue complète après rechargement")
 	verifier(not suite.vers_dict().creatures[2].has("equipement"), "une seule représentation sauvegardée")
 	verifier_egal(suite.atelier.secondes_restantes(), 23.75, "toque en cours, fraction conservée")

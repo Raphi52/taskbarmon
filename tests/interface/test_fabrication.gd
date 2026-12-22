@@ -14,6 +14,7 @@ var langue := TranslationServer.get_locale()
 
 func _ouvrir(stock := 100.0) -> void:
 	Langues.choisir("fr")
+	p.butin_actif = false # La première pièce du banc doit venir de la commande.
 	cas._monter()
 	for r: String in p.ressources:
 		p.ressources[r] = stock
@@ -45,6 +46,61 @@ static func debordements(page: Control) -> Array[String]:
 		elif texte != "" and c.get_combined_minimum_size().x > c.size.x + 0.5:
 			ecarts.append("trop large (%.0f > %.0f) : %s" % [c.get_combined_minimum_size().x, c.size.x, texte])
 	return ecarts
+
+
+func _verifier_soldes(etat: String, oeufs_chauffes: int, festin: bool) -> void:
+	var avant := p.vers_dict().duplicate(true)
+	var village := cas.panneau.fiche_mon.village
+	var bruts := p.revenus()
+	var cout := p.carburant.cout_surchauffe_par_heure()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		village.actualiser(1)
+		for poste: Dictionary in p.postes():
+			var res: String = poste.ressource
+			var net: float = bruts[poste.id] - oeufs_chauffes * cout.get(res, 0.0)
+			if res == "plats" and festin:
+				net -= p.carburant.plats_par_heure(p.village.niveaux.cuisine)
+			var contexte := "%s %s %s" % [etat, code, res]
+			var taux: Label = village.lignes[poste.id].taux
+			var stock: Label = a.stocks[res]
+			verifier_egal(taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % net]), "Village " + contexte)
+			verifier(stock.is_visible_in_tree(), "stock visible " + contexte)
+			verifier_egal(stock.text, "%d  %s" % [floori(p.ressources[res]), taux.text], "Fabrication " + contexte)
+		verifier_egal(debordements(a), [] as Array[String], "place des soldes " + etat + " " + code)
+		verifier_egal(p.vers_dict(), avant, "affichage sans effet " + etat + " " + code)
+
+
+func test_soldes_nets_du_village_dans_les_trois_langues() -> void:
+	_ouvrir()
+	for mon: Dictionary in p.creatures:
+		if mon.poste != "":
+			verifier(p.deplacer(mon.uid, "reserve"), "sans travailleur")
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": 3600.0}
+	p.activer_festin(true)
+	verifier(p.choisir_surchauffe(3), "surchauffe maximale")
+	_verifier_soldes("un œuf", 1, true)
+	p.ressources.outils = 0.0
+	_verifier_soldes("surchauffe en pause", 0, true)
+	p.ressources.plats = 0.0
+	_verifier_soldes("tout en pause", 0, false)
+	p.ressources.outils = 100.0
+	_verifier_soldes("reprise sans Festin", 1, false)
+	p.ressources.plats = 100.0
+	_verifier_soldes("reprise complète", 1, true)
+	for res: String in p.cout_couveuse_2():
+		p.ressources[res] += p.cout_couveuse_2()[res]
+	verifier(p.debloquer_couveuse_2(), "deuxième place achetée")
+	p.oeufs[1] = p.oeuf.duplicate()
+	_verifier_soldes("deux œufs", 2, true)
+	p.oeufs[1].avancement = p.oeufs[1].duree
+	p.choisir_surchauffe(2)
+	var mineur := p.ajouter_creature("capioche", 12, 0, "capture")
+	verifier(p.deplacer(mineur.uid, "mine"), "mineur affecté")
+	verifier(p.revenus().mine > p.carburant.cout_surchauffe_par_heure().minerai, "mine excédentaire")
+	_verifier_soldes("solde positif et un œuf terminé", 1, true)
+	_fin()
 
 
 func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
@@ -101,8 +157,8 @@ func test_recette_verrouillee_file_vide_indique_la_carte_requise() -> void:
 		for id: String in ["arrosoir", "gants"]:
 			cas._cliquer(a.onglets[a.page_de(id)])
 			cas._cliquer(a.boutons[id])
-			var carte := Langues.texte("CARNET_CARTE", [p.atelier.carte_requise(id)])
-			verifier(a.recette == id and a.fabriquer.disabled and a.fabriquer.text.contains(carte)
+			var carte := Langues.texte("ATELIER_CARTE", [p.atelier.carte_requise(id)])
+			verifier(a.recette == id and a.fabriquer.disabled and a.fabriquer.text == carte
 				and not a.fabriquer.text.contains(Langues.texte("ATELIER_PLEIN")), "carte requise " + code + " " + id)
 			cas._cliquer(a.fabriquer)
 			verifier(p.atelier.file.is_empty(), "aucune commande verrouillée")
@@ -154,8 +210,8 @@ func test_essence_seule_manquante_puis_prix_de_trois_arrosoirs() -> void:
 		cas.panneau.rafraichir()
 		cas._cliquer(a.boutons.arrosoir)
 		var essence := Langues.ressource("essence_rivages")
-		verifier(a.fabriquer.disabled and a.fabriquer.text == Langues.texte("ATELIER_MANQUE", ["1 " + essence]),
-			"seule l'Essence manque " + code)
+		verifier_egal([a.fabriquer.disabled, a.fabriquer.text], [true, Langues.texte("ATELIER_MANQUE", ["0.25 " + essence])],
+			"seule l'Essence manque, au centième près " + code)
 		var manquants := {}
 		for vue: Dictionary in a.ingredients:
 			if vue.compte.is_visible_in_tree() and vue.compte.get_theme_color("font_color") == Panneau.Atelier.MANQUE:
@@ -192,6 +248,35 @@ func test_manques_multiples_lisibles_avec_essence() -> void:
 			verifier_egal(a.fabriquer.text.replace("\n", " "), attendu, "manques complets " + code)
 			verifier(a.fabriquer.get_theme_font_size("font_size") >= 14 and a.fabriquer.text.count("\n") <= 1,
 				"manques lisibles " + code + " " + attendu)
+	_fin()
+
+
+func test_essence_limite_la_quantite_et_se_paie_avec_la_commande() -> void:
+	_ouvrir(1000.0)
+	cas._cliquer(a.boutons.arrosoir)
+	verifier(a.fabriquer.disabled and a.fabriquer.text == "Débloquer la carte 4", "palier encore fermé")
+	p.aventure.niveau_debloque = 4
+	p.ressources.essence_rivages = 0.0
+	a.actualiser()
+	var prix := p.atelier.prix("arrosoir", 2)
+	verifier(a.fabriquer.disabled and a.fabriquer.text.contains("Essence des Rivages"), "manque visible")
+	cas._cliquer(a.fabriquer)
+	verifier(p.atelier.file.is_empty(), "pas de commande partielle")
+	p.ressources.essence_rivages = float(prix.essence_rivages)
+	cas.panneau._process(1)
+	cas._cliquer(a.maximum)
+	verifier_egal(a.quantite, 2, "le troisième ingrédient limite la commande")
+	var stock := p.ressources.duplicate()
+	for i: int in prix.size():
+		var id: String = prix.keys()[i]
+		verifier_egal(a.ingredients[i].compte.text, "%d/%d" % [stock[id], prix[id]], "prix double " + id)
+	cas._cliquer(a.fabriquer)
+	for id: String in prix:
+		verifier_egal(p.ressources[id], stock[id] - prix[id], "débit " + id)
+	verifier(a.fabriquer.disabled and a.ingredients[2].compte.text.begins_with("0/"), "stock actualisé")
+	cas._cliquer(a.boutons.brassard)
+	verifier(not a.ingredients[2].ligne.visible and not a.ingredients[2].case.is_visible_in_tree()
+		and not a.ingredients[2].titre.is_visible_in_tree() and not a.ingredients[2].compte.is_visible_in_tree(), "pas d'Essence résiduelle")
 	_fin()
 
 
@@ -326,6 +411,42 @@ func test_commande_livree_pendant_le_clic_ne_transmet_pas_l_annulation() -> void
 	cas._appuyer(false)
 	verifier_egal(p.ressources, stock, "le casque est livré, rien à rembourser")
 	verifier_egal(p.atelier.vers_dict(), atelier, "relâcher la croix ne supprime pas le panier")
+	_fin()
+
+
+## Brassard 4 Minerai + 3 Récolte : le manque suit le stock au centième (convention de l'Expédition), le prix reste entier.
+func test_manques_au_centieme_jusqu_au_seuil_payable() -> void:
+	_ouvrir(0.0)
+	cas._cliquer(a.boutons.brassard)
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		var minerai := Langues.ressource("minerai")
+		var recolte := Langues.ressource("recolte")
+		for etape: Array in [
+				[1.15, 0.5, "1/4", "2.85 %s + 2.50 %s" % [minerai, recolte]],
+				[1.4, 0.5, "1/4", "2.60 %s + 2.50 %s" % [minerai, recolte]],
+				[1.15, 3.0, "1/4", "2.85 " + minerai],
+				[0.0, 2.0, "0/4", "4 %s + 1 %s" % [minerai, recolte]],
+				[4.0 - 1.0 / Panneau.Partie.PRECISION, 3.0, "3/4", "0.01 " + minerai],
+				[4.0, 3.0 - 1.0 / Panneau.Partie.PRECISION, "4/4", "0.01 " + recolte]]:
+			p.ressources.minerai = etape[0]
+			p.ressources.recolte = etape[1]
+			cas.panneau._process(1)
+			var contexte := "%s minerai %s récolte %s" % [code, etape[0], etape[1]]
+			verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text.replace("\n", " "), a.fabriquer.disabled],
+				[etape[2], Langues.texte("ATELIER_MANQUE", [etape[3]]), true], contexte)
+			verifier(not a.fabriquer.text.contains(" 0 ") and a.fabriquer.get_theme_font_size("font_size") >= 14,
+				"manque lisible sans zéro " + contexte)
+			verifier_egal(debordements(a), [] as Array[String], "sans débordement " + contexte)
+		p.ressources.minerai = 4.0
+		p.ressources.recolte = 3.0
+		cas.panneau._process(1)
+		verifier(not a.fabriquer.disabled and a.fabriquer.text.begins_with(Langues.texte("ATELIER_CREER")),
+			"actif au seuil exact " + code)
+	var avant := p.ressources.duplicate()
+	cas._cliquer(a.fabriquer)
+	verifier_egal([p.ressources.minerai, p.ressources.recolte, p.atelier.file.size()], [0.0, 0.0, 1], "un brassard payé au prix entier")
+	verifier_egal(avant.minerai - p.ressources.minerai, 4.0, "règle de paiement inchangée")
 	_fin()
 
 

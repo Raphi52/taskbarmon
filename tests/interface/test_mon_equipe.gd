@@ -293,7 +293,10 @@ func test_debit_des_residents_dans_les_trois_vues() -> void:
 			var rythme: Label = vue._lignes_ressources.minerai.rythme
 			var cle := "RESSOURCES_PERTE_HEURE" if net < 0.0 else "RESSOURCES_PAR_HEURE"
 			verifier_egal(rythme.text, Langues.texte(cle, [absf(net)]), "Ressources en " + code)
-			verifier_egal(rythme.tooltip_text, Langues.texte("RESSOURCES_DEBIT", [brut, cout]), "détail brut et carburant")
+			var debit := rythme.tooltip_text
+			verifier_egal(debit, Langues.texte("RESSOURCES_DEBIT", [brut, -cout if actif else 0.0]), "détail brut et carburant")
+			verifier(debit.contains("+%.2f" % brut) and debit.contains("-%.2f" % cout if actif else " 0.00/")
+				and not debit.contains("-0.00/"), "carburant signé seulement si payé en %s : %s" % [code, debit])
 			vue.montrer_onglet(Panneau.Onglet.EQUIPE)
 			var habitants: String = vue.mon_equipe._textes.residents.text
 			var montant := "%+.2f" % (net / 60.0) + Langues.texte("EXP_MINUTE")

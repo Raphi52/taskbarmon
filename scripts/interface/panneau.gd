@@ -1629,10 +1629,11 @@ func _remplir_ressources() -> void:
 		(ligne["nom"] as Label).text = Langues.ressource(ressource)
 		(ligne["quantite"] as Label).text = FicheMon.Village.stock(partie.ressources[ressource])
 		# Débit net : la production du village moins ce que brûlent le Festin et la Surchauffe.
-		var net: float = float(gains[ligne.poste]) - float(brule.get(ressource, 0.0))
+		var carburant := float(brule.get(ressource, 0.0))
+		var net: float = float(gains[ligne.poste]) - carburant
 		var rythme := ligne["rythme"] as Label
 		rythme.text = Langues.texte("RESSOURCES_PAR_HEURE" if net >= 0.0 else "RESSOURCES_PERTE_HEURE", [absf(net)])
-		rythme.tooltip_text = Langues.texte("RESSOURCES_DEBIT", [float(gains[ligne.poste]), float(brule.get(ressource, 0.0))])
+		rythme.tooltip_text = Langues.texte("RESSOURCES_DEBIT", [float(gains[ligne.poste]), -carburant if carburant > 0.0 else 0.0])
 		rythme.mouse_filter = MOUSE_FILTER_STOP
 		rythme.add_theme_color_override("font_color", Style.CREME if net >= 0.0 else Style.ROSE.lightened(0.5))
 		(ligne["plafond"] as Label).text = Langues.texte("RESSOURCES_PLAFOND", [roundi(partie.plafond_ressource(ressource))])

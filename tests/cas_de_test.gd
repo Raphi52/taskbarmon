@@ -22,6 +22,21 @@ func verifier_egal(obtenu: Variant, attendu: Variant, message: String) -> void:
 		echecs.append("%s — obtenu %s, attendu %s" % [message, var_to_str(obtenu), var_to_str(attendu)])
 
 
+## Avance jusqu'à la prise demandée, replis compris. Arrêt au coup décisif, avant le repos.
+func jusqu_au_boss(p: RefCounted, numero: int, avancer: Callable = Callable()) -> int:
+	var duree := 0
+	var a = p.aventure
+	while a.boss_vaincus.size() < numero and duree < 8 * 3600:
+		var pas: int = a.repos + a.secondes_par_coup - a.secondes
+		if avancer.is_valid():
+			avancer.call(pas)
+		else:
+			p.avancer(pas, true)
+		duree += pas
+	verifier_egal(a.boss_vaincus.size(), numero, "prise automatique du boss %d" % numero)
+	return duree
+
+
 ## Toutes les fabrications sortent communes. Pour un test qui mesure l'effet exact d'une recette.
 static func sans_chance(p: RefCounted) -> void:
 	for qualite: Dictionary in p.atelier.qualites:

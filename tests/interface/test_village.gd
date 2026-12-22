@@ -182,6 +182,7 @@ func test_erreur_de_page_steam_lisible_apres_actualisation() -> void:
 func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	var langue := TranslationServer.get_locale()
 	Langues.choisir("fr")
+	p.butin_actif = false # La première pièce du sac doit être le brassard fabriqué ici.
 	_monter()
 	var fiche := panneau.fiche_mon
 	var boss: int = p.aventure.boss_vaincus.tricopaga

@@ -262,9 +262,18 @@ func test_etat_des_quatre_batiments_avec_butin_rejeu_et_alerte() -> void:
 	var p := jeu.partie
 	p.hasard.seed = 35
 	p.nouvelle()
-	p.avancer(123, true)
+	# Le second gisement de la Baie paie les plats, après le premier
+	# combat de cuisine. S'arrêter au paiement, quel que soit le chrono.
+	jusqu_au_boss(p, 2)
+	var plats_avant := 0.0
+	for seconde: int in 180:
+		plats_avant = p.ressources.plats
+		p.avancer(1, true)
+		if p.aventure.dernier_gain.poste == "cuisine" and p.aventure.dernier_gain.type == "ressource":
+			break
 	verifier_egal(p.aventure.niveau, 3, "la carte a changé sans achat")
-	verifier_egal([p.aventure.dernier_gain.credite, p.ressources.plats], [24.0, 25.0], "dernier reçu distinct du stock")
+	verifier_egal(plats_avant, 1.0, "plat du combat précédent")
+	verifier_egal(p.ressources.plats, plats_avant + p.aventure.dernier_gain.credite, "dernier reçu distinct du stock")
 	verifier_egal(jeu.affichage.heros.size(), 3, "les trois membres sur la bande")
 	_verifier_quatre_objectifs(2, true)
 	for poste: String in ["mine", "atelier", "ferme", "cuisine"]:

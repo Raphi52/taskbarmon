@@ -265,11 +265,11 @@ func _voir_derniere(i: int) -> void:
 
 func actualiser() -> void:
 	quantite = clampi(quantite, 1, maxi(1, partie.fabricables(recette)))
-	var revenus := partie.revenus()
+	var revenus := partie.revenus_nets(partie.revenus())
 	for poste: Dictionary in partie.postes():
 		var stock: Label = stocks[poste.ressource]
 		stock.text = "%d  %s" % [floori(partie.ressources[poste.ressource]),
-			Langues.texte("VILLAGE_TAUX", ["+%d" % roundi(revenus.get(poste.id, 0.0))])]
+			Langues.texte("VILLAGE_TAUX", ["%.2f" % float(revenus[poste.id])])]
 		stock.tooltip_text = Langues.ressource(poste.ressource)
 		Pose.ajuster(stock, 16)
 	batiment.text = Langues.texte("ATELIER_NIVEAU", [Village.nom("atelier"), partie.village.niveaux.atelier,
@@ -293,7 +293,7 @@ func _actualiser_recettes() -> void:
 		var modele: Dictionary = partie.atelier.recettes[id]
 		var b: Button = boutons[id]
 		var vue: Dictionary = b.get_meta("vue")
-		var payable := partie.peut_payer(modele.cout)
+		var payable := partie.atelier.recette_debloquee(id) and partie.peut_payer(modele.cout)
 		vue.image.modulate.a = 1.0 if payable else 0.5
 		vue.titre.text = Objets.nom(id)
 		vue.titre.modulate.a = 1.0 if payable else 0.72
@@ -337,7 +337,8 @@ func _actualiser_fiche() -> void:
 	effet.tooltip_text = Objets.bonus(modele, modele.bonus)
 	Pose.ajuster(effet, 16)
 	detail.text = Objets.detail(recette)
-	_actualiser_ingredients(a.prix(recette, quantite))
+	var prix := a.prix(recette, quantite)
+	_actualiser_ingredients(prix)
 	_titre_chances.text = Langues.texte("ATELIER_CHANCES")
 	var parts := a.chances()
 	for rang: int in chances.size():
@@ -362,10 +363,10 @@ func _actualiser_fiche() -> void:
 			total += 1
 			sur_mons += int(portes.has(id))
 	_possede.text = Langues.texte("ATELIER_STOCK", [total - sur_mons, sur_mons])
-	_actualiser_achat(modele)
+	_actualiser_achat(modele, prix)
 
 
-func _actualiser_achat(modele: Dictionary) -> void:
+func _actualiser_achat(modele: Dictionary, prix: Dictionary) -> void:
 	var atelier := partie.atelier
 	var possibles := partie.fabricables(recette)
 	var pleine := atelier.file.size() >= atelier.capacite
@@ -375,12 +376,12 @@ func _actualiser_achat(modele: Dictionary) -> void:
 	Style.desactiver(maximum, quantite >= possibles)
 	maximum.text = Langues.texte("ATELIER_MAX")
 	if not atelier.recette_debloquee(recette):
-		var carte := Langues.texte("CARNET_CARTE", [atelier.carte_requise(recette)])
-		fabriquer.text = Langues.texte("EXP_DEBLOQUER", [carte])
+		fabriquer.text = Langues.texte("ATELIER_CARTE", [atelier.carte_requise(recette)])
 	elif pleine:
 		fabriquer.text = Langues.texte("ATELIER_PLEIN")
 	elif possibles == 0:
-		fabriquer.text = Langues.texte("ATELIER_MANQUE", [_manque(modele)])
+		var manque := Langues.manques(prix, partie.ressources)
+		fabriquer.text = Langues.texte("ATELIER_MANQUE", [Langues.quantites(manque, 0, true)])
 	else:
 		fabriquer.text = "%s%s\n%s" % [Langues.texte("ATELIER_CREER"), "  ×%d" % quantite if quantite > 1 else "",
 			Langues.duree(float(modele.secondes) * quantite)]
@@ -390,22 +391,6 @@ func _actualiser_achat(modele: Dictionary) -> void:
 		fabriquer.text = "\n+ ".join(fabriquer.text.rsplit(" + ", true, 1))
 		Pose.ajuster_bouton(fabriquer, 18)
 	Style.desactiver(fabriquer, pleine or possibles == 0)
-
-
-func _manque(modele: Dictionary) -> String:
-	var manques := {}
-	for ressource: String in modele.cout:
-		var ecart: float = float(modele.cout[ressource]) - partie.ressources[ressource]
-		if ecart > 0:
-			manques[ressource] = ecart
-	return _quantites(manques)
-
-
-func _quantites(ressources: Dictionary) -> String:
-	var liste: PackedStringArray = []
-	for nom_ressource: String in ressources:
-		liste.append("%d %s" % [ceili(ressources[nom_ressource]), Langues.ressource(nom_ressource)])
-	return " + ".join(liste)
 
 
 func _actualiser_commandes() -> void:
@@ -435,7 +420,7 @@ func _actualiser_commandes() -> void:
 			vue.annuler.informer(Langues.texte("ATELIER_ANNULER") + "\n" + Objets.aide_retour(rendu, manque))
 		else:
 			vue.reste.text += " · " + Langues.texte("ATELIER_PLACE")
-			vue.annuler.informer(Langues.texte("ATELIER_ANNULER_BLOQUE", [_quantites(manque)]))
+			vue.annuler.informer(Langues.texte("ATELIER_ANNULER_BLOQUE", [Langues.quantites(manque)]))
 		vue.reste.add_theme_color_override("font_color", Style.OR if manque.is_empty() else MANQUE)
 		Pose.ajuster(vue.reste, 13)
 		vue.annuler.accessibility_name = vue.annuler.tooltip_text + " · " + vue.titre.text

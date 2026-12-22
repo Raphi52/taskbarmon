@@ -48,11 +48,9 @@ static func temps(duree: int) -> String:
 	return Langues.texte("VILLAGE_REPLI") if duree < 0 else Langues.texte("VILLAGE_TEMPS", [duree])
 
 
-## Repartir des unités comptables du jeu : 1,15 × 100 peut tomber juste sous 115.
-## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix.
+## Convention commune des stocks et des manques au centième, tenue par Langues (Atelier, Inventaire, Expédition).
 static func stock(quantite: float, manque := false) -> String:
-	var centiemes := roundf(quantite * Partie.PRECISION) / (Partie.PRECISION / 100.0)
-	return "%.2f" % ((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
+	return Langues.stock(quantite, manque)
 
 
 ## Éléments communs aux trois pages métier.

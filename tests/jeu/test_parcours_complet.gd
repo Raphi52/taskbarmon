@@ -11,6 +11,21 @@ const GRAINE := 13
 var bande: Jeu.Bande
 var jeu: Jeu
 var fichier: String
+var butin := {}
+
+
+func _noter_butin(gain: Dictionary) -> void:
+	if gain.piece != 0:
+		verifier(not butin.has(gain.piece), "identifiant de butin unique")
+		butin[gain.piece] = [gain.recette, gain.qualite]
+
+
+func _verifier_sac(p: Partie, commandes: Dictionary = {}, gains: Dictionary = butin) -> void:
+	verifier_egal(p.atelier.pieces.size(), gains.size() + commandes.size(), "butin et commandes sans perte ni doublon")
+	for id: int in gains:
+		verifier_egal([p.atelier.pieces.get(id), p.atelier.rang(id)], gains[id], "butin reçu et conservé %d" % id)
+	for id: int in commandes:
+		verifier_egal(p.atelier.pieces.get(id), commandes[id], "commande livrée %d" % id)
 
 
 func _ouvrir(v1: bool = false) -> void:
@@ -28,7 +43,9 @@ func _ouvrir(v1: bool = false) -> void:
 				{"uid": 50, "espece": "bricolin", "niveau": 4, "xp": 3, "stade": 1, "variante": 0}]}))
 		ancien.close()
 	_monter()
+	butin.clear()
 	jeu.partie.hasard.seed = GRAINE
+	jeu.partie.hasard_butin.seed = GRAINE
 	if not v1:
 		verifier_egal(jeu.partie.aventuriers, [1, 2, 3], "choix par défaut")
 		verifier_egal(jeu.partie.creatures.size(), 3, "départ à vide")
@@ -45,6 +62,9 @@ func _monter(demo: bool = false) -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, reglage)
 	bande.place_changee.emit(Vector2i(1064, Jeu.Bande.HAUTEUR))
+	verifier(jeu.partie.butin_actif, "butin actif par défaut dans la scène")
+	if not demo:
+		jeu.partie.butin_obtenu.connect(_noter_butin)
 	verifier(jeu.demo == demo and jeu.partie.demonstration == demo and jeu.chemin_sauvegarde == fichier
 		and jeu._service.mode == "local" and jeu.partie.steam.compte.is_empty(), "partie locale isolée")
 
@@ -60,13 +80,89 @@ func _avancer(delta: float = 1.0) -> void:
 
 func test_parcours_sans_clic_migration_et_equipe_optimisee() -> void:
 	var defaut := _parcours(false, false)
-	var trio := _parcours(false, true)
+	var comparaison: Array[int] = []
+	var equipe := _parcours(false, true, comparaison)
+	verifier_egal(comparaison, [defaut, equipe], "mêmes temps en continu et après relecture de l'achat")
+	var trio := _trois_brassards()
 	var migration := _parcours(true, false)
-	verifier(trio < defaut, "une équipe équipée gagne du temps")
-	print("TEMPS défaut %d s, équipe %d s, écart %d s, v1 %d s" % [defaut, trio, defaut - trio, migration])
+	verifier(equipe > 0 and equipe < defaut, "le même trio avec un brassard gagne du temps")
+	verifier(trio > 0 and trio < equipe and trio <= 0.8 * defaut, "gain des trois commandes avec les tirages naturels")
+	print("TROIS BRASSARDS %d s, gain %d s" % [trio, defaut - trio])
+	print("TEMPS défaut %d s, équipe %d s, écart %d s, v1 %d s" % [defaut, equipe, defaut - equipe, migration])
+
+
+func _verifier_premier_boss(p: Partie, temps: int) -> void:
+	var a := p.aventure
+	verifier(a.boss_vaincus.size() == 1 and a.dernier_gain.capture and a.boss_vaincus.has(a.dernier_gain.espece),
+		"premier boss effectivement capturé à %d s" % temps)
+	verifier(temps > 0 and temps < 60, "premier boss en moins d'une minute, obtenu %d s" % temps)
+
+
+## En complément des trois communs de test_economie, laisser l'atelier tirer les qualités.
+func _trois_brassards() -> int:
+	_ouvrir()
+	var p := jeu.partie
+	p.atelier.hasard.seed = GRAINE
+	var temps := jusqu_au_boss(p, 1, _avancer)
+	_verifier_premier_boss(p, temps)
+	var prise := temps
+	var commandes := {}
+	for uid: int in p.aventuriers:
+		if not p.fabriquer("brassard"):
+			verifier(false, "trois brassards payés dès le premier boss")
+			bande.free()
+			return 0
+		commandes[p.atelier.file.back().id] = uid
+	verifier_egal(commandes.size(), 3, "trois commandes distinctes")
+	var duree := int(p.atelier.recettes.brassard.secondes)
+	var livraisons := {}
+	# Observer le sac dès la mise en file, avant le premier pas. Le butin a ses propres identifiants.
+	while true:
+		for id: int in commandes:
+			if p.atelier.pieces.has(id) and not livraisons.has(id):
+				livraisons[id] = temps
+				verifier_egal(p.atelier.pieces[id], "brassard", "pièce livrée pour la commande %d" % id)
+				verifier_egal(temps - prise, duree * livraisons.size(), "délai de la livraison %d" % id)
+		if temps - prise >= 3 * duree:
+			break
+		_avancer()
+		temps += 1
+	print("ATELIER premier boss %d s, recette %d s, livraisons (id → s) " % [prise, duree], livraisons)
+	verifier_egal(livraisons.keys(), commandes.keys(), "trois livraisons dans l'ordre des commandes")
+	verifier(p.atelier.file.is_empty(), "plus de commande en attente à la dernière échéance")
+	var rangs: Array[int] = []
+	for id: int in commandes:
+		verifier(p.equiper(commandes[id], id), "équiper la commande, même en présence de butin")
+		rangs.append(p.atelier.rang(id))
+	verifier_egal(rangs, [0, 0, 1], "qualités des trois commandes avec la graine 13")
+	temps += jusqu_au_boss(p, 10, _avancer)
+	verifier_egal([p.aventuriers, _priorites(p.aventuriers), p.porteurs()],
+		[[1, 2, 3], ["recolte", "combat", "combat"], commandes], "même trio et trois commandes portées")
+	bande.free()
+	return temps
+
+
+func _bilan_pic() -> Dictionary:
+	var p := jeu.partie
+	var mon := p.trouver(p.aventuriers[0])
+	var bilan := p.ressources.duplicate()
+	bilan.xp = mon.xp
+	for niveau: int in range(1, mon.niveau):
+		bilan.xp += p.xp_pour_niveau(niveau)
+	bilan.pieces = butin.size()
+	bilan.creatures = p.creatures.size()
+	return bilan
 
 
 func test_carnet_entier_sans_clic_avec_reprise() -> void:
+	var continu := _mesurer_carnet(false)
+	bande.free()
+	var avec_reprise := _mesurer_carnet(true)
+	verifier_egal(avec_reprise, continu, "les huit jalons restent identiques après la reprise en plein gisement")
+	_verifier_carnet_apres_demo(avec_reprise[-1])
+
+
+func _mesurer_carnet(avec_reprise: bool) -> Array[int]:
 	_ouvrir()
 	verifier_egal(jeu.partie.aventure.secondes_par_coup, 3, "cadence normale")
 	var temps := 0
@@ -75,11 +171,16 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 	var reprise := false
 	var evolution := 0
 	var campagne := 0
+	var neuvieme := 0
+	var avant_pic := {}
 	var tampons := 0
 	var dernier_tampon := 0
 	var attente_max := 0
+	var attente_defis := 0
+	var palier_defis := 0
+	var onzieme := 0
 	var palier := 0
-	while temps < 7200 and jeu.partie.aventure.carnet.total() < 30:
+	while temps < HUIT_HEURES and jeu.partie.aventure.carnet.total() < 30:
 		_avancer()
 		temps += 1
 		var a := jeu.partie.aventure
@@ -88,33 +189,71 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 				if jeu.partie.trouver(uid).stade >= 2:
 					evolution = temps
 					break
+		if neuvieme == 0 and a.boss_vaincus.size() == 9:
+			neuvieme = temps
+			avant_pic = _bilan_pic()
 		if campagne == 0 and a.boss_vaincus.size() == a.niveaux.size():
 			campagne = temps
+			var gains := _bilan_pic()
+			for cle: String in avant_pic:
+				gains[cle] -= avant_pic[cle]
+			print("PIC %d → %d s, %d s entre les boss, gains nets " % [neuvieme, temps, temps - neuvieme], gains)
+			verifier(neuvieme > 0 and gains.xp > 0, "progression réelle entre les deux derniers boss")
+			verifier_egal([a.carnet.total(), a.niveau], [10, 1], "les vingt défis restent à gagner")
+			verifier_egal(a.niveau, a.carnet.prochain().numero, "défis enchaînés dès la dernière capture")
 		var total := a.carnet.total()
 		if total > tampons:
+			if tampons == 0:
+				_verifier_premier_boss(jeu.partie, temps)
+			var delai := temps - dernier_tampon
+			verifier(delai > 0 and delai <= (600 if tampons < 10 else 180),
+				"%d → %d tampons en %d s" % [tampons, total, delai])
+			verifier_egal(total - tampons, a.dernier_gain.nouveaux_tampons.size(), "tampons annoncés à la victoire")
+			if total == 11:
+				onzieme = temps
+			if campagne > 0 and dernier_tampon >= campagne and temps - dernier_tampon > attente_defis:
+				attente_defis = temps - dernier_tampon
+				palier_defis = tampons
 			if temps - dernier_tampon > attente_max:
 				attente_max = temps - dernier_tampon
 				palier = tampons
 			dernier_tampon = temps
 			tampons = total
-		if temps == 573:
-			verifier_egal([a.boss_vaincus.size(), a.carnet.total()], [10, 10], "campagne initiale inchangée")
-		if not reprise and a.carnet.total() >= 20 and a.etape == 1 and a.secondes == 1:
+		if avec_reprise and not reprise and a.carnet.total() >= 20 and a.etape == 1 and a.secondes == 1:
 			var etat := a.vers_dict()
+			var tirage := jeu.partie.hasard_butin.state
+			verifier(not butin.is_empty(), "pièces tombées naturellement avant la reprise")
+			_verifier_sac(jeu.partie)
 			verifier(jeu.enregistrer(), "enregistrement pendant le retour sur une carte")
 			bande.free()
 			_monter()
 			verifier_egal(jeu.partie.aventure.vers_dict(), etat, "même filon et mêmes records à la reprise")
+			_verifier_sac(jeu.partie)
+			verifier_egal(jeu.partie.hasard_butin.state, tirage, "même prochain tirage de biome")
 			reprise = true
 	var p := jeu.partie
 	print("RYTHME premier stade 2 à %d s, dix boss à %d s, attente max entre tampons %d s à %d/30, fin à %d s" % [
 		evolution, campagne, attente_max, palier, temps])
-	verifier(reprise, "reprise pendant les défis")
-	verifier_egal([p.aventuriers, _priorites(trio), p.atelier.pieces.size()], [trio, roles, 0],
-		"aucun équipement ni changement des préférences du trio")
+	print("DÉFIS 11e tampon à %d s, attente maximale après les dix boss %d s à %d/30" % [
+		onzieme, attente_defis, palier_defis])
+	verifier(attente_max <= 600, "aucun intervalle de plus de dix minutes sur tout le carnet")
+	verifier(attente_defis > 0 and attente_defis <= 180, "un nouveau tampon en trois minutes au plus après la campagne")
+	verifier(onzieme > campagne and onzieme - campagne <= 180 and onzieme < temps, "premier défi dès le retour")
+	verifier(palier >= 0 and palier < 10 and palier_defis >= 10 and palier_defis < 30,
+		"attentes maximales situées dans la campagne puis les défis")
+	verifier_egal(reprise, avec_reprise, "une partie continue et une reprise pendant les défis")
+	verifier(evolution > 3600 and evolution < campagne, "stade 2 après une heure et avant le dernier boss")
+	verifier(temps > campagne and p.aventure.niveau == 10, "retour au sommet après les défis")
+	_verifier_sac(p)
+	verifier_egal([p.aventuriers, _priorites(trio), p.porteurs()], [trio, roles, {}],
+		"aucun équipement porté ni changement des préférences du trio")
 	verifier_egal([p.aventure.boss_vaincus.size(), p.aventure.carnet.total(), jeu._service.tirages_demandes],
 		[10, 30, 0], "trente tampons gagnés sans achat ni intervention")
-	var records := p.aventure.carnet.vers_dict()
+	return [evolution, campagne, onzieme, attente_max, palier, attente_defis, palier_defis, temps]
+
+
+func _verifier_carnet_apres_demo(temps: int) -> void:
+	var records := jeu.partie.aventure.carnet.vers_dict()
 	verifier(jeu.enregistrer(), "sauvegarde du carnet complet")
 	bande.free()
 	var temoin := _empreintes()
@@ -128,8 +267,10 @@ func test_carnet_entier_sans_clic_avec_reprise() -> void:
 	bande.free()
 	verifier_egal(_empreintes(), temoin, "partie, secours et collection intacts après la démo")
 	_monter()
+	_verifier_sac(jeu.partie)
+	print("BUTIN relu après démo ", butin)
 	var relue := jeu.partie.aventure
-	verifier_egal([relue.carnet.total(), relue.carnet.vers_dict()], [30, records], "trente tampons relus")
+	verifier_egal([relue.carnet.total(), relue.carnet.vers_dict(), relue.niveau], [30, records, 10], "trente tampons relus")
 	print("AUTONOME %d s, %d boss, %d/30 après reprise sans clic" % [
 		temps, relue.boss_vaincus.size(), relue.carnet.total()])
 	bande.free()
@@ -238,9 +379,9 @@ func _priorites(trio: Array) -> Array:
 func test_retour_du_carnet_respecte_la_carte_et_les_roles_choisis() -> void:
 	var p := Partie.new()
 	p.nouvelle()
-	for seconde: int in 3600:
+	for seconde: int in HUIT_HEURES:
 		p.avancer(1, true)
-		if p.aventure.carnet.carte(10).vitesse:
+		if p.aventure.carnet.carte(10).vitesse and p.aventure.carnet.carte(p.aventure.niveau).objectif == "recolte":
 			break
 	_verifier_choix(p)
 
@@ -251,7 +392,7 @@ func test_demo_respecte_la_carte_les_roles_et_un_autre_escarwagon() -> void:
 	var p := jeu.partie
 	for coup: int in 750:
 		_avancer(0.8)
-		if p.aventure.carnet.carte(10).vitesse:
+		if p.aventure.carnet.carte(10).vitesse and p.aventure.carnet.carte(p.aventure.niveau).objectif == "recolte":
 			break
 	var equipe := p.aventuriers.duplicate()
 	var autre := equipe.duplicate()
@@ -265,7 +406,8 @@ func test_demo_respecte_la_carte_les_roles_et_un_autre_escarwagon() -> void:
 
 func _verifier_choix(p: Partie) -> void:
 	var a := p.aventure
-	verifier_egal(a.carnet.carte(10).objectif, "recolte", "chrono du sommet gagné")
+	verifier(a.carnet.carte(10).vitesse, "chrono du sommet gagné")
+	verifier_egal(a.carnet.carte(a.niveau).objectif, "recolte", "défi de récolte sur la carte en cours")
 	var automatique := p.prevoir_aventure()
 	var priorites := {}
 	for uid: int in p.aventuriers:
@@ -287,15 +429,47 @@ func _verifier_choix(p: Partie) -> void:
 		[10, 10, manuel.recolte_parcours, manuel.duree], "pas de détour automatique en boucle manuelle")
 
 
-func _parcours(v1: bool, optimiser: bool) -> int:
+## Deux reprises du même achat, avec les mêmes rôles. Le témoin garde la pièce dans le sac.
+func _comparer_brassard(depart: int, id: int) -> Array[int]:
+	verifier(jeu.enregistrer(), "enregistrement à la livraison")
+	var date := float(Partie.lire_json(fichier).horodatage)
+	var temps: Array[int] = []
+	for porter: bool in [false, true]:
+		var copie := Partie.new()
+		copie.charger(fichier, date)
+		verifier_egal(copie.vers_dict(), jeu.partie.vers_dict(), "même sauvegarde à la livraison")
+		if porter:
+			verifier(copie.equiper(3, id), "brassard de la commande équipé")
+		var t := depart
+		while copie.aventure.boss_vaincus.size() < 10 and t < HUIT_HEURES:
+			copie.avancer(1, true)
+			t += 1
+		verifier_egal([copie.aventure.boss_vaincus.size(), copie.aventuriers, copie.porteur(id)],
+			[10, [1, 2, 3], 3 if porter else 0], "dix boss avec le même trio et la même pièce")
+		verifier_egal(copie.aventuriers.map(func(uid: int): return copie.trouver(uid).priorite),
+			_priorites(copie.aventuriers), "mêmes priorités après les deux reprises")
+		temps.append(t)
+	verifier(temps[1] < temps[0], "le port du brassard seul accélère la campagne")
+	verifier(depart > 0 and depart < 60 and depart < temps[1], "brassard livré dès la première minute")
+	print("BRASSARD livré à %d s, dans le sac %d s, porté %d s" % [depart, temps[0], temps[1]])
+	return temps
+
+
+## Chaque pas d'une seconde joue Jeu._suivre_sauvage avant le déplacement de la sauvage.
+## Elle marche dès son apparition, puis le suspense démarre au pas qui constate son arrivée.
+func _delai_tentative() -> int:
+	var regles: Dictionary = jeu.partie.reglages.sauvages
+	var distance := Jeu.CreatureJeu.DEMI_LARGEUR + jeu._village() * float(regles.point_rencontre)
+	return ceili(distance / float(regles.vitesse_pixels_seconde)) + ceili(regles.suspense_secondes)
+
+
+func _parcours(v1: bool, optimiser: bool, comparaison: Array[int] = []) -> int:
 	_ouvrir(v1)
 	var p := jeu.partie
-	sans_chance(p)
-	# Les Essences de biome gagnées en jouant paient les T2 et T3. Les pièces tombées restent hors
-	# du parcours, qui numérote ses pièces (tests/jeu/test_drops_affutage.gd les couvre).
-	p.butin_actif = true
-	p.aventure.regles_butin.chance_piece_boss = 0.0
-	p.aventure.regles_butin.chance_piece_ennemi = 0.0
+	if optimiser:
+		# Même qualité pour la comparaison d'une seule pièce, sans changer les chances de l'atelier.
+		p.atelier.hasard.seed = GRAINE
+	var brassard := 0
 	var a := p.aventure
 	if v1:
 		verifier_egal([p.trouver(7).variante, p.ressources.minerai, p.oeuf.avancement, p.prochain_uid],
@@ -307,19 +481,39 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 	var temps := 0
 	var defaites := 0
 	var carnet := not v1 and not optimiser
-	var tentatives: Array[bool] = []
+	var echeances: Array[int] = []
+	var prochaine := 90
+	var passages: Array[int] = []
+	var tentatives: Array[int] = []
+	var sauvages: Array[Dictionary] = []
+	var horloge := {"seconde": 0}
 	if carnet:
-		p.sauvage_resolue.connect(func(_s: Dictionary, capturee: bool) -> void: tentatives.append(capturee))
+		verifier_egal(p.prochain_sauvage, 90.0, "première sauvage programmée à 90 s")
+		p.sauvage_apparue.connect(func(s: Dictionary) -> void:
+			verifier(jeu._sauvage != null and is_same(jeu._sauvage_donnees, s), "la sauvage entre sur la bande")
+			passages.append(horloge.seconde)
+			sauvages.append(s))
+		p.sauvage_resolue.connect(func(s: Dictionary, _capturee: bool) -> void:
+			var i := tentatives.size()
+			verifier(i < sauvages.size() and is_same(sauvages[i], s), "tentative sur la sauvage de ce passage")
+			tentatives.append(horloge.seconde))
 	var dernier := 0
 	var delai_max := 0
-	while temps < 3600 and a.boss_vaincus.size() < a.niveaux.size():
+	while temps < HUIT_HEURES and a.boss_vaincus.size() < a.niveaux.size():
 		var id := a.id_rencontre
 		var attaque: bool = a.cible.type == "boss" and a.secondes + 1 == a.secondes_par_coup
 		var avant := p.revenus() if attaque else {}
+		horloge.seconde = temps + 1
 		_avancer()
 		temps += 1
-		if carnet and temps == 90:
-			verifier(jeu._sauvage != null, "la première sauvage entre sur la bande à 90 s")
+		if carnet and temps == prochaine:
+			# Partie reprogramme le compteur avant le signal, même si ce dernier manque.
+			echeances.append(temps)
+			var intervalle := ceili(p.prochain_sauvage)
+			verifier(intervalle >= 1200 and intervalle <= 2400, "intervalle sauvage de %d s" % intervalle)
+			prochaine = temps + intervalle
+		if not v1 and dernier == 0 and not a.boss_vaincus.is_empty():
+			_verifier_premier_boss(p, temps)
 		if a.id_rencontre != id:
 			if a.dernier_gain.defaite:
 				defaites += 1
@@ -330,27 +524,48 @@ func _parcours(v1: bool, optimiser: bool) -> int:
 				dernier = temps
 				if carnet:
 					_relever_gain(p, avant, temps, depart_boss)
-				if optimiser and a.boss_vaincus.size() == 1:
-					verifier(p.remplacer_aventurier(2, a.boss_vaincus.tricopaga), "remplacement par le premier boss")
 		if recettes.size() < p.atelier.recettes.size():
 			for cle: String in p.atelier.recettes:
 				if not recettes.has(cle) and p.peut_payer(p.atelier.recettes[cle].cout):
 					recettes[cle] = temps
 					if optimiser and cle == "brassard":
 						verifier(p.fabriquer(cle), "brassard payé avec le butin")
-		if optimiser and p.atelier.pieces.has(1) and p.porteur(1) == 0:
-			verifier(p.equiper(3, 1), "brassard équipé")
+						brassard = p.atelier.file.back().id
+		if brassard != 0 and p.atelier.pieces.has(brassard) and p.porteur(brassard) == 0:
+			verifier_egal(p.atelier.pieces[brassard], "brassard", "livraison de la commande")
+			verifier_egal(p.atelier.rang(brassard), 0, "comparaison avec un brassard commun")
+			verifier_egal(temps - recettes.brassard, int(p.atelier.recettes.brassard.secondes),
+				"délai de la commande unique selon la recette")
+			comparaison.assign(_comparer_brassard(temps, brassard))
+			verifier(p.equiper(3, brassard), "brassard équipé")
 		if carnet and nurserie == 0 and p.prevoir_reproduction(4, 5).refus == "":
 			nurserie = temps
 	verifier_egal(a.boss_vaincus.size(), 10, "victoire sur le dernier boss")
 	verifier_egal(p.creatures.filter(func(c: Dictionary) -> bool: return c.boss).size(), 10, "dix captures uniques")
 	verifier_egal(recettes.size(), p.atelier.recettes.size(), "aucune recette inabordable")
 	verifier(p.steam.fiches().is_empty() and jeu._service.tirages_demandes == 0, "victoire sans Steam")
+	if not v1:
+		verifier_egal([p.aventuriers, _priorites(p.aventuriers)], [[1, 2, 3], ["recolte", "combat", "combat"]], "même trio et mêmes rôles")
+	_verifier_sac(p, {brassard: "brassard"} if optimiser else {})
+	if optimiser:
+		verifier_egal(p.porteur(brassard), 3, "brassard toujours porté au dixième boss")
 	if v1:
 		verifier_egal(p.trouver(89).espece, "capioche", "l'œuf v1 a éclos au bon identifiant")
 		verifier_egal(p.trouver(7).variante, 3, "la variante v1 est toujours locale")
 	if carnet:
-		verifier_egal(tentatives.size(), 1, "une tentative automatique pendant les dix boss")
+		var delai := _delai_tentative()
+		# Finir un passage à cheval sur le dernier boss sans prolonger le chrono de campagne.
+		if not passages.is_empty():
+			var fin: int = passages.back() + delai
+			while horloge.seconde < fin:
+				horloge.seconde += 1
+				_avancer()
+		print("SAUVAGES passages ", passages, " tentatives ", tentatives, " échéances ", echeances)
+		verifier(not passages.is_empty() and passages[0] == 90, "première sauvage à 90 s")
+		verifier_egal(passages, echeances, "une apparition à chaque échéance jusqu'au dixième boss")
+		verifier_egal(tentatives.size(), passages.size(), "exactement une tentative par passage, première comprise")
+		for i: int in mini(passages.size(), tentatives.size()):
+			verifier_egal(tentatives[i] - passages[i], delai, "marche et suspense de la sauvage %d" % (i + 1))
 		verifier(delai_max <= 600, "aucun palier de plus de dix minutes par défaut")
 		verifier(nurserie > 0, "deux parents éligibles et deux plats produits")
 		verifier(not jeu.croisement.resultat.is_empty() and jeu.croisement.classement.size() == 4, "duel et classement locaux")
@@ -367,7 +582,7 @@ func _depenser_les_gains(p: Partie) -> void:
 	for poste: String in p.village.niveaux:
 		for palier: int in 2:
 			verifier(p.ameliorer(poste), "%s amélioration %d" % [poste, palier + 1])
-	var livrees := 0
+	var commandes := {}
 	for palier: int in [1, 2, 3]:
 		for recette: String in p.atelier.recettes:
 			if p.atelier.palier(recette) != palier:
@@ -375,10 +590,10 @@ func _depenser_les_gains(p: Partie) -> void:
 			var payee := p.fabriquer(recette)
 			verifier(payee or palier == 3, "payer " + recette)
 			if payee:
-				livrees += 1
+				commandes[p.atelier.file.back().id] = recette
 				jeu._process(p.atelier.recettes[recette].secondes)
-	verifier_egal(p.atelier.pieces.size(), livrees, "les objets payés sont livrés")
-	verifier(livrees >= 16, "T1 et T2 livrés sur la première campagne")
+	_verifier_sac(p, commandes)
+	verifier(commandes.size() >= 16, "T1 et T2 livrés sur la première campagne")
 	for poste: String in p.village.niveaux:
 		var offre := p.village.amelioration(poste)
 		if not offre.is_empty() and not p.peut_payer(offre.cout):
@@ -399,30 +614,29 @@ func _relever_gain(p: Partie, avant: Dictionary, temps: int, debut: int) -> void
 	verifier(apres > avant[metier], "revenu en hausse " + c.espece)
 	if a.boss_vaincus.size() == 1:
 		print("PARCOURS premier combat de boss %d s, début à %d s" % [temps - debut, debut])
-	print("BOSS %4d s %s +%d %s +%d XP, %s %.2f -> %.2f/h" % [temps, c.espece, gain.quantite,
+	print("BOSS %4d s %s +%d %s +%s XP, %s %.2f -> %.2f/h" % [temps, c.espece, gain.quantite,
 		p.ressource_du_poste(gain.poste), gain.xp, metier, avant[metier], apres])
 
 
 func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	_ouvrir()
 	var p := jeu.partie
-	for i: int in 150:
-		_avancer()
-		if not p.aventure.boss_vaincus.is_empty():
-			break
+	_verifier_premier_boss(p, jusqu_au_boss(p, 1, _avancer))
 	var copie := Partie.new()
 	var date := float(Partie.lire_json(fichier).horodatage)
 	copie.charger(fichier, date)
 	verifier_egal(copie.prochain_sauvage, p.prochain_sauvage, "sauvegarde de victoire après la seconde entière")
 	verifier_egal(copie.aventure.vers_dict(), p.aventure.vers_dict(), "aucune seconde victoire à la reprise")
 	verifier(p.fabriquer("brassard"), "première recette")
-	jeu._process(12.0)
-	verifier(p.equiper(3, 1), "première pièce attribuée")
+	var brassard: int = p.atelier.file.back().id
+	jeu._process(p.atelier.recettes.brassard.secondes)
+	verifier(p.equiper(3, brassard), "première pièce attribuée")
 	for i: int in 250:
 		if p.prevoir_reproduction(4, 5).refus == "":
 			break
 		_avancer()
 	verifier(p.reproduire(4, 5) and p.fabriquer("panier"), "nurserie et atelier payés ensemble")
+	var panier: int = p.atelier.file.back().id
 	jeu._process(2.5)
 	# Horloge de test en avance sur l'heure murale : la réouverture immédiate
 	# ne crédite pas le temps que le banc passe à jouer la branche continue.
@@ -430,6 +644,7 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	var pause := fichier + ".pause"
 	verifier(p.sauvegarder(pause, date), "pause en pleine fabrication")
 	var initial := p.aventure.vers_dict()
+	var acquis := butin.duplicate(true)
 	for i: int in 180:
 		jeu._process(1.0)
 	bande.free()
@@ -440,8 +655,9 @@ func test_reprise_apres_victoire_equipement_et_huit_heures() -> void:
 	verifier_egal(bilan.secondes, float(HUIT_HEURES), "trente heures plafonnées")
 	verifier_egal(long.vers_dict(), court.vers_dict(), "même partie après huit ou trente heures")
 	verifier_egal(long.aventure.vers_dict(), initial, "rencontre suspendue")
-	verifier_egal([long.porteur(1), long.atelier.pieces, long.atelier.file.size()], [3, {1: "brassard", 2: "panier"}, 0],
+	verifier_egal([long.porteur(brassard), long.porteur(panier), long.atelier.file.size()], [3, 0, 0],
 		"une seule pièce au bon porteur, commande terminée")
+	_verifier_sac(long, {brassard: "brassard", panier: "panier"}, acquis)
 	verifier_egal(long.creatures.filter(func(c: Dictionary) -> bool: return c.has("ascendance")).size(), 1, "un seul bébé")
 	verifier(long.sauvegarder(fichier, date + 30 * 3600), "sauvegarde du retour")
 	court.charger(fichier, date + 30 * 3600)
@@ -468,10 +684,11 @@ func test_heriter_du_combat_et_du_metier_sans_achat() -> void:
 	_ouvrir_avec_fuite()
 	var p := jeu.partie
 	sans_chance(p)
-	for i: int in 1200:
-		if p.aventure.boss_vaincus.has("ratelou"):
-			break
-		_avancer()
+	jusqu_au_boss(p, 6, _avancer)
+	if not p.aventure.boss_vaincus.has_all(["ornisoc", "ratelou"]):
+		verifier(false, "Ornisoc et Râtelou capturés avant la nurserie")
+		bande.free()
+		return
 	# Le premier parent transmet son espèce. Réunir la ferme d'Ornisoc et le combat de Ratelou.
 	var a := p.trouver(p.aventure.boss_vaincus.ornisoc)
 	var b := p.trouver(p.aventure.boss_vaincus.ratelou)

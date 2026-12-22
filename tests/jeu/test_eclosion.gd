@@ -13,6 +13,29 @@ func _partie_riche() -> Partie:
 	return partie
 
 
+func _secondes_incubation(clics: bool) -> int:
+	var p := _partie_riche()
+	sans_chance(p)
+	var attente := int(p.reglages.coup_de_pouce.attente_secondes)
+	var duree: float = p.reglages.couveuse.duree_heures * 3600.0
+	p.oeuf = {"espece": "capioche", "avancement": 0.0, "duree": duree}
+	var depart := p.creatures.size()
+	for seconde: int in ceili(duree):
+		if clics and seconde % attente == 0:
+			verifier(p.rechauffer_oeuf(), "œuf réchauffé")
+		p._travailler_et_couver(1.0, true)
+		if p.creatures.size() > depart:
+			return seconde + 1
+	return 0
+
+
+func test_le_rechauffage_soutenu_reste_un_appoint() -> void:
+	var seul := _secondes_incubation(false)
+	var aide := _secondes_incubation(true)
+	print("Incubation ouverte : %d s sans clic, %d s avec clics" % [seul, aide])
+	verifier(aide > 0 and aide < seul and seul <= 1.2 * aide, "un clic à chaque délai : vitesse accrue de 20 % maximum")
+
+
 func test_les_40_especes_naissent_travaillent_evoluent_et_se_capturent() -> void:
 	var p := Partie.new()
 	var relue := Partie.new()

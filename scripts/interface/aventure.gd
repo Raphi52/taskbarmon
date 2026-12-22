@@ -19,6 +19,8 @@ const ORANGE := Color("ff864f")
 const DUREE_IMPACT := 0.52
 const DUREE_ACCUEIL := 1.65
 const REPERE := Paysage.CADRE
+## Entre les pieds du trio et le bandeau « Premiers pas », même avant son acquittement.
+const CADRE_GAIN := Rect2(270, 350, 438, 28)
 enum Etat { VIDE, COMBAT, GISEMENT, CAPTURE, VICTOIRE, REVERS }
 ## Proportions de jeu.css .tm.x6. Chaque rectangle décrit gauche, bas, largeur,
 ## hauteur en fractions du cadre, dans l'ordre u0, u1, u2 et boss.
@@ -382,7 +384,7 @@ func _itineraire(carte: Dictionary) -> void:
 func _butin(g: Dictionary) -> String:
 	if g.is_empty() or g.defaite:
 		return Langues.texte("AVENTURE_SANS_GAIN")
-	var texte := Langues.gain(partie.ressource_du_poste(g.poste), g.credite, "AVENTURE_BUTIN")
+	var texte := Langues.recu(partie.ressource_du_poste(g.poste), g, "AVENTURE_BUTIN")
 	return texte + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
@@ -472,7 +474,8 @@ func _dessiner() -> void:
 		Etat.COMBAT:
 			_jauge(droite, titre, restant, total, ORANGE)
 	if etat != Etat.REVERS and not partie.aventure.dernier_gain.is_empty():
-		_cartouche(gain, 493, 394, 366)
+		_indications.draw_style_box(Style.boite(Style.CONTOUR, Style.OR, 2, 14, 0, 0), CADRE_GAIN)
+		_texte(gain, CADRE_GAIN.grow_individual(-12, 0, -12, 0), 18, Style.CREME, true)
 	if degats > 0:
 		_eclat()
 

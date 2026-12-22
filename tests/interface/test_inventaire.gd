@@ -17,6 +17,7 @@ var langue := TranslationServer.get_locale()
 ## `lot` : [recette, rang, nombre]. Les numéros suivent l'ordre.
 func _ouvrir(lot: Array) -> void:
 	Langues.choisir("fr")
+	p.butin_actif = false # Le premier boss de _monter ne doit pas ajouter de pièce au lot.
 	cas._monter()
 	for ligne: Array in lot:
 		for i: int in ligne[2]:
@@ -207,6 +208,307 @@ func test_equiper_au_mieux_et_fleche_verte() -> void:
 	_fin()
 
 
+func test_trois_brassards_exigent_aussi_le_prix_annonce() -> void:
+	_ouvrir([["brassard", 0, 3]])
+	for cle: String in p.ressources:
+		p.ressources[cle] = 0.0
+	cas._cliquer(_case("brassard"))
+	var prix := "2 Minerai + 2 Récolte"
+	verifier(sac.fusionner.text.contains("3/3") and sac.fusionner.disabled and sac.tout_fusionner.disabled,
+		"3/3 sans stock ne permet aucune fusion")
+	verifier(sac.fusionner.text.contains(prix), "prix absent de Fusionner")
+	var lot := sac.get("prix_lot") as Label
+	verifier(lot != null and lot.text.contains(prix) and lot.text.contains("Manque"), "prix et manque du lot")
+	var avant := p.ressources.duplicate()
+	cas._cliquer(sac.fusionner)
+	cas._cliquer(sac.tout_fusionner)
+	verifier_egal([p.ressources, journal[0], p.atelier.pieces.size()], [avant, 0, 3], "refus sans débit")
+	p.ressources.minerai = 2.0
+	p.ressources.recolte = 2.0
+	cas.panneau._process(1)
+	verifier(not sac.fusionner.disabled and not sac.tout_fusionner.disabled, "stock exact détecté sans recliquer")
+	verifier(lot != null and lot.text.contains(prix) and sac.fusionner.text.contains(prix), "deux prix avant paiement")
+	cas._cliquer(sac.fusionner)
+	verifier_egal([p.ressources, journal[0], p.atelier.pieces.size(), p.atelier.rang(1)], [avant, 1, 1, 1], "un seul débit")
+	_fin()
+
+
+## Prix de fusion et d'affûtage entiers, manques au centième comme à l'Atelier et à l'Expédition, jusqu'au seuil.
+func test_manques_de_fusion_et_d_affutage_au_centieme() -> void:
+	_ouvrir([["brassard", 0, 3], ["plastron", 0, 1]])
+	var lot := sac.get("prix_lot") as Label
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		var minerai := Langues.ressource("minerai")
+		var recolte := Langues.ressource("recolte")
+		var prix := "2 %s + 2 %s" % [minerai, recolte]
+		for etape: Array in [[1.15, 0.5, "0.85 %s + 1.50 %s" % [minerai, recolte]], [1.4, 2.0, "0.60 " + minerai],
+				[2.0 - 1.0 / Panneau.Partie.PRECISION, 2.0, "0.01 " + minerai], [0.0, 1.0, "2 %s + 1 %s" % [minerai, recolte]]]:
+			p.ressources.minerai = etape[0]
+			p.ressources.recolte = etape[1]
+			cas.panneau.rafraichir()
+			cas._cliquer(_case("brassard"))
+			var manque := Langues.texte("ATELIER_MANQUE", [etape[2]])
+			var contexte := "%s %s" % [code, etape]
+			verifier(sac.fusionner.disabled and sac.fusionner.text.contains(prix) and sac.fusionner.tooltip_text == manque,
+				"fusion : prix entier et manque exact %s · %s" % [contexte, sac.fusionner.tooltip_text])
+			verifier(lot.text.contains(prix) and lot.text.ends_with(manque) and sac.tout_fusionner.disabled,
+				"lot : prix entier et manque exact %s · %s" % [contexte, lot.text])
+			verifier(not lot.text.contains(" 0 ") and not sac.fusionner.tooltip_text.contains(" 0 "), "jamais 0 manquant " + contexte)
+		p.ressources.minerai = 2.0
+		p.ressources.recolte = 2.0
+		cas.panneau.rafraichir()
+		cas._cliquer(_case("brassard"))
+		verifier(not sac.fusionner.disabled and not sac.tout_fusionner.disabled, "fusion payable au seuil exact " + code)
+		for nom: String in p.ressources:
+			p.ressources[nom] = 100.0
+		p.ressources.essence_rivages = 0.75
+		cas.panneau.rafraichir()
+		cas._cliquer(_case("plastron"))
+		var essence := Langues.texte("ATELIER_MANQUE", ["0.25 " + Langues.ressource("essence_rivages")])
+		verifier(sac.affuter.disabled and sac.affuter.tooltip_text == essence, "affûtage au centième %s · %s" % [code, sac.affuter.tooltip_text])
+		p.ressources.essence_rivages = 1.0
+		sac.actualiser()
+		verifier(not sac.affuter.disabled, "affûtage payable au seuil exact " + code)
+	_fin()
+
+
+func test_chaque_clic_affute_jusqu_au_maximum_du_catalogue() -> void:
+	_ouvrir([["casque", 0, 2]])
+	for cle: String in p.ressources:
+		p.ressources[cle] = 500.0
+	cas._cliquer(_case("casque"))
+	var bouton := sac.get("affuter") as Button
+	verifier(bouton != null and bouton.is_visible_in_tree(), "Affûter doit être accessible dans Inventaire")
+	if bouton == null:
+		_fin()
+		return
+	verifier_egal(p.atelier.affutage_max, 15, "plafond du catalogue")
+	var stock := p.ressources.duplicate()
+	for rang: int in p.atelier.affutage_max:
+		var cout := p.cout_affutage(1)
+		verifier(not bouton.disabled and bouton.text.contains("+%d → +%d" % [rang, rang + 1]), "rang proposé")
+		for id: String in cout:
+			verifier(bouton.text.contains("%d %s" % [cout[id], Langues.ressource(id)]), "prix avant clic " + id)
+			stock[id] -= cout[id]
+		if rang == 0:
+			bouton.grab_focus()
+			cas._touche(KEY_ENTER)
+		else:
+			cas._cliquer(bouton)
+		verifier_egal([p.ressources, p.atelier.affutages, journal[0], sac.piece],
+			[stock, {1: rang + 1}, rang + 1, 1], "un clic, un débit et un seul casque")
+		verifier(sac.effet.text.contains(Panneau.Inventaire.Objets.pourcent(p.atelier.bonus_piece(1))), "bonus réel")
+	verifier(bouton.disabled and bouton.text == "Affûtage maximal +15" and not sac.effet.text.contains("→"), "maximum explicite")
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, journal[0], p.atelier.affutage(1)], [stock, 15, 15], "pas de +16 ni de débit au maximum")
+	_fin()
+
+
+func _preparer_affutage() -> Button:
+	for nom: String in p.ressources:
+		p.ressources[nom] = 100.0
+	sac.actualiser()
+	verifier(not sac.affuter.visible, "commande cachée sans sélection")
+	return sac.affuter
+
+
+func test_affuter_un_exemplaire_precis_et_le_retrouver_apres_recharge() -> void:
+	_ouvrir([["casque", 0, 3]])
+	var bouton := _preparer_affutage()
+	cas._cliquer(_case("casque"))
+	var stock := p.ressources.duplicate()
+	for nom: String in p.cout_affutage(1):
+		stock[nom] -= p.cout_affutage(1)[nom]
+	verifier(bouton.text.begins_with("Affûter +0 → +1 · +15 % → +16 %"), "bonus réel du casque commun")
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, journal[0], p.atelier.affutages], [stock, 1, {1: 1}], "un casque et un débit")
+	verifier(bouton.text.contains("+1 → +2 · +16 % → +17 %") and bouton.text.contains("2 Essence des Souterrains"),
+		"prix, rang et gain actualisés")
+	verifier_egal(sac.groupes().map(func(g: Dictionary) -> Array: return g.ids), [[1], [2, 3]], "la pile se sépare")
+	var marque := sac.cases[0].get_node("Affutage") as Label
+	verifier(sac.cases[0].button_pressed and marque.is_visible_in_tree() and marque.text == "+1", "rang visible sur la bonne case")
+	cas._cliquer(sac.cases[1])
+	cas._cliquer(bouton)
+	verifier_egal([sac.piece, sac.cases[0].contenu.ids, sac.cases[0].button_pressed], [2, [1, 2], true], "pile réunie")
+	cas._cliquer(sac.cases[0])
+	cas._cliquer(bouton)
+	verifier_egal([p.atelier.affutages, sac.piece, journal[0]], [{1: 1, 2: 2}, 2, 3], "le +2 revient au second exemplaire")
+	var chemin := "user://tests/inventaire-affutage.json"
+	verifier(p.sauvegarder(chemin, 1000.0), "sauvegarde de la partie jouée")
+	var relue := Panneau.Partie.new()
+	relue.charger(chemin, 1000.0)
+	verifier_egal([relue.atelier.affutages, relue.ressources], [p.atelier.affutages, p.ressources], "rangs et débits relus")
+	_fin()
+
+
+func test_affutage_porte_verrouille_manque_et_maximum() -> void:
+	_ouvrir([["plastron", 0, 1]])
+	var bouton := _preparer_affutage()
+	cas._cliquer(_case("plastron"))
+	cas._cliquer(sac.cadenas)
+	cas._cliquer(sac.equiper)
+	cas._cliquer(sac.places.corps)
+	var avant: String = sac.valeurs.mine.valeur.text
+	p.ressources.essence_rivages = 0.0
+	sac.actualiser()
+	var stock := p.ressources.duplicate()
+	verifier(bouton.disabled and bouton.accessibility_name.contains("Manque 1 Essence des Rivages"), "manque indiqué")
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, p.atelier.affutage(1), journal[0]], [stock, 0, 2], "aucun débit, aucune sauvegarde")
+	p.ressources.essence_rivages = 1.0
+	sac.actualiser()
+	p.ressources.minerai = 7.99
+	stock = p.ressources.duplicate()
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, bouton.disabled, journal[0]], [stock, true, 2], "stock en baisse juste avant le clic")
+	p.ressources.minerai = 100.0
+	sac.actualiser()
+	cas._cliquer(bouton)
+	verifier_egal([p.porteur(1), p.atelier.affutage(1), p.ressources.essence_rivages, p.ressources.minerai, p.ressources.recolte],
+		[sac.uid, 1, 0.0, 92.0, 95.0], "paiement du palier 2")
+	verifier(sac.places.corps.etat.verrou and sac.recycler.disabled and sac.places.corps.button_pressed, "toujours porté et protégé")
+	verifier(sac.valeurs.mine.valeur.text != avant and sac.valeurs.mine.valeur.text == "%.1f" % p.forces_aventure(p.trouver(sac.uid)).mine,
+		"statistique du porteur actualisée au clic")
+	p.atelier.affutages[1] = 14
+	for nom: String in p.ressources:
+		p.ressources[nom] = 500.0
+	sac.actualiser()
+	cas._cliquer(bouton)
+	verifier(bouton.disabled and bouton.text == "Affûtage maximal +15" and sac.nom_piece.text.ends_with("+15")
+		and not bouton.text.contains("Essence") and not sac.effet.text.contains("→"), "maximum sans prix ni promesse de +16")
+	stock = p.ressources.duplicate()
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, p.atelier.affutage(1), journal[0]], [stock, 15, 4], "pas de +16 ni de débit au maximum")
+	_fin()
+
+
+func test_affutage_sur_une_pile_dans_les_trois_langues() -> void:
+	_ouvrir([["gants", 1, 3]])
+	p.atelier.affutages = {1: 14, 2: 14, 3: 14}
+	for cle: String in p.ressources:
+		p.ressources[cle] = 1000.0
+	sac.actualiser()
+	cas._cliquer(_case("gants", 1))
+	var bouton := sac.affuter
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		cas._disposer(cas.panneau)
+		verifier_egal(Place.debordements(sac), [] as Array[String], "pile +14 " + code)
+		verifier(bouton.text.begins_with(Langues.texte("INV_AFFUTER") + " +14 → +15") and not bouton.disabled
+			and bouton.text.contains(Langues.ressource("essence_hauteurs")), "prix et rang " + code)
+		verifier(bouton.get_minimum_size().x <= bouton.size.x and bouton.get_minimum_size().y <= bouton.size.y,
+			"texte entier " + code)
+		var zones := [bouton, sac.equiper, sac.fusionner, sac.recycler, sac.recycler_pile, sac.cadenas, sac.apercu,
+			sac.nom_piece, sac.qualite, sac.effet, sac.detail, sac.prix_lot, sac._defilement, sac.tout_fusionner]
+		for i: int in zones.size():
+			for j: int in i:
+				verifier(not zones[i].get_global_rect().intersects(zones[j].get_global_rect()),
+					"%s : zones distinctes %d et %d" % [code, i, j])
+	verifier_egal(journal[0], 0, "changer de langue ne paie rien")
+	cas._cliquer(bouton)
+	verifier_egal([p.atelier.affutages, journal[0]], [{1: 15, 2: 14, 3: 14}, 1], "un exemplaire seulement")
+	_fin()
+
+
+func test_affutage_fusion_et_recyclage_de_la_seule_pile_choisie() -> void:
+	_ouvrir([["casque", 0, 5]])
+	var bouton := _preparer_affutage()
+	p.atelier.affutages = {1: 2, 2: 2, 3: 1}
+	sac.actualiser()
+	cas._cliquer(sac.cases[0])
+	verifier_egal([sac.piece, sac.recycler_pile.text], [1, "×2"], "les +1 et +0 ne seront pas recyclés")
+	verifier(sac.rendus[2].part.visible and sac.rendus[2].texte.text == "+1", "Essence rendue visible")
+	var plafond := p.plafond_ressource("essence_souterrains")
+	p.ressources.essence_souterrains = plafond - 1
+	sac.actualiser()
+	verifier(not sac.recycler.disabled and sac.recycler_pile.disabled, "il reste la place pour une seule Essence")
+	p.ressources.essence_souterrains = 100.0
+	sac.actualiser()
+	cas._cliquer(sac.recycler_pile)
+	verifier_egal([p.atelier.pieces.keys(), p.ressources.essence_souterrains], [[3, 4, 5], 102.0], "seule la pile +2 a été rendue")
+	cas._cliquer(sac.cases[1])
+	var bonus := Panneau.Inventaire.Objets.pourcent(p.atelier.bonus("casque", 1, 1))
+	verifier(sac.fusionner.text.begins_with("Fusionner 3/3 · Peu commun +" + bonus), "fusion avec le +1 annoncé")
+	cas._cliquer(sac.fusionner)
+	verifier_egal([sac.piece, sac.nom_piece.text, p.atelier.rang(4)], [4, "Casque +1", 1], "meilleur affûtage conservé sur la cible")
+	verifier(p.affuter(4), "changement de rang après affichage")
+	var stock := p.ressources.duplicate()
+	cas._cliquer(bouton)
+	verifier_egal([sac.piece, p.ressources, journal[0], sac.nom_piece.text], [4, stock, 2, "Casque +2"], "prix périmé, relu sans payer")
+	_fin()
+
+
+func test_affuter_la_derniere_piece_d_une_pile_sans_toucher_aux_autres() -> void:
+	_ouvrir([["arrosoir", 0, 3]])
+	var prix := p.cout_affutage(3)
+	for r: String in prix:
+		p.ressources[r] = float(prix[r])
+	p.ressources.essence_rivages -= 1
+	cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.ATELIER])
+	cas._cliquer(cas.panneau.atelier.dernieres[0])
+	verifier_egal(sac.piece, 3, "la dernière pièce et non la première de la pile")
+	var bouton := sac.affuter
+	verifier(bouton.is_visible_in_tree(), "affûtage visible sur la fiche")
+	var avant := p.ressources.duplicate()
+	verifier(bouton.disabled and bouton.text.contains("+0 → +1"), "rang proposé même sans Essence")
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, journal[0]], [avant, 0], "ni paiement partiel ni sauvegarde")
+	p.ressources.essence_rivages += 1
+	cas.panneau._process(1)
+	verifier(not bouton.disabled, "réactivé dès que le stock suffit")
+	for r: String in prix:
+		verifier(bouton.text.contains("%d %s" % [prix[r], Langues.ressource(r)]), "prix avant clic " + r)
+	var gain := p.atelier.bonus("arrosoir", 0, 1)
+	verifier(bouton.text.contains("+" + Panneau.Inventaire.Objets.pourcent(gain)), "bonus annoncé")
+	cas._cliquer(bouton)
+	verifier_egal([p.atelier.affutages, sac.piece, journal[0]], [{3: 1}, 3, 1], "seule la pièce visée monte")
+	for r: String in prix:
+		verifier_egal(p.ressources[r], 0.0, "paiement exact " + r)
+	verifier(bouton.disabled and bouton.text.contains("+1 → +2") and sac.effet.text.contains(
+		Panneau.Inventaire.Objets.pourcent(gain)), "nouveau prix et bonus immédiats")
+	verifier_egal(sac.groupes().size(), 2, "l'exemplaire affûté reste sélectionnable séparément")
+	var prix_suivant := p.cout_affutage(3)
+	for r: String in prix_suivant:
+		verifier(bouton.text.contains("%d %s" % [prix_suivant[r], Langues.ressource(r)]), "tarif suivant " + r)
+	cas._cliquer(_case("arrosoir"))
+	verifier_egal(p.atelier.affutage(sac.piece), 0, "la pile initiale est intacte")
+	cas._cliquer(sac.cases[1])
+	verifier_egal(sac.piece, 3, "la case marquée +1 sélectionne le bon exemplaire")
+	p.atelier.affutages[3] = p.atelier.affutage_max
+	for r: String in p.ressources:
+		p.ressources[r] = 1000.0
+	sac.actualiser()
+	avant = p.ressources.duplicate()
+	verifier(bouton.disabled and bouton.text.contains("+15") and not bouton.text.contains("+16"), "plafond")
+	cas._cliquer(bouton)
+	verifier_egal([p.ressources, journal[0]], [avant, 1], "aucune dépense au plafond")
+	_fin()
+
+
+func test_fusion_refusee_sans_essence_meme_avec_trois_pieces() -> void:
+	_ouvrir([["arrosoir", 0, 3]])
+	var prix := p.cout_fusion(1)
+	for r: String in prix:
+		p.ressources[r] = float(prix[r])
+	p.ressources.essence_rivages -= 1
+	cas._cliquer(_case("arrosoir"))
+	verifier(sac.fusionner.disabled and sac.tout_fusionner.disabled, "les deux fusions sont bloquées")
+	var avant := p.ressources.duplicate()
+	cas._cliquer(sac.fusionner)
+	verifier_egal([p.ressources, p.atelier.pieces.size()], [avant, 3], "rien de consommé")
+	p.ressources.essence_rivages += 1
+	sac.actualiser()
+	for r: String in prix:
+		verifier(sac.fusionner.text.contains("%d %s" % [prix[r], Langues.ressource(r)]), "fusion chiffrée " + r)
+	cas._cliquer(sac.fusionner)
+	for r: String in prix:
+		verifier_egal(p.ressources[r], 0.0, "fusion payée " + r)
+	verifier_egal([p.atelier.rang(1), journal[0]], [1, 1], "fusion unique")
+	_fin()
+
+
 func test_fusionner_une_piece_portee_puis_tout_le_sac() -> void:
 	_ouvrir([["brassard", 0, 4], ["toque", 0, 9], ["casque", 4, 3]])
 	# La fusion 3→1 se paie (atelier.cout_fusion) : de quoi payer les cinq fusions du test.
@@ -216,15 +518,65 @@ func test_fusionner_une_piece_portee_puis_tout_le_sac() -> void:
 	verifier(p.equiper(moi, 1), "brassard porté")
 	sac.actualiser()
 	cas._cliquer(sac.places.corps)
-	verifier_egal(sac.fusionner.text, "Fusionner 3/3\nPeu commun +65 %", "ce qu'on obtient")
+	var bonus := Panneau.Inventaire.Objets.pourcent(p.atelier.bonus("brassard", 1))
+	verifier_egal(sac.fusionner.text, "Fusionner 3/3 · Peu commun +%s\n2 Minerai + 2 Récolte" % bonus, "gain et prix")
 	cas._cliquer(sac.fusionner)
 	verifier_egal([p.atelier.rang(1), p.porteur(1), p.atelier.pieces.size()], [1, moi, 14], "améliorée sur le Mon")
 	verifier(sac.fusionner.disabled and sac.fusionner.text.begins_with("Fusionner 1/3"), "il manque des exemplaires")
 	cas._cliquer(_case("casque", 4))
 	verifier(sac.fusionner.disabled and sac.fusionner.text == "Qualité maximale", "rien après légendaire")
 	verifier(sac.tout_fusionner.text.ends_with("4"), "trois puis une fusions annoncées : " + sac.tout_fusionner.text)
+	var avant := p.ressources.duplicate()
+	var total := p.atelier.cout_fusion_modele("toque", 1)
+	for r: String in total:
+		total[r] += 3 * p.atelier.cout_fusion_modele("toque", 0)[r]
+		verifier(sac.prix_lot.text.contains("%d %s" % [total[r], Langues.ressource(r)]), "prix cumulé " + r)
 	cas._cliquer(sac.tout_fusionner)
+	for r: String in total:
+		verifier_egal(p.ressources[r], avant[r] - total[r], "débit des quatre fusions " + r)
 	verifier(_case("toque", 2).etat.nombre == 1 and sac.tout_fusionner.disabled, "neuf toques en une rare")
+	_fin()
+
+
+func test_le_prix_du_lot_change_avant_le_clic() -> void:
+	_ouvrir([["arrosoir", 0, 6]])
+	var prix := p.cout_fusion(1)
+	for id: String in prix:
+		p.ressources[id] = 2.0 * prix[id]
+	sac.actualiser()
+	verifier(sac.tout_fusionner.text.ends_with("2"), "deux fusions au prix affiché")
+	p.ressources.essence_rivages -= prix.essence_rivages
+	var avant := p.ressources.duplicate()
+	cas._cliquer(sac.tout_fusionner)
+	verifier_egal([p.ressources, journal[0], p.atelier.pieces.size()], [avant, 0, 6], "refus du devis périmé")
+	verifier(sac.tout_fusionner.text.ends_with("1"), "lot recalculé")
+	cas._cliquer(sac.tout_fusionner)
+	verifier_egal([p.ressources.essence_rivages, journal[0], p.atelier.pieces.size()], [0.0, 1, 4], "seul le lot annoncé est payé")
+	_fin()
+
+
+func test_affutage_equipe_et_verrouille_puis_recyclage() -> void:
+	_ouvrir([["arrosoir", 1, 1]])
+	for id: String in p.ressources:
+		p.ressources[id] = 500.0
+	cas._cliquer(_case("arrosoir", 1))
+	cas._cliquer(sac.equiper)
+	cas._cliquer(sac.cadenas)
+	cas._cliquer(sac.affuter)
+	verifier(p.atelier.affutage(1) == 1 and p.porteur(1) == sac.uid and p.atelier.verrous.has(1)
+		and sac.recycler.disabled, "la pièce reste portée et protégée")
+	cas._cliquer(sac.equiper)
+	cas._cliquer(sac.cadenas)
+	var avant := p.ressources.duplicate()
+	var rendus := {}
+	for vue: Dictionary in sac.rendus:
+		if vue.part.visible:
+			rendus[rendus.size()] = int(vue.texte.text)
+	verifier_egal(rendus.size(), 3, "les trois retours sont affichés")
+	cas._cliquer(sac.recycler)
+	for i: int in rendus.size():
+		var id: String = p.atelier.recettes.arrosoir.cout.keys()[i]
+		verifier_egal(p.ressources[id] - avant[id], float(rendus[i]), "remboursement annoncé " + id)
 	_fin()
 
 

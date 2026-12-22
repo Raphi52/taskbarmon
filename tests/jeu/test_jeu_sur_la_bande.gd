@@ -4,6 +4,7 @@ extends "res://tests/cas_de_test.gd"
 
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
+const Partie := preload("res://scripts/jeu/partie.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Croisement := preload("res://scripts/croisement/croisement.gd")
 const IMAGE := 1.0 / 15.0
@@ -70,6 +71,38 @@ func test_le_trio_visible_du_premier_ennemi_au_gain_du_gisement() -> void:
 			v._process(IMAGE)
 		var zone := jeu.zone_du_poste(c.poste)
 		verifier(v.position.x >= zone.x and v.position.x <= zone.y, "retour dans la zone du poste")
+	_demonter()
+
+
+func test_fichier_de_victoire_complet_avant_la_prochaine_sauvegarde() -> void:
+	var jeu := _monter()
+	var p := jeu.partie
+	p.butin_actif = true
+	p.hasard_butin.seed = 13
+	p.aventure.regles_butin.chance_piece_boss = 1.0
+	p.aventure.regles_butin.chance_piece_ennemi = 0.0
+	p.aventure.regles_butin.chance_essence_ennemi = 0.0
+	var signaux := []
+	p.butin_obtenu.connect(func(details: Dictionary) -> void: signaux.append("butin " + details.type))
+	p.creature_ajoutee.connect(func(_mon: Dictionary, origine: String) -> void: signaux.append(origine))
+	p.victoire_boss.connect(func(_espece: String, _id: int, _mon: Dictionary) -> void: signaux.append("victoire"))
+	# Le jeu est abonné à la victoire. Seule la simulation tourne, sans l'enregistrement périodique de Jeu.
+	p.avancer(p.duree_parcours(), true)
+	verifier_egal(signaux, ["boss", "butin boss", "victoire"], "capture et butin acquis avant le signal de victoire")
+	var suite := Partie.new()
+	verifier(not suite.charger(jeu.chemin_sauvegarde, 0.0).is_empty(), "fichier écrit par la victoire seule")
+	var essence := p.aventure.essence_de_carte(1)
+	verifier_egal(p.ressources[essence], p.aventure.regles_butin.essence_boss, "Essences du boss")
+	verifier_egal(p.atelier.pieces.size(), 1, "une pièce sur la première victoire")
+	verifier_egal(suite.ressources, p.ressources, "tous les stocks, Essences comprises")
+	verifier_egal(suite.atelier.pieces, p.atelier.pieces, "même pièce, recette et qualité")
+	verifier_egal(suite.atelier.vers_dict(), p.atelier.vers_dict(), "qualité et prochain identifiant déjà écrits")
+	verifier_egal(suite.vers_dict().creatures, p.vers_dict().creatures, "XP, niveau et capture relus à l'identique")
+	verifier_egal(suite.aventure.vers_dict(), p.aventure.vers_dict(), "carte, capture, carnet et reçu")
+	verifier_egal([suite.hasard.state, suite.hasard_butin.state], [p.hasard.state, p.hasard_butin.state], "tirages déjà consommés")
+	suite.avancer(suite.aventure.repos, true)
+	verifier_egal([suite.ressources[essence], suite.atelier.pieces, suite.creatures.size()],
+		[p.ressources[essence], p.atelier.pieces, p.creatures.size()], "aucun second gain à la reprise")
 	_demonter()
 
 
@@ -245,6 +278,13 @@ func test_une_caresse_aide_la_creature() -> void:
 	var niveau: int = int(creature["niveau"])
 	v.coup_de_pouce()
 	verifier(float(creature["xp"]) > xp or int(creature["niveau"]) > niveau, "un peu d'XP")
+	var apres: float = creature.xp
+	v.coup_de_pouce()
+	verifier_egal(creature.xp, apres, "deux caresses immédiates ne cumulent pas les gains")
+	var delai := int(jeu.partie.reglages.coup_de_pouce.attente_secondes * 1000)
+	jeu._derniers_coups["c%d" % v.uid] -= delai
+	v.coup_de_pouce()
+	verifier_egal(creature.xp, Partie._quantite(apres + jeu.partie.reglages.coup_de_pouce.xp), "une caresse de nouveau permise")
 	verifier(v._joie > 0.0, "un saut de joie")
 	_demonter()
 

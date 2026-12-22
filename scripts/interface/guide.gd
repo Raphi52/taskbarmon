@@ -55,6 +55,11 @@ func _etape(bouton: Button) -> void:
 	_objectifs.append(titre)
 	_aides.append(_texte(fiche, 201, 88, 17))
 	var progression := _texte(fiche, 296, 40, 16)
+	if bouton == village:
+		progression.position.y = 292
+		progression.size.y = 48
+		progression.add_theme_font_size_override("font_size", 15)
+		progression.add_theme_constant_override("line_spacing", 0)
 	progression.add_theme_stylebox_override("normal", Style.dore())
 	progression.add_theme_font_override("font", Style.police("Segoe UI"))
 	_progres.append(progression)
@@ -77,6 +82,14 @@ func _texte(fiche: Control, y: int, hauteur: int, taille: int) -> Label:
 	return label
 
 
+static func _manques(montants: Dictionary) -> String:
+	var lignes := PackedStringArray()
+	for id: String in montants:
+		var manque := Langues.texte("EXP_MANQUE", [Expedition._quantite(montants[id], true)])
+		lignes.append(Langues.ressource(id) + " · " + manque)
+	return "\n".join(lignes)
+
+
 func actualiser(p: Partie, choix: String) -> void:
 	_titre.text = Langues.texte("GUIDE_TITRE")
 	var c := p.aventure.carnet
@@ -93,18 +106,23 @@ func actualiser(p: Partie, choix: String) -> void:
 	carnet.text = Langues.texte("CARNET_TITRE") + " →"
 
 	poste = Expedition.objectif(p, choix)
-	if p.village.amelioration(poste).is_empty():
+	var offre := p.besoin_amelioration(poste)
+	if offre.is_empty():
 		poste = Expedition.objectif(p, "")
+		offre = p.besoin_amelioration(poste)
 	_images[1].texture = Style.illustration(poste)
-	var offre := p.village.amelioration(poste)
 	_objectifs[1].text = Expedition.Village.nom(poste)
 	_aides[1].text = Langues.texte("VILLAGE_GUIDE" if offre.is_empty() else "GUIDE_VILLAGE")
 	_progres[1].text = Langues.texte("VILLAGE_MAX")
 	if not offre.is_empty():
-		var res := p.ressource_du_poste(poste)
 		_objectifs[1].text += " → %d" % (p.village.niveaux[poste] + 1)
-		_progres[1].text = Langues.texte("EXP_PRET") if p.peut_payer(offre.cout) else (
-			"%s / %d · %s" % [Expedition.Village.stock(p.ressources[res]), offre.cout[res], Langues.ressource(res)])
+		if p.peut_payer(offre.cout):
+			_progres[1].text = Langues.texte("EXP_PRET")
+		elif offre.cout.size() > 1:
+			_progres[1].text = _manques(Langues.manques(offre.cout, p.ressources))
+		else:
+			_progres[1].text = "%s / %d · %s" % [Expedition.Village.stock(offre.stock),
+				offre.cout[offre.ressource], Langues.ressource(offre.ressource)]
 	village.text = Langues.texte("ONGLET_VILLAGE") + " →"
 
 	_images[2].texture = Style.illustration("oeuf")

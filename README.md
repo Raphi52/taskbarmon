@@ -241,37 +241,47 @@ Le trio garde ses priorités de départ et laisse les pièces gagnées dans le s
 | Étape sans intervention | Temps depuis le départ |
 |---|---:|
 | Premier boss | 36 s |
-| Première éclosion | 3 795 s |
-| Premier Mon du trio au stade 2 | 4 338 s |
-| Dixième boss, puis départ vers la première carte | 4 518 s |
-| 11ᵉ tampon | 4 542 s |
-| Carnet complet, retour au sommet | 7 794 s |
+| Premier Mon du trio au stade 2 | 3 999 s |
+| Première éclosion | 4 038 s |
+| Dixième boss, puis départ vers la première carte | 4 167 s |
+| 11ᵉ tampon | 4 191 s |
+| Carnet complet, retour au sommet | 5 376 s |
 
-La ligne `RYTHME` indique la plus longue attente du parcours, **1 299 s** entre les tampons 8 et 9.
-La ligne `PIC` mesure les **1 041 s** entre les deux derniers boss. Après les dix captures, le trio
-gagne le tampon suivant en **24 s**, mais attend **786 s** entre les tampons 20 et 21.
-Le test vérifie que la première évolution survient après une heure et avant le dixième boss.
-Il ne garantit pas un tampon toutes les trois minutes.
+La ligne `RYTHME` mesure **579 s** au maximum entre deux tampons, entre le 8ᵉ et le 9ᵉ.
+La ligne `PIC` donne **555 s** entre les deux derniers boss. Après la dixième capture,
+le trio gagne le tampon suivant en **24 s**. La plus longue attente passe alors à **114 s**,
+entre les tampons 19 et 20 (`DÉFIS`).
 
-Avec deux ou trois récolteurs dès le départ, les dix boss tombent respectivement à **4 773 s**
-et **5 127 s**. Avec trois récolteurs, le trio subit **5, 9 et 4 défaites** sur les cartes 5, 6 et 7,
-puis gagne les trois dernières cartes du premier coup.
+Les lignes `PROFIL` du [test d’aventure](tests/jeu/test_aventure.gd) suivent le même trio
+sans équipement avec trois répartitions des rôles. Le palier entre parenthèses indique le nombre de tampons **avant** l’attente.
+
+| Récolteurs | Éclosion | Stade 2 | Boss 10 | Attente max jusqu’au boss 10 | Attente max ensuite | 30/30 |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 (par défaut) | 4 038 s | 3 999 s | 4 167 s | 579 s (8) | 114 s (19) | 5 376 s |
+| 2 | 4 038 s | 4 041 s | 4 182 s | 594 s (8) | 81 s (28) | 4 731 s |
+| 3 | 4 068 s | 4 110 s | 4 269 s | 597 s (6) | 81 s (27) | 4 830 s |
+
+Le maximum est de **3 défaites** sur la carte 4 pour les trois profils.
+Le test impose **600 s** au plus entre deux boss et **180 s** entre les gains de tampons ensuite.
+Avec dix tampons à la dixième capture, le trio par défaut met en moyenne **459 s**
+entre deux boss (4 131 s pour neuf intervalles). Les trois minutes concernent donc les défis suivants.
 
 La [mesure sur huit heures](tests/jeu/test_economie.gd) utilise la graine 13 pour reproduire les tirages.
-Bouloche atteint le niveau 10 à **4 479 s**, après la première évolution du trio. Le sac reçoit
-**23 pièces**, dont **0 légendaire**. Dans un essai séparé avec trois brassards communs fabriqués
-après le premier boss, le trio capture le dixième à **2 634 s**.
+Bouloche atteint le niveau 10 à **4 080 s**, après la première évolution du trio. Le sac reçoit
+**25 pièces**, dont **0 légendaire**. Dans un essai séparé avec trois brassards communs fabriqués
+après le premier boss, le trio capture le dixième à **2 835 s**. Avec le tirage naturel de l’atelier
+(graine 13, deux communs et un peu commun), il met **2 907 s**.
 
 Les lignes `BRASSARD` et `TEMPS` isolent l’effet d’un seul brassard, livré à **39 s**.
-Sur la même sauvegarde, le trio termine en **4 518 s** si la pièce reste dans le sac et en
-**3 600 s** si le troisième Mon la porte, soit **918 s** gagnées. La partie migrée du format v1
-atteint les dix captures en **4 374 s**.
+Sur la même sauvegarde, le trio termine en **4 167 s** si la pièce reste dans le sac et en
+**3 480 s** si le troisième Mon la porte, soit **687 s** gagnées. La partie migrée du format v1
+atteint les dix captures en **4 371 s**.
 
 Avec `-Cible tests/jeu/test_parcours_complet.gd`, les lignes `DEMO` donnent aussi les chronos et les récoltes
 des dix cartes. Le test compte les coups et les deux gisements de chaque tour, vérifie le refus d’un
 chrono trop lent, puis rouvre la démo sans sauvegarde. Il compare les empreintes des fichiers de la partie
-normale avant et après le passage en démo. En démo, le dixième boss tombe à **143,2 s** (15/30)
-et le carnet se termine à **335,2 s**. Ces temps correspondent à la démo accélérée.
+normale avant et après le passage en démo. En démo, le dixième boss tombe à **143,2 s** (19/30)
+et le carnet se termine à **240 s**. Ces temps correspondent à la démo accélérée.
 
 Le [parcours avec intervention](tests/interface/test_parcours_carnet.gd) produit les lignes `VOYAGE`.
 Après les dix boss, commander dans l’ordre un panier, deux brassards puis deux paniers.
@@ -279,9 +289,9 @@ Rejouer **Star Peak** pendant la fabrication. Équiper le premier Mon d’un pan
 d’un brassard chacun. Rejouer les dix cartes pour les chronos (**20/30**), puis donner un panier
 à chacun et choisir **Gather** pour les trois Mons. Rejouer les dix cartes pour les récoltes.
 La ligne `VOYAGE complet` doit confirmer **30/30** après rechargement. Le temps varie selon la qualité
-des pièces. Avec cinq pièces communes, le carnet est complet en **5 772 s** depuis le départ, repos
-compris, soit **2 022 s** de moins que le parcours automatique. Avec deux brassards peu communs
-et trois paniers communs, le même parcours prend **5 751 s**.
+des pièces. Avec cinq pièces communes, le carnet est complet en **5 304 s** depuis le départ, repos
+compris, soit **72 s** de moins que le parcours automatique. Avec deux brassards peu communs
+et trois paniers communs, le même parcours prend **5 301 s**.
 
 Le [contrôle du panneau](tests/interface/test_parcours_panneau.gd) couvre les clics, les deux extrémités de
 la liste et les trois langues. Les règles de travail se trouvent dans [AGENTS.md](AGENTS.md).

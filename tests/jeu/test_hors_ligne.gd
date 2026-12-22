@@ -8,6 +8,7 @@ const HUIT_HEURES := 8.0 * 3600.0
 func _partie(graine: int) -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = graine
+	partie.hasard_butin.seed = graine
 	partie.nouvelle()
 	return partie
 

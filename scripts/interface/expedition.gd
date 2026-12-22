@@ -17,6 +17,7 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const CarnetVoyage := preload("res://scripts/interface/carnet_voyage.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
+const Pose := preload("res://scripts/interface/pose.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const ENCRE := Style.CONTOUR
 const VERT := Color("20634f")
@@ -42,6 +43,7 @@ var numero := 1
 var _destination := -1
 var _projet := {}
 var _conseil := 0
+var _poste_manquant := ""
 var _boutons := {}
 var _textes := {}
 var _portraits := {}
@@ -244,9 +246,9 @@ func _construire() -> void:
 		_bouton(site.id, Rect2(x, 10, largeur, 32), _suivre.bind(site.id)).toggle_mode = true
 		x += largeur + 4
 	_texte("benefice", Rect2(6, 43, 354, 31), 14, true, Color.WHITE)
-	_texte("stock", Rect2(364, 9, 292, 33), 16, true, Style.CREME)
+	_texte("stock", Rect2(364, 2, 290, 53), 15, true, Style.CREME)
 	_barre.show_percentage = false
-	_barre.position = Vector2(376, 49)
+	_barre.position = Vector2(376, 58)
 	_barre.size = Vector2(268, 12)
 	_barre.add_theme_stylebox_override("background", Style.boite(Color("6f576a"), ENCRE, 0, 6, 0, 0))
 	_barre.add_theme_stylebox_override("fill", Style.boite(MENTHE, ENCRE, 0, 6, 0, 0))
@@ -376,45 +378,61 @@ func _actualiser_besoin() -> void:
 	for id: String in v.niveaux:
 		_boutons[id].text = "%s %d" % [Village.nom(id), v.niveaux[id]]
 		_boutons[id].set_pressed_no_signal(id == poste)
-	var offre: Dictionary = _projet.get("besoins", {}).get(poste, {})
+	var offre := partie.besoin_amelioration(poste)
 	var res := partie.ressource_du_poste(poste)
-	var stock: float = partie.ressources[res]
-	var max_atteint := v.amelioration(poste).is_empty()
+	var max_atteint := offre.is_empty()
 	_barre.visible = not max_atteint
-	var pret := false
+	var pret := not max_atteint and partie.peut_payer(offre.cout)
 	_conseil = 0
+	_poste_manquant = poste
 	if max_atteint:
 		_textes.benefice.text = Langues.texte("EXP_MAX", [v.places(poste), roundi(v.bonus(poste) * 100)])
-		_textes.stock.text = "%s %s · %s" % [Langues.ressource(res), _quantite(stock), Langues.texte("VILLAGE_MAX")]
+		_textes.stock.text = "%s %s · %s" % [Langues.ressource(res), _quantite(partie.ressources[res]), Langues.texte("VILLAGE_MAX")]
 	else:
-		if offre.is_empty():
-			offre = v.amelioration(poste)
-			offre.merge({"places_actuelles": v.places(poste), "bonus_actuel": v.bonus(poste),
-				"manque": maxf(0, offre.cout[res] - stock), "carte": 0})
-		_conseil = offre.carte
-		pret = offre.manque == 0
+		# La projection donne la destination. Le prix et les stocks restent ceux du jeu, même sans projection.
+		var manques := Langues.manques(offre.cout, partie.ressources)
+		if not manques.is_empty():
+			res = offre.ressource
+			_poste_manquant = v.poste_de_ressource(res)
+			_conseil = _projet.get("besoins", {}).get(poste, {}).get("carte", 0)
 		_barre.max_value = offre.cout[res]
-		_barre.value = stock
-		var besoin := Langues.texte("EXP_PRET") if pret else Langues.texte("EXP_MANQUE", [_quantite(offre.manque, true)])
-		_textes.stock.text = "%s %s / %d · %s" % [Langues.ressource(res), _quantite(stock), offre.cout[res], besoin]
-		_textes.benefice.text = Village.benefice(offre.places_actuelles, offre.places,
-			roundi(offre.bonus_actuel * 100), roundi(offre.bonus * 100))
+		_barre.value = partie.ressources[res]
+		var lignes: PackedStringArray = []
+		for id: String in offre.cout:
+			var ligne := "%s %s / %d" % [Langues.ressource(id), _quantite(partie.ressources[id]), offre.cout[id]]
+			if manques.has(id):
+				ligne += " · " + Langues.texte("EXP_MANQUE", [_quantite(manques[id], true)])
+			elif pret and id == res:
+				ligne += " · " + Langues.texte("EXP_PRET")
+			lignes.append(ligne)
+		_textes.stock.text = "\n".join(lignes)
+		_textes.benefice.text = Village.benefice(v.places(poste), offre.places,
+			roundi(v.bonus(poste) * 100), roundi(offre.bonus * 100))
+	Pose.ajuster(_textes.stock, 15)
 	_boutons.village.text = Langues.texte("EXP_AMELIORER" if pret else "EXP_VOIR", [Village.nom(poste)])
-	# Pas de recommandation jouable si la ressource n'existe pas encore sur
-	# les cartes ouvertes. Montrer alors sa première source en aperçu seul.
-	if _conseil == 0 and not pret and not max_atteint and _projet.refus == "":
-		for carte: Dictionary in _projet.cartes.values():
-			if poste in partie.aventure.niveaux[carte.numero - 1].postes:
-				if not carte.accessible:
-					_conseil = carte.numero
-				break
-	Style.desactiver(_boutons.conseil, _conseil == 0)
 	if _conseil > 0:
-		var destination: Dictionary = _projet.cartes[_conseil]
-		_boutons.conseil.text = Langues.texte("EXP_CONSEIL" if destination.accessible else "EXP_DEBLOQUER",
-			[Langues.texte(destination.nom)])
+		_boutons.conseil.text = Langues.texte("EXP_CONSEIL", [Langues.texte(_projet.cartes[_conseil].nom)])
 	else:
 		_boutons.conseil.text = Langues.texte("VILLAGE_MAX" if max_atteint else ("EXP_PRET" if pret else "EXP_AUCUNE"))
+		if not max_atteint and not pret:
+			_indiquer_source()
+	Style.desactiver(_boutons.conseil, _conseil == 0)
+
+
+## Une carte verrouillée peut être consultée. Sans équipe, indiquer son nom sans proposer un départ.
+func _indiquer_source() -> void:
+	for i: int in partie.aventure.niveaux.size():
+		var carte: Dictionary = partie.aventure.niveaux[i]
+		if _poste_manquant not in carte.postes:
+			continue
+		var nom := Langues.texte(carte.nom)
+		if i >= partie.aventure.niveau_debloque:
+			_boutons.conseil.text = Langues.texte("EXP_DEBLOQUER", [nom])
+			if _projet.refus == "":
+				_conseil = i + 1
+		elif _projet.refus != "":
+			_boutons.conseil.text = "%d · %s" % [i + 1, nom]
+		return
 
 
 static func _quantite(valeur: float, manque := false) -> String:
@@ -515,9 +533,9 @@ func _comparer(reel: Dictionary) -> void:
 	_textes.prevision.text = Langues.texte("EXP_PREVISION")
 	if carte.defaite:
 		_textes.prevision.text = Langues.texte("EXP_RISQUE")
-	elif _conseil > 0 and poste not in partie.aventure.niveaux[numero - 1].postes:
+	elif _conseil > 0 and _poste_manquant not in partie.aventure.niveaux[numero - 1].postes:
 		_textes.prevision.text = Langues.texte("EXP_ABSENT", [
-			Langues.ressource(partie.ressource_du_poste(poste)), _boutons.conseil.text])
+			Langues.ressource(partie.ressource_du_poste(_poste_manquant)), _boutons.conseil.text])
 	_textes.debit.text = bilan.debit
 	_textes.issue.text = bilan.issue
 	_textes.issue.add_theme_color_override("font_color", ROUGE if carte.defaite else ENCRE)

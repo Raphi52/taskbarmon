@@ -33,11 +33,16 @@ func test_le_bonus_monte_avec_la_qualite_et_s_applique_tel_qu_affiche() -> void:
 			verifier(bonus > avant, "%s rang %d plus fort que le précédent" % [recette, rang])
 			verifier(is_equal_approx(bonus * 100.0, roundf(bonus * 100.0)), "pour cent entier " + recette)
 			avant = bonus
+			for affutage: int in range(1, p.atelier.affutage_max + 1):
+				var suivant := p.atelier.bonus(recette, rang, affutage)
+				verifier(roundi(suivant * 100) > roundi(bonus * 100),
+					"%s qualité %d : gain visible à +%d" % [recette, rang, affutage])
+				bonus = suivant
 		verifier_egal(p.atelier.bonus(recette, 0), float(p.atelier.recettes[recette].bonus), "commune inchangée " + recette)
 	var ids := _pieces(p, "brassard", [4])
 	var base: float = p.forces_aventure(p.trouver(1)).combat
 	verifier(p.equiper(1, ids[0]), "légendaire portée")
-	verifier(is_equal_approx(p.forces_aventure(p.trouver(1)).combat, base * 2.5), "+150 % réellement appliqués")
+	verifier(is_equal_approx(p.forces_aventure(p.trouver(1)).combat, base * 1.45), "brassard légendaire : +45 % appliqués")
 
 
 func test_chances_par_niveau_de_l_atelier() -> void:
@@ -312,10 +317,11 @@ func test_un_record_du_carnet_survit_a_la_fusion_de_ses_outils() -> void:
 	var ids := _pieces(p, "panier", [0, 0, 0])
 	for i: int in 3:
 		verifier(p.equiper(i + 1, ids[i]), "panier %d" % i)
-	var avant := p._bonus_des_pieces("mine")
-	verifier_egal(avant, [1.6, 1.6, 1.6] as Array[float], "trois paniers")
+	var commun := 1.0 + p.atelier.bonus("panier", 0)
+	var peu_commun := 1.0 + p.atelier.bonus("panier", 1)
+	verifier_egal(p._bonus_des_pieces("mine"), [commun, commun, commun] as Array[float], "trois paniers")
 	verifier(p.retirer(2, "main") and p.retirer(3, "main") and p.fusionner(ids[0]), "fondus en un seul")
-	verifier_egal(p._bonus_des_pieces("mine"), [1.78, 1.6, 1.6] as Array[float], "borne jamais abaissée")
+	verifier_egal(p._bonus_des_pieces("mine"), [peu_commun, commun, commun] as Array[float], "borne jamais abaissée")
 	var suite := Partie.new()
 	suite.depuis_dict(JSON.parse_string(JSON.stringify(p.vers_dict())))
 	verifier_egal(suite._bonus_des_pieces("mine"), p._bonus_des_pieces("mine"), "mémoire sauvegardée")

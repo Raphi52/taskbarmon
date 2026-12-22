@@ -34,6 +34,74 @@ func _clic(id: String) -> void:
 	cas._cliquer(b)
 
 
+func test_prix_long_ne_recouvre_pas_les_commandes() -> void:
+	_debut()
+	vue._basculer_guide()
+	var guide := vue._guide
+	p.village.niveaux.mine = 9
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for stock: Array in [[0.01, 0.01], [21000.01, 7200.0], [27000.0, 1000.01], [27000.0, 7200.0]]:
+			p.ressources.minerai = stock[0]
+			p.ressources.outils = stock[1]
+			e.actualiser()
+			guide.actualiser(p, "mine")
+			var prix: Label = e._textes.stock
+			var progres: Label = guide._progres[1]
+			verifier(prix.get_minimum_size().x <= 292 and prix.get_rect().end.x <= e._boutons.village.position.x
+				and prix.get_rect().end.y <= e._barre.position.y, "prix avant la jauge et le bouton : " + prix.text)
+			verifier(progres.get_line_count() <= 2 and progres.get_minimum_size().y <= 48
+				and progres.get_rect().end.y < guide.village.position.y, "guide lisible : " + progres.text)
+	vue._basculer_guide()
+	_fin()
+
+
+func test_mine_niveau_cinq_dans_expedition_et_le_guide() -> void:
+	_debut()
+	var guide := Panneau.Guide.new()
+	p.village.niveaux.mine = 4
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		p.ressources.merge({"minerai": 449.0, "outils": 0.0}, true)
+		e.actualiser()
+		guide.actualiser(p, "mine")
+		verifier_egal(Langues.manques(e._projet.besoins.mine.cout, p.ressources),
+			{"minerai": 1.0, "outils": 150.0}, "les deux manques de la projection")
+		for texte: String in [e._textes.stock.text, guide._progres[1].text]:
+			verifier(texte.contains(Langues.ressource("minerai")) and texte.contains(Langues.ressource("outils"))
+				and texte.contains(Langues.texte("EXP_MANQUE", ["150"])) and texte.contains(Langues.texte("EXP_MANQUE", ["1"])),
+				"deux manques lisibles : " + texte)
+		p.ressources.minerai = 450.0
+		for outils: int in [0, 149, 150, 149]:
+			p.ressources.outils = float(outils)
+			e.actualiser()
+			guide.actualiser(p, "mine")
+			var pret := outils == 150
+			for texte: String in [e._textes.stock.text, guide._progres[1].text]:
+				verifier_egal(texte.contains(Langues.texte("EXP_PRET")), pret, "seuil à %d outils : %s" % [outils, texte])
+				if not pret:
+					verifier(texte.contains(Langues.ressource("outils")) and texte.contains(str(150 - outils)), "outils : " + texte)
+			verifier_egal(e._boutons.village.text, Langues.texte("EXP_AMELIORER" if pret else "EXP_VOIR",
+				[Panneau.Expedition.Village.nom("mine")]), "accès à la mine")
+			verifier_egal(e._conseil, 0 if pret else 2, "aperçu de la première carte à outils")
+			if not pret:
+				verifier(e._textes.prevision.text.contains(Langues.ressource("outils")), "bonne ressource absente")
+				verifier_egal([e._barre.value, e._barre.max_value], [float(outils), 150.0], "jauge des outils")
+		p.ressources.outils = 149.0
+		e._projet = {"refus": "travail"}
+		e._actualiser_besoin()
+		verifier(e._textes.stock.text.contains(Langues.ressource("outils")) and e._boutons.conseil.disabled,
+			"besoin exact même sans prévision d'équipe")
+	for id: String in p.village.niveaux:
+		p.village.niveaux[id] = p.village.niveau_max()
+	e.actualiser()
+	guide.actualiser(p, "mine")
+	verifier(not e._barre.visible and e._boutons.conseil.disabled and guide._progres[1].text == Langues.texte("VILLAGE_MAX"),
+		"aucun achat au maximum")
+	guide.free()
+	_fin()
+
+
 func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	_debut()
 	verifier_egal(e._textes.stock.text, "Minerai 0 / 12 · Manque 12", "besoin de départ")
@@ -85,6 +153,153 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	_fin()
 
 
+func test_le_manque_secondaire_bloque_la_mine_avec_ou_sans_projection() -> void:
+	_debut()
+	p.village.niveaux.mine = 4
+	var prix: Dictionary = p.village.amelioration("mine").cout
+	p.ressources.minerai = prix.minerai
+	p.ressources.outils = prix.outils - 2.25
+	e.actualiser()
+	verifier(e._projet.besoins.has("mine"), "projection disponible")
+	verifier(e._boutons.conseil.text.contains(Langues.texte("CARTE_FORGE_LUCIOLES")), "indique où trouver les outils")
+	p.aventure.niveau_debloque = 2
+	e.actualiser()
+	verifier_egal(e._conseil, 2, "Forge conseillée même si l'atelier peut déjà monter")
+	var projection := e._projet
+	for repli: bool in [false, true]:
+		for code: String in Langues.CODES:
+			Langues.choisir(code)
+			e._projet = {"refus": "travail"} if repli else projection
+			p.ressources.outils = prix.outils - 2.25
+			p.ressources.minerai = prix.minerai - 0.01
+			e._actualiser_besoin()
+			verifier(e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", ["0.01"]))
+				and e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", ["2.25"])), "deux manques distincts " + code)
+			p.ressources.minerai = prix.minerai
+			e._actualiser_besoin()
+			var manque := Langues.texte("EXP_MANQUE", ["2.25"])
+			var lignes: PackedStringArray = e._textes.stock.text.split("\n")
+			verifier_egal(lignes.size(), 2, "les deux coûts restent visibles " + code)
+			verifier_egal(lignes[-1], "%s %s / %d · %s" % [Langues.ressource("outils"), str(prix.outils - 2.25),
+				prix.outils, manque], "manque secondaire " + code)
+			verifier(not e._textes.stock.text.contains(Langues.texte("EXP_PRET"))
+				and not e._boutons.conseil.text.contains(Langues.texte("EXP_PRET")), "aucun faux prêt " + code)
+			verifier_egal(e._boutons.village.text, Langues.texte("EXP_VOIR", [Panneau.Expedition.Village.nom("mine")]), "voir seulement")
+			p.ressources.outils = prix.outils
+			e._actualiser_besoin()
+			verifier(e._textes.stock.text.contains(Langues.texte("EXP_PRET")) and e._boutons.village.text ==
+				Langues.texte("EXP_AMELIORER", [Panneau.Expedition.Village.nom("mine")]), "prêt au prix exact " + code)
+	_clic("village")
+	cas._cliquer(vue.fiche_mon.village.lignes.mine.hausse)
+	verifier_egal([p.village.niveaux.mine, p.ressources.minerai, p.ressources.outils], [5, 0.0, 0.0], "deux débits exacts")
+	_fin()
+
+
+func test_outils_manquants_puis_paiement_exact_de_la_mine_depuis_expedition() -> void:
+	_debut(false)
+	p.village.niveaux.mine = 4
+	p.ressources.minerai = 450.0
+	p.ressources.outils = 149.75
+	_clic("mine")
+	var projet := p.prevoir_cartes()
+	var besoin: Dictionary = projet.besoins.mine
+	verifier_egal([besoin.ressource, besoin.stock, besoin.manque, besoin.carte],
+		["outils", 149.75, 0.25, 2], "la mine a besoin de la Forge")
+	verifier(besoin.par_minute > 0 and besoin.par_minute == projet.cartes[2].par_minute.outils,
+		"débit des outils réellement crédités")
+	verifier_egal([e._barre.value, e._barre.max_value], [149.75, 150.0], "jauge des outils")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		verifier_egal(e._textes.stock.text.split("\n")[-1], "%s 149.75 / 150 · %s" % [Langues.ressource("outils"),
+			Langues.texte("EXP_MANQUE", ["0.25"])], code + " manque traduit")
+		verifier_egal(e._boutons.conseil.text, Langues.texte("EXP_CONSEIL", [Langues.texte("CARTE_FORGE_LUCIOLES")]),
+			code + " carte des outils")
+	Langues.choisir("fr")
+	_clic("conseil")
+	verifier_egal(e.numero, 2, "le conseil ouvre la Forge")
+	verifier_egal(e._boutons.village.text, "Voir · Mine", "pas de promesse d'achat")
+	_clic("village")
+	var village := vue.fiche_mon.village
+	var hausse: Button = village.lignes.mine.hausse
+	verifier(village.is_visible_in_tree() and village.objectif == "mine" and hausse.disabled, "refus au bon bâtiment")
+	var avant := p.ressources.duplicate()
+	cas._cliquer(hausse)
+	verifier_egal([p.village.niveaux.mine, p.ressources], [4, avant], "aucun débit au clic refusé")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	p.crediter("outils", 0.25)
+	vue._process(1.0)
+	verifier(e._textes.stock.text.split("\n")[0].ends_with("· Prêt") and e._boutons.conseil.disabled, "les deux prix sont couverts")
+	verifier_egal(e._boutons.village.text, "Améliorer · Mine", "achat disponible")
+	_clic("village")
+	cas._cliquer(hausse)
+	verifier_egal([p.village.niveaux.mine, p.ressources.minerai, p.ressources.outils],
+		[5, 0.0, 0.0], "un seul palier et les deux prix exacts")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	verifier_egal(e._textes.stock.text, "Minerai 0 / 1200 · Manque 1200\nOutils 0 / 400 · Manque 400", "retour au besoin local du nouveau palier")
+	_fin()
+
+
+func test_seconde_ressource_verrouillee_puis_sans_equipe() -> void:
+	_debut()
+	p.village.niveaux.mine = 4
+	p.ressources.minerai = 450.0
+	p.ressources.outils = 150.0 - 1.0 / Partie.PRECISION
+	e.actualiser()
+	var manque := "Minerai 450 / 450\nOutils 149.99 / 150 · Manque 0.01"
+	verifier_egal(e._textes.stock.text, manque, "dernière fraction encore insuffisante")
+	verifier_egal(e._boutons.conseil.text, "À débloquer · Forge aux lucioles", "première source d'outils")
+	verifier(e._textes.prevision.text.contains("Outils 0/min"), "la carte actuelle ne fournit pas la seconde ressource")
+	_clic("conseil")
+	verifier(e.numero == 2 and e._boutons.lancer.disabled and e._boutons.rester.disabled, "aperçu sans départ")
+	_clic("avancer")
+	p.aventuriers.clear()
+	e.actualiser()
+	verifier(e._projet.refus == "equipe" and e._boutons.conseil.disabled, "sans projection, pas de départ conseillé")
+	verifier_egal(e._boutons.conseil.text, "À débloquer · Forge aux lucioles", "accès visible même sans équipe")
+	verifier_egal([e._textes.stock.text, e._barre.max_value, e._boutons.village.text],
+		[manque, 150.0, "Voir · Mine"], "même besoin sans équipe")
+	p.aventure.niveau_debloque = 2
+	e.actualiser()
+	verifier_egal([e._boutons.conseil.text, e._boutons.conseil.disabled, e._boutons.lancer.disabled],
+		["2 · Forge aux lucioles", true, true], "source ouverte indiquée sans promettre de victoire")
+	verifier(not p.ameliorer("mine") and p.ressources.minerai == 450.0, "refus sans débit partiel")
+	p.crediter("outils", 1.0 / Partie.PRECISION)
+	e.actualiser()
+	verifier(e._textes.stock.text.split("\n")[0].ends_with("· Prêt") and e._boutons.village.text == "Améliorer · Mine",
+		"achat possible sans équipe dès la dernière fraction")
+	_fin()
+
+
+func test_grands_montants_du_dernier_palier_entre_les_postes_et_le_bouton_village() -> void:
+	_debut()
+	p.village.niveaux.mine = 9
+	var texte: Label = e._textes.stock
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		p.ressources.minerai = 15200.25
+		p.ressources.outils = 6265.75
+		for res: String in ["minerai", "outils"]:
+			e.actualiser()
+			var manque := "11799.75" if res == "minerai" else "934.25"
+			var ligne := texte.text.split("\n")[0 if res == "minerai" else 1]
+			verifier(ligne.begins_with(Langues.ressource(res)) and ligne.ends_with(Langues.texte("EXP_MANQUE", [manque])),
+				code + " stock et manque complets pour " + res)
+			verifier(texte.position.x + texte.get_minimum_size().x <= e._boutons.village.position.x
+				and texte.position.y + texte.get_minimum_size().y <= e._barre.position.y,
+				"%s texte sans chevauchement : %s (%s)" % [code, texte.text, texte.get_minimum_size()])
+			p.crediter(res, float(manque))
+		e.actualiser()
+		verifier_egal(e._textes.stock.text, "%s 27000 / 27000 · %s\n%s 7200 / 7200" % [
+			Langues.ressource("minerai"), Langues.texte("EXP_PRET"), Langues.ressource("outils")],
+			code + " payable au seuil exact, les deux stocks et les deux prix restent visibles")
+		verifier(p.ameliorer("mine"), code + " achat au seuil")
+		verifier_egal([p.village.niveaux.mine, p.ressources.minerai, p.ressources.outils], [10, 0.0, 0.0],
+			code + " les deux ressources sont débitées une fois")
+		p.village.niveaux.mine = 9
+	_fin()
+
+
 func test_centiemes_exacts_du_stock_au_prix_de_fabrication() -> void:
 	_debut()
 	p.ressources.minerai = 1.15
@@ -94,12 +309,17 @@ func test_centiemes_exacts_du_stock_au_prix_de_fabrication() -> void:
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
 	var a := vue.atelier
 	cas._cliquer(a.boutons.brassard)
-	verifier(a.ingredients[0].compte.text == "1/4" and a.fabriquer.text.contains("3 Minerai"), "manque arrondi vers le haut : " + a.fabriquer.text)
+	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text], ["1/4", "Manque 2.85 Minerai + 3 Récolte"],
+		"même manque au centième qu'à l'Expédition, prix entier de la récolte")
 	p.ressources.minerai = 4.0 - 1.0 / Partie.PRECISION
 	p.ressources.recolte = 3.0
 	a.actualiser()
-	verifier(a.ingredients[0].compte.text == "3/4" and a.fabriquer.text.contains("1 Minerai") and a.fabriquer.disabled,
-		"la dernière fraction avant le prix reste insuffisante")
+	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text, a.fabriquer.disabled], ["3/4", "Manque 0.01 Minerai", true],
+		"la dernière fraction avant le prix reste insuffisante, sans 0 manquant")
+	p.ressources.minerai = 4.0
+	a.actualiser()
+	verifier(a.ingredients[0].compte.text == "4/4" and not a.fabriquer.disabled and a.fabriquer.text.begins_with(Langues.texte("ATELIER_CREER")),
+		"achat possible au prix exact : " + a.fabriquer.text)
 	_fin()
 
 
@@ -124,17 +344,19 @@ func test_depart_automatique_et_choix_a_confirmer_sont_distincts() -> void:
 	p.ressources.minerai = p.reglages.plafond_stock
 	p.avancer(12, true)
 	vue._process(1.0)
-	verifier(e._textes.gain.text.contains("plein") and not e._textes.gain.text.contains("+0"), "stock saturé expliqué")
+	var gain := p.aventure.dernier_gain
+	verifier_egal(gain.credite, 0.0, "aucun minerai au-delà du plafond")
+	verifier_egal(e._textes.gain.text, "Minerai · Stock plein · +%s XP" % gain.xp,
+		"stock saturé et XP réels sur le même reçu")
 	_fin()
 
 
 func test_repli_au_pic_annonce_puis_explique() -> void:
 	_debut()
 	var a := p.aventure
-	for seconde: int in 3600:
-		if a.niveau == 10 and a.repos == 0:
-			break
-		p.avancer(1, true)
+	jusqu_au_boss(p, 9)
+	p.avancer(a.repos, true)
+	verifier_egal([a.niveau, a.etape, a.repos], [10, 0, 0], "départ réel du Pic après le Volcan")
 	e.actualiser()
 	_clic("recolte1")
 	_clic("recolte2")

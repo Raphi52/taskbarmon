@@ -46,6 +46,43 @@ func test_l_evolution_vient_toute_seule_en_travaillant() -> void:
 	verifier_egal(int(partie.creatures[0]["stade"]), 2, "évoluée sans aucun clic")
 	verifier(int(partie.creatures[0]["niveau"]) >= evolution_a, "au niveau d'évolution")
 	verifier(heures >= 8 and heures <= 60, "en %d h de travail (rythme d'un jeu de fond : 8 à 60 h)" % heures)
+	print("TRAVAIL par heures : évolution à la fin de l'heure ", heures)
+
+
+func test_limite_du_travail_a_la_seconde() -> void:
+	var partie := Partie.new()
+	partie.nouvelle()
+	var mon := partie.trouver(1)
+	var niveau := int(partie.reglages.niveaux.niveau_evolution)
+	var xp := 0.0
+	for rang: int in range(1, niveau):
+		xp += partie.xp_pour_niveau(rang)
+	# Les huit heures minimales doivent aussi tenir dans une seule absence plafonnée.
+	var secondes := 8 * 3600
+	partie.avancer(secondes - 1, false)
+	verifier_egal([mon.niveau, mon.stade], [niveau - 1, 1], "aucune évolution anticipée")
+	var avant := int(mon.stade)
+	partie.avancer(1, false)
+	verifier_egal([mon.niveau, mon.stade], [niveau, 2], "évolution sans clic dès que le travail a fourni l'XP")
+	verifier_egal(mon.xp, 0.0, "aucun excédent au franchissement du seuil")
+	print("TRAVAIL à %d s : stade %d, à %d s : stade %d pour %.3f XP" % [secondes - 1, avant, secondes, mon.stade, xp])
+
+
+func test_travail_en_jeu_ouvert_pendant_les_niveaux_precedant_l_evolution() -> void:
+	var partie := Partie.new()
+	partie.nouvelle()
+	var mineurs: Array[Dictionary] = []
+	for niveau: int in [5, 7, 9]:
+		var mon := partie.ajouter_creature("bouloche", niveau, 0, "capture")
+		verifier(partie.deplacer(mon.uid, "mine"), "mineur au poste pendant l'aventure")
+		mineurs.append(mon)
+	partie.avancer(3600, true)
+	for i: int in mineurs.size():
+		var mon := mineurs[i]
+		var xp: float = mon.xp
+		for rang: int in range([5, 7, 9][i], mon.niveau):
+			xp += partie.xp_pour_niveau(rang)
+		verifier_egal(xp, 30.0, "le ralentissement de l'absence ne touche pas les postes en jeu ouvert")
 
 
 func test_niveau_max() -> void:

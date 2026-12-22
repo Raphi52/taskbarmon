@@ -14,6 +14,8 @@ const CODES: Array[String] = ["en", "zh_CN", "fr"]
 const NOMS_NATIFS := {"en": "English", "zh_CN": "简体中文", "fr": "Français"}
 const MODELE_TRADUCTION := "res://traductions/interface.%s.translation"
 const CHEMIN_POLICE := "res://assets/polices/NotoSansSC-Regular.otf"
+## Unités comptables du jeu : un stock et un manque s'affichent au centième à partir d'elles.
+const Partie := preload("res://scripts/jeu/partie.gd")
 ## Clé de traduction de chaque métier (donnees/especes.json, metiers) et de chaque ressource (equilibrage.json),
 ## Essences de biome comprises (donnees/aventure.json, biomes).
 const CLES_METIERS := {"mine": "METIER_MINE", "ferme": "METIER_FERME", "atelier": "METIER_ATELIER",
@@ -132,19 +134,62 @@ static func ressource(ressource_id: String) -> String:
 	return str(TranslationServer.translate(CLES_RESSOURCES.get(ressource_id, ressource_id)))
 
 
+## Même prix en unités entières dans l'inventaire et à l'atelier. Couper entre ingrédients.
+## Un `manque` suit le stock au centième (convention de stock()), jamais un prix arrondi à l'unité.
+static func quantites(montants: Dictionary, par_ligne := 0, manque := false) -> String:
+	var lignes: PackedStringArray = []
+	var ligne: PackedStringArray = []
+	for id: String in montants:
+		if par_ligne > 0 and ligne.size() == par_ligne:
+			lignes.append(" + ".join(ligne))
+			ligne.clear()
+		var montant := stock(montants[id], true).trim_suffix(".00") if manque else str(ceili(montants[id]))
+		ligne.append("%s %s" % [montant, ressource(id)])
+	if not ligne.is_empty():
+		lignes.append(" + ".join(ligne))
+	return "\n".join(lignes)
+
+
+## Repartir des unités comptables du jeu : 1,15 × 100 peut tomber juste sous 115.
+## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix.
+static func stock(quantite: float, manque := false) -> String:
+	var centiemes := roundf(quantite * Partie.PRECISION) / (Partie.PRECISION / 100.0)
+	return "%.2f" % ((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
+
+
+## Garder les fractions pour les bâtiments. L'affichage les montre au centième (quantites(..., true)).
+static func manques(cout: Dictionary, stocks: Dictionary) -> Dictionary:
+	var resultat := {}
+	for id: String in cout:
+		var ecart := float(cout[id]) - float(stocks.get(id, 0.0))
+		if ecart > 0:
+			resultat[id] = ecart
+	return resultat
+
+
 ## Seuls les anciens reçus n'ont que la variation du compteur entier.
-static func recu(id: String, butin: Dictionary) -> String:
-	return gain(id, butin.credite if butin.has("credite") else butin.quantite)
+static func recu(id: String, butin: Dictionary, cle := "GAIN_RECU") -> String:
+	var credit: float = butin.credite if butin.has("credite") else butin.quantite
+	return gain(id, credit, cle, butin.get("maitrise", 0.0))
 
 
-static func gain(id: String, quantite: float, cle := "GAIN_RECU") -> String:
+static func gain(id: String, quantite: float, cle := "GAIN_RECU", maitrise := 0.0) -> String:
 	var unite := ressource(id)
-	if quantite == 0:
+	var conversion := ""
+	if maitrise > 0:
+		conversion = texte("GAIN_MAITRISE", [_montant(maitrise)])
+		if quantite == 0:
+			return unite + " → " + conversion
+	elif quantite == 0:
 		return texte("GAIN_PLEIN", [unite])
 	if quantite == 1 and id in ["outils", "plats", "recolte"]:
 		unite = texte({"outils": "GAIN_OUTIL", "plats": "GAIN_PLAT", "recolte": "GAIN_RECOLTE"}[id])
-	# Le %d des anciens libellés tronquerait le crédit fractionnaire.
-	return texte(cle).replace("%d", "%s") % [str(quantite).trim_suffix(".0"), unite]
+	var stock := texte(cle, [_montant(quantite), unite])
+	return stock + " · " + conversion if maitrise > 0 else stock
+
+
+static func _montant(valeur: float) -> String:
+	return String.num(valeur, 9).trim_suffix(".0")
 
 
 ## Texte traduit d'une clé, avec ses valeurs (« COLLECTION_VUES », [3, 10] → « Vues : 3/10 »).

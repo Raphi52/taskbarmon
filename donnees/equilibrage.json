@@ -15,6 +15,7 @@
   "demi_largeur_poste": 72,
   "plafond_stock": 9999,
   "village": {
+    "_lisez_moi": "La Maîtrise à 80 % laisse payer chaque coût local avec le plafond du niveau précédent, et le coût secondaire même si le poste voisin est encore niveau 1.",
     "bonus_par_boss_du_metier": 0.05,
     "ameliorations": [
       { "cout_local": 12, "places_en_plus": 1, "bonus": 0.20, "plafond_stock": 11500 },
@@ -24,19 +25,23 @@
       { "cout_local": 1200, "cout_secondaire": 400, "places_en_plus": 3, "bonus": 1.10, "plafond_stock": 22500 },
       { "cout_local": 3000, "cout_secondaire": 900, "places_en_plus": 3, "bonus": 1.30, "plafond_stock": 26500 },
       { "cout_local": 7500, "cout_secondaire": 2000, "places_en_plus": 4, "bonus": 1.50, "plafond_stock": 31000 },
-      { "cout_local": 16000, "cout_secondaire": 4500, "places_en_plus": 4, "bonus": 1.75, "plafond_stock": 35500 },
-      { "cout_local": 32000, "cout_secondaire": 8000, "places_en_plus": 4, "bonus": 2.00, "plafond_stock": 40000 }
+      { "cout_local": 15000, "cout_secondaire": 4000, "places_en_plus": 4, "bonus": 1.75, "plafond_stock": 35500 },
+      { "cout_local": 27000, "cout_secondaire": 7200, "places_en_plus": 4, "bonus": 2.00, "plafond_stock": 40000 }
     ]
   },
   "travail": {
     "production_par_heure": 60,
     "xp_par_heure": 30,
+    "_progression": "En absence, tout le trio travaille. Sans bonus, niveaux 1 à 4 en 68 min, 5 en 42 min, 6 en 1 h et 7 à 9 en 5 h 10. En jeu ouvert, le poste garde son rythme normal.",
+    "xp_par_heure_hors_ligne": { "5": 20, "6": 14.5, "7": 9, "8": 9, "9": 9 },
     "bonus_par_niveau": 0.1,
     "multiplicateur_stade2": 1.5,
     "efficacite_hors_metier": 0.5
   },
   "niveaux": {
-    "xp_base": 20,
+    "_lisez_moi": "Deux premiers niveaux rapides, puis un palier de combat par carte avant l’évolution. Dès le stade 2, la courbe exponentielle reprend à sa valeur historique.",
+    "xp_avant_evolution": [4, 5, 12, 13, 14, 14.5, 15, 15.5, 16],
+    "xp_base": 4.8,
     "croissance": 1.25,
     "niveau_max": 30,
     "niveau_evolution": 10
@@ -49,8 +54,8 @@
     "acceleration_jeu_ouvert": 3
   },
   "carburant": {
-    "_lisez_moi": "Brûleurs automatiques (scripts/jeu/carburant.gd), tous éteints au départ. Festin : plats brûlés par heure = plats_par_heure_par_niveau × niveau de la Cuisine ; bonus d'XP et d'aventure de *_base (Cuisine niv 1) à *_max (niv max). Surchauffe : vitesse de la couveuse et coût par œuf et par heure, niveaux 1 à 3. Maîtrise : au-delà de 'seuil' × plafond, le trop-plein remplit la jauge ; rang r coûte cout_base × croissance^r points et donne bonus_par_rang de production du village et d'XP.",
-    "festin": { "plats_par_heure_par_niveau": 12, "xp_base": 0.30, "xp_max": 0.60, "aventure_base": 0.15, "aventure_max": 0.30 },
+    "_lisez_moi": "Brûleurs automatiques (scripts/jeu/carburant.gd), tous éteints au départ. Festin : plats brûlés par heure par niveau de Cuisine (1 à 10), pour qu'un cuisinier du même niveau suffise sans équipement ; bonus d'XP et d'aventure de *_base (Cuisine niv 1) à *_max (niv max). Surchauffe : vitesse de la couveuse et coût par œuf et par heure, niveaux 1 à 3. Maîtrise : au-delà de 'seuil' × plafond, le trop-plein remplit la jauge ; rang r coûte cout_base × croissance^r points et donne bonus_par_rang de production du village et d'XP.",
+    "festin": { "plats_par_heure": [12, 24, 42, 66, 96, 126, 156, 186, 222, 300], "xp_base": 0.30, "xp_max": 0.60, "aventure_base": 0.15, "aventure_max": 0.30 },
     "surchauffe": {
       "niveaux": [
         { "vitesse": 1, "cout_par_heure": {} },
@@ -82,9 +87,10 @@
     "chance_max": 0.9
   },
   "coup_de_pouce": {
-    "xp": 2,
-    "recolte_minutes": 3,
-    "attente_secondes": 4
+    "_lisez_moi": "Une fois par minute et par cible. Poste et caresses apportent chacun 4,5 s de travail (+15 % ensemble). Une caresse ajoute 3 XP/h et le réchauffage avance l'œuf de 4,5 s avant accélération.",
+    "xp": 0.05,
+    "recolte_minutes": 0.075,
+    "attente_secondes": 60
   },
   "rares": {
     "_lisez_moi": "Garanties du boss par variante I, II, III : combat puis métier, sur 100. Les autres aptitudes suivent le type. Teintes de repli pour les trois variantes.",

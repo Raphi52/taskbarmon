@@ -947,7 +947,7 @@ func _recolter_poste(poste: Dictionary) -> void:
 
 func _delai_passe(cle: String) -> bool:
 	var maintenant: int = Time.get_ticks_msec()
-	var attente: int = int(float(_regle("coup_de_pouce", "attente_secondes", 4)) * 1000.0)
+	var attente: int = int(float(_regle("coup_de_pouce", "attente_secondes", 60)) * 1000.0)
 	if _derniers_coups.has(cle) and maintenant - int(_derniers_coups[cle]) < attente:
 		return false
 	_derniers_coups[cle] = maintenant
@@ -993,7 +993,7 @@ func _montrer_bilan(bilan: Dictionary) -> void:
 	bilan_retour = bilan
 	var pleins: Array[String] = []
 	for ressource: String in partie.ressources:
-		if partie.ressources[ressource] >= partie.reglages.get("plafond_stock", INF):
+		if partie.ressources[ressource] >= partie.plafond_ressource(ressource):
 			pleins.append(ressource)
 	bilan_retour["pleins"] = pleins
 	print("Taskbar Mon — absence rattrapée : %d min, %d naissance(s)." % [int(float(bilan["secondes"]) / 60.0), int(bilan["naissances"])])

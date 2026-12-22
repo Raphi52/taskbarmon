@@ -58,6 +58,93 @@ func _garde(polygone: PackedVector2Array, x: float) -> bool:
 	return Geometry2D.is_point_in_polygon(Vector2(x + 0.5, 32.5), polygone)
 
 
+func test_la_bande_etroite_garde_la_ressource_et_le_titre_du_butin() -> void:
+	var ui := _monter()
+	var jeu := _jeu()
+	var p := jeu.partie
+	var vue := jeu.affichage
+	var langue := TranslationServer.get_locale()
+	p.avancer(90.0, true)
+	verifier(p.aventure.niveau > 1 and not p.aventure.dernier_gain.is_empty() and not p.aventure.dernier_gain.defaite,
+		"reçu et bouton Rejouer présents")
+	ui.reglages.vue = "aventure"
+	# Comme dans _monter, simuler la taille sans déplacer la fenêtre commune du banc.
+	_bande.place_changee.emit(Vector2i(320, Bande.LIGNE))
+	verifier(vue.compacte and jeu._largeur == 320.0, "disposition compacte de 320 px")
+	vue.alerte = true
+	p.village.niveaux.mine = 9
+	ui.reglages.objectif = "mine"
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		p.ressources.minerai = 26999.0
+		p.ressources.outils = 7199.0
+		ui._actualiser_objectif()
+		for res: String in ["minerai", "outils"]:
+			var stock: float = p.ressources[res]
+			var unite := Langues.ressource(res)
+			# Montée et baisse dans la même unité, sans forcer le rafraîchissement.
+			var petit_stock := 0.01 if res == "minerai" else 1000.01 # À 0 outil, le rapport 0/7200 tient.
+			for valeur: float in [stock, stock + 0.75, stock + 0.99, stock + 0.75, stock + 0.99999, stock, petit_stock]:
+				p.ressources[res] = valeur
+				ui._process(0.1)
+				var offre := p.besoin_amelioration("mine")
+				var bouton := vue._bouton()
+				var place := bouton.position.x - vue.MARGE_OBJECTIF
+				var titre := vue._objectif_compact(place)
+				var zone := vue._zone_titre(vue._cadre_titre(titre, place))
+				var largeur := vue._mesure(titre, vue.TAILLE_MIN)
+				var cas := "%s %s %s → %s" % [code, res, valeur, titre]
+				verifier(largeur <= zone.size.x, "%s : %d px pour %d disponibles" % [cas, largeur, zone.size.x])
+				if valeur == stock:
+					verifier(titre.begins_with("−1 "), "il manque exactement une unité : " + titre)
+					verifier(titre.contains(unite), "ressource lisible : " + titre)
+				else:
+					var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
+					verifier(titre.begins_with(manque), cas + " attendu " + manque)
+					verifier(titre.contains(unite.left(3)), cas + " unité identifiable")
+				verifier_egal(titre.ends_with("…"), res == "minerai", "signal du second manque : " + cas)
+				var rejeu := Langues.texte("AVENTURE_REJOUER", [p.aventure.niveau - 1])
+				verifier(vue._mesure(rejeu, vue.TAILLE_MIN) <= bouton.size.x - 4, cas + " rejeu entier")
+				verifier(bouton.end.x + 16 <= vue._terrain, "Rejouer et l'alerte laissent le titre du butin lisible : " + cas)
+				verifier(not ui._stock_objectif_change(), cas + " stock mémorisé")
+			p.ressources[res] = stock + 1.0
+		ui._process(0.1)
+		var rejeu_pret := vue._bouton()
+		var pret := vue._objectif_compact(rejeu_pret.position.x - vue.MARGE_OBJECTIF)
+		verifier(pret.contains(Langues.texte("EXP_PRET")), code + " prêt quand les deux stocks suffisent")
+		verifier(rejeu_pret.end.x + 16 <= vue._terrain, code + " prêt sans empiéter sur le butin")
+	_demonter()
+	TranslationServer.set_locale(langue)
+
+
+func test_la_bande_suit_le_stock_secondaire_sans_changement_de_minerai() -> void:
+	var ui := _monter()
+	var p := _jeu().partie
+	var vue := _jeu().affichage
+	var langue := TranslationServer.get_locale()
+	p.village.niveaux.mine = 4
+	ui.reglages.objectif = "mine"
+	p.ressources.minerai = 450.0
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		p.ressources.outils = 0.0
+		ui._actualiser_objectif()
+		for outils: int in [0, 149, 150, 149]:
+			p.ressources.outils = float(outils)
+			ui._process(0.1)
+			var pret := Langues.texte("EXP_PRET")
+			verifier_egal(vue.objectif.contains(pret), outils == 150, "%s à %d outils" % [code, outils])
+			if outils < 150:
+				verifier(vue.objectif.contains("%d/150" % outils) and vue.objectif.contains(Langues.ressource("outils")),
+					"les outils restent identifiables même avec un reçu : " + vue.objectif)
+			verifier_egal(p.ressources.minerai, 450.0, "minerai constant")
+	p.village.niveaux.mine = p.village.niveau_max()
+	ui._actualiser_objectif()
+	verifier(vue.objectif.contains(Langues.texte("VILLAGE_MAX")) and vue.unite_objectif.is_empty(), "niveau max")
+	_demonter()
+	TranslationServer.set_locale(langue)
+
+
 func test_le_bouton_ouvre_et_ferme_le_panneau() -> void:
 	var interface: Interface = _monter()
 	verifier(not interface.panneau_ouvert(), "fermé au lancement")

@@ -52,7 +52,7 @@ func test_acces_des_la_premiere_seconde() -> void:
 	var livre := e.carnet
 	verifier(livre.is_visible_in_tree() and not e._boutons.lancer.is_visible_in_tree(), "aucune commande cachée active")
 	verifier_egal(livre._cartes.size(), 10, "tous les voyages")
-	verifier_egal(livre._textes.case13.text, "36 s", "prévision hors repos")
+	var prevision := livre._textes.case13.text
 	verifier_egal(livre._textes.case23.text, "26", "gisements sans le butin de combat")
 	_clic(livre._cartes[9])
 	verifier(livre._preparer.disabled and livre._textes.consigne.text.contains("9"), "pic verrouillé et prérequis")
@@ -64,7 +64,28 @@ func test_acces_des_la_premiere_seconde() -> void:
 	_clic(livre._retour)
 	verifier(entree.has_focus(), "le retour rend la main au marque-page")
 	verifier_egal(p.vers_dict(), avant, "aucun achat ni effet de bord")
+	var secondes := _secondes_jouees()
+	verifier(secondes < 60, "première capture avant une minute, %d s" % secondes)
+	verifier_egal([p.aventure.dernier_gain.espece, p.aventure.dernier_gain.capture], ["tricopaga", true], "Tricopaga capturé")
+	verifier_egal(prevision, "%d s" % secondes, "prévision hors repos égale au premier tour joué")
 	_fin()
+
+
+## Mesure indépendante du chrono, comme _tour de tests/jeu/test_carnet.gd : fin du
+## repos, puis secondes de jeu comptées une à une jusqu'à la prise réellement jouée.
+func _secondes_jouees() -> int:
+	var a := p.aventure
+	var numero := a.niveau
+	if a.repos > 0:
+		p.avancer(a.repos - p.fraction_seconde, true)
+	verifier_egal([a.niveau, a.etape, a.secondes, a.repos], [numero, 0, 0, 0], "départ du tour mesuré")
+	var secondes := 0
+	while a.repos == 0 and secondes < 600:
+		p.avancer(1.0, true)
+		secondes += 1
+	verifier_egal([a.dernier_gain.get("type"), a.dernier_gain.get("defaite"), a.dernier_gain.get("niveau")],
+		["boss", false, numero], "victoire jouée sur la carte %d" % numero)
+	return secondes
 
 
 func test_clavier_onglets_et_changement_de_langue_en_pleine_consultation() -> void:
@@ -250,14 +271,16 @@ func test_dix_destinations_en_trois_langues_et_ouverture_depuis_le_direct() -> v
 			e.actualiser()
 			_mesurer(e._boutons.carnet, 150, 190)
 			verifier(e._boutons.carnet.text.contains(Langues.texte("CARNET_CARTE", [n])), "prochain boss")
-		p.avancer(p.aventure.repos + p.prevoir_aventure().duree, true)
+		jusqu_au_boss(p, n)
 	verifier_egal(p.aventure.carnet.total(), 10, "le carnet n'interrompt pas la campagne")
 	_fin()
 
 
 func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 	_debut()
-	p.avancer(573, true)
+	# À la première arrivée au Pic, le trio n'a pas encore évolué.
+	jusqu_au_boss(p, 9)
+	verifier_egal(p.aventure.niveau, 10, "Pic ouvert, dixième victoire encore à gagner")
 	e.actualiser()
 	_clic(e._boutons.recolte1)
 	_clic(e._boutons.recolte2)
@@ -269,16 +292,21 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 	verifier(livre._textes.astuce.text.contains("Combat"), "conseil pour éviter le repli")
 	_clic(livre._retour)
 	_clic(e._boutons.annuler)
+	jusqu_au_boss(p, 10)
+	verifier_egal([p.aventure.boss_vaincus.size(), p.aventure.niveau], [10, 1], "reprise libre au premier défi")
+	sans_chance(p) # Les cinq commandes ont la qualité commune, indépendamment du butin déjà reçu.
 	# Même parcours gratuit que le lot 2, financé par le seul premier voyage.
 	for recette: String in ["panier", "brassard", "brassard", "panier", "panier"]:
 		verifier(p.fabriquer(recette), "fabrication " + recette)
+	var ids := p.atelier.file.map(func(commande: Dictionary): return commande.id)
+	verifier(p.aventure.choisir_carte(10), "fabrication pendant un rejeu volontaire du Pic")
 	p.avancer(p.aventure.repos + p.prevoir_aventure().duree, true)
-	for uid: int in p.aventuriers:
-		verifier(p.equiper(uid, uid), "premier équipement")
+	for i: int in p.aventuriers.size():
+		verifier(p.equiper(p.aventuriers[i], ids[i]), "panier et deux brassards dès les chronos")
 	for etape: int in 2:
 		if etape == 1:
 			for uid: int in [2, 3]:
-				verifier(p.retirer(uid) and p.equiper(uid, uid + 2), "paniers")
+				verifier(p.retirer(uid) and p.equiper(uid, ids[uid + 1]), "paniers")
 			_clic(e._boutons.recolte1)
 			_clic(e._boutons.recolte2)
 		for n: int in range(1, 11):
@@ -295,9 +323,11 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 			if etape == 0 and n == 2:
 				e.ouvrir_carnet(n)
 				var essai: Dictionary = p.prevoir_cartes().cartes[n]
-				var autre: Dictionary = p.prevoir_cartes(p.aventuriers, {2: "recolte"}).cartes[n]
-				verifier(livre._textes.astuce.text.contains("Patatou") and livre._textes.astuce.text.contains(
-					"%d → %d" % [essai.recolte_parcours, autre.recolte_parcours]), "priorité et gain vérifiés")
+				var autre: Dictionary = p.prevoir_cartes(p.aventuriers, {3: "recolte"}).cartes[n]
+				var nom := Langues.nom_espece(p.especes.bricolin, 2)
+				verifier_egal([essai.recolte_parcours, autre.recolte_parcours], [53, 62], "gain de la priorité récolte")
+				verifier(livre._textes.astuce.text.contains(nom) and livre._textes.astuce.text.contains("53 → 62"),
+					"priorité et gain du stade 2 vérifiés · " + livre._textes.astuce.text)
 				_clic(livre._retour)
 	var sauvegarde := p.vers_dict()
 	p.nouvelle()

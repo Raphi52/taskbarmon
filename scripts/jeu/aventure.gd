@@ -6,6 +6,7 @@ const Carnet := preload("res://scripts/jeu/carnet.gd")
 const MAX_AVENTURIERS := 3
 const COMBAT := "combat"
 const RECOLTE := "recolte"
+enum Resistances { INCONNUES, ANCIENNES, ACTUELLES }
 
 var niveaux: Array
 var etapes: Array
@@ -15,6 +16,7 @@ var vie_max: int
 ## La cadence de la démo ralentit les coups dans le temps accéléré du village.
 ## Le carnet mesure chaque coup dans l'unité de temps du jeu normal.
 var secondes_par_coup: int
+var _xp_par_coup: float
 var _secondes_chrono_par_coup: int
 var secondes_demo_par_coup: float
 var niveau := 1
@@ -60,6 +62,7 @@ func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Ca
 	vie_max = int(regles.vie_equipe)
 	_secondes_chrono_par_coup = maxi(1, int(regles.secondes_par_coup))
 	secondes_par_coup = _secondes_chrono_par_coup
+	_xp_par_coup = float(regles.xp_par_coup)
 	secondes_demo_par_coup = float(regles.secondes_demo_par_coup)
 	for fiche: Dictionary in niveaux:
 		specialites[fiche.boss] = float(fiche.bonus_metier)
@@ -94,6 +97,9 @@ func _commencer(numero: int, index: int) -> void:
 
 
 static func _resistance(fiche: Dictionary, regle: Dictionary) -> int:
+	# La résistance du boss ne change ni les gisements ni les records de récolte.
+	if regle.type == "boss" and fiche.has("pv_boss"):
+		return int(fiche.pv_boss)
 	return maxi(1, roundi(float(fiche.pv) * float(regle.force)))
 
 
@@ -122,6 +128,8 @@ func choisir_carte(numero: int) -> bool:
 func reprendre_progression() -> void:
 	if carte_ciblee != 0:
 		carte_ciblee = 0
+		if boss_vaincus.size() == niveaux.size() and carnet.total() == 3 * niveaux.size():
+			niveau_progression = niveaux.size()
 		_changer_carte(niveau_progression)
 
 
@@ -166,6 +174,7 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 		_plafond_gisement = maxi(-1, int(position.get("plafond_gisement", -1)))
 		var bonus: Variant = position.get("bonus_gisement")
 		var degats := int(cible.total) - restant
+		_coups_combat = clampi(int(position.get("coups_combat", 0)), 0, degats)
 		if _entier(bonus) and bonus > 0 and degats > 0 and bonus <= _bonus_possible(niveaux[numero - 1], etape, degats):
 			_bonus_gisement = int(bonus)
 	else:
@@ -179,11 +188,11 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 			_coups_combat = floori(float(vie_max - vie) / ancienne) if (vie_max - vie) % ancienne == 0 else -1
 	_temps_parcours = 0
 	_recolte_parcours = 0
-	if _au_depart():
+	if _au_depart() and not position.has("temps_parcours") and not position.has("recolte_parcours"):
 		return
 	# Une sauvegarde ancienne ou incomplète garde le combat, sans chronométrer sa seule fin.
 	_temps_parcours = -1
-	if avec_carnet and _mesure_possible(numero, position.get("temps_parcours"), position.get("recolte_parcours"), etape):
+	if avec_carnet and _mesure_possible(numero, position.get("temps_parcours"), position.get("recolte_parcours"), null, etape):
 		_temps_parcours = int(position.temps_parcours)
 		_recolte_parcours = int(position.recolte_parcours)
 
@@ -312,12 +321,20 @@ func _prises_par_charges(fiche: Dictionary, index: int, equipe: Dictionary, plac
 	for c: int in range(1, floori(float(pv) / equipe.minimum) + 1):
 		var coups := ceili(float(c) / places)
 		# Les dégâts sont arrondis à l'entier le plus proche, le butin utilise la force brute.
-		var force := floorf(float(pv) / coups) + 0.5
+		var plafond := floorf(float(pv) / coups)
+		if coups > 1:
+			# Au moins un coup réunit ceil(c / coups) participants. Ces dégâts sont
+			# indisponibles pour les autres coups, dont le plus faible borne la prise.
+			# Avec davantage de coups, la moyenne baisse au moins à pv / (coups + 1).
+			var groupe := ceili(float(c) / coups) * int(equipe.minimum)
+			var autres := floorf(float(pv - groupe) / (coups - 1))
+			plafond = minf(plafond, maxf(autres, floorf(float(pv) / (coups + 1))))
+		var force := plafond + 0.5
 		prises.append(_prise(fiche, index, minf(trio, force)))
 	return prises
 
 
-func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary) -> int:
+func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary, coups_en_plus: int) -> int:
 	if filons.is_empty():
 		return 0
 	if equipe.is_empty():
@@ -340,7 +357,8 @@ func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary) -> 
 	for i: int in premier.size():
 		for j: int in second.size():
 			var avant := maxi(0, i - places) + maxi(0, j - places)
-			if avant > 0:
+			# Chaque coup supplémentaire peut charger au plus une fois par place.
+			if avant > 0 and avant <= coups_en_plus * places:
 				var bonus := mini(par_total[i + j], par_mon[avant])
 				maximum = maxi(maximum, premier[i] + second[j] + bonus)
 	return maximum
@@ -348,7 +366,8 @@ func _recolte_max(fiche: Dictionary, filons: Array[int], equipe: Dictionary) -> 
 
 ## Valide aussi bien les records terminés que la fraction déjà jouée d'une carte.
 ## Chaque étape terminée exige au moins un coup. Seuls ses gisements peuvent avoir payé.
-func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -1, equipe: Dictionary = {}) -> bool:
+func _mesure_possible(numero: int, temps: Variant, brut: Variant, temps_recolte: Variant,
+		index: int = -1, equipe: Dictionary = {}) -> bool:
 	if not _entier(temps) or not _entier(brut):
 		return false
 	var fiche: Dictionary = niveaux[numero - 1]
@@ -372,14 +391,23 @@ func _mesure_possible(numero: int, temps: Variant, brut: Variant, index: int = -
 	# Le meilleur temps et la meilleure prise peuvent venir de tours distincts.
 	if equipe.is_empty() and _attaques_gisement.is_valid():
 		equipe = _attaques_gisement.call()
-	var prise_max := _recolte_max(fiche, filons, equipe)
+	var coups_en_plus := coups_max - fin
+	if temps_recolte != null:
+		if not _entier(temps_recolte) or temps_recolte < temps or int(temps_recolte) % _secondes_chrono_par_coup != 0:
+			return false
+		@warning_ignore("integer_division")
+		var coups := int(temps_recolte) / _secondes_chrono_par_coup
+		if coups < fin or coups > coups_max:
+			return false
+		coups_en_plus = coups - fin
+	var prise_max := _recolte_max(fiche, filons, equipe, coups_en_plus)
 	var duree := int(temps)
 	if index >= 0:
 		duree -= secondes
 		var degats := int(cible.total) - restant
 		if cible.type != "ressource" and cible.riposte > 0:
 			if _coups_combat < 0 or _coups_combat > floori(float(degats) / minimum_combat) \
-					or (_coups_combat == 0 and degats > 0) or _coups_combat * cible.riposte < vie_max - vie:
+					or (_coups_combat == 0 and degats > 0) or _coups_combat * maxi(cible.riposte, fiche.get("riposte_precedente", 0)) < vie_max - vie:
 				return false
 			coups_min += _coups_combat
 			coups_max += _coups_combat
@@ -417,8 +445,20 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		return resultat
 	secondes = 0
 	var degats := maxi(1, roundi(force_equipe))
-	var riposte := roundi(float(cible.riposte) * (1.0 - float(effets.get("riposte", 0)) / 100.0))
+	# Répartir la riposte sur les places occupées, avec la première carte comme
+	# plancher. Un aventurier seul (sauvegarde v1) échange bien plus de coups.
+	var effectif := int(effets.get("effectif", MAX_AVENTURIERS))
 	var gisement: bool = cible.type == "ressource"
+	var renforts := maxi(0, int(effets.get("recolteurs", 0)) - 1)
+	var base := floori(float(cible.riposte) * effectif / MAX_AVENTURIERS)
+	if renforts > 0 and not gisement:
+		# Avant que tous aient leur deuxième attaque, chaque carte répartit
+		# l'appui des récolteurs entre dégâts et protection contre la riposte.
+		var appui: Dictionary = effets.get("appui", niveaux[niveau - 1].get("appui", priorites.appui_normal))
+		degats += renforts * int(appui.attaque)
+		base -= renforts * int(appui.protection)
+	base = clampi(base, mini(niveaux[0].riposte, cible.riposte), cible.riposte)
+	var riposte := roundi(base * (1.0 - float(effets.get("riposte", 0)) / 100.0))
 	for attaque: Dictionary in effets.get("attaques", []):
 		if (attaque.effet == "gisement") != gisement:
 			continue
@@ -442,20 +482,24 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 			"gisement":
 				_bonus_gisement += attaque.valeur
 	restant = maxi(0, restant - degats)
-	if restant > 0 and not gisement:
+	if restant > 0:
 		_coups_combat += 1
-		vie = maxi(0, vie - riposte)
+		if not gisement:
+			vie = maxi(0, vie - riposte)
 	if restant > 0 and vie > 0:
 		return resultat
-	var regle: Dictionary = etapes[etape]
+	# Les coups déjà portés suivent la rencontre suspendue, y compris au gisement.
+	# En démo le village avance de plusieurs secondes de jeu entre deux coups.
+	var coups_payes := clampi(_coups_combat + 1, 1, int(cible.total))
+	var xp := snappedf(_xp_par_coup * coups_payes * secondes_par_coup / _secondes_chrono_par_coup, 0.1)
 	var obtenu := _plafond_gisement + _bonus_gisement if gisement else butin(etape, force_equipe)
 	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
 		"niveau": niveau, "etape": etape, "vie": vie, "restant": restant,
-		"poste": cible.poste, "xp": int(regle.xp), "obtenu": obtenu if vie > 0 else 0,
+		"poste": cible.poste, "xp": xp, "obtenu": obtenu if vie > 0 else 0,
 		"quantite": 0, "credite": 0.0,
 		"defaite": vie == 0, "capture": false}
 	if vie == 0:
-		dernier_gain.xp = 0
+		dernier_gain.xp = 0.0
 		var repli := maxi(1, niveau - 1)
 		if niveau == niveau_progression:
 			niveau_progression = repli
@@ -469,11 +513,12 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		dernier_gain.temps_parcours = coups * _secondes_chrono_par_coup
 		dernier_gain.recolte_parcours = _recolte_parcours
 		var suivant: int = mini(niveaux.size(), niveau + 1)
-		# Une fois le chrono du sommet acquis, repartir du premier défi manquant.
-		# Une carte choisie reste en boucle, même si le carnet est incomplet.
-		if niveau == niveaux.size() and carte_ciblee == 0 and boss_vaincus.size() == niveaux.size() \
-				and carnet.carte(niveau).vitesse:
-			suivant = carnet.prochain().get("numero", niveau)
+		# Partie crédite cette victoire juste après avancer. Préparer la suite dès
+		# la dixième prise, même si la boucle choisie retarde le départ. Lors d'un
+		# repli en mode ciblé, continuer en revanche de remonter vers la cible.
+		if (carte_ciblee == 0 or carte_ciblee == niveau) \
+				and boss_vaincus.size() + int(dernier_gain.capture) == niveaux.size():
+			suivant = carnet.suivante(dernier_gain)
 		if niveau == niveau_progression or suivant > niveau_debloque:
 			niveau_progression = suivant
 		niveau_debloque = maxi(niveau_debloque, suivant)
@@ -576,11 +621,50 @@ func relire_boss(d: Dictionary, trouver: Callable) -> void:
 			boss_vaincus[espece] = int(uid)
 
 
-func relire_parcours(d: Dictionary) -> void:
+## 7113eda sauvait les PV restants, sans le total. Convertir les dégâts une
+## seule fois, y compris si on sauvegarde de nouveau avant de sortir de pause.
+func _relire_position(numero: int, source: Dictionary, format_pv: Resistances) -> Dictionary:
+	var fiche: Dictionary = niveaux[numero - 1]
+	if not source.has("coups_combat"):
+		return source
+	var position := source.duplicate()
+	for cle: String in ["etape", "restant", "secondes", "vie", "coups_combat"]:
+		if not _entier(source.get(cle)):
+			position.temps_parcours = -1
+			return position
+	var index := int(source.etape)
+	if index < 0 or index >= etapes.size() or source.secondes < 0 or source.secondes >= secondes_par_coup \
+			or source.vie < 1 or source.vie > vie_max or source.coups_combat < 0:
+		position.temps_parcours = -1
+		return position
+	var regle: Dictionary = etapes[index]
+	var total := _resistance(fiche, regle)
+	var ancienne: Dictionary = fiche.get("avant_reequilibrage", {})
+	var origine := total
+	if not ancienne.is_empty():
+		var ancien := _resistance(ancienne, regle)
+		# Une carte lue seule n'a pas l'en-tête de Partie. Seul un ennemi
+		# sans coup au total exact d'époque est alors identifiable sans ambiguïté.
+		# fix-ok: une position refusée à 61 PV devenait un départ à 82 PV à la deuxième lecture.
+		var intact: bool = regle.type != "ressource" and source.coups_combat == 0 and source.restant == ancien \
+			and source.vie == vie_max and _entier(source.get("temps_parcours")) and source.temps_parcours >= 0
+		if format_pv == Resistances.ANCIENNES or (format_pv == Resistances.INCONNUES and intact):
+			origine = ancien
+			if vie_max - source.vie > source.coups_combat * ancienne.riposte:
+				position.temps_parcours = -1
+	if source.restant < 1 or source.restant > origine:
+		position.temps_parcours = -1
+		return position
+	position.restant = total - (origine - int(source.restant))
+	return position
+
+
+func relire_parcours(d: Dictionary, format_pv: Resistances = Resistances.INCONNUES) -> void:
 	niveau_debloque = clampi(int(d.get("niveau_debloque", 1)), 1, niveaux.size())
 	id_rencontre = maxi(0, int(d.get("id_rencontre", 1)) - 1)
 	var avec_carnet := d.get("carnet") is Dictionary
-	_restaurer(clampi(int(d.get("niveau", 1)), 1, niveau_debloque), d, avec_carnet)
+	var active := clampi(int(d.get("niveau", 1)), 1, niveau_debloque)
+	_restaurer(active, _relire_position(active, d, format_pv), avec_carnet)
 	carte_ciblee = int(d.get("carte_ciblee", 0))
 	if carte_ciblee < niveau or carte_ciblee > niveau_debloque:
 		carte_ciblee = 0
@@ -598,12 +682,13 @@ func relire_parcours(d: Dictionary) -> void:
 			var cle := str(numero)
 			if numero != niveau and pauses.get(cle) is Dictionary:
 				# JSON relit les entiers comme des flottants, même pour les cartes en attente.
+				var source := _relire_position(numero, pauses[cle], format_pv)
 				var position := {}
-				if pauses[cle].has("charges"):
-					position.charges = _relire_charges(pauses[cle])
+				if source.has("charges"):
+					position.charges = _relire_charges(source)
 				for champ: String in champs:
-					if _entier(pauses[cle].get(champ)):
-						position[champ] = int(pauses[cle][champ])
+					if _entier(source.get(champ)):
+						position[champ] = int(source[champ])
 				_suspensions[cle] = position
 	# Les dix records relus ensemble disposent de la même collection.
 	var verifier := _mesure_possible
@@ -618,7 +703,7 @@ func relire_parcours(d: Dictionary) -> void:
 		dernier_gain = {}
 		repos = 0
 		return
-	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "xp", "quantite", "obtenu",
+	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "quantite", "obtenu",
 			"temps_parcours", "recolte_parcours"]:
 		if dernier_gain.has(cle):
 			dernier_gain[cle] = int(dernier_gain[cle])
@@ -628,7 +713,8 @@ func relire_parcours(d: Dictionary) -> void:
 
 func _recu_affichable(gain: Dictionary) -> bool:
 	if not gain.get("defaite") is bool or not gain.get("capture") is bool \
-			or not _entier(gain.get("xp")) or not _entier(gain.get("quantite")) \
+			or not (gain.get("xp") is float or gain.get("xp") is int) or not is_finite(gain.xp) or gain.xp < 0 \
+			or not _entier(gain.get("quantite")) \
 			or not gain.get("poste") is String or gain.get("type") not in ["boss", "ennemi", "ressource"]:
 		return false
 	# Les premiers reçus de récolte n'avaient pas encore de vie ni de numéro de carte.

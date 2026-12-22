@@ -68,8 +68,7 @@ var _survolee: CreatureJeu = null
 var _point_survol := Vector2(-1, -1)
 ## Niveau de la dernière sauvage annoncée par la partie (une sauvage sur la bande n'a pas de fiche dans l'équipe).
 var _niveau_sauvage: int = 1
-var _ressource_objectif := ""
-var _stock_affiche := 0
+var _stocks_objectif: Dictionary[String, float] = {}
 var _rangs_atelier: Dictionary = {}
 var _coups_sonores: Dictionary = {}
 var _derniere_recolte_aventure: int = 0
@@ -137,29 +136,48 @@ func _actualiser_objectif() -> void:
 		return
 	var p := _jeu.partie
 	var id := Panneau.Expedition.objectif(p, reglages.objectif)
-	var offre := p.village.amelioration(id)
+	var offre := p.besoin_amelioration(id)
 	var nom := Panneau.Expedition.Village.nom(id)
 	_jeu.affichage.unite_objectif = ""
+	_jeu.affichage.besoin_objectif.clear()
+	_stocks_objectif.clear()
 	if offre.is_empty():
-		_ressource_objectif = ""
 		_jeu.affichage.objectif = nom + " · " + Langues.texte("VILLAGE_MAX")
 	else:
-		var res := p.ressource_du_poste(id)
-		_ressource_objectif = res
-		_stock_affiche = int(p.ressources[res])
-		var etat := "%d/%d" % [_stock_affiche, offre.cout[res]]
-		if _stock_affiche >= offre.cout[res]:
-			etat = Langues.texte("EXP_PRET")
-		else:
-			_jeu.affichage.unite_objectif = Langues.ressource(res)
+		for res: String in offre.cout:
+			_stocks_objectif[res] = p.ressources[res]
+		var etat := Langues.texte("EXP_PRET")
+		if not p.peut_payer(offre.cout):
+			var res: String = offre.ressource
+			etat = "%d/%d" % [offre.stock, offre.cout[res]]
+			# Quand un reçu prend la place de l'unité facultative, le bâtiment
+			# seul ne permet pas de deviner la ressource secondaire.
+			if offre.cout.size() > 1:
+				var unite := Langues.ressource(res)
+				var suite := "…" if Langues.manques(offre.cout, p.ressources).size() > 1 else ""
+				var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
+				var rapport := etat
+				etat += " " + unite + suite
+				_jeu.affichage.besoin_objectif = PackedStringArray([
+					etat, rapport + unite + suite, manque + " " + unite + suite, manque + unite.left(3) + suite
+				])
+			else:
+				_jeu.affichage.unite_objectif = Langues.ressource(res)
 		_jeu.affichage.objectif = "%s → %d · %s" % [nom, p.village.niveaux[id] + 1, etat]
 	_jeu.affichage.queue_redraw()
 
 
+func _stock_objectif_change() -> bool:
+	for res: String in _stocks_objectif:
+		if _jeu.partie.ressources[res] != _stocks_objectif[res]:
+			return true
+	return false
+
+
 func _process(_delta: float) -> void:
 	# Le reçu et le stock changent sur la même image, même entre deux
-	# rafraîchissements du panneau. Les fractions invisibles ne coûtent rien.
-	if _ressource_objectif != "" and int(_jeu.partie.ressources[_ressource_objectif]) != _stock_affiche:
+	# rafraîchissements du panneau. Seuls les stocks du prix sont comparés.
+	if _stock_objectif_change():
 		_actualiser_objectif()
 		if _panneau != null and _panneau.expedition.visible:
 			_panneau.expedition.actualiser()

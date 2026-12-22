@@ -156,6 +156,31 @@ func test_stocks_pleins_et_amelioration_reelle_sans_recalcul_du_recu() -> void:
 	_fin()
 
 
+func test_plafonds_au_retour_selon_la_ressource_et_le_niveau() -> void:
+	var jeu := Jeu.new()
+	jeu.partie = depart
+	depart.activer_maitrise_auto(true)
+	depart.ressources.essence_souterrains = depart.reglages.plafond_stock
+	depart.ressources.essence_rivages = depart.reglages.plafond_stock - 0.25
+	for cas: Array in [[1, 10000.0, true], [2, 10000.0, false], [2, 11500.0, true], [3, 11500.0, false]]:
+		depart.village.niveaux.mine = cas[0]
+		depart.ressources.minerai = cas[1]
+		jeu._montrer_bilan(depart.simuler_hors_ligne(10))
+		var bilan := jeu.bilan_retour
+		var contexte := "mine niveau %d, stock %d" % [cas[0], cas[1]]
+		verifier_egal(depart.ressources.minerai, cas[1], "même stock après conversion · " + contexte)
+		verifier(bilan.maitrise.verse > 0, "trop-plein converti · " + contexte)
+		verifier_egal("minerai" in bilan.pleins, cas[2], contexte)
+		verifier("essence_souterrains" in bilan.pleins and "essence_rivages" not in bilan.pleins,
+			"les essences gardent le plafond de base · " + contexte)
+		var recu := Panneau.BilanRetour.new(depart, bilan)
+		recu.traduire()
+		var minerai := Langues.ressource("minerai")
+		verifier_egal(recu._ressources.minerai.text, Langues.texte("GAIN_PLEIN", [minerai]) if cas[2] else minerai, contexte)
+		recu.free()
+	jeu.free()
+
+
 func test_derniere_fraction_creditee_sans_arrondir_a_zero() -> void:
 	depart.ressources.minerai = depart.reglages.plafond_stock - 0.004
 	_charger(10)

@@ -137,7 +137,11 @@ func test_la_fiche_recoit_le_point_auto_des_le_changement_de_niveau() -> void:
 
 func test_migration_du_pic_52c2b0a_sans_perdre_le_chronometre() -> void:
 	var p := _neuve()
-	p.avancer(504, true)
+	# Sauvegarde d'époque au Pic, avant les compétences. Ne pas déduire la carte de l'ancien temps de jeu.
+	for mon: Dictionary in p.creatures:
+		for niveau: int in range(1, 7):
+			p.gagner_xp(mon, p.xp_pour_niveau(niveau))
+	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10})
 	var ancien := p.vers_dict()
 	for mon: Dictionary in ancien.creatures:
 		mon.erase("auto_competences")
@@ -265,12 +269,15 @@ func test_coups_de_la_seconde_et_reprise_deterministe() -> void:
 	p.speciale_declenchee.connect(func(f: Dictionary) -> void: vues.append(f))
 	for mon: Dictionary in p.creatures:
 		p.gagner_xp(mon, p.xp_pour_niveau(1))
-	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10})
+	# Le boss du Moulin laisse au trio de niveau 2 au moins quatre coups, dont une riposte après le soin.
+	p.aventure.depuis_dict({"niveau_debloque": 8, "niveau": 8, "etape": 4,
+		"carnet": {}, "temps_parcours": 60, "recolte_parcours": 65})
 	var a := p.aventure
 	var force := roundi(p.prevoir_aventure().forces.combat)
 	verifier_egal(p.avancer(8, true).speciales, [], "deux coups puis deux secondes")
 	var avant := [a.restant, a.vie]
 	var suite := _relire(p)
+	verifier_egal(suite.aventure.vers_dict().temps_parcours, 68, "chronomètre conservé avant les attaques")
 	var speciales: Array = p.avancer(1, true).speciales
 	verifier_egal(speciales, [{"uid": 1, "id": "bouloche_a1", "effet": "etourdissement", "valeur": 1, "periode": 3}],
 		"troisième coup, même sans fin de rencontre")
@@ -325,7 +332,7 @@ func test_passifs_de_combat_recolte_et_experience() -> void:
 	p.avancer(3, true)
 	verifier_egal(p.aventure.vie, 93, "8 % de réduction sur une riposte de 8")
 	p.avancer(3, true)
-	verifier_egal([fermier.xp, artisan.xp], [4.0, 4.12], "le bonus ne profite qu’à son porteur")
+	verifier_egal([fermier.xp, artisan.xp], [0.2, 0.206], "les 3 % ne profitent qu’à leur porteur")
 
 
 func test_gisement_suspendu_meme_charge_et_meme_gain_apres_relecture() -> void:
@@ -402,15 +409,21 @@ func test_dix_boss_sans_clic_et_revers_au_pic() -> void:
 	var p := _neuve()
 	var t := 0
 	var attaques := 0
-	while t < 600 and p.aventure.boss_vaincus.size() < 10:
+	var avant_pic := {}
+	while t < 8 * 3600 and p.aventure.boss_vaincus.size() < 10:
+		if avant_pic.is_empty() and p.aventure.niveau == 10:
+			avant_pic = p.vers_dict().duplicate(true)
 		attaques += p.avancer(1, true).speciales.size()
 		t += 1
 	verifier_egal(p.aventure.boss_vaincus.size(), 10, "dix boss sans clic")
-	verifier(t >= 545 and t <= 600 and attaques > 0, "rythme avec attaques automatiques")
+	verifier(t > 3600 and attaques > 0, "campagne au-delà d'une heure avec attaques automatiques")
+	# À la première arrivée, avant l'évolution de la fin de campagne.
+	p.depuis_dict(avant_pic)
 	for uid: int in p.aventuriers:
 		p.choisir_priorite(uid, "recolte")
 	var risque := p.prevoir_aventure()
-	verifier(risque.defaite and risque.etape_echec == 2, "le Pic reste risqué")
+	verifier(risque.defaite and risque.etape_echec >= 0, "le Pic reste risqué")
 	p.avancer(p.aventure.repos + risque.gains[-1].seconde, true)
-	verifier(p.aventure.dernier_gain.defaite and p.aventure.niveau == 9, "repli réel")
+	verifier_egal([p.aventure.dernier_gain.defaite, p.aventure.dernier_gain.etape, p.aventure.niveau],
+		[true, risque.etape_echec, 9], "repli réel à l'étape prévue")
 	print("COMPÉTENCES 10 boss en ", t, " s sans clic, ", attaques, " attaques, repli au niveau ", p.aventure.niveau)

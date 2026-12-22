@@ -203,6 +203,9 @@ CROISEMENT_VICTOIRE,Victory!,Victoire !,胜利！
 CROISEMENT_EGALITE,Draw,Égalité,平局
 CROISEMENT_DEFAITE,Defeat,Défaite,落败
 CROISEMENT_TOI,You,Toi,你
+CROISEMENT_RIVAL,Rival,Rival,对手
+CROISEMENT_INCONNU,Player,Joueur,玩家
+CROISEMENT_MONDE,World,Monde,世界
 CROISEMENT_SANS_SCORE,No scores available,Aucun score disponible,暂无排名
 AVENTURE_NIVEAU,Map %d,Niv. %d,第%d关
 AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s

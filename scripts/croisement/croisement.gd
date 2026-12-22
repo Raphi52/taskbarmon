@@ -1,5 +1,6 @@
 ## Croisement des barres sur la bande (AGENTS.md, Différence 3 ; sans serveur à soi) : de temps en temps, l'équipe-
-## fantôme d'un ami entre par la droite, les meilleures créatures du joueur viennent à sa rencontre, un duel automatique
+## fantôme d'un ami (ou d'un rival proche au classement) entre par la droite, les meilleures créatures du joueur
+## viennent à sa rencontre, un duel automatique
 ## se joue (scripts/croisement/duel.gd), le résultat s'affiche et donne une petite récompense, puis le classement des
 ## amis ; enfin les fantômes repartent par la gauche (ils traversent la bande) et l'équipe retourne au travail.
 ##
@@ -10,7 +11,7 @@
 ## Hors de la région de la fenêtre rien n'est dessiné : intervalles_clic() donne tout ce qui est visible.
 extends Node2D
 
-## Une équipe-fantôme entre sur la bande : {nom, score, equipe}.
+## Une équipe-fantôme entre sur la bande : {nom, score, equipe}, plus rival = true pour un inconnu.
 signal passage_commence(ami: Dictionary)
 ## Le duel est joué (scripts/croisement/duel.gd) et la récompense donnée ({ressource: quantité}).
 signal duel_joue(resultat: Dictionary, recompense: Dictionary)
@@ -36,6 +37,9 @@ const VOILE_FANTOME := Color(0.8, 0.9, 1.0, 0.78)
 const VOILE_KO := Color(0.8, 0.9, 1.0, 0.35)
 const COULEUR_JOUEUR := Color("6cc24a")
 const COULEUR_FANTOME := Color("7fb4f0")
+## Un rival proche se reconnaît à son étiquette, et à cette couleur au lieu du bleu des amis.
+const COULEUR_RIVAL := Color("ff9d5c")
+const FOND_RIVAL := Color("ffe0c7")
 ## Au-delà, une équipe qui n'arrive pas (bande masquée, créature rappelée) n'empêche pas le duel (secondes).
 const ARRIVEE_MAX := 25.0
 ## Distance maximale entre le VS et l'extrémité de chaque barre de vie.
@@ -61,6 +65,9 @@ class Bandeau:
 	var bord := BORD_BARRE
 	var lignes: Array[Dictionary] = []
 	var deux_lignes := false
+	## « Monde » devant des rangs mondiaux ; vide pour un classement entre amis.
+	var portee := ""
+	var entete := ENTETE_SCORE
 
 	func limites() -> Vector2:
 		if not scores.has_area():
@@ -403,8 +410,8 @@ func _conclure() -> void:
 			var champion: CreatureJeu = _visuel_champion(i)
 			if champion != null:
 				champion.sauter()
-	print("Croisement : duel contre %s — %s, récompense %s." % [ami.get("nom", "?"), resultat["vainqueur"], recompense])
-	_partie.duels.enregistrer(ami.get("nom", ""), _equipe_du_duel, ami.get("equipe", []), _niveau_evolution(),
+	print("Croisement : duel contre %s — %s, récompense %s." % [_nom_montre(ami), resultat["vainqueur"], recompense])
+	_partie.duels.enregistrer(_nom_montre(ami), _equipe_du_duel, ami.get("equipe", []), _niveau_evolution(),
 		resultat, recompense)
 	duel_joue.emit(resultat, recompense)
 
@@ -502,7 +509,7 @@ func _peindre_dessus() -> void:
 	if vue.passage.has_area():
 		match phase:
 			Phase.ARRIVEE, Phase.DEPART:
-				_pastille(vue.passage, Color("e4f0ff"))
+				_pastille(vue.passage, FOND_RIVAL if ami.get("rival", false) else Color("e4f0ff"))
 				_ecrire(Vector2(vue.passage.position.x + 6.0, 13.0), vue.nom, 10, CONTOUR)
 			Phase.DUEL:
 				_peindre_duel(vue)
@@ -544,12 +551,12 @@ func _mesurer_bandeau() -> Bandeau:
 	match phase:
 		Phase.ARRIVEE, Phase.DEPART:
 			if not visuels.is_empty() and visuels[0].visible:
-				vue.nom = _nom_ajuste(str(ami.get("nom", "")), budget - 12.0)
+				vue.nom = _nom_etiquete(ami, budget - 12.0)
 				largeur = _largeur_texte(vue.nom, 10) + 12.0
 				centre = visuels[0].position.x
 		Phase.DUEL:
 			var fixe := 24.0 + _largeur_texte(texte("CROISEMENT_TOI"), 10)
-			vue.nom = _nom_ajuste(str(ami.get("nom", "")), budget - fixe - 2.0 * BORD_MIN)
+			vue.nom = _nom_etiquete(ami, budget - fixe - 2.0 * BORD_MIN)
 			var noms := fixe + _largeur_texte(vue.nom, 10)
 			vue.bord = minf(BORD_BARRE, floorf((budget - noms) / 2.0))
 			largeur = noms + 2.0 * vue.bord
@@ -564,8 +571,11 @@ func _mesurer_bandeau() -> Bandeau:
 		var part := 1.0 - (_classement_au_clic / CLASSEMENT_AU_CLIC if au_clic else _minuteur / duree)
 		if largeur > 0.0:
 			total += MARGE
-		vue.lignes = _page_classement(disponible - total, part)
-		var taille := ENTETE_SCORE
+		if not classement.is_empty() and classement[0].get("mondial", false):
+			vue.portee = texte("CROISEMENT_MONDE")
+			vue.entete += _largeur_texte(vue.portee, 10) + ECART_SCORE
+		vue.lignes = _page_classement(disponible - total, part, vue.entete)
+		var taille := vue.entete
 		for ligne: Dictionary in vue.lignes:
 			taille += ligne.largeur + ECART_SCORE
 		vue.scores = Rect2(total, 2.0, taille, 15.0)
@@ -607,6 +617,24 @@ func _nom_ajuste(nom: String, place: float) -> String:
 	return nom + "…"
 
 
+## Un nom que Steam ne connaît pas encore est remplacé dans la langue du jeu, jamais laissé vide.
+static func _nom_montre(joueur: Dictionary) -> String:
+	var nom := str(joueur.get("nom", ""))
+	return texte("CROISEMENT_INCONNU") if nom.is_empty() else nom
+
+
+## Un ami garde son nom seul ; un rival proche est annoncé comme tel, même quand son nom n'a plus la place.
+## Sans place pour l'étiquette entière (classement ouvert à côté du résultat, sur 640), la couleur orange suffit.
+func _nom_etiquete(joueur: Dictionary, place: float) -> String:
+	if not joueur.get("rival", false):
+		return _nom_ajuste(_nom_montre(joueur), place)
+	var etiquette := texte("CROISEMENT_RIVAL")
+	if _largeur_texte(etiquette, 10) > place:
+		return ""
+	var nom := _nom_ajuste(_nom_montre(joueur), place - _largeur_texte(etiquette + " · ", 10))
+	return etiquette if nom == "…" else etiquette + " · " + nom
+
+
 ## Bandeau du duel : « Toi » et sa barre de vie, VS, la barre de vie de l'ami et son nom.
 func _peindre_duel(vue: Bandeau) -> void:
 	var p := vue.passage.position.x + 12.0 + _largeur_texte(texte("CROISEMENT_TOI"), 10) + vue.bord
@@ -619,7 +647,8 @@ func _peindre_duel(vue: Bandeau) -> void:
 		pv_fantome = float(manches[_manches_montrees - 1]["pv_fantome"])
 	_ecrire(Vector2(vue.passage.position.x + 6.0, 13.5), texte("CROISEMENT_TOI"), 10, CONTOUR)
 	_barre(Rect2(p - vue.bord, 7.0, vue.bord - 16.0, 5.0), pv_joueur / maxf(1.0, float(resultat.get("pv_max_joueur", 1))), COULEUR_JOUEUR, true)
-	_barre(Rect2(p + 16.0, 7.0, vue.bord - 16.0, 5.0), pv_fantome / maxf(1.0, float(resultat.get("pv_max_fantome", 1))), COULEUR_FANTOME, false)
+	_barre(Rect2(p + 16.0, 7.0, vue.bord - 16.0, 5.0), pv_fantome / maxf(1.0, float(resultat.get("pv_max_fantome", 1))),
+		COULEUR_RIVAL if ami.get("rival", false) else COULEUR_FANTOME, false)
 	_ecrire(Vector2(p + vue.bord + 6.0, 13.5), vue.nom, 10, CONTOUR)
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 9.0, CONTOUR)
 	Lisse.cercle(_dessus, Vector2(p, 9.5), 7.8, OR)
@@ -686,39 +715,61 @@ func _peindre_resultat(cadre: Rect2) -> void:
 
 ## Les rangs et scores restent entiers. Si les cinq entrées ne tiennent pas ensemble,
 ## répartir les pages sur la durée d'affichage, sans nécessiter un autre clic.
-func _page_classement(place: float, part: float) -> Array[Dictionary]:
+func _page_classement(place: float, part: float, entete: float) -> Array[Dictionary]:
 	if classement.is_empty():
-		var message := _nom_ajuste(texte("CROISEMENT_SANS_SCORE"), place - ENTETE_SCORE - ECART_SCORE)
-		return [{"texte": message, "largeur": _largeur_texte(message, 10), "moi": false}]
+		var message := _nom_ajuste(texte("CROISEMENT_SANS_SCORE"), place - entete - ECART_SCORE)
+		return [{"texte": message, "largeur": _largeur_texte(message, 10), "moi": false, "rival": false}]
 	var pages: Array[Array] = []
 	var page: Array[Dictionary] = []
-	var reste := place - ENTETE_SCORE
-	for ligne: Dictionary in classement.slice(0, LIGNES_CLASSEMENT):
+	var reste := place - entete
+	for ligne: Dictionary in _lignes_montrees():
 		var moi := bool(ligne.get("moi", false))
-		var nom := texte("CROISEMENT_TOI") if moi else str(ligne.get("nom", ""))
-		var rang := "%d. " % int(ligne.rang)
+		var rival := bool(ligne.get("rival", false))
+		var rang := ("#%d " if ligne.get("mondial", false) else "%d. ") % int(ligne.rang)
 		var score := " %d" % int(ligne.score)
-		var budget := place - ENTETE_SCORE - ECART_SCORE - _largeur_texte(rang + score, 10)
-		var chaine := rang + _nom_ajuste(nom, budget) + score
+		var budget := place - entete - ECART_SCORE - _largeur_texte(rang + score, 10)
+		var chaine := rang + (_nom_ajuste(texte("CROISEMENT_TOI"), budget) if moi else _nom_etiquete(ligne, budget)) + score
 		var largeur := _largeur_texte(chaine, 10)
 		if largeur + ECART_SCORE > reste and not page.is_empty():
 			pages.append(page)
 			page = []
-			reste = place - ENTETE_SCORE
-		page.append({"texte": chaine, "largeur": largeur, "moi": moi})
+			reste = place - entete
+		page.append({"texte": chaine, "largeur": largeur, "moi": moi, "rival": rival})
 		reste -= largeur + ECART_SCORE
 	pages.append(page)
 	return pages[clampi(floori(part * pages.size()), 0, pages.size() - 1)]
+
+
+## Entre amis, les cinq premiers. Au rang mondial, le joueur, ses amis, puis les rivaux les plus proches de lui :
+## sans cela, un joueur au milieu de ses voisins ne se verrait pas lui-même.
+func _lignes_montrees() -> Array[Dictionary]:
+	if not classement[0].get("mondial", false):
+		return classement.slice(0, LIGNES_CLASSEMENT)
+	var rang := 0
+	for ligne: Dictionary in classement:
+		if ligne.moi:
+			rang = ligne.rang
+	var lignes := classement.duplicate()
+	lignes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a.rival) != bool(b.rival):
+			return not a.rival
+		return absi(a.rang - rang) < absi(b.rang - rang))
+	lignes = lignes.slice(0, LIGNES_CLASSEMENT)
+	lignes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rang < b.rang)
+	return lignes
 
 
 func _peindre_classement(vue: Bandeau) -> void:
 	var gauche := vue.scores.position.x
 	_pastille(vue.scores, CREME)
 	_peindre_petite_coupe(Vector2(gauche + 11.0, 9.5))
-	var curseur := gauche + ENTETE_SCORE - 2.0
+	_ecrire(Vector2(gauche + ENTETE_SCORE - 4.0, 13.5), vue.portee, 10, Color("8a5a3c"))
+	var curseur := gauche + vue.entete - 2.0
 	for ligne: Dictionary in vue.lignes:
 		if ligne.moi:
 			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffe08a"), 4.0)
+		elif ligne.rival:
+			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), FOND_RIVAL, 4.0)
 		_ecrire(Vector2(curseur, 13.5), ligne.texte, 10, CONTOUR)
 		curseur += ligne.largeur + ECART_SCORE
 

@@ -288,7 +288,7 @@ func test_le_faux_steam_suit_la_vraie_classe_de_godotsteam() -> void:
 		signatures[native.name] = native
 	for methode: Dictionary in propres:
 		var nom: String = methode["name"]
-		if nom.begins_with("_") or nom in ["nombre_appels", "schema_du_jeu"]:
+		if nom.begins_with("_") or nom in ["nombre_appels", "schema_du_jeu", "apprendre_nom"]:
 			continue
 		verifier(ClassDB.class_has_method("Steam", nom), "Steam.%s existe" % nom)
 		if ClassDB.class_has_method("Steam", nom):
@@ -309,6 +309,8 @@ func test_le_faux_steam_suit_la_vraie_classe_de_godotsteam() -> void:
 			verifier_egal(_arguments(signal_faux), _arguments(vrai), "signal Steam.%s : noms et types" % nom)
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "STEAM_API_INIT_RESULT_OK"), Service.INIT_OK, "INIT_OK")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "RESULT_OK"), Service.RESULTAT_OK, "RESULTAT_OK")
+	verifier_egal(ClassDB.class_get_integer_constant("Steam", "LEADERBOARD_DATA_REQUEST_FRIENDS"), 2, "demande des amis")
+	verifier_egal(ClassDB.class_get_integer_constant("Steam", "LEADERBOARD_DATA_REQUEST_GLOBAL_AROUND_USER"), 1, "demande des voisins")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "INVENTORY_RESULT_INVALID"), -1, "résultat invalide")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "ITEM_INSTANCE_ID_INVALID"), -1, "instance invalide")
 	verifier_egal(ClassDB.class_get_integer_constant("Steam", "STEAM_ITEM_REMOVED") |
@@ -423,6 +425,246 @@ func test_fantomes_et_classement_des_amis_par_steam() -> void:
 	verifier_egal(faux.appels.filter(func(a: Array) -> bool: return a[0] == "ugcDownload").map(func(a: Array) -> int: return a[1]),
 		[111, 333], "les fichiers des amis, un à la fois")
 	service.free()
+
+
+# --- Rivaux proches : les voisins de classement complètent moins de trois amis --------------------------------------
+
+const RIVAL_X := 76561190000000011
+const RIVAL_Y := 76561190000000012
+const EQUIPE := [{"espece": "poelpe", "variante": 0, "niveau": 6}]
+
+
+func _entree(id: int, score: int, rang: int, fichier: int = SANS_FICHIER) -> Dictionary:
+	return {"score": score, "steam_id": id, "global_rank": rang, "ugc_handle": fichier}
+
+
+## `amis` amis (12e, 13e...), le joueur 40e, deux rivaux juste autour de lui. Rend [service, classements, fantomes].
+func _croiser(faux: FauxSteam, amis: int) -> Array:
+	var service := _service_avec_classement(faux)
+	faux.noms_amis.merge({AMI_A: "Alice", AMI_B: "Bruno", AMI_C: "Chloé", RIVAL_X: "Xena", RIVAL_Y: "Yuki"})
+	var moi := _entree(faux.mon_id, 30, 40)
+	var entrees: Array = [moi]
+	for i: int in amis:
+		entrees.append(_entree([AMI_A, AMI_B, AMI_C][i], 60 - i, 12 + i, 101 + i))
+	faux.entrees_amis = {77: entrees}
+	if faux.entrees_voisins.is_empty():
+		faux.entrees_voisins = {77: [_entree(RIVAL_X, 31, 39, 201), moi, _entree(RIVAL_Y, 29, 41, 202)]}
+	for fichier: int in [101, 102, 103, 201, 202]:
+		if not faux.fichiers_partages.has(fichier):
+			faux.fichiers_partages[fichier] = EquipeFantome.vers_octets(EQUIPE)
+	var classements: Array[Array] = []
+	var fantomes: Array[Array] = []
+	service.classement_amis_recu.connect(func(lignes: Array[Dictionary]) -> void: classements.append(lignes))
+	service.fantomes_recus.connect(func(recus: Array[Dictionary]) -> void: fantomes.append(recus))
+	service.demander_fantomes([])
+	return [service, classements, fantomes]
+
+
+func _repondre(faux: FauxSteam, fois: int = 10) -> void:
+	for i: int in fois:
+		faux.run_callbacks()
+
+
+func _demandes(faux: FauxSteam) -> Array:
+	return faux.appels.filter(func(a: Array) -> bool: return a[0] == "downloadLeaderboardEntries")
+
+
+func _noms(lignes: Array) -> Array:
+	return lignes.map(func(l: Dictionary) -> String: return l["nom"])
+
+
+func test_moins_de_trois_amis_les_rivaux_proches_completent() -> void:
+	for amis: int in 3:
+		var faux := FauxSteam.new()
+		var s := _croiser(faux, amis)
+		verifier_egal(_demandes(faux), [["downloadLeaderboardEntries", 0, 0, 2, 77]], "%d ami : les amis d'abord" % amis)
+		_repondre(faux)
+		verifier_egal(_demandes(faux).slice(1), [["downloadLeaderboardEntries", -5, 5, 1, 77]], "%d ami : puis les voisins" % amis)
+		verifier_egal([s[1].size(), s[2].size()], [1, 1], "%d ami : une seule réponse au jeu" % amis)
+		if s[2].size() == 1:
+			var attendus: Array = ["Alice", "Bruno"].slice(0, amis) + ["Xena", "Yuki"]
+			verifier_egal(_noms(s[2][0]), attendus, "%d ami : amis d'abord, puis rivaux" % amis)
+			verifier_egal(s[2][0].map(func(f: Dictionary) -> bool: return f.get("rival", false)),
+				attendus.map(func(n: String) -> bool: return n in ["Xena", "Yuki"]), "%d ami : seuls les inconnus sont rivaux" % amis)
+		if s[1].size() == 1:
+			var lignes: Array = s[1][0]
+			verifier_egal(lignes.map(func(l: Dictionary) -> int: return l["rang"]), [12, 13].slice(0, amis) + [39, 40, 41],
+				"%d ami : rangs mondiaux pour tous" % amis)
+			verifier(lignes.all(func(l: Dictionary) -> bool: return l.get("mondial", false)), "%d ami : et c'est dit" % amis)
+			verifier_egal(lignes.filter(func(l: Dictionary) -> bool: return l["moi"]).size(), 1, "le joueur une seule fois")
+			verifier(lignes.all(func(l: Dictionary) -> bool: return not l.has("steam_id")), "aucun identifiant Steam ne sort")
+		s[0].free()
+
+
+func test_trois_amis_une_seule_demande_et_rien_ne_change() -> void:
+	var faux := FauxSteam.new()
+	var s := _croiser(faux, 3)
+	_repondre(faux)
+	verifier_egal(_demandes(faux).size(), 1, "une seule demande")
+	verifier_egal(s[1], [[{"rang": 1, "nom": "Alice", "score": 60, "moi": false}, {"rang": 2, "nom": "Bruno", "score": 59, "moi": false},
+		{"rang": 3, "nom": "Chloé", "score": 58, "moi": false}, {"rang": 4, "nom": "", "score": 30, "moi": true}]], "rangs entre amis")
+	verifier_egal(s[2][0].map(func(f: Dictionary) -> Array: return f.keys()), [["nom", "score", "equipe"], ["nom", "score", "equipe"],
+		["nom", "score", "equipe"]], "mêmes données qu'avant")
+	s[0].free()
+
+
+func test_un_ami_voisin_de_classement_ne_passe_qu_une_fois() -> void:
+	var faux := FauxSteam.new()
+	faux.entrees_voisins = {77: [_entree(AMI_A, 60, 12, 101), _entree(RIVAL_X, 31, 39, 201), _entree(RIVAL_X, 31, 39, 201),
+		_entree(0, 5, 42, 202), "abîmée"]}
+	var s := _croiser(faux, 1)
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice", "Xena"]], "sans doublon")
+	verifier_egal(s[1].map(_noms), [["Alice", "Xena", ""]], "ni au classement, ni entrée sans identifiant")
+	verifier(s[2].size() == 1 and not s[2][0][0].get("rival", false), "elle reste une amie")
+	s[0].free()
+
+
+func test_joueur_sans_entree_au_classement() -> void:
+	# Réponse vide, puis réponse où Steam rendrait des entrées sans celle du joueur.
+	for voisins: Array in [[], [_entree(RIVAL_X, 31, 39, 201)]]:
+		var faux := FauxSteam.new()
+		faux.entrees_voisins = {77: voisins}
+		var s := _croiser(faux, 0)
+		faux.entrees_amis = {}
+		_repondre(faux)
+		verifier_egal(_demandes(faux).size(), 2, "les voisins sont demandés")
+		verifier_egal([s[1].size(), s[2].size()], [1, 1], "le jeu reçoit toujours sa réponse")
+		verifier_egal(s[2].map(_noms), [voisins.map(func(_v: Dictionary) -> String: return "Xena")], "aucune invention")
+		s[0].demander_fantomes([])
+		verifier_egal(_demandes(faux).size(), 3, "rien ne bloque la demande suivante")
+		s[0].free()
+
+
+func test_seconde_demande_en_echec_les_amis_passent_quand_meme() -> void:
+	var faux := FauxSteam.new()
+	faux.demandes_muettes = [1]
+	var s := _croiser(faux, 2)
+	_repondre(faux)
+	verifier_egal(_demandes(faux).size(), 2, "voisins demandés, sans réponse")
+	verifier_egal(s[2].size(), 0, "encore dans le délai")
+	s[0].set("_echeance_ms", 1)
+	s[0]._process(4.0)
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice", "Bruno"]], "les amis passent")
+	verifier(s[1].size() == 1 and s[1][0].map(func(l: Dictionary) -> int: return l["rang"]) == [1, 2, 3], "rangs entre amis")
+	# La réponse tardive ne change rien et la demande suivante repart.
+	faux.leaderboard_scores_downloaded.emit("", 77, [_entree(RIVAL_X, 31, 39, 201)])
+	_repondre(faux)
+	verifier_egal([s[1].size(), s[2].size()], [1, 1], "réponse tardive ignorée")
+	faux.demandes_muettes = []
+	s[0].demander_fantomes([])
+	_repondre(faux)
+	verifier(s[2].size() == 2 and _noms(s[2][1]) == ["Alice", "Bruno", "Xena", "Yuki"], "les rivaux reviennent ensuite")
+	s[0].free()
+
+
+func test_reponse_pour_un_autre_classement_les_amis_passent() -> void:
+	var faux := FauxSteam.new()
+	faux.demandes_muettes = [1]
+	var s := _croiser(faux, 1)
+	_repondre(faux)
+	faux.leaderboard_scores_downloaded.emit("", 78, [_entree(RIVAL_X, 31, 39, 201)])
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice"]], "seulement l'amie")
+	s[0].free()
+
+
+func test_fichier_sans_reponse_ne_bloque_pas_les_autres() -> void:
+	var faux := FauxSteam.new()
+	faux.fichiers_muets = [201]
+	var s := _croiser(faux, 1)
+	_repondre(faux)
+	verifier_egal(s[2].size(), 0, "un fichier attendu")
+	s[0].set("_echeance_ms", 1)
+	s[0]._process(4.0)
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice", "Yuki"]], "les autres équipes passent")
+	s[0].free()
+
+
+func test_changement_de_compte_entre_les_deux_reponses() -> void:
+	var faux := FauxSteam.new()
+	var s := _croiser(faux, 1)
+	faux.run_callbacks()  # amis reçus, voisins demandés
+	verifier_egal(_demandes(faux).size(), 2, "voisins en vol")
+	var tardive := faux._differer_rappels()
+	faux.mon_id = 76561190000000099
+	s[0]._process(4.0)
+	tardive.call()
+	verifier_egal([s[1].size(), s[2].size()], [0, 0], "rien de l'ancien compte")
+	_repondre(faux)
+	verifier_egal([s[1].size(), s[2].size()], [0, 0], "ni plus tard")
+	s[0].demander_fantomes([])
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice", "Xena", "Yuki"]], "le nouveau compte a sa propre réponse")
+	s[0].free()
+
+
+func test_ancienne_demande_muette_ne_bloque_pas_le_nouveau_compte() -> void:
+	var faux := FauxSteam.new()
+	faux.demandes_muettes = [1]
+	var s := _croiser(faux, 1)
+	_repondre(faux)
+	faux.mon_id = 76561190000000099
+	s[0]._process(4.0)
+	_repondre(faux)
+	s[0].set("_echeance_ms", 1)
+	s[0]._process(4.0)
+	verifier_egal([s[1].size(), s[2].size()], [0, 0], "l'échéance ne publie pas les amis de l'ancien compte")
+	faux.demandes_muettes = []
+	s[0].demander_fantomes([])
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["Alice", "Xena", "Yuki"]], "la demande repart")
+	s[0].free()
+
+
+func test_fichier_d_un_inconnu_relu_sans_confiance() -> void:
+	var trop_gros := PackedByteArray()
+	trop_gros.resize(EquipeFantome.OCTETS_MAX + 1)
+	for octets: PackedByteArray in ["pas une équipe".to_utf8_buffer(), trop_gros,
+			EquipeFantome.vers_octets([{"espece": "inconnue", "variante": 0, "niveau": 3}]),
+			EquipeFantome.vers_octets([EQUIPE[0], EQUIPE[0], EQUIPE[0], EQUIPE[0], EQUIPE[0], EQUIPE[0]])]:
+		var faux := FauxSteam.new()
+		faux.fichiers_partages = {201: octets,
+			202: EquipeFantome.vers_octets([{"espece": "poelpe", "variante": 99, "niveau": 999999}])}
+		var s := _croiser(faux, 0)
+		_repondre(faux)
+		verifier_egal(s[2].map(_noms), [["Yuki"]], "le fichier refusé ne fait passer personne")
+		if s[2].size() == 1 and s[2][0].size() == 1:
+			verifier_egal(s[2][0][0].equipe, [{"espece": "poelpe", "variante": 0, "niveau": s[0]._niveau_max}], "valeurs bornées")
+		s[0].free()
+
+
+func test_noms_inconnus_trop_longs_ou_abimes() -> void:
+	var faux := FauxSteam.new()
+	faux.noms_amis = {RIVAL_X: "[unknown]", RIVAL_Y: "\u202e\u200b\u3164A\nB\tC\u0007" + "W".repeat(40)}
+	var s := _croiser(faux, 0)
+	_repondre(faux)
+	verifier_egal(s[2].map(_noms), [["", "A B CWWWWWWWWWWW"]], "inconnu laissé vide, le reste nettoyé et coupé à 16")
+	faux.persona_state_change.emit(AMI_C, 1)
+	verifier_egal(s[2].size(), 1, "le nom d'un autre ne relance rien")
+	faux.apprendre_nom(RIVAL_X, "Xena")
+	_repondre(faux)
+	verifier(s[2].size() == 2 and _noms(s[2][1])[0] == "Xena", "le nom arrive ensuite aux équipes")
+	verifier(s[1].size() == 2 and _noms(s[1][1])[0] == "Xena", "et au classement")
+	faux.persona_state_change.emit(RIVAL_X, 1)
+	verifier_egal(s[2].size(), 2, "une fois connu, plus rien à refaire")
+	s[0].free()
+
+
+func test_au_plus_vingt_fichiers_les_amis_d_abord() -> void:
+	var faux := FauxSteam.new()
+	var voisins: Array = []
+	for i: int in 30:
+		voisins.append(_entree(RIVAL_X + 100 + i, 30, 41 + i, 1000 + i))
+	faux.entrees_voisins = {77: voisins}
+	var s := _croiser(faux, 2)
+	_repondre(faux, 40)
+	var fichiers: Array = faux.appels.filter(func(a: Array) -> bool: return a[0] == "ugcDownload").map(func(a: Array) -> int: return a[1])
+	verifier_egal(fichiers.size(), Service.FANTOMES_MAX, "limite tenue")
+	verifier_egal(fichiers.slice(0, 2), [101, 102], "amis d'abord")
+	s[0].free()
 
 
 func test_sans_steam_les_equipes_d_exemple() -> void:

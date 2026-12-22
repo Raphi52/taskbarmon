@@ -203,6 +203,9 @@ Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur *
 
 Sans Steam, les passages, duels automatiques et classements utilisent des équipes d'exemple. Avec le service
 du jeu, les rencontres reposent sur les équipes enregistrées des amis. Le classement additionne les niveaux.
+Avec moins de trois amis classés, des **rivaux proches** complètent : les joueurs juste avant et juste après toi
+au classement mondial de Steam. Leur bandeau est orange et porte « Rival ». Le classement affiche alors « Monde »
+et le vrai rang mondial (#) de chacun. Avec trois amis ou plus, il reste entre amis. Les récompenses sont les mêmes.
 Il apparaît après chaque duel. Un **clic droit sur la patte** permet aussi de le consulter pendant la partie.
 Dans **Mon équipe → Duels**, retrouve les cinq derniers combats, du plus récent au plus ancien.
 **Revoir le duel** rejoue les manches enregistrées. Les flèches permettent de les examiner une à une.

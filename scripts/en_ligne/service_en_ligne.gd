@@ -5,7 +5,7 @@
 ## Croisement des barres (scripts/croisement/), sans serveur à soi : l'équipe-fantôme du joueur est un petit fichier
 ## (scripts/croisement/equipe_fantome.gd) écrit dans Steam Cloud, partagé, puis attaché à son entrée du classement
 ## « team_score » ; les entrées des amis sur ce classement donnent leur score (classement des amis) et leur fichier
-## (leur équipe-fantôme). En mode local, les équipes d'exemple de donnees/croisement.json passent à la place.
+## (leur équipe-fantôme). Avec moins de trois amis, les voisins de classement complètent : les rivaux proches. En mode local, les équipes d'exemple de donnees/croisement.json passent à la place.
 extends Node
 
 const EquipeFantome := preload("res://scripts/croisement/equipe_fantome.gd")
@@ -18,9 +18,11 @@ signal inventaire_en_verification()
 signal tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)
 ## Une apparence à porter exige en plus sa présence dans l'inventaire complet.
 signal tirage_confirme(espece: String, succes: bool, objet: Dictionary)
-## Réponse à demander_fantomes : les équipes-fantômes des amis, [{nom, score, equipe: [{espece, variante, niveau}]}].
+## Réponse à demander_fantomes : les équipes-fantômes, amis d'abord, [{nom, score, equipe: [{espece, variante, niveau}]}],
+## plus rival = true pour un voisin de classement inconnu. Nom vide : Steam ne le connaît pas encore.
 signal fantomes_recus(fantomes: Array[Dictionary])
 ## Réponse à demander_fantomes : le classement des amis, joueur compris, [{rang, nom, score, moi}] (nom vide pour moi).
+## Complété par des rivaux, chaque ligne porte aussi rival et mondial = true : `rang` est alors le rang mondial.
 signal classement_amis_recu(lignes: Array[Dictionary])
 
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
@@ -40,12 +42,20 @@ const PERIODE_SCORE_MS := 600000
 const CHEMIN_CROISEMENT := "res://donnees/croisement.json"
 ## Nom du fichier de l'équipe-fantôme dans Steam Cloud (partagé, puis attaché au classement).
 const FICHIER_FANTOME := "equipe_fantome.json"
-## Steam.LEADERBOARD_DATA_REQUEST_FRIENDS et Steam.UGC_READ_CLOSE de GodotSteam 4.24.
+## Steam.LEADERBOARD_DATA_REQUEST_FRIENDS, ..._GLOBAL_AROUND_USER et Steam.UGC_READ_CLOSE de GodotSteam 4.24.
+## downloadLeaderboardEntries(start, end, type, this_leaderboard) :
+## https://codeberg.org/godotsteam/godotsteam/src/tag/v4.24-gde/godotsteam.cpp
 const DEMANDE_AMIS := 2
+const DEMANDE_VOISINS := 1
 const LECTURE_PUIS_FERMETURE := 2
-## Au plus ce nombre de fichiers d'amis téléchargés par lecture du classement.
+## En dessous de ce nombre d'amis classés, les voisins de classement complètent : autant avant qu'après le joueur.
+const AMIS_SUFFISANTS := 3
+const VOISINS := 5
+## Attente maximale d'une réponse du classement ou d'un fichier d'équipe.
+const DELAI_CROISEMENT_MS := 15000
+## Au plus ce nombre de fichiers d'équipe téléchargés par lecture du classement.
 const FANTOMES_MAX := 20
-## Un nom d'ami plus long est coupé (il tient au-dessus d'une équipe, sur la bande).
+## Un nom plus long est coupé (il tient au-dessus d'une équipe, sur la bande).
 const NOM_MAX := 16
 ## Lancement sans Steam même s'il est là (essais, preuves) : « -- --sans-steam ».
 const ARGUMENT_SANS_STEAM := "--sans-steam"
@@ -105,9 +115,15 @@ var _exemples: Array[Dictionary] = []
 ## Octets de l'équipe-fantôme déjà attachée au classement, et ceux en cours de publication.
 var _octets_publies: PackedByteArray = PackedByteArray()
 var _octets_en_cours: PackedByteArray = PackedByteArray()
-## Fichiers d'amis à télécharger, un à la fois (GodotSteam ne suit qu'un téléchargement) : [{nom, score, fichier}].
+## Joueurs du dernier classement reçu, amis d'abord : steam_id -> {nom, score, rang (mondial), moi, rival, fichier}.
+var _joueurs: Dictionary[int, Dictionary] = {}
+## La demande de classement en vol est celle des voisins, et l'heure où ne plus attendre (0 : rien en vol).
+var _voisins_demandes := false
+var _echeance_ms := 0
+## Parmi eux, ceux dont le fichier reste à télécharger, un à la fois (GodotSteam ne suit qu'un téléchargement).
 var _a_telecharger: Array[Dictionary] = []
 var _telechargement: Dictionary = {}
+## Équipes relues : [{joueur, equipe}].
 var _fantomes_lus: Array[Dictionary] = []
 
 
@@ -188,6 +204,8 @@ func _process(delta: float) -> void:
 	if not _session_valide():
 		_connecter_compte()
 		return
+	if _echeance_ms > 0 and Time.get_ticks_msec() >= _echeance_ms:
+		_croisement_sans_reponse()
 	if etat_steam != "jeu":
 		return
 	for poignee: int in _attentes.keys():
@@ -223,6 +241,7 @@ func _fermer() -> void:
 		_steam = null
 		_oublier_compte()
 		_rappels.clear()
+		_echeance_ms = 0
 		_liberes.clear()
 		_zero_abandonne = false
 		_app_id = 0
@@ -242,8 +261,10 @@ func _oublier_compte() -> void:
 	_dernier_envoi_ms = -PERIODE_SCORE_MS
 	_octets_publies.clear()
 	_octets_en_cours.clear()
+	_joueurs.clear()
+	_voisins_demandes = false  # _echeance_ms reste : elle libère la demande en vol de l'ancien compte.
 	_a_telecharger.clear()
-	_telechargement.clear()
+	_telechargement = {}
 	_fantomes_lus.clear()
 
 
@@ -276,6 +297,7 @@ func brancher_steam(steam: Object, app_id: int) -> bool:
 	steam.connect("leaderboard_ugc_set", _sur_fichier_attache)
 	steam.connect("leaderboard_scores_downloaded", _sur_classement_amis)
 	steam.connect("download_ugc_result", _sur_fichier_telecharge)
+	steam.connect("persona_state_change", _sur_nom_change)
 	set_process(true)
 	if not _connecter_compte():
 		return _rester_local("aucun compte Steam connecté")
@@ -481,6 +503,7 @@ func publier_equipe_fantome(creatures: Array) -> void:
 
 ## Demande les équipes-fantômes et le classement des amis ; réponses : fantomes_recus et classement_amis_recu.
 ## `creatures` : l'équipe du joueur (son score, en mode local). Mode Steam : les entrées des amis sur « team_score »,
+## complétées par les voisins de classement s'il y a moins de AMIS_SUFFISANTS amis,
 ## puis le fichier attaché à chacune, un à la fois. Mode local : les exemples de donnees/croisement.json.
 func demander_fantomes(creatures: Array) -> void:
 	# Le croisement se branche pendant l'ouverture du profil. Ne pas initialiser
@@ -497,8 +520,8 @@ func demander_fantomes(creatures: Array) -> void:
 	if not _session_valide() or _classement == 0 or _rappels.has(_sur_classement_amis) \
 			or _rappels.has(_sur_fichier_telecharge):
 		return
-	_rappels[_sur_classement_amis] = _session
-	_steam.call("downloadLeaderboardEntries", 0, 0, DEMANDE_AMIS, _classement)
+	_voisins_demandes = false
+	_demander_entrees(0, 0, DEMANDE_AMIS)
 
 
 ## Le classement trié (score décroissant, puis nom), avec son rang : [{rang, nom, score, moi}].
@@ -723,53 +746,171 @@ func _sur_fichier_attache(poignee_classement: int, resultat: int) -> void:
 		_octets_publies = _octets_en_cours
 
 
-## Entrées des amis (et du joueur) sur « team_score » : {score, steam_id, global_rank, ugc_handle} (GodotSteam 4.24).
+## Entrées sur « team_score » : {score, steam_id, global_rank, ugc_handle} (GodotSteam 4.24).
 ## Une entrée sans fichier a ugc_handle = k_UGCHandleInvalid (0xFFFFFFFFFFFFFFFF, lu -1) ou 0.
+## Amis et voisins répondent par ce même signal, sans dire leur type. Une seule demande est en vol (_rappels) et
+## une nouvelle annule l'ancienne dans GodotSteam (un seul callResultEntries) : _voisins_demandes dit laquelle répond.
 func _sur_classement_amis(_message: String, poignee: int, entrees: Array) -> void:
-	if not _reponse_actuelle(_sur_classement_amis) or poignee != _classement:
+	if not _reponse_actuelle(_sur_classement_amis):
+		return  # L'échéance, toujours armée, publiera les amis déjà reçus si le compte est resté le même.
+	_echeance_ms = 0
+	if _voisins_demandes:
+		_voisins_demandes = false
+		if poignee == _classement:
+			_retenir_joueurs(entrees, true)
+		_publier_croisement()
 		return
-	var lignes: Array[Dictionary] = []
-	_a_telecharger.clear()
-	_fantomes_lus.clear()
+	if poignee != _classement:
+		return
+	_joueurs.clear()
+	_retenir_joueurs(entrees, false)
+	if _joueurs.keys().filter(func(id: int) -> bool: return id != _compte).size() < AMIS_SUFFISANTS:
+		# « The current user's entry is always included » : Valve ne dit pas ce que Steam rend quand le joueur n'a
+		# aucune entrée (https://partner.steamgames.com/doc/api/ISteamUserStats#ELeaderboardDataRequest). Une réponse
+		# vide ou sans lui est donc acceptée telle quelle ; son score part à la sauvegarde automatique suivante et
+		# les voisins sont redemandés au prochain rafraîchissement, bien avant le premier passage.
+		_voisins_demandes = true
+		_demander_entrees(-VOISINS, VOISINS, DEMANDE_VOISINS)
+		return
+	_publier_croisement()
+
+
+func _demander_entrees(debut: int, fin: int, type: int) -> void:
+	_attendre(_sur_classement_amis)
+	_steam.call("downloadLeaderboardEntries", debut, fin, type, _classement)
+
+
+func _attendre(rappel: Callable) -> void:
+	_rappels[rappel] = _session
+	_echeance_ms = Time.get_ticks_msec() + DELAI_CROISEMENT_MS
+
+
+## GodotSteam 4.24 n'émet aucun signal après un échec d'entrée-sortie (io_failure, godotsteam.cpp :
+## leaderboard_scores_downloaded et download_ugc_result). Sans délai, la demande bloquerait toutes les suivantes.
+## Les réponses tardives sont ignorées ; les données d'un ancien compte ont déjà été oubliées.
+func _croisement_sans_reponse() -> void:
+	_echeance_ms = 0
+	_rappels.erase(_sur_classement_amis)
+	_rappels.erase(_sur_fichier_telecharge)
+	if _voisins_demandes:
+		_voisins_demandes = false
+		_publier_croisement()
+	elif not _telechargement.is_empty():
+		_telecharger_suivant()
+
+
+## Garde chaque joueur une seule fois, dans l'ordre reçu : les amis restent des amis s'ils sont aussi des voisins.
+func _retenir_joueurs(entrees: Array, rivaux: bool) -> void:
 	for entree: Variant in entrees:
 		if not entree is Dictionary:
 			continue
 		var steam_id: int = int((entree as Dictionary).get("steam_id", 0))
-		var score: int = int((entree as Dictionary).get("score", 0))
-		if steam_id == _compte:
-			lignes.append({"nom": "", "score": score, "moi": true})
+		if steam_id <= 0 or _joueurs.has(steam_id):
 			continue
-		var nom: String = str(_steam.call("getFriendPersonaName", steam_id)).left(NOM_MAX)
-		lignes.append({"nom": nom, "score": score, "moi": false})
-		var fichier: int = int((entree as Dictionary).get("ugc_handle", 0))
-		if fichier > 0 and _a_telecharger.size() < FANTOMES_MAX:
-			_a_telecharger.append({"nom": nom, "score": score, "fichier": fichier})
-	classement_amis_recu.emit(_classer(lignes))
+		var moi: bool = steam_id == _compte
+		_joueurs[steam_id] = {"nom": "" if moi else _nom_de(steam_id), "moi": moi, "rival": rivaux and not moi,
+			"score": int((entree as Dictionary).get("score", 0)), "rang": int((entree as Dictionary).get("global_rank", 0)),
+			"fichier": int((entree as Dictionary).get("ugc_handle", 0))}
+
+
+## Le nom affichable, vide tant que Steam ne le connaît pas (le croisement écrit alors un nom de repli traduit).
+## GodotSteam 4.24 demande lui-même le nom d'un inconnu (RequestUserInformation, dans getFriendPersonaName) et rend
+## "" en attendant ; persona_state_change annonce l'arrivée du nom.
+## "" ou « [unknown] » : https://partner.steamgames.com/doc/api/ISteamFriends#GetFriendPersonaName
+func _nom_de(steam_id: int) -> String:
+	var brut: String = str(_steam.call("getFriendPersonaName", steam_id))
+	if brut.strip_edges().to_lower() == "[unknown]":
+		return ""
+	var nom := ""
+	for i: int in brut.length():
+		var code: int = brut.unicode_at(i)
+		if code in [0x09, 0x0A, 0x0D, 0xA0, 0x3000]:
+			nom += " "
+		elif not _invisible(code):
+			nom += brut[i]
+	return nom.strip_edges().left(NOM_MAX).strip_edges()
+
+
+## Caractères de contrôle, sens d'écriture forcé, espaces sans largeur et blancs qui font un nom « vide ».
+static func _invisible(code: int) -> bool:
+	return code < 0x20 or (code >= 0x7F and code <= 0x9F) or code in [0xAD, 0x61C, 0x115F, 0x1160, 0x180E, 0x2800,
+		0x3164, 0xFEFF, 0xFFA0] or (code >= 0x200B and code <= 0x200F) or (code >= 0x2028 and code <= 0x202E) \
+		or (code >= 0x2060 and code <= 0x206F) or (code >= 0xD800 and code <= 0xDFFF) or (code >= 0xE0000 and code <= 0xE0FFF)
+
+
+func _sur_nom_change(steam_id: int, _drapeaux: int) -> void:
+	var joueur: Dictionary = _joueurs.get(steam_id, {})
+	if joueur.is_empty() or joueur["moi"] or joueur["nom"] != "" or not _session_valide():
+		return
+	joueur["nom"] = _nom_de(steam_id)
+	# Pendant les demandes, la réponse complète partira avec ce nom.
+	if joueur["nom"] == "" or _voisins_demandes:
+		return
+	classement_amis_recu.emit(_lignes_classement())
+	if _telechargement.is_empty():
+		_publier_fantomes()
+
+
+## Entre amis : rang parmi les amis. Avec au moins un rival : rang mondial de Steam pour toutes les lignes, et
+## chacune le dit (mondial), pour ne jamais mélanger les deux.
+func _lignes_classement() -> Array[Dictionary]:
+	var lignes: Array[Dictionary] = []
+	var mondial: bool = _joueurs.values().any(func(j: Dictionary) -> bool: return j["rival"])
+	for joueur: Dictionary in _joueurs.values():
+		var ligne := {"nom": joueur["nom"], "score": joueur["score"], "moi": joueur["moi"]}
+		if mondial:
+			ligne.merge({"rang": joueur["rang"], "rival": joueur["rival"], "mondial": true})
+		lignes.append(ligne)
+	if not mondial:
+		return _classer(lignes)
+	lignes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["rang"] < b["rang"])
+	return lignes
+
+
+func _publier_croisement() -> void:
+	classement_amis_recu.emit(_lignes_classement())
+	_a_telecharger.clear()
+	_fantomes_lus.clear()
+	for joueur: Dictionary in _joueurs.values():
+		if not joueur["moi"] and joueur["fichier"] > 0 and _a_telecharger.size() < FANTOMES_MAX:
+			_a_telecharger.append(joueur)
 	_telecharger_suivant()
+
+
+func _publier_fantomes() -> void:
+	var fantomes: Array[Dictionary] = []
+	for lu: Dictionary in _fantomes_lus:
+		var joueur: Dictionary = lu["joueur"]
+		var fantome := {"nom": joueur["nom"], "score": joueur["score"], "equipe": (lu["equipe"] as Array).duplicate(true)}
+		if joueur["rival"]:
+			fantome["rival"] = true
+		fantomes.append(fantome)
+	fantomes_recus.emit(fantomes)
 
 
 func _telecharger_suivant() -> void:
 	if _a_telecharger.is_empty():
 		_telechargement = {}
-		fantomes_recus.emit(_fantomes_lus.duplicate(true))
+		_publier_fantomes()
 		return
 	_telechargement = _a_telecharger.pop_front()
-	_rappels[_sur_fichier_telecharge] = _session
+	_attendre(_sur_fichier_telecharge)
 	_steam.call("ugcDownload", _telechargement["fichier"], 0)
 
 
-## Fichier d'un ami téléchargé : download_data = {handle, app_id, size, filename, owner_id} (GodotSteam 4.24).
+## Fichier d'équipe téléchargé : download_data = {handle, app_id, size, filename, owner_id} (GodotSteam 4.24).
 func _sur_fichier_telecharge(resultat: int, donnees: Dictionary) -> void:
 	if not _reponse_actuelle(_sur_fichier_telecharge):
 		return
 	if _telechargement.is_empty() or int(donnees.get("handle", 0)) != int(_telechargement["fichier"]):
 		return
+	_echeance_ms = 0
 	var taille: int = int(donnees.get("size", 0))
 	if resultat == RESULTAT_OK and taille > 0 and taille <= EquipeFantome.OCTETS_MAX:
 		var octets: PackedByteArray = _steam.call("ugcRead", _telechargement["fichier"], taille, 0, LECTURE_PUIS_FERMETURE)
 		var equipe: Array[Dictionary] = EquipeFantome.depuis_octets(octets, _especes, _niveau_max)
 		if not equipe.is_empty():
-			_fantomes_lus.append({"nom": _telechargement["nom"], "score": _telechargement["score"], "equipe": equipe})
+			_fantomes_lus.append({"joueur": _telechargement, "equipe": equipe})
 	_telecharger_suivant()
 
 

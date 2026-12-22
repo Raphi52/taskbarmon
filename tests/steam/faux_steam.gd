@@ -15,6 +15,7 @@ signal file_share_result(result: int, handle: int, name: String)
 signal leaderboard_ugc_set(leaderboard_handle: int, result: int)
 signal leaderboard_scores_downloaded(message: String, leaderboard_handle: int, leaderboard_entries: Array)
 signal download_ugc_result(result: int, download_data: Dictionary)
+signal persona_state_change(steam_id: int, flags: int)
 
 ## Réponse de steamInitEx : 0 = démarré ; 2 = pas de client Steam (Steam.SteamAPIInitResult).
 var statut_init: int = 0
@@ -42,6 +43,12 @@ var noms_amis: Dictionary = {}
 ## leaderboard_scores_downloaded. Les fichiers partagés : poignée UGC -> octets.
 var entrees_amis: Dictionary = {}
 var fichiers_partages: Dictionary = {}
+## Entrées autour du joueur (LEADERBOARD_DATA_REQUEST_GLOBAL_AROUND_USER), même forme. Vide : joueur sans entrée.
+var entrees_voisins: Dictionary = {}
+## Échec d'entrée-sortie : GodotSteam 4.24 écrit une erreur et n'émet AUCUN signal (godotsteam.cpp,
+## leaderboard_scores_downloaded et download_ugc_result). Types de demande et fichiers muets.
+var demandes_muettes: Array[int] = []
+var fichiers_muets: Array[int] = []
 ## Steam Cloud du compte : nom -> octets écrits. cloud_accepte à faux : fileWrite refuse (quota plein).
 var cloud: Dictionary = {}
 var cloud_accepte: bool = true
@@ -182,12 +189,19 @@ func attachLeaderboardUGC(ugc_handle: int, this_leaderboard: int) -> void:
 
 func downloadLeaderboardEntries(start: int, end: int, type: int, this_leaderboard: int) -> void:
 	appels.append(["downloadLeaderboardEntries", start, end, type, this_leaderboard])
-	_rappels.append(leaderboard_scores_downloaded.emit.bind("Leaderboard entries successfully retrieved",
-		this_leaderboard, (entrees_amis.get(this_leaderboard, []) as Array).duplicate(true)))
+	if type in demandes_muettes:
+		return
+	var source: Dictionary = entrees_voisins if type == 1 else entrees_amis
+	var entrees: Array = (source.get(this_leaderboard, []) as Array).duplicate(true)
+	# Le message n'est posé que dans la boucle des entrées : vide sans entrée.
+	_rappels.append(leaderboard_scores_downloaded.emit.bind(
+		"" if entrees.is_empty() else "Leaderboard entries successfully retrieved", this_leaderboard, entrees))
 
 
 func ugcDownload(content: int, priority: int) -> void:
 	appels.append(["ugcDownload", content, priority])
+	if content in fichiers_muets:
+		return
 	var octets: PackedByteArray = fichiers_partages.get(content, PackedByteArray())
 	_rappels.append(download_ugc_result.emit.bind(1 if fichiers_partages.has(content) else 9, {"handle": content,
 		"app_id": _app_id, "size": octets.size(), "filename": "equipe_fantome.json", "owner_id": 0}))
@@ -200,6 +214,12 @@ func ugcRead(content: int, data_size: int, offset: int, action: int) -> PackedBy
 
 func steamShutdown() -> void:
 	appels.append(["steamShutdown"])
+
+
+## Steam apprend le nom d'un inconnu et le dit (k_EPersonaChangeName = 1).
+func apprendre_nom(steam_id: int, nom: String) -> void:
+	noms_amis[steam_id] = nom
+	_rappels.append(persona_state_change.emit.bind(steam_id, 1))
 
 
 ## Nombre d'appels reçus à `nom`.

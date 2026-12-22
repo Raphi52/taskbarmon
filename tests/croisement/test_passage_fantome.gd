@@ -8,6 +8,9 @@ const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
 const Croisement := preload("res://scripts/croisement/croisement.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
+const FauxSteam := preload("res://tests/steam/faux_steam.gd")
+const RIVAL := 76561190000000011
 const IMAGE := 1.0 / 15.0
 const LARGEUR := 1920
 
@@ -291,11 +294,109 @@ func test_gain_reel_d_un_duel_quand_les_stocks_sont_presque_pleins() -> void:
 	_demonter()
 
 
+## Zéro ami : la vraie chaîne (faux Steam, service, bande) avec un rival proche.
+func test_sans_ami_un_rival_proche_traverse_joue_et_figure_au_classement() -> void:
+	var jeu := _monter()
+	verifier(jeu.partie.choisir_aventuriers([3]), "le champion 1 est résident")
+	var c := jeu.croisement
+	var faux := FauxSteam.new()
+	faux.classements = {Service.CLASSEMENT_EQUIPE: 77}
+	faux.noms_amis = {RIVAL: "Xena"}
+	var moi := {"score": 30, "steam_id": faux.mon_id, "global_rank": 40, "ugc_handle": -1}
+	faux.entrees_amis = {77: [moi]}
+	faux.entrees_voisins = {77: [{"score": 31, "steam_id": RIVAL, "global_rank": 39, "ugc_handle": 201}, moi]}
+	faux.fichiers_partages = {201: Croisement.EquipeFantome.vers_octets([{"espece": "poelpe", "variante": 0, "niveau": 6}])}
+	var service := Service.new(FauxSteam.schema_du_jeu())
+	service.fantomes_recus.connect(c._sur_fantomes_recus)
+	service.classement_amis_recu.connect(c._sur_classement_recu)
+	service.brancher_steam(faux, FauxSteam.APP_DU_JEU)
+	faux.run_callbacks()
+	service.demander_fantomes(jeu.partie.creatures)
+	for i: int in 6:
+		faux.run_callbacks()
+	verifier(c.commencer_passage(), "le rival entre")
+	if c.phase == Croisement.Phase.ARRIVEE:
+		verifier(c.ami.get("rival", false), "connu comme rival")
+		_jouer_jusqu_a(jeu, Croisement.Phase.DUEL, 40.0)
+		verifier(c.bandeau.nom.contains(Croisement.texte("CROISEMENT_RIVAL")) and c.bandeau.nom.contains("Xena"),
+			"étiqueté : " + c.bandeau.nom)
+		_jouer_jusqu_a(jeu, Croisement.Phase.RESULTAT, 10.0)
+		verifier_egal(c.recompense.keys(), c.reglages.recompenses[c.resultat.vainqueur].keys(), "récompense habituelle")
+		verifier_egal(jeu.partie.duels.entrees[0].nom, "Xena", "duel archivé")
+		var lus := {}
+		while c.phase == Croisement.Phase.RESULTAT:
+			_image(jeu)
+			for ligne: Dictionary in c.bandeau.lignes:
+				lus[ligne.texte] = true
+		verifier_egal(lus.keys(), ["#39 %s · Xena 31" % Croisement.texte("CROISEMENT_RIVAL"), "#40 %s 30" % Croisement.texte("CROISEMENT_TOI")],
+			"rangs mondiaux, rival étiqueté")
+		_jouer_jusqu_a(jeu, Croisement.Phase.ATTENTE, 60.0)
+		verifier(c.visuels.is_empty(), "traversée finie")
+	service.free()
+	_demonter()
+
+
+func test_rivaux_sans_debordement_dans_les_trois_langues() -> void:
+	var jeu := _monter()
+	verifier(jeu.partie.choisir_aventuriers([3]), "un résident")
+	var ui := _bande.get_node("Interface") as Interface
+	var c := jeu.croisement
+	var langue := TranslationServer.get_locale()
+	var equipe: Array[Dictionary] = [{"espece": "poelpe", "variante": 0, "niveau": 6}]
+	for code: String in Croisement.Langues.CODES:
+		Croisement.Langues.choisir(code)
+		for largeur: int in [320, 640, LARGEUR]:
+			for nom: String in ["", "WWWWWWWWWWWWWWWW"]:
+				var cas := "%s %d « %s »" % [code, largeur, nom]
+				ui.reglages.vue = "village" if largeur == 320 else "grand"
+				_bande.place_changee.emit(Vector2i(largeur, Bande.LIGNE if largeur == 320 else Bande.HAUTEUR))
+				var recus: Array[Dictionary] = [{"nom": nom, "score": 99999, "equipe": equipe, "rival": true}]
+				c._sur_fantomes_recus(recus)
+				var lignes: Array[Dictionary] = []
+				for rang: int in range(12345, 12356):
+					lignes.append({"rang": rang, "nom": nom, "score": 99999, "moi": rang == 12350, "rival": rang != 12350, "mondial": true})
+				c._sur_classement_recu(lignes)
+				verifier(c.commencer_passage(), cas)
+				c.visuels[0].position.x = c.point_rencontre()
+				for phase: int in [Croisement.Phase.ARRIVEE, Croisement.Phase.DUEL]:
+					if phase == Croisement.Phase.DUEL:
+						c._commencer_duel()
+					c.avancer(0.0)
+					verifier(c.bandeau.nom.begins_with(Croisement.texte("CROISEMENT_RIVAL")), cas + " : étiquette " + c.bandeau.nom)
+					if nom.is_empty():
+						verifier(c.bandeau.nom.contains(Croisement.texte("CROISEMENT_INCONNU")), cas + " : jamais de nom vide")
+					_verifier_dans_la_bande(jeu, largeur, cas)
+				c._conclure()
+				var lus := {}
+				for i: int in 60:
+					c.montrer_classement() if i == 0 else c.avancer(0.1)
+					if i == 0:
+						c.classement = lignes
+						c.avancer(0.0)
+					_verifier_dans_la_bande(jeu, largeur, cas)
+					for ligne: Dictionary in c.bandeau.lignes:
+						lus[ligne.texte.get_slice(" ", 0)] = true
+				verifier_egal(lus.size(), 5, cas + " : cinq lignes, joueur compris")
+				verifier(lus.has("#12350"), cas + " : le joueur 6e sur 11 est montré")
+				c._classement_au_clic = 0.0
+				c._repartir()
+				c._finir()
+	TranslationServer.set_locale(langue)
+	_demonter()
+
+
+func _verifier_dans_la_bande(jeu: Jeu, largeur: int, cas: String) -> void:
+	var limite := Bande.cadre_jeu(320).end.x if largeur == 320 else jeu.affichage.position.x
+	for zone: Rect2 in [jeu.croisement.bandeau.passage, jeu.croisement.bandeau.scores]:
+		verifier(not zone.has_area() or (zone.position.x >= 0.0 and zone.end.x <= limite), "%s : %s sans débordement" % [cas, zone])
+
+
 func test_les_textes_du_croisement_existent_en_trois_langues() -> void:
 	var avant: String = TranslationServer.get_locale()
 	for code: String in Croisement.Langues.CODES:
 		Croisement.Langues.choisir(code)
-		for cle: String in ["CROISEMENT_VICTOIRE", "CROISEMENT_EGALITE", "CROISEMENT_DEFAITE", "CROISEMENT_TOI"]:
+		for cle: String in ["CROISEMENT_VICTOIRE", "CROISEMENT_EGALITE", "CROISEMENT_DEFAITE", "CROISEMENT_TOI",
+				"CROISEMENT_RIVAL", "CROISEMENT_INCONNU", "CROISEMENT_MONDE"]:
 			var rendu: String = Croisement.texte(cle)
 			verifier(rendu != "" and rendu != cle, "%s en %s : « %s »" % [cle, code, rendu])
 	TranslationServer.set_locale(avant)

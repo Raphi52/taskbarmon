@@ -96,7 +96,8 @@ le marché est définitif selon la [FAQ Valve](https://help.steampowered.com/en/
 
 1. Sur A et B, démarrer par la sonde en lecture seule. Contrôler AppID, compte, inventaire, définitions
    et présence de `team_score`. Pour les amis, configurer au préalable le [classement](https://partner.steamgames.com/doc/features/leaderboards)
-   numérique décroissant avec écriture client autorisée, et [Steam Cloud](https://partner.steamgames.com/doc/features/cloud)
+   numérique décroissant avec écriture client autorisée et lecture non limitée aux amis (« Reads » ne doit pas
+   être « Friends », sinon aucun rival proche ne passe), et [Steam Cloud](https://partner.steamgames.com/doc/features/cloud)
    avec quotas de fichiers et d’octets suffisants pour `equipe_fantome.json`. Vérifier le meilleur score,
    le passage des équipes et les duels sans avantage de rareté. Un score envoyé par le client reste déclaratif.
 2. Sur une version privée autorisée lancée via Steam, faire vaincre un boss à A. Observer séparément

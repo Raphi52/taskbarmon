@@ -232,6 +232,7 @@ func test_reponses_de_classement_tardives_et_score_du_bon_joueur() -> void:
 	service.demander_fantomes(jeu.partie.creatures)
 	service.publier_equipe_fantome(jeu.partie.creatures)
 	faux.run_callbacks()
+	faux.run_callbacks()  # B est sans ami classé : ses voisins de classement répondent au second passage
 	verifier_egal(jeu.croisement.classement, [{"nom": "", "score": 3, "moi": true, "rang": 1}], "classement de B")
 	verifier(faux.attaches.has(77) and faux.fichiers_partages[faux.attaches[77]] == faux.cloud[Service.FICHIER_FANTOME],
 		"seule l'équipe du compte courant est attachée")

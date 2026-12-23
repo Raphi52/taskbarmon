@@ -3,12 +3,14 @@
 extends VBoxContainer
 
 signal modification
+signal marche_demande
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Paysage := preload("res://scripts/interface/paysage_village.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const NOMS := {"mine": "BATIMENT_MINE", "ferme": "BATIMENT_FERME", "atelier": "BATIMENT_ATELIER",
 	"cuisine": "BATIMENT_CUISINE", "combat": "FICHE_COMBAT"}
 const REFUS := {"dernier": "VILLAGE_DERNIER", "plein": "VILLAGE_PLEIN", "trio": "VILLAGE_TRIO",
@@ -38,6 +40,8 @@ var maitrise_barre := ProgressBar.new()
 var maitrise_auto := CheckButton.new()
 var _dernier_achat := ""
 var _achat: Array[int] = []
+## Essai de la couveuse dorée sans l'avoir : seulement dans ce paysage, oublié en quittant la page.
+var essai_couveuse := false
 
 
 static func nom(cle: String) -> String:
@@ -73,12 +77,10 @@ static func portrait(p: Partie, dessin: Portrait, c: Dictionary, taille: float, 
 	dessin.visible = not c.is_empty()
 	if not dessin.visible:
 		return
-	var stade := int(c.get("stade", 1))
 	c = p.steam.portrait(c)
-	var variante := int(c.get("variante", 0))
-	if dessin.uid != c.uid or dessin.espece_id != c.espece or dessin.stade != stade or dessin.variante != variante:
+	if not dessin.montre(c):
 		var espece: Dictionary = p.especes[c.espece]
-		dessin.configurer(espece, c, p.decalage_teinte(espece, variante))
+		dessin.configurer(espece, c, p.decalage_teinte(espece, int(c.get("variante", 0))))
 	dessin.scale = Vector2(-1 if inverse else 1, 1) * taille / Portrait.HAUTEUR_IMAGE
 
 
@@ -94,6 +96,8 @@ func _init(p: Partie) -> void:
 	add_theme_constant_override("separation", 0)
 	tout_auto.pressed.connect(_automatique)
 	add_child(paysage)
+	paysage.couveuse.pressed.connect(_changer_couveuse)
+	paysage.marche.pressed.connect(marche_demande.emit)
 	var fond := PanelContainer.new()
 	fond.add_theme_stylebox_override("panel", cuir(16, 5))
 	add_child(fond)
@@ -241,6 +245,37 @@ func _batiment(bas: VBoxContainer, id: String) -> void:
 func _sur_visibilite() -> void:
 	if not is_visible_in_tree():
 		_survol = ""
+		essai_couveuse = false
+
+
+## Possédée, elle se pose et se range. Sinon le clic la fait essayer ici, sans rien donner.
+func _changer_couveuse() -> void:
+	var dorees := partie.steam.cosmetiques
+	if dorees.possede(Cosmetiques.de_place(Cosmetiques.COUVEUSE)):
+		partie.steam.dorer_couveuse(partie, not dorees.couveuse_posee())
+		modification.emit()
+	else:
+		essai_couveuse = not essai_couveuse
+	_actualiser_couveuse()
+
+
+static func etat_accessoire(possede: bool, porte: bool, essai: bool) -> String:
+	if possede:
+		return Langues.texte("COSM_PORTE" if porte else "COSM_A_TOI")
+	return Langues.texte("COSM_APERCU" if essai else "COSM_ESSAYER")
+
+
+func _actualiser_couveuse() -> void:
+	var nom_doree := Cosmetiques.de_place(Cosmetiques.COUVEUSE)
+	var possedee := partie.steam.cosmetiques.possede(nom_doree)
+	if possedee:
+		essai_couveuse = false
+	var posee := partie.steam.cosmetiques.couveuse_posee()
+	var legende := "%s\n%s" % [Langues.texte(Cosmetiques.NOMS[nom_doree]), etat_accessoire(possedee, posee, essai_couveuse)]
+	paysage.montrer_couveuse(partie.avancement_oeufs(), posee or essai_couveuse, legende)
+	paysage.couveuse.tooltip_text = Langues.texte("COSM_COUVEUSE_AIDE") + "\n" + Langues.texte("COSM_AIDE")
+	paysage.couveuse.accessibility_name = legende.replace("\n", " · ")
+	paysage.marche.text = Langues.texte("STEAM_MARCHE")
 
 
 func _ouvriers(id: String, affectes: Array[Dictionary]) -> void:
@@ -349,6 +384,7 @@ func actualiser(id_mon: int) -> void:
 			_effet.text = "%s · %s" % [nom(objectif), benefice(_achat[0], _achat[1], _achat[2], _achat[3])]
 	aide.add_theme_color_override("font_color", Style.CREME if refus == "" else Style.ROSE.lightened(0.55))
 	_actualiser_maitrise()
+	_actualiser_couveuse()
 	for poste: Dictionary in partie.postes():
 		var id: String = poste.id
 		var village := partie.village

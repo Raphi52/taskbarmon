@@ -5,6 +5,7 @@ extends Control
 const Style := preload("res://scripts/interface/style.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const FORMAT := Vector2(920, 282)
 const PLACE := Vector2(455, 193)
 # Centre au sol, largeur de l'illustration. La porte de la cuisine est à gauche.
@@ -13,6 +14,9 @@ const SOL := {"mine": Vector2(300, 115), "ferme": Vector2(590, 134),
 const LARGEUR := {"mine": 124, "ferme": 141, "atelier": 173, "cuisine": 166}
 const PORTES := {"mine": 7, "ferme": 0, "atelier": 7, "cuisine": -22}
 const ENSEIGNE := 48
+## Les places de la couveuse dans la prairie, sous la mine : bas à gauche du premier socle, largeur d'un socle.
+const COUVEUSE := Vector2(180, 276)
+const SOCLE := 62
 const FEUILLE := Color("628b39")
 const OMBRE := Color("485733")
 const SABLE := Color("f6ce83")
@@ -20,6 +24,13 @@ const BOIS := Color("743d27")
 
 var _cibles := {}
 var _equipes := {}
+var couveuse := Button.new()
+var marche := Button.new()
+var _oeufs: Array[float] = []
+var _socle: Texture2D
+var _coquille := Style.illustration("oeuf")
+var _doree := false
+var _plaque := Panel.new()
 
 
 class Ouvrier extends Portrait:
@@ -53,6 +64,72 @@ func _init() -> void:
 	resized.connect(_placer)
 	visibility_changed.connect(_animer)
 	set_process(false)
+	couveuse.name = "Couveuse"
+	couveuse.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	couveuse.add_theme_font_size_override("font_size", 12)
+	couveuse.add_theme_constant_override("line_spacing", -2)
+	for couleur: String in ["font_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		couveuse.add_theme_color_override(couleur, Style.CREME)
+	couveuse.add_theme_color_override("font_hover_color", Style.OR)
+	var vide := StyleBoxEmpty.new()
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		couveuse.add_theme_stylebox_override(etat, vide)
+	_plaque.show_behind_parent = true
+	_plaque.mouse_filter = MOUSE_FILTER_IGNORE
+	_plaque.add_theme_stylebox_override("panel", Style.cuir())
+	couveuse.add_child(_plaque)
+	couveuse.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.ORANGE, 3, 9, 0, 0))
+	couveuse.draw.connect(_peindre_couveuse)
+	add_child(couveuse)
+	marche.name = "MarcheCouveuse"
+	marche.add_theme_font_size_override("font_size", 12)
+	marche.hide()
+	add_child(marche)
+
+
+## Une valeur par place, -1 pour une place vide. Le même décor habille toutes les places.
+func montrer_couveuse(oeufs: Array[float], doree: bool, legende: String) -> void:
+	if _socle == null or doree != _doree:
+		_doree = doree
+		_socle = Cosmetiques.image(Cosmetiques.de_place(Cosmetiques.COUVEUSE)) if doree else Style.illustration("socle")
+	_oeufs = oeufs
+	couveuse.text = legende
+	_placer_couveuse()
+	couveuse.queue_redraw()
+
+
+func _placer_couveuse() -> void:
+	var echelle := size / FORMAT
+	var cote := roundf(SOCLE * echelle.y)
+	var socles := _pas_couveuse() * maxi(1, _oeufs.size()) + 6
+	var vide := couveuse.get_theme_stylebox("normal") as StyleBoxEmpty
+	vide.content_margin_left = socles + 12
+	vide.content_margin_right = 12
+	couveuse.size = Vector2(couveuse.get_combined_minimum_size().x, cote)
+	couveuse.position = (COUVEUSE * echelle - Vector2(0, cote)).round()
+	# Les caractères chinois sont plus hauts : la plaque suit son texte.
+	var hauteur := maxf(38, couveuse.get_combined_minimum_size().y + 12)
+	_plaque.position = Vector2(socles, (cote - hauteur) * 0.5).round()
+	_plaque.size = Vector2(couveuse.size.x - socles, hauteur)
+	marche.reset_size()
+	marche.position = couveuse.position + Vector2(couveuse.size.x + 4, cote * 0.5 - marche.size.y * 0.5).round()
+
+
+func _pas_couveuse() -> float:
+	return SOCLE * size.y / FORMAT.y * 0.94
+
+
+func _peindre_couveuse() -> void:
+	var cote := SOCLE * size.y / FORMAT.y
+	for i: int in _oeufs.size():
+		var pied := Vector2((i + 0.5) * _pas_couveuse(), cote)
+		var haut := cote * _socle.get_height() / _socle.get_width()
+		# Une ombre franche détache le socle de la prairie, dont il partage les couleurs.
+		Lisse.ellipse(couveuse, pied - Vector2(0, haut * 0.3), Vector2(cote * 0.54, haut * 0.42), Color("3b2a1c99"))
+		couveuse.draw_texture_rect(_socle, Rect2(pied - Vector2(cote * 0.5, haut), Vector2(cote, haut)), false)
+		if _oeufs[i] >= 0.0:
+			var oeuf := cote * 0.56
+			couveuse.draw_texture_rect(_coquille, Rect2(pied - Vector2(oeuf * 0.5, oeuf + haut * 0.42), Vector2.ONE * oeuf), false)
 
 
 func _animer() -> void:
@@ -132,6 +209,7 @@ func _placer() -> void:
 		var equipe: Node2D = _equipes[id]
 		equipe.position = Vector2(demi, sol.y - haut + 18)
 		placer_ouvriers(id)
+	_placer_couveuse()
 	queue_redraw()
 
 

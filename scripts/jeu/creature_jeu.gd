@@ -11,11 +11,14 @@ extends "res://scripts/creature_provisoire.gd"
 signal caressee(uid: int)
 
 const Apparence := preload("res://scripts/jeu/apparence.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const ECHELLE_STADE2 := 1.3
 ## Hauteur de l'image d'une créature sur la bande (pixels, stade 1) : la taille d'un emoji.
 const HAUTEUR_IMAGE := 40.0
 ## Hors de sa zone (elle rejoint son poste), elle court.
 const ACCELERATION_RALLIEMENT := 3.0
+## Tête et cou d'un Mon dessiné par le code, faute d'image (même repère que donnees/cosmetiques.json).
+const ANCRAGES_DU_CODE := {"tete": [0.5, 0.36, 0.56, 0.0], "cou": [0.52, 0.8, 0.5, 0.0]}
 
 var uid: int = 0
 var espece_id: String = ""
@@ -26,10 +29,13 @@ var poele: bool = false
 ## Sauvage : pas d'outil, et elle suit un but donné (aller_vers) au lieu de travailler.
 var sauvage: bool = false
 var texture: Texture2D = null
+## Accessoires décoratifs dessinés sur ce Mon : {place: nom} (scripts/jeu/cosmetiques.gd).
+var accessoires := {}
 
 var _guidee: bool = false
 var _temps: float = 0.0
 var _chevrons := false
+var _parures: Array[Dictionary] = []
 var _etincelles: Etincelles
 var _repli: ShaderMaterial
 var _materiau_initial: Material
@@ -130,7 +136,27 @@ func configurer(fiche: Dictionary, creature: Dictionary, decalage_teinte: float,
 		_etincelles.visible = etoiles
 		_etincelles.set_process(etoiles)
 	scale = Vector2.ONE * (ECHELLE_STADE2 if stade == 2 else 1.0)
+	_preparer_parures(creature.get("accessoires", {}))
 	queue_redraw()
+
+
+## Vrai si ce dessin est déjà celui de cette fiche. Sinon l'appelant le configure à nouveau.
+func montre(c: Dictionary) -> bool:
+	return uid == c.get("uid", 0) and espece_id == c.get("espece") and stade == c.get("stade", 1) \
+		and variante == c.get("variante", 0) and accessoires == c.get("accessoires", {})
+
+
+func _preparer_parures(voulus: Dictionary) -> void:
+	accessoires = voulus.duplicate()
+	_parures.clear()
+	for place: String in Cosmetiques.PLACES:
+		if not accessoires.has(place):
+			continue
+		# L'ancien dessin d'un stade 1 agrandi garde les repères du stade 1.
+		var ancre := Cosmetiques.ancrage(espece_id, place, 1 if _chevrons else stade)
+		if texture == null or ancre.is_empty():
+			ancre = ANCRAGES_DU_CODE[place]
+		_parures.append({"place": place, "image": Cosmetiques.image(accessoires[place]), "ancre": ancre})
 
 
 ## Chemin de l'image d'un stade (et d'une variante) : celui de especes.json s'il est donné, sinon la convention
@@ -252,7 +278,7 @@ func _dessiner_corps() -> void:
 ## Seule la part de l'image à gauche de coupe_droite est dessinée. Le bord se
 ## calcule dans le repère du parent, saut et étirement du dessin compris.
 func _dessiner_coupe(cadre: Rect2, taille: Vector2) -> void:
-	var t := transform * Transform2D(0.0, Vector2(_etirement.x * _direction, _etirement.y), 0.0, Vector2(0.0, -_saut))
+	var t := transform * repere_du_corps()
 	if is_zero_approx(t.x.x):
 		return
 	var borne := (coupe_droite - t.origin.x - t.y.x * cadre.get_center().y) / t.x.x
@@ -270,11 +296,35 @@ func _dessiner_coupe(cadre: Rect2, taille: Vector2) -> void:
 
 
 func _dessiner_visage() -> void:
-	if texture != null:
+	if texture == null:
+		super._dessiner_visage()
+		if porte_coiffe_peinte():
+			_dessiner_casque()
+	if coupe_droite == INF:
+		_dessiner_parures()
+
+
+## Une seule coiffe à la fois : le casque décoratif remplace celui que le code peint au stade 2.
+func porte_coiffe_peinte() -> bool:
+	return texture == null and stade == 2 and not accessoires.has(Cosmetiques.TETE)
+
+
+## Après le corps et avant l'outil, dans le repère du corps : saut, étirement et retournement compris.
+func _dessiner_parures() -> void:
+	if _parures.is_empty():
 		return
-	super._dessiner_visage()
-	if stade == 2:
-		_dessiner_casque()
+	var largeur := HAUTEUR_IMAGE * texture.get_width() / maxf(1.0, texture.get_height()) if texture != null else HAUTEUR_IMAGE
+	var corps := repere_du_corps()
+	for parure: Dictionary in _parures:
+		var ancre: Array = parure.ancre
+		draw_set_transform_matrix(corps * Transform2D(deg_to_rad(ancre[3]),
+			Vector2((ancre[0] - 0.5) * largeur, (ancre[1] - 1.0) * HAUTEUR_IMAGE)))
+		draw_texture_rect(parure.image, Cosmetiques.cadre(parure.image, parure.place, ancre[2] * largeur), false)
+	draw_set_transform_matrix(corps)
+
+
+func repere_du_corps() -> Transform2D:
+	return Transform2D(0.0, Vector2(_etirement.x * _direction, _etirement.y), 0.0, Vector2(0.0, -_saut))
 
 
 func _dessiner_outil() -> void:

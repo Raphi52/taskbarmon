@@ -239,7 +239,8 @@ func commencer_passage() -> bool:
 		var fiche: Dictionary = _partie.especes.get(membre["espece"], {})
 		var visuel: CreatureJeu = CreatureJeu.new()
 		visuel.sauvage = true  # pas d'outil : un fantôme ne travaille pas ici
-		visuel.configurer(fiche, {"uid": 0, "stade": _stade(int(membre["niveau"])), "variante": int(membre["variante"])},
+		visuel.configurer(fiche, {"uid": 0, "stade": _stade(int(membre["niveau"])), "variante": int(membre["variante"]),
+			"accessoires": membre.get("accessoires", {})},
 			float(_jeu.call("decalage_teinte", fiche, int(membre["variante"]))))
 		visuel.modulate = VOILE_FANTOME
 		visuel.z_index = 1
@@ -484,7 +485,7 @@ func _rafraichir_amis() -> void:
 func _publier() -> void:
 	_attente_publication = float((reglages.get("passage", {}) as Dictionary).get("publier_minutes", 10)) * 60.0
 	if _service != null and _partie != null and not demo:
-		_service.call("publier_equipe_fantome", _partie.creatures)
+		_service.call("publier_equipe_fantome", _partie.steam.parees(_partie.creatures))
 
 
 func _sur_fantomes_recus(recus: Array[Dictionary]) -> void:

@@ -5,14 +5,18 @@
 ##
 ## Format (UTF-8, JSON aux clés triées, même équipe = mêmes octets) :
 ##   {"equipe":[{"espece":"bouloche","niveau":12,"variante":0}, ...],"v":1}
+## Un membre qui porte des accessoires décoratifs ajoute « acc », leurs numéros du catalogue Steam : "acc":[5002,5001].
+## Le champ est facultatif : la version reste 1, un ancien fichier se lit toujours et un ancien jeu ignore le champ.
 ## Le fichier d'un ami vient d'un autre PC : il est relu sans confiance (taille, version, espèces connues, niveaux et
 ## variantes bornés). Un fichier refusé ne fait pas passer de fantôme ; il n'est jamais une erreur du jeu.
 extends RefCounted
 
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
+
 const VERSION := 1
 ## Créatures d'une équipe-fantôme : les meilleures de l'équipe, pas toute l'équipe.
 const TAILLE_EQUIPE := 5
-## Un fichier plus gros n'est pas lu (5 créatures tiennent en ~250 octets).
+## Un fichier plus gros n'est pas lu (5 créatures tiennent en ~350 octets, accessoires compris).
 const OCTETS_MAX := 1024
 ## Variantes rares 1..3 (0 = normale), comme especes.json.
 const VARIANTE_MAX := 3
@@ -53,12 +57,14 @@ static func choisir(creatures: Array) -> Array[Dictionary]:
 	return liste.slice(0, TAILLE_EQUIPE)
 
 
-## Le résumé publié : [{espece, variante, niveau}] des créatures choisies.
+## Le résumé publié : [{espece, variante, niveau}] des créatures choisies, et leurs « accessoires » s'il y en a.
 static func resumer(creatures: Array) -> Array[Dictionary]:
 	var equipe: Array[Dictionary] = []
 	for creature: Dictionary in choisir(creatures):
 		equipe.append({"espece": str(creature.get("espece", "")), "variante": int(creature.get("variante", 0)),
 			"niveau": int(creature.get("niveau", 1))})
+		if not creature.get("accessoires", {}).is_empty():
+			equipe[-1].accessoires = creature.accessoires.duplicate()
 	return equipe
 
 
@@ -70,6 +76,9 @@ static func vers_octets(equipe: Array) -> PackedByteArray:
 			lignes.append({"espece": str((membre as Dictionary).get("espece", "")),
 				"variante": int((membre as Dictionary).get("variante", 0)),
 				"niveau": int((membre as Dictionary).get("niveau", 1))})
+			var codes := Cosmetiques.codes((membre as Dictionary).get("accessoires", {}))
+			if not codes.is_empty():
+				lignes[-1].acc = codes
 	return JSON.stringify({"v": VERSION, "equipe": lignes}, "", true).to_utf8_buffer()
 
 
@@ -98,6 +107,9 @@ static func depuis_octets(octets: PackedByteArray, especes: PackedStringArray, n
 		var variante: int = int(fiche.get("variante", 0)) if _est_nombre(fiche.get("variante", null)) else 0
 		equipe.append({"espece": espece, "variante": variante if variante >= 0 and variante <= VARIANTE_MAX else 0,
 			"niveau": clampi(int(fiche["niveau"]), 1, maxi(1, niveau_max))})
+		var accessoires := Cosmetiques.depuis_codes(fiche.get("acc"))
+		if not accessoires.is_empty():
+			equipe[-1].accessoires = accessoires
 	return equipe
 
 

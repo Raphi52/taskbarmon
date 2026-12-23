@@ -22,6 +22,7 @@ const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const DecorationVillage := preload("res://scripts/jeu/decoration_village.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
@@ -708,7 +709,7 @@ func _synchroniser() -> void:
 func _actualiser_apparences(steam: Partie.ProprieteSteam) -> void:
 	for c: Dictionary in partie.creatures:
 		var v: CreatureJeu = _visuels.get(c.uid)
-		if v != null and v.variante != steam.portrait(c).variante:
+		if v != null and not v.montre(steam.portrait(c)):
 			var taille := v.scale
 			_habiller(v, c)
 			v.scale = taille
@@ -1062,7 +1063,7 @@ func _couleur_ressource(ressource: String) -> Color:
 ## Garder ces textures entre deux dessins, uniquement tant que le village est affiché.
 func _illustration(id: String) -> Texture2D:
 	if not _illustrations.has(id):
-		_illustrations[id] = Style.illustration(id)
+		_illustrations[id] = Cosmetiques.image(id) if Cosmetiques.objets().has(id) else Style.illustration(id)
 	return _illustrations[id]
 
 
@@ -1160,12 +1161,17 @@ func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
 	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## Un seul socle sur la bande pour les deux places : il porte l'œuf le plus avancé, doré ou non.
+func socle_couveuse() -> String:
+	return Cosmetiques.de_place(Cosmetiques.COUVEUSE) if partie.steam.cosmetiques.couveuse_posee() else "socle"
+
+
 func _peindre_couveuse(c: float) -> void:
 	var cadre := cadre_couveuse()
 	var avancement := partie.avancement_oeuf()
 	var largeur := cadre.size.x
 	var pied := Vector2(c, _sol())
-	draw_texture_rect(_illustration("socle"), Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
+	draw_texture_rect(_illustration(socle_couveuse()), Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
 		Vector2(largeur, largeur * 0.36)), false)
 	if avancement < 0:
 		return

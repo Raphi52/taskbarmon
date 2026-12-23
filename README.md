@@ -34,7 +34,7 @@ sur **6 emplacements** et compare les pixels des **320 portraits** et **200 icô
 Chaque espèce a deux stades, chacun en version normale et dans les trois variantes rares.
 
 `powershell -NoProfile -ExecutionPolicy Bypass -File steam\verifier-marche.ps1 -Mode Local -Distribution .\build\windows -Tests`
-joue aussi les tests sans écran et compare le paquet aux sources, dont les sept JSON, les notices,
+joue aussi les tests sans écran et compare le paquet aux sources, dont les huit JSON, les notices,
 les textures et les icônes. Pour une planche préparée ailleurs, préciser `-DossierCatalogue` avec le dossier
 contenant les icônes et `apercu.hors-ligne.json`. Pour les **40 espèces**, refaire au préalable
 [l’aperçu local sur bureau caché](steam/CATALOGUE.md) dans un dossier neuf, puis passer ce même dossier
@@ -238,6 +238,18 @@ Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le s
 **Porter l’apparence** l’applique à un Mon de la même espèce obtenu en jeu. Acheter une apparence
 n’ajoute aucun Mon, aucune place en duel, aucune puissance ni production. Après une vente, le Mon
 garde son niveau, ses compétences, son équipement et ses liens de parenté.
+
+**Trois accessoires décoratifs** existent aussi : mini casque de chantier, écharpe arc-en-ciel et couveuse dorée.
+Ils ne changent ni la force, ni la récolte, ni l’XP, ni la vitesse, ni les duels
+(`tests/jeu/test_cosmetiques.gd` compare deux parties identiques). Dans **Village → Apparences et échanges**, un clic
+met ou retire le casque et l’écharpe d’un Mon. Dans le paysage du **Village**, un clic pose ou range la couveuse
+dorée, qui décore les deux places et le socle de la bande. Un exemplaire habille un seul Mon à la fois et les amis
+le voient passer. Sans confirmation de Steam ou après une vente, l’accessoire n’est plus porté. Tant qu’il n’est pas
+à toi, le clic l’essaie sur cet écran, avec la mention **Aperçu**, sans rien enregistrer.
+Sur le corps, une seule coiffe se voit : le casque décoratif. La coiffe d’équipement garde sa case et son bonus.
+Le catalogue préparé pour Steam garde ces trois objets
+[masqués et invendables](steam/CATALOGUE.md) : ouvrir leur vente reste une décision à prendre.
+Images et ancrages des 40 espèces : `outils-art/accessoires.py` (planche de contrôle comprise).
 
 **Jeu ouvert**, une victoire de boss ou une éclosion de la couveuse peut demander un tirage à Steam.
 Les deux partagent les mêmes limites. La couveuse enregistre d’abord la naissance commune et la

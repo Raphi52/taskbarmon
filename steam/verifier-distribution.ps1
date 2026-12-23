@@ -88,7 +88,7 @@ function Assert-Distribution {
     if (!$portraits.Count) { throw 'Catalogue de portraits vide.' }
     $manquants = @($portraits | Where-Object { "$_.import" -cnotin $fichiers })
     if ($manquants.Count) { throw "$($manquants.Count) portraits absents du PCK sur $($portraits.Count), dont $($manquants[0])." }
-    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png'
+    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/cosmetiques/*.png'
     if ($LASTEXITCODE -ne 0 -or !$images) { throw 'Illustrations du jeu introuvables.' }
     foreach ($image in @($images) + $portraits) {
         $import = Get-Content -LiteralPath "$racine\$image.import" -Encoding UTF8
@@ -110,7 +110,7 @@ function Assert-Distribution {
     foreach ($notice in 'addons/godotsteam/license.md','assets/polices/OFL.txt') {
         $bruts[$notice] = Join-Path $racine $notice
     }
-    foreach ($nom in 'aventure','competences','croisement','equilibrage','especes','recettes') {
+    foreach ($nom in 'aventure','competences','cosmetiques','croisement','equilibrage','especes','recettes') {
         $bruts["donnees/$nom.json"] = "$racine\donnees\$nom.json"
     }
     foreach ($nom in $bruts.Keys) {
@@ -133,5 +133,5 @@ function Assert-Distribution {
         if ($f.LastWriteTimeUtc -le $derniere.LastWriteTimeUtc) { throw "$nom périmé par rapport à $($derniere.Name)." }
         Write-Output "$nom $($f.LastWriteTime.ToString('s')) SHA256 $((Get-FileHash -LiteralPath $f.FullName).Hash)"
     }
-    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, $($portraits.Count) portraits, sept JSON et deux notices identiques. DLL et sonde conformes."
+    Write-Output "Dernière source $($derniere.Name) $($derniere.LastWriteTime.ToString('s')). $($fichiers.Count) fichiers dans le PCK, $($portraits.Count) portraits, huit JSON et deux notices identiques. DLL et sonde conformes."
 }

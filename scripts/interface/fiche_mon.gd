@@ -12,6 +12,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
@@ -48,6 +49,12 @@ var _commerce := PanelContainer.new()
 var _details := false
 var _dernier_jouable := 0
 var _erreur_lien := false
+## Un bouton par place (tête, cou), sous l'aperçu des apparences.
+var accessoires := {}
+var _ligne_accessoires := HBoxContainer.new()
+var _essai := Label.new()
+## Accessoires essayés sans les avoir : {place: nom}. Cet écran seul les connaît, ni la partie ni Steam ni un ami.
+var essais := {}
 
 var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
@@ -102,6 +109,7 @@ func _init(p: Partie) -> void:
 	village.size_flags_vertical = SIZE_EXPAND_FILL
 	droite.add_child(village)
 	village.modification.connect(_apres_action)
+	village.marche_demande.connect(_ouvrir.bind(true))
 	_entete.add_theme_stylebox_override("panel", Village.cuir(18, 7))
 	droite.add_child(_entete)
 	var fiche := HBoxContainer.new()
@@ -165,6 +173,7 @@ func _init(p: Partie) -> void:
 	_porter.pressed.connect(_appliquer)
 	_porter.add_theme_stylebox_override("normal", Style.dore())
 	_ligne_aspect.add_child(_porter)
+	_construire_accessoires(informations)
 	var liens := HBoxContainer.new()
 	informations.add_child(liens)
 	for bouton: Button in [inventaire, marche]:
@@ -173,6 +182,76 @@ func _init(p: Partie) -> void:
 	rafraichir()
 	if uid != 0:
 		_informations(partie.fiche(uid))
+
+
+func _construire_accessoires(parent: VBoxContainer) -> void:
+	_ligne_accessoires.name = "Accessoires"
+	_ligne_accessoires.add_theme_constant_override("separation", 10)
+	parent.add_child(_ligne_accessoires)
+	for place: String in [Cosmetiques.TETE, Cosmetiques.COU]:
+		var b := Button.new()
+		b.name = "Accessoire_" + place
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(290, 50)
+		b.icon = Cosmetiques.image(Cosmetiques.de_place(place))
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 40)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_constant_override("line_spacing", 0)
+		b.pressed.connect(_changer_accessoire.bind(place))
+		_ligne_accessoires.add_child(b)
+		accessoires[place] = b
+	_essai.add_theme_font_size_override("font_size", 14)
+	_essai.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
+	parent.add_child(_essai)
+
+
+## Possédé, l'accessoire se porte et se retire. Sinon le clic ne fait que l'essayer sur ce portrait.
+func _changer_accessoire(place: String) -> void:
+	var nom := Cosmetiques.de_place(place)
+	if not partie.steam.cosmetiques.possede(nom):
+		if essais.has(place):
+			essais.erase(place)
+		else:
+			essais[place] = nom
+	elif partie.steam.cosmetiques.parure(uid).has(place):
+		partie.steam.ranger(partie, nom, uid)
+		modification.emit()
+	else:
+		partie.steam.accessoiriser(partie, nom, uid)
+		modification.emit()
+	rafraichir()
+
+
+func _parure_montree(id: int) -> Dictionary:
+	var parure := partie.steam.cosmetiques.parure(id).duplicate()
+	parure.merge(essais, true)
+	return parure
+
+
+func _actualiser_accessoires(c: Dictionary) -> void:
+	var visibles := not partie.steam.liee(c.uid)
+	_ligne_accessoires.visible = visibles
+	var possessions := partie.steam.cosmetiques
+	for place: String in accessoires:
+		var nom := Cosmetiques.de_place(place)
+		var possede := possessions.possede(nom)
+		if possede or not visibles:
+			essais.erase(place)
+		var porte: bool = possessions.parure(c.uid).has(place)
+		var etat := Village.etat_accessoire(possede, porte, essais.has(place))
+		if possede and not porte:
+			var libre := possessions.exemplaires(nom).any(func(e: Dictionary) -> bool: return e.porteur == 0)
+			if not libre:
+				etat = Langues.texte("COSM_AILLEURS", [_nom(partie.trouver(possessions.exemplaires(nom)[0].porteur))])
+		var b: Button = accessoires[place]
+		b.text = "%s\n%s" % [Langues.texte(Cosmetiques.NOMS[nom]), etat]
+		b.set_pressed_no_signal(porte or essais.has(place))
+		b.tooltip_text = Langues.texte("COSM_AIDE")
+		b.accessibility_name = b.text.replace("\n", " · ")
+	_essai.visible = visibles and not essais.is_empty()
+	_essai.text = Langues.texte("COSM_ESSAI")
 
 
 func _construire_bandeau() -> void:
@@ -218,6 +297,7 @@ func montrer() -> void:
 	_fermer_arbre()
 	_details = false
 	_erreur_lien = false
+	essais.clear()
 	if partie.trouver(uid).is_empty() and not partie.creatures.is_empty():
 		_reprendre_jouable()
 	_pages()
@@ -314,6 +394,7 @@ func _action_propriete() -> void:
 
 func montrer_propriete() -> void:
 	_details = not _details and not partie.trouver(uid).is_empty()
+	essais.clear()
 	_erreur_lien = false
 	rafraichir()
 
@@ -373,6 +454,7 @@ func _choisir_cible(index: int) -> void:
 	_porter.text = Langues.texte(action)
 	var dessin := aspect.duplicate()
 	dessin.stade = mon.stade
+	dessin.accessoires = _parure_montree(mon.uid)
 	Village.portrait(partie, _apercu, dessin, 188)
 	_usage.text = Langues.texte("ASPECT_PORTE" if porte else "ASPECT_APERCU", [_nom(mon), _type(aspect)])
 
@@ -393,7 +475,11 @@ func _appliquer() -> void:
 func _informations(c: Dictionary) -> void:
 	var confirme := partie.steam.confirmee(c.uid)
 	var lie := partie.steam.liee(c.uid)
-	Village.portrait(partie, _apercu, c, 188)
+	_actualiser_accessoires(c)
+	var dessin := c.duplicate()
+	if not lie:
+		dessin.accessoires = _parure_montree(c.uid)
+	Village.portrait(partie, _apercu, dessin, 188)
 	_usage.visible = not lie or confirme
 	_local.visible = confirme
 	_conditions.visible = confirme or _erreur_lien
@@ -425,6 +511,7 @@ func choisir(id: int) -> void:
 	if partie.fiche(id).is_empty():
 		return
 	_erreur_lien = false
+	essais.clear()
 	uid = id
 	rafraichir()
 	selection_changee.emit(uid)
@@ -614,3 +701,5 @@ func rafraichir() -> void:
 			note.add_theme_font_size_override("font_size", 12)
 	if village.visible:
 		village.actualiser(uid)
+		village.paysage.marche.visible = service != null and not service.lien_steam(true).is_empty() \
+			and not partie.steam.cosmetiques.possede(Cosmetiques.de_place(Cosmetiques.COUVEUSE))

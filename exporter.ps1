@@ -112,6 +112,7 @@ try {
     # Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
     $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions `
         'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' `
+        'assets/cosmetiques/*.png' 'assets/cosmetiques/*.png.import' `
         'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
         'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import'
     if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }

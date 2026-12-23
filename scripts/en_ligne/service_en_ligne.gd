@@ -404,7 +404,8 @@ func rare_vers_objet(espece: String, variante: int) -> int:
 func etat_inventaire() -> Dictionary:
 	var jeu: bool = _session_jeu()
 	return {"etat": etat_steam, "compte": str(_compte) if jeu else "", "charge": jeu and _inventaire.charge,
-		"fiable": jeu and _inventaire.fiable, "rares": _inventaire.rares() if jeu else []}
+		"fiable": jeu and _inventaire.fiable, "rares": _inventaire.rares() if jeu else [],
+		"cosmetiques": _inventaire.cosmetiques() if jeu else []}
 
 
 ## Une coupure réseau n'efface pas un combat joué sur le poste. Cette identité
@@ -739,8 +740,8 @@ func _appliquer_lecture(objets: Array, date: int, valide: bool, mise_a_jour: boo
 	var derniere: bool = _lecture_traitee == _lecture_demandee and _lecture_traitee > _lecture_avant_retour
 	var lecture: Dictionary = _inventaire.analyser(objets) if valide else {}
 	# L'extension renvoie aussi [] si la copie native des objets échoue. Pour effacer la dernière
-	# rare, exiger un changement signalé par Steam, puis une seconde lecture au moins aussi récente.
-	var vide: bool = objets.is_empty() and _inventaire.contient_des_rares()
+	# rare ou le dernier accessoire, exiger un changement signalé par Steam, puis une seconde lecture au moins aussi récente.
+	var vide: bool = objets.is_empty() and _inventaire.contient_des_objets()
 	if lecture.is_empty() or (vide and not mise_a_jour and not _confirmation_vide):
 		if derniere:
 			_echec_lecture()

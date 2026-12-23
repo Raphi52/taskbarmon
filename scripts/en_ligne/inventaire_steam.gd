@@ -10,7 +10,10 @@ var fiable: bool = false
 var date: int = 0
 var _variantes: Dictionary[int, Dictionary] = {}
 var _generateurs: Dictionary[String, int] = {}
+## Accessoires décoratifs du catalogue : définition -> nom (« cosmetique »).
+var _accessoires: Dictionary[int, String] = {}
 var _rares: Array[Dictionary] = []
+var _cosmetiques: Array[Dictionary] = []
 var _annonces: Dictionary[String, bool] = {}
 
 
@@ -20,6 +23,8 @@ func _init(schema: Dictionary) -> void:
 		var id: int = int(item["itemdefid"])
 		if item["type"] == "item" and item.has("espece") and item.has("variante"):
 			_variantes[id] = {"espece": item["espece"], "variante": int(item["variante"])}
+		elif item["type"] == "item" and item.has("cosmetique"):
+			_accessoires[id] = str(item["cosmetique"])
 		elif item["type"] == "playtimegenerator":
 			# « boss » est le champ historique des dix premiers générateurs.
 			# Aucun calcul depuis le niveau, la position ou le numéro de l'espèce.
@@ -31,6 +36,7 @@ func _init(schema: Dictionary) -> void:
 ## Le catalogue survit à la session. Ni les exemplaires ni l'historique de tirage ne la suivent.
 func oublier_compte() -> void:
 	_rares.clear()
+	_cosmetiques.clear()
 	_annonces.clear()
 	charge = false
 	fiable = false
@@ -57,8 +63,8 @@ func definition_de(espece: String, indice: int) -> int:
 	return 0
 
 
-func contient_des_rares() -> bool:
-	return not _rares.is_empty()
+func contient_des_objets() -> bool:
+	return not _rares.is_empty() or not _cosmetiques.is_empty()
 
 
 func instances() -> Array:
@@ -69,10 +75,15 @@ func rares() -> Array[Dictionary]:
 	return _rares.duplicate(true)
 
 
+func cosmetiques() -> Array[Dictionary]:
+	return _cosmetiques.duplicate(true)
+
+
 ## Une seule ligne incohérente invalide tout le résultat. Un objet inconnu bien formé est légitime.
-## {} = erreur, {"rares": []} = lecture valide sans rare.
+## {} = erreur, {"rares": [], "cosmetiques": []} = lecture valide sans objet du jeu.
 func analyser(objets: Array) -> Dictionary:
 	var trouvees: Array[Dictionary] = []
+	var parures: Array[Dictionary] = []
 	var vus: Dictionary[int, Dictionary] = {}
 	for ligne: Variant in objets:
 		if not ligne is Dictionary:
@@ -90,7 +101,12 @@ func analyser(objets: Array) -> Dictionary:
 				return {}
 			continue
 		vus[id] = item
-		if item.quantity == 0 or int(item.flags) & PARTI or not _variantes.has(item.item_definition):
+		if item.quantity == 0 or int(item.flags) & PARTI or \
+				not (_variantes.has(item.item_definition) or _accessoires.has(item.item_definition)):
+			continue
+		if _accessoires.has(item.item_definition):
+			parures.append({"cosmetique": _accessoires[item.item_definition], "objet": String.num_uint64(id),
+				"definition": item.item_definition, "quantite": item.quantity})
 			continue
 		var rare: Dictionary = variante(item.item_definition)
 		# SteamItemInstanceID_t est non signé. Ne jamais le faire transiter par un nombre JSON.
@@ -98,12 +114,13 @@ func analyser(objets: Array) -> Dictionary:
 		rare.definition = item.item_definition
 		rare.quantite = item.quantity
 		trouvees.append(rare)
-	return {"rares": trouvees}
+	return {"rares": trouvees, "cosmetiques": parures}
 
 
 ## Seule une lecture complète remplace la collection. Un achat et un tirage ne sont que des notifications.
 func remplacer(lecture: Dictionary, horodatage: int) -> void:
 	_rares = lecture.rares
+	_cosmetiques = lecture.cosmetiques
 	date = horodatage
 	charge = true
 	fiable = true

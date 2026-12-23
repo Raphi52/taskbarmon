@@ -581,3 +581,14 @@ SUCCES_ASCENSION_10_AIDE,Open Ascension tier 10.,Ouvre le palier 10 de l’Ascen
 SAUVAGE_VIGOUREUSE,Hardy,Vigoureuse,强健
 SAUVAGE_VIGOUREUSE_AIDE,Hardy: every potential is at least %d/100.,Vigoureuse : chaque potentiel vaut au moins %d/100.,强健：每项潜力至少 %d/100。
 SAUVAGE_ALERTE,Hardy wild!,Vigoureuse !,强健野生！
+COSM_CASQUE,Tiny Hard Hat,Mini casque de chantier,迷你安全帽
+COSM_ECHARPE,Rainbow Scarf,Écharpe arc-en-ciel,彩虹围巾
+COSM_COUVEUSE,Golden Incubator,Couveuse dorée,金色孵化器
+COSM_PORTE,In use,En place,使用中
+COSM_A_TOI,Yours · Use it,À toi · Mettre,已拥有 · 使用
+COSM_AILLEURS,Worn by %s · Move it here,Sur %s · Prendre,%s 佩戴中 · 转移
+COSM_ESSAYER,Not yours · Try it,Pas à toi · Essayer,未拥有 · 试用
+COSM_APERCU,Preview · Not yours,Aperçu · Pas à toi,预览 · 未拥有
+COSM_ESSAI,Preview only: this accessory is not yours and nothing is saved.,Aperçu seulement : cet accessoire n’est pas à toi et rien n’est enregistré.,仅为预览：你尚未拥有此装饰且不会保存。
+COSM_AIDE,Just for looks. No bonus.,Pour le style seulement. Aucun bonus.,仅供装扮，没有任何加成。
+COSM_COUVEUSE_AIDE,Decorates both incubator slots.,Décore les deux places de la couveuse.,装饰两个孵化位。

@@ -5,9 +5,12 @@ extends RefCounted
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
+const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 
 var compte := ""
 var fiable := false
+## Accessoires décoratifs du même compte. Ils passent par la même lecture confirmée.
+var cosmetiques := Cosmetiques.new()
 var _instances: Dictionary[String, Dictionary] = {}
 var _par_uid: Dictionary[int, Dictionary] = {}
 var _portees: Dictionary[int, Dictionary] = {}
@@ -44,13 +47,57 @@ func portee(uid: int) -> Dictionary:
 
 ## La copie ne sert qu'au dessin. Le village, les parents et la sauvegarde
 ## continuent de lire la variante de naissance, y compris les anciennes rares locales.
+## Un écran qui fait essayer un accessoire donne lui-même « accessoires » : ce choix n'entre jamais dans la partie.
 func portrait(mon: Dictionary) -> Dictionary:
-	var aspect := portee(mon.get("uid", 0))
-	if aspect.is_empty() or aspect.espece != mon.get("espece"):
+	var uid: int = mon.get("uid", 0)
+	var aspect := portee(uid)
+	var habille: bool = not aspect.is_empty() and aspect.espece == mon.get("espece")
+	var parure: Dictionary = mon.get("accessoires", cosmetiques.parure(uid))
+	if not habille and parure.is_empty():
 		return mon
 	var dessin := mon.duplicate()
-	dessin.variante = aspect.variante
+	if habille:
+		dessin.variante = aspect.variante
+	dessin.accessoires = parure.duplicate()
 	return dessin
+
+
+## Les Mons à publier pour les amis, avec leurs accessoires confirmés. Le reste de la fiche ne change pas.
+func parees(mons: Array) -> Array[Dictionary]:
+	var liste: Array[Dictionary] = []
+	for mon: Dictionary in mons:
+		var parure := cosmetiques.parure(mon.uid)
+		var copie := mon
+		if not parure.is_empty():
+			copie = mon.duplicate()
+			copie.accessoires = parure.duplicate()
+		liste.append(copie)
+	return liste
+
+
+func accessoiriser(p: Partie, nom: String, uid: int) -> bool:
+	if p.trouver(uid).is_empty() or not cosmetiques.porter(nom, uid):
+		return false
+	p.propriete_changee.emit(self)
+	return true
+
+
+func ranger(p: Partie, nom: String, uid: int) -> bool:
+	if not cosmetiques.retirer(uid, Cosmetiques.place(nom)):
+		return false
+	p.propriete_changee.emit(self)
+	return true
+
+
+## La même couveuse dorée habille les deux places de la couveuse.
+func dorer_couveuse(p: Partie, posee: bool) -> bool:
+	var nom := Cosmetiques.de_place(Cosmetiques.COUVEUSE)
+	if not posee:
+		return ranger(p, nom, Cosmetiques.VILLAGE)
+	if not cosmetiques.porter(nom, Cosmetiques.VILLAGE):
+		return false
+	p.propriete_changee.emit(self)
+	return true
 
 
 func porter(p: Partie, apparence: int, uid: int) -> bool:
@@ -94,6 +141,7 @@ func _detacher(c: Dictionary) -> void:
 
 ## Même suspendue, une préférence ne suit pas le résultat d'une combinaison.
 func oublier_porteur(uid: int) -> void:
+	cosmetiques.oublier_porteur(uid)
 	for c: Dictionary in _instances.values():
 		if c.porteur == uid:
 			_detacher(c)
@@ -112,7 +160,8 @@ func vers_dict() -> Dictionary:
 	for c: Dictionary in _instances.values():
 		suivi.append({"compte": c.compte, "objet": c.objet_steam, "espece": c.espece,
 			"variante": c.variante, "porteur": c.porteur})
-	return {"suivi": suivi, "victoires": victoires.duplicate(true), "anciens": anciens.duplicate(true)}
+	return {"suivi": suivi, "victoires": victoires.duplicate(true), "anciens": anciens.duplicate(true),
+		"cosmetiques": cosmetiques.vers_dict()}
 
 
 ## Jamais de conversion en float ou en entier signé des identifiants Steam.
@@ -123,6 +172,7 @@ static func _identifiant(valeur: Variant) -> bool:
 
 
 func depuis_dict(p: Partie, donnees: Dictionary) -> void:
+	cosmetiques.depuis_dict(donnees.get("cosmetiques"), _identifiant)
 	var historique: Variant = donnees.get("victoires")
 	if historique is Dictionary:
 		for id: Variant in historique:
@@ -172,6 +222,8 @@ func synchroniser(p: Partie, service: Service) -> bool:
 	var change := compte != courant or fiable != lecture
 	compte = courant
 	fiable = lecture
+	if cosmetiques.synchroniser(compte, fiable, etat.get("cosmetiques", []), func(uid: int) -> bool: return not p.trouver(uid).is_empty()):
+		change = true
 	_portees.clear()
 	if fiable:
 		for c: Dictionary in fiches():

@@ -33,7 +33,7 @@ func test_la_selection_windows_couvre_les_lectures_fileaccess() -> void:
 	verifier_egal(config.load("res://export_presets.cfg"), OK, "préréglage Windows")
 	var inclus: String = config.get_value("preset.0", "include_filter", "")
 	var exclus: String = config.get_value("preset.0", "exclude_filter", "")
-	for nom: String in ["aventure", "competences", "croisement", "equilibrage", "especes", "recettes"]:
+	for nom: String in ["aventure", "competences", "cosmetiques", "croisement", "equilibrage", "especes", "recettes"]:
 		verifier(inclus.split(",").has("donnees/%s.json" % nom), "JSON explicite " + nom)
 	verifier(inclus.split(",").has("steam/itemdefs.json"), "catalogue")
 	for notice: String in ["assets/polices/OFL.txt", "addons/godotsteam/license.md"]:

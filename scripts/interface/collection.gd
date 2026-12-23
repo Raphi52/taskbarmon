@@ -108,6 +108,8 @@ func fiche_exemplaire(choix: Dictionary) -> Dictionary:
 	var resultat := espece.duplicate()
 	resultat.portrait = {"uid": choix.uid, "stade": choix.stade, "variante": choix.variante,
 		"decalage_teinte": _partie.decalage_teinte(espece, choix.variante)}
+	if choix.has("accessoires"):
+		resultat.portrait.accessoires = choix.accessoires
 	return resultat
 
 

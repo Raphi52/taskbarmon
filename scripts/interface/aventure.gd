@@ -240,7 +240,7 @@ func _equipe_changee() -> bool:
 		var c := partie.trouver(partie.aventuriers[i])
 		if mon.visible != (not c.is_empty() and c.poste == ""):
 			return true
-		if mon.visible and (mon.uid != c.uid or mon.stade != c.stade or mon.variante != partie.steam.portrait(c).variante or mon.espece_id != c.espece):
+		if mon.visible and not mon.montre(partie.steam.portrait(c)):
 			return true
 	return false
 
@@ -248,7 +248,8 @@ func _equipe_changee() -> bool:
 func _habiller(mon: Creature, espece: String, c: Dictionary) -> void:
 	c = partie.steam.portrait(c)
 	var variante := int(c.get("variante", 0))
-	if mon.espece_id == espece and mon.uid == c.get("uid", 0) and mon.stade == c.get("stade", 1) and mon.variante == variante:
+	if mon.espece_id == espece and mon.uid == c.get("uid", 0) and mon.stade == c.get("stade", 1) and mon.variante == variante \
+			and mon.accessoires == c.get("accessoires", {}):
 		return
 	var fiche: Dictionary = partie.especes[espece]
 	mon.configurer(fiche, c, partie.decalage_teinte(fiche, variante))

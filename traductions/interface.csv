@@ -264,6 +264,50 @@ FICHE_COMPARER,Compare,Comparer,对比
 FICHE_FIN,Comparing with #%d ×,Écarts avec #%d ×,对比 #%d ×
 FICHE_AIDE,"Pin this Mon, then select another to compare stats.",Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
 COMP_OUVRIR,Skills,Compétences,技能
+COMP_MON,Mon skills,Compétences du Mon,伙伴技能
+TALENT_OUVRIR,Talents,Talents,天赋
+TALENT_TITRE,Village talents,Talents du village,村庄天赋
+TALENT_PORTEE,For all current and future Mons,Pour tous les Mons actuels et futurs,对现在和未来的所有伙伴生效
+TALENT_PRODUCTION,Helping Paw,Coup de patte,得力帮手
+TALENT_MINE,Iron Paws,Pattes de fer,铁爪
+TALENT_FERME,Green Paws,Pattes vertes,园艺巧爪
+TALENT_APPRENTISSAGE,Curiosity,Soif de savoir,求知欲
+TALENT_TRAVAIL,Hard at Work,À l’ouvrage,勤劳能干
+TALENT_AVENTURE,Trailblazer,En vadrouille,四处探险
+TALENT_COUVEUSE,Cozy Nest,Nid douillet,温暖小窝
+TALENT_OUVERT,Nest Watch,Veille attentive,悉心守护
+TALENT_ABSENT,Sweet Dreams,Douce nuit,甜美梦乡
+TALENT_RENDEMENT,Production,Production,生产
+TALENT_XP,Experience,Expérience,经验
+TALENT_ECLOSION,Hatching,Éclosion,孵化
+TALENT_EFFET_PRODUCTION,Output of all four buildings,Production des 4 bâtiments,四座建筑的产量
+TALENT_EFFET_MINE,Mine and workshop output,Production mine et atelier,矿场和工坊产量
+TALENT_EFFET_FERME,Farm and kitchen output,Production ferme et cuisine,农场和厨房产量
+TALENT_EFFET_APPRENTISSAGE,Work and adventure XP,XP au travail et en aventure,工作和冒险经验
+TALENT_EFFET_TRAVAIL,Work XP,XP au travail,工作经验
+TALENT_EFFET_AVENTURE,Adventure XP,XP en aventure,冒险经验
+TALENT_EFFET_COUVEUSE,Hatching speed in all modes,Vitesse d’éclosion en jeu et hors ligne,在线和离线孵化速度
+TALENT_EFFET_OUVERT,Hatching speed while playing,Vitesse d’éclosion en jeu,在线孵化速度
+TALENT_EFFET_ABSENT,Offline hatching speed,Vitesse d’éclosion hors ligne,离线孵化速度
+TALENT_VERROU,Locked,Verrouillé,未解锁
+TALENT_DISPO,Available,Disponible,可购买
+TALENT_ACQUIS,Learned,Acquis,已获得
+TALENT_MAX,Max rank,Rang max,已满级
+TALENT_STOCK_BAS,Low stock,Stock bas,库存不足
+TALENT_PARENT,Requires %s · Rank 1,Requis · %s au rang 1,需要%s达到1级
+TALENT_PRET,Paid from village stock,Achat sur le stock du village,消耗村庄库存
+TALENT_REFUS,Not enough resources,Ressources insuffisantes,资源不足
+TALENT_RANG,Rank %d/%d,Rang %d/%d,等级 %d/%d
+TALENT_BONUS,This talent · Now → Next,Ce talent · Actuel → Suivant,此天赋加成 · 当前 → 下一级
+TALENT_ACTIF,This talent’s bonus,Bonus de ce talent,此天赋加成
+TALENT_TOTAL,Total talent bonuses,Bonus cumulés des talents,天赋加成合计
+TALENT_EN_JEU,Game open,Jeu ouvert,在线
+TALENT_HORS_LIGNE,Offline,Hors ligne,离线
+TALENT_RESSOURCE,Resource,Ressource,资源
+TALENT_STOCK,Stock,Stock,库存
+TALENT_PRIX,Cost,Prix,价格
+TALENT_MANQUE,Short,Manque,缺少
+TALENT_ACHETER,Buy rank %d,Acheter le rang %d,购买第%d级
 COMP_TITRE,Skills · Available points: %d,Compétences · Points libres : %d,技能 · 可用点数：%d
 COMP_DEBUT,Your Mon earns one skill point each time it levels up.,Ton Mon gagne un point de compétence à chaque niveau gagné.,伙伴每升一级就能获得1个技能点。
 COMP_STADE,at stage 2,au stade 2,第2阶段解锁

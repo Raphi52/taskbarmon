@@ -13,6 +13,7 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
+const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
@@ -25,6 +26,9 @@ var temoin := 0
 var village: Village
 var competences := Button.new()
 var arbre: Arbre
+var talents := Button.new()
+var arbre_talents: TalentsVillage
+var _portee := Label.new()
 var service: Service
 var propriete := Button.new()
 var inventaire := Button.new()
@@ -181,6 +185,13 @@ func _construire_bandeau() -> void:
 	_page.add_theme_color_override("font_color", Style.CREME)
 	_page.size_flags_horizontal = SIZE_EXPAND_FILL
 	ligne.add_child(_page)
+	_portee.add_theme_color_override("font_color", Style.OR)
+	_portee.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_portee.add_theme_font_size_override("font_size", 15)
+	_portee.size_flags_horizontal = SIZE_EXPAND_FILL
+	ligne.add_child(_portee)
+	talents.name = "Talents"
+	talents.pressed.connect(_basculer_arbre.bind(true))
 	competences.name = "Competences"
 	competences.pressed.connect(_basculer_arbre)
 	# Le libellé change sous la souris. Godot calcule alors la largeur avec les marges du survol.
@@ -189,7 +200,8 @@ func _construire_bandeau() -> void:
 		survol.content_margin_left = 18
 		survol.content_margin_right = 18
 		competences.add_theme_stylebox_override(etat, survol)
-	for info: Button in [village.tout_auto, competences]:
+		talents.add_theme_stylebox_override(etat, survol)
+	for info: Button in [village.tout_auto, talents, competences]:
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
 		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
@@ -220,11 +232,18 @@ func _fermer_arbre() -> void:
 	if arbre != null:
 		arbre.free()
 		arbre = null
+	if arbre_talents != null:
+		arbre_talents.free()
+		arbre_talents = null
 
 
-func _basculer_arbre() -> void:
-	if arbre != null:
+func _basculer_arbre(pour_village := false) -> void:
+	if arbre != null or arbre_talents != null:
 		_fermer_arbre()
+	elif pour_village:
+		arbre_talents = TalentsVillage.new(partie)
+		arbre_talents.modification.connect(_apres_action)
+		_bandeau.add_sibling(arbre_talents)
 	elif not partie.trouver(uid).is_empty():
 		arbre = Arbre.new(partie)
 		arbre.modification.connect(_apres_action)
@@ -240,11 +259,20 @@ func _pages() -> void:
 	_commerce.visible = _details or bloque
 	if _commerce.visible:
 		_fermer_arbre()
-	_comparer.visible = not _commerce.visible
-	village.visible = not _commerce.visible and arbre == null
+	_entete.visible = arbre_talents == null
+	_comparer.visible = not _commerce.visible and _entete.visible
+	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
 	_bandeau.visible = not _commerce.visible
-	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_OUVRIR")
-	if arbre != null:
+	competences.visible = arbre_talents == null
+	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_MON")
+	talents.visible = arbre == null
+	talents.text = Langues.texte("CARNET_RETOUR" if arbre_talents != null else "TALENT_OUVRIR")
+	_portee.visible = arbre_talents != null
+	if arbre_talents != null:
+		_page.text = Langues.texte("TALENT_TITRE")
+		_portee.text = Langues.texte("TALENT_PORTEE")
+		arbre_talents.actualiser()
+	elif arbre != null:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
@@ -257,9 +285,12 @@ func _reprendre_jouable() -> void:
 	choisir(_dernier_jouable if not partie.trouver(_dernier_jouable).is_empty() else partie.creatures[0].uid)
 
 
-## Depuis une apparence, revenir au dernier Mon sélectionné.
+## Fermer la vue de détail sans quitter le Village ni perdre le Mon sélectionné.
 func retour() -> bool:
-	if arbre != null:
+	if arbre_talents != null:
+		_basculer_arbre()
+		talents.grab_focus.call_deferred()
+	elif arbre != null:
 		_basculer_arbre()
 	elif _commerce.visible and not partie.creatures.is_empty():
 		_details = false

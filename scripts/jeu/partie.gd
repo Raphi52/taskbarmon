@@ -43,6 +43,7 @@ const Competences := preload("res://scripts/jeu/competences.gd")
 const Reproduction := preload("res://scripts/jeu/reproduction.gd")
 const Combinateur := preload("res://scripts/jeu/combinateur.gd")
 const Carburant := preload("res://scripts/jeu/carburant.gd")
+const TalentsVillage := preload("res://scripts/jeu/talents_village.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
@@ -84,6 +85,7 @@ var oeuf: Dictionary:
 		oeufs[0] = valeur
 ## Festin, surchauffe, 2e couveuse et Maîtrise du Village (scripts/jeu/carburant.gd).
 var carburant: Carburant
+var _talents_village := TalentsVillage.new()
 var reproduction := Reproduction.new()
 var combinateur := Combinateur.new()
 var en_duel: Callable
@@ -155,6 +157,7 @@ func nouvelle() -> void:
 	fraction_seconde = 0.0
 	creatures.clear()
 	carburant.depuis_dict({})
+	_talents_village.depuis_dict({})
 	oeufs.assign([{}])
 	reproduction.depuis_dict({}, especes)
 	combinateur.depuis_dict({}, especes, _niveau_max())
@@ -408,10 +411,10 @@ func _niveau_cuisine() -> int:
 	return int(village.niveaux.get("cuisine", 1))
 
 
-## XP du travail et de l'aventure : Festin (s'il brûle) puis Maîtrise.
-func facteur_xp(actif: bool = festin_actif()) -> float:
+## Le travail et son rattrapage partagent le même taux. L'aventure a sa propre spécialité.
+func facteur_xp(actif: bool = festin_actif(), en_aventure: bool = false) -> float:
 	var festin := 1.0 + carburant.bonus_xp_festin(_niveau_cuisine(), village.niveau_max()) if actif else 1.0
-	return festin * carburant.facteur_maitrise()
+	return festin * carburant.facteur_maitrise() * _talents_village.facteur("xp_aventure" if en_aventure else "xp_travail")
 
 
 ## Dégâts et récolte en aventure pendant le Festin.
@@ -786,7 +789,7 @@ func _attaques_gisement() -> Dictionary:
 
 
 func _xp_aventure(membre: Dictionary, xp: float, festin: bool = festin_actif()) -> float:
-	return xp * (1.0 + competences.bonus(membre).xp / 100.0) * facteur_xp(festin)
+	return xp * (1.0 + competences.bonus(membre).xp / 100.0) * facteur_xp(festin, true)
 
 
 func duree_parcours(equipe: Array = aventuriers) -> int:
@@ -1022,6 +1025,7 @@ func _production(creature: Dictionary, poste: String) -> float:
 	var taux: float = float(travail.get("production_par_heure", 60.0)) / 3600.0
 	taux *= float(stats(creature)[poste]) / 10.0
 	taux *= (1.0 + village.bonus(poste)) * carburant.facteur_maitrise()
+	taux *= _talents_village.facteur(poste)
 	if poste != metier(creature):
 		taux *= float(travail.get("efficacite_hors_metier", 0.5))
 	else:
@@ -1118,7 +1122,8 @@ func _attente_couveuse(cout: Dictionary) -> float:
 
 
 func _vitesse_couveuse(ouvert: bool) -> float:
-	return float(_regle("couveuse", "acceleration_jeu_ouvert", 3)) if ouvert else 1.0
+	var vitesse := float(_regle("couveuse", "acceleration_jeu_ouvert", 3)) if ouvert else 1.0
+	return vitesse * _talents_village.facteur("jeu_ouvert" if ouvert else "hors_ligne")
 
 
 ## Vitesse affichée : avec la surchauffe si le stock la paie en ce moment.
@@ -1387,6 +1392,24 @@ func payer(cout: Dictionary) -> bool:
 	for nom: String in cout:
 		crediter(nom, -float(cout[nom]))
 	return true
+
+
+## Par identifiant stable. Le catalogue et les offres sont des copies pour l'écran.
+func catalogue_talents_village() -> Dictionary:
+	return _talents_village.catalogue()
+
+
+func consulter_talent_village(id: String) -> Dictionary:
+	return _talents_village.consulter(id, peut_payer)
+
+
+func acheter_talent_village(id: String) -> bool:
+	return _talents_village.acheter(id, peut_payer, payer)
+
+
+## Pourcentage cumulé de la branche et de sa spécialité sur cette cible.
+func bonus_talent_village(cible: String) -> int:
+	return _talents_village.bonus(cible)
 
 
 func ameliorer(poste: String) -> bool:
@@ -2038,6 +2061,7 @@ func vers_dict() -> Dictionary:
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
 		"bonus_historiques": _bonus_historiques.duplicate(true),
+		"talents_village": _talents_village.vers_dict(),
 		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
@@ -2067,6 +2091,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	village.depuis_dict(donnees.get("village", {}))
 	# Avant le Carnet, qui borne ses records avec le Festin déjà joué. Anciennes sauvegardes : tout éteint.
 	carburant.depuis_dict(donnees.get("carburant", {}))
+	_talents_village.depuis_dict(donnees.get("talents_village"))
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	_relire_bonus_historiques(donnees)
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)

@@ -36,10 +36,15 @@ const CONTOUR := Bande.ENCRE
 const RAYON_COUVEUSE := 28.0 # socle de 52 px, contour compris
 const PLACE_ALERTE := 18.0
 const HAUTEUR_BANDEAU := 19.0
+## Une vigoureuse s'annonce en toutes lettres à son arrivée. Ses étoiles, elles, la suivent jusqu'au bout.
+const DUREE_ALERTE_VIGUEUR := 2.8
 const MARGE_POSTE := 2.0
 const PAS_GROUPE := 0.5
 const COULEURS_RESSOURCES := {"minerai": Color("7fc8f0"), "recolte": Color("8fd16a"), "outils": Color("f2a541"),
 	"plats": Color("f27c8c")}
+
+const ETOILE: PackedVector2Array = [Vector2(0, -3.6), Vector2(1.1, -1.1), Vector2(3.6, 0), Vector2(1.1, 1.1),
+	Vector2(0, 3.6), Vector2(-1.1, 1.1), Vector2(-3.6, 0), Vector2(-1.1, -1.1)]
 
 enum PhaseSauvage { AUCUNE, APPROCHE, SUSPENSE, FUITE }
 
@@ -75,6 +80,7 @@ var _sauvage: CreatureJeu = null
 var _sauvage_donnees: Dictionary = {}
 var _phase_sauvage: PhaseSauvage = PhaseSauvage.AUCUNE
 var _minuteur_sauvage: float = 0.0
+var _alerte_vigueur := 0.0
 ## Effets passagers : {genre, x, y, age, duree, texte, couleur}.
 var _effets: Array[Dictionary] = []
 ## Dernier coup de pouce par créature, poste ou couveuse (millisecondes) : un délai entre deux gains.
@@ -125,6 +131,9 @@ func _ouvrir_partie() -> void:
 	chemin_sauvegarde = Session.chemin_profil(_chemin_local, _compte)
 	collection = Collection.new()
 	partie = Partie.new()
+	partie.succes.especes_obtenues = collection.obtenues
+	partie.succes.rares_obtenus = collection.rares
+	collection.changee.connect(partie.relever_succes)
 	affichage = AffichageAventure.new()
 	affichage.name = "Aventure"
 	affichage.partie = partie
@@ -153,6 +162,7 @@ func _ouvrir_partie() -> void:
 	partie.evolution.connect(_sur_evolution)
 	partie.niveau_gagne.connect(_sur_niveau_gagne)
 	partie.sauvage_apparue.connect(_sur_sauvage_apparue)
+	partie.succes_gagnes.connect(_envoyer_succes)
 	_attente_sauvegarde = _periode_sauvegarde()
 	_synchroniser()
 	affichage.suivre_coup(0.0)
@@ -183,6 +193,7 @@ func _changer_profil() -> bool:
 	partie.evolution.disconnect(_sur_evolution)
 	partie.niveau_gagne.disconnect(_sur_niveau_gagne)
 	partie.sauvage_apparue.disconnect(_sur_sauvage_apparue)
+	partie.succes_gagnes.disconnect(_envoyer_succes)
 	partie.en_duel = Callable()
 	var bande := get_parent() as Bande
 	var interface := bande.get_node("Interface")
@@ -199,6 +210,7 @@ func _changer_profil() -> bool:
 	_sauvage_donnees = {}
 	_phase_sauvage = PhaseSauvage.AUCUNE
 	_minuteur_sauvage = 0.0
+	_alerte_vigueur = 0.0
 	_derniers_coups.clear()
 	_effets.clear()
 	_tirage = {}
@@ -249,6 +261,7 @@ func _process(delta: float) -> void:
 			# Classement Steam (score d'équipe) : le service décide s'il envoie (mode Steam, score monté, période).
 			if enregistre and _compte_actif():
 				_service.envoyer_score_equipe(partie.creatures)
+				_envoyer_succes()
 		elif incubation and partie.reproduction.oeuf.is_empty():
 			# La simulation de cette image est complète. Le score reste périodique.
 			enregistrer()
@@ -361,6 +374,8 @@ func _actualiser_visibilite() -> void:
 		_sauvage.visible = village_visible and (not compacte or (not duel and _sauvage.position.x > 32 \
 			and _sauvage.position.x < fin_postes()))
 	affichage.alerte = compacte and not village_visible and _alerte_visible()
+	affichage.alerte_vigoureuse = affichage.alerte and _sauvage_vigoureuse()
+	affichage.annonce_vigueur = affichage.alerte and _alerte_vigueur > 0.0
 	affichage.bandeau = compacte and not village_visible and croisement != null and croisement.bandeau.limites() != Vector2.ZERO
 
 
@@ -549,6 +564,23 @@ func _alerte_visible() -> bool:
 	return _sauvage != null and _phase_sauvage != PhaseSauvage.FUITE
 
 
+func _sauvage_vigoureuse() -> bool:
+	return _sauvage != null and _sauvage_donnees.get("vigoureuse", false)
+
+
+## L'annonce marche devant la vigoureuse qui entre, sous les compteurs, sans jamais la couvrir. Vide quand un ami passe : il a sa propre ligne.
+func cadre_vigueur() -> Rect2:
+	if _alerte_vigueur <= 0.0 or not village_visible or not _alerte_visible() or message_visible() \
+			or (croisement != null and croisement.bandeau.deux_lignes):
+		return Rect2()
+	var taille := 11 if compacte else 14
+	var largeur := POLICE_BANDE.get_string_size(Langues.texte("SAUVAGE_ALERTE"), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
+	var gauche := Bande.cadre_jeu(_largeur).position.x + 2 if compacte else 2.0
+	var devant := _sauvage.position.x + CreatureJeu.HAUTEUR_IMAGE * 0.5 * _sauvage.scale.x + 5
+	var x := clampf(devant, gauche, maxf(gauche, fin_postes() - largeur))
+	return Rect2(x, 18 if compacte else 20, largeur, taille + 6)
+
+
 ## La bulle suit la sauvage dans l'espace libre le plus proche, jamais sur une valeur.
 func cadre_alerte(cadres: Array[Rect2]) -> Rect2:
 	if not village_visible or not _alerte_visible():
@@ -608,6 +640,9 @@ func intervalles_clic() -> Array[Vector2]:
 			else:
 				zones.append(Vector2(alerte.position.x, alerte.end.x))
 		zones.append(passage)
+		var annonce := cadre_vigueur()
+		if annonce.has_area():
+			zones.append(Vector2(annonce.position.x - 1, annonce.end.x + 1))
 	return zones
 
 
@@ -750,6 +785,12 @@ func _compte_actif() -> bool:
 		and _service.compte_progression() == _compte
 
 
+## Le service écarte de lui-même l'app de test, un autre compte et ce que Steam a déjà enregistré.
+func _envoyer_succes() -> void:
+	if _compte_actif():
+		_service.envoyer_succes(partie.succes.acquis.keys(), _compte)
+
+
 func _sur_eclosion(mon: Dictionary) -> void:
 	# Sauver l'œuf consommé et le Mon avant tout appel. La demande vit seulement
 	# dans cette session et ne retarde ni le travail ni la prochaine couvée.
@@ -834,6 +875,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 	if _sauvage != null or _largeur <= 0.0:
 		return  # une sauvage traverse déjà : celle-ci passe sans être vue
 	_sauvage_donnees = donnees
+	_alerte_vigueur = DUREE_ALERTE_VIGUEUR if donnees.get("vigoureuse", false) else 0.0
 	_sauvage = CreatureJeu.new()
 	_sauvage.material = Bande.encrage()
 	_sauvage.sauvage = true
@@ -850,6 +892,7 @@ func _sur_sauvage_apparue(donnees: Dictionary) -> void:
 func _suivre_sauvage(delta: float) -> void:
 	if _sauvage == null:
 		return
+	_alerte_vigueur = maxf(0.0, _alerte_vigueur - delta)
 	match _phase_sauvage:
 		PhaseSauvage.APPROCHE:
 			if _sauvage.est_arrivee():
@@ -1066,6 +1109,8 @@ func _peindre_dessus() -> void:
 	for i: int in cadres.size():
 		var poste: Dictionary = postes[i]
 		_peindre_compteur(cadres[i], poste.ressource, _stock(poste))
+	if _sauvage_vigoureuse() and _sauvage.visible:
+		_peindre_vigueur()
 	if _alerte_visible():
 		_peindre_bulle_sauvage(cadre_alerte(cadres).get_center())
 	elif not cadres.is_empty() and not partie.aventuriers.is_empty() and partie.aventuriers.size() == partie.creatures.size():
@@ -1074,10 +1119,29 @@ func _peindre_dessus() -> void:
 		var largeur := POLICE_BANDE.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
 		var centre := 16 + _village() * 0.5 if compacte else (centre_du_poste("atelier") + centre_du_poste("cuisine")) * 0.5
 		if largeur < _village():
-			var y := 18 if compacte else 23
-			Bande.cuir(_dessus, Rect2(centre - largeur / 2, y, largeur, taille + 6))
-			_dessus.draw_string(POLICE_BANDE, Vector2(centre - largeur / 2, y + taille + 1), texte,
-				HORIZONTAL_ALIGNMENT_CENTER, largeur, taille, Bande.IVOIRE)
+			_etiquette(Rect2(centre - largeur / 2, 18 if compacte else 23, largeur, taille + 6), texte, Bande.IVOIRE)
+
+
+func _etiquette(cadre: Rect2, texte: String, couleur: Color) -> void:
+	var taille := int(cadre.size.y) - 6
+	Bande.cuir(_dessus, cadre)
+	_dessus.draw_string(POLICE_BANDE, cadre.position + Vector2(0, taille + 1), texte,
+		HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, couleur)
+
+
+## Trois étoiles dorées tournent autour de la vigoureuse, et son nom de trait s'affiche à l'arrivée.
+func _peindre_vigueur() -> void:
+	var rayon := CreatureJeu.HAUTEUR_IMAGE * _sauvage.scale.y * 0.5
+	var centre := _sauvage.position - Vector2(0, rayon)
+	for i: int in 3:
+		var angle := _temps * 2.2 + TAU * i / 3.0
+		_dessus.draw_set_transform(centre + Vector2(cos(angle) * rayon, sin(angle) * rayon * 0.8), angle, Vector2.ONE)
+		Lisse.polyligne(_dessus, ETOILE, CONTOUR, 2.4, true)
+		Lisse.polygone(_dessus, ETOILE, Bande.OR)
+	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var cadre := cadre_vigueur()
+	if cadre.has_area():
+		_etiquette(cadre, Langues.texte("SAUVAGE_ALERTE"), Bande.OR)
 
 
 ## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.
@@ -1121,7 +1185,7 @@ func _peindre_couveuse(c: float) -> void:
 
 func _peindre_bulle_sauvage(p: Vector2) -> void:
 	Lisse.cercle(_dessus, p, 7.0, CONTOUR)
-	Lisse.cercle(_dessus, p, 5.8, Color("fff7ea"))
+	Lisse.cercle(_dessus, p, 5.8, Bande.OR if _sauvage_vigoureuse() else Color("fff7ea"))
 	var texte: String = "!" if _phase_sauvage == PhaseSauvage.APPROCHE else "?"
 	_dessus.draw_string(ThemeDB.fallback_font, p + Vector2(-2.5, 4.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e0483c"))
 

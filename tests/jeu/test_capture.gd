@@ -106,3 +106,132 @@ func test_sur_beaucoup_de_tentatives_le_taux_suit_la_chance() -> void:
 			partie.affecter()
 	var taux: float = reussites / 2000.0
 	verifier(absf(taux - chance) < 0.04, "taux mesuré %.3f pour une chance de %.3f" % [taux, chance])
+
+
+# --- Sauvages vigoureuses --------------------------------------------------------------------------------------------
+
+## Les passages d'une même graine, avec ou sans le trait. Le tirage du trait a sa propre graine.
+func _passages(chance: float, graine_vigueur: int, nombre := 60) -> Array:
+	var p := Partie.new()
+	p.hasard.seed = 13
+	p.hasard_butin.seed = 13
+	p.hasard_vigueur.seed = graine_vigueur
+	p.reglages.sauvages.vigoureuse.chance = chance
+	p.nouvelle()
+	var vus := []
+	for i: int in nombre:
+		p.programmer_sauvage()
+		var s := p._nouvelle_sauvage()
+		vus.append([p.prochain_sauvage, s, p.chance_capture(s.niveau), p.hasard.state])
+	return vus
+
+
+func test_le_trait_ne_decale_ni_rythme_ni_espece_ni_niveau_ni_chance() -> void:
+	var sans := _passages(0.0, 1)
+	for graine: int in 5:
+		var avec := _passages(0.35, graine)
+		for i: int in sans.size():
+			var s: Dictionary = avec[i][1]
+			verifier_egal([avec[i][0], s.espece, s.niveau, avec[i][2], avec[i][3]],
+				[sans[i][0], sans[i][1].espece, sans[i][1].niveau, sans[i][2], sans[i][3]], "passage %d, graine 13 intacte" % i)
+
+
+func test_potentiel_minimum_et_part_des_vigoureuses() -> void:
+	var regles: Dictionary = Partie.new().reglages.sauvages.vigoureuse
+	var minimum := int(regles.potentiel_min)
+	var vues := _passages(regles.chance, 7, 2000)
+	verifier(not vues[0][1].has("vigoureuse"), "la première sauvage reste ordinaire")
+	var vigoureuses := vues.filter(func(v: Array) -> bool: return v[1].has("vigoureuse"))
+	var part := vigoureuses.size() / 2000.0
+	verifier(absf(part - float(regles.chance)) < 0.04, "part mesurée %.3f" % part)
+	var bas := 100
+	for v: Array in vigoureuses:
+		verifier_egal(v[1].potentiel.keys(), Partie.Caracteristiques.APTITUDES, "cinq aptitudes")
+		bas = mini(bas, v[1].potentiel.values().min())
+	verifier_egal(bas, minimum, "le minimum est atteint, jamais dépassé vers le bas")
+	var ordinaire := 100
+	for uid: int in range(1, 300):
+		ordinaire = mini(ordinaire, Partie.Caracteristiques.potentiel(uid, "ornisoc").values().min())
+	verifier(ordinaire < 5 and minimum >= 50, "une naissance ordinaire descend à %d, une vigoureuse à %d" % [ordinaire, minimum])
+
+
+func test_vigoureuse_attrapee_gardee_et_jamais_rare() -> void:
+	var p := Partie.new()
+	p.nouvelle()
+	p.reglages.capture.chance_min = 1.0
+	var anciens: Array = p.vers_dict().creatures
+	var potentiel := {"combat": 60, "mine": 71, "ferme": 82, "atelier": 93, "cuisine": 100}
+	verifier(p.tenter_capture({"espece": "ornisoc", "niveau": 4, "vigoureuse": true, "potentiel": potentiel}), "attrapée")
+	var mon: Dictionary = p.creatures[-1]
+	verifier_egal([mon.vigoureuse, mon.potentiel, mon.variante, mon.niveau], [true, potentiel, 0, 4], "son trait, jamais une rare")
+	verifier(p.steam.fiches().is_empty(), "rien pour le marché Steam")
+	verifier_egal(p.vers_dict().creatures.slice(0, 3), anciens, "les Mons déjà là ne changent pas")
+	p.tenter_capture({"espece": "ornisoc", "niveau": 4})
+	verifier(not p.creatures[-1].has("vigoureuse"), "une ordinaire n'a pas le trait")
+	verifier_egal(p.creatures[-1].potentiel, Partie.Caracteristiques.potentiel(p.creatures[-1].uid, "ornisoc"), "ni son potentiel")
+	var relue := Partie.new()
+	relue.depuis_dict(p.vers_dict())
+	verifier_egal(relue.vers_dict().creatures, p.vers_dict().creatures, "trait et potentiel relus")
+
+
+func test_recharger_ne_retire_pas_le_trait_suivant() -> void:
+	var chemin := "user://tests/vigueur-%d.json" % Time.get_ticks_usec()
+	var p := Partie.new()
+	p.nouvelle()
+	p._nouvelle_sauvage()
+	p.sauvegarder(chemin, 0.0)
+	var suite := []
+	for i: int in 10:
+		suite.append(p._nouvelle_sauvage())
+	var relue := Partie.new()
+	relue.charger(chemin, 0.0)
+	for i: int in 10:
+		verifier_egal(relue._nouvelle_sauvage(), suite[i], "même passage après relance")
+	for fichier: String in [chemin, chemin + ".bak"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+
+
+func test_la_vigoureuse_se_voit_sur_la_bande_et_dans_sa_fiche() -> void:
+	var langue := TranslationServer.get_locale()
+	effacer_partie_de_test()
+	var bande: Node = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	var jeu = bande.get_node("Jeu")
+	var ui = bande.get_node("Interface")
+	jeu.facteur_temps = 0.0
+	var trait_ := {"espece": "ornisoc", "niveau": 4, "vigoureuse": true,
+		"potentiel": {"combat": 60, "mine": 60, "ferme": 60, "atelier": 60, "cuisine": 60}}
+	jeu.partie.sauvage_apparue.emit(trait_)
+	for vue: Array in [["village", 320, 48], ["aventure", 320, 48], ["deux", 320, 96], ["grand", 1200, 64]]:
+		ui.reglages.vue = vue[0]
+		bande.poser(Rect2i(0, 0, vue[1], vue[2]))
+		jeu._alerte_vigueur = jeu.DUREE_ALERTE_VIGUEUR
+		for code: String in ["en", "fr", "zh_CN"]:
+			ui.Langues.choisir(code)
+			jeu._process(0.01)
+			var cadre: Rect2 = jeu.cadre_vigueur()
+			if vue[0] == "aventure":
+				verifier(jeu.affichage.alerte_vigoureuse and jeu.affichage.annonce_vigueur and not cadre.has_area(), "annonce dans le titre")
+				continue
+			verifier(cadre.has_area() and cadre.end.x <= jeu.fin_postes() and cadre.end.y <= 48, "annonce %s %s : %s" % [vue[0], code, cadre])
+			verifier(cadre.position.x >= jeu._sauvage.position.x, "elle ne couvre pas la sauvage")
+			for stock: Rect2 in jeu.cadres_stocks():
+				verifier(not cadre.intersects(stock), "les stocks restent lisibles")
+			if vue[0] == "grand":
+				verifier(jeu.intervalles_clic().any(func(z: Vector2) -> bool: return z.x <= cadre.position.x and z.y >= cadre.end.x), "dans la région de la fenêtre")
+	jeu._suivre_sauvage(jeu.DUREE_ALERTE_VIGUEUR)
+	verifier(not jeu.cadre_vigueur().has_area(), "l'annonce est brève")
+	verifier(ui._montrer_infobulle(jeu._sauvage), "survol")
+	verifier_egal(ui.infobulle().lignes()[-1], ui.Langues.texte("INFOBULLE_SAUVAGE") + " · " + ui.Langues.texte("SAUVAGE_VIGOUREUSE"), "infobulle")
+	jeu.partie.reglages.capture.chance_min = 1.0
+	jeu.partie.tenter_capture(trait_)
+	ui.ouvrir_panneau()
+	var fiche = ui.panneau().fiche_mon
+	ui.panneau().ouvrir_fiche(jeu.partie.creatures[-1].uid)
+	verifier(fiche._detail.text.contains(ui.Langues.texte("SAUVAGE_VIGOUREUSE")) and fiche._detail.tooltip_text.contains("60/100"), "fiche : " + fiche._detail.text)
+	ui.panneau().ouvrir_fiche(1)
+	verifier(not fiche._detail.text.contains(ui.Langues.texte("SAUVAGE_VIGOUREUSE")) and fiche._detail.tooltip_text.is_empty(), "un Mon ordinaire")
+	ui.fermer_panneau()
+	bande.free()
+	effacer_partie_de_test()
+	TranslationServer.set_locale(langue)

@@ -3,6 +3,7 @@
 extends Control
 
 signal retour(numero: int)
+signal voir_succes
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
@@ -11,6 +12,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+const PageSucces := preload("res://scripts/interface/succes.gd")
 const DEFIS := ["boss", "vitesse", "recolte"]
 const ENCRES := [Color("b53f38"), Color("295b9c"), Color("177357")]
 const PAPIER := Color("fff7dd")
@@ -29,6 +31,7 @@ var _textes: Dictionary[String, Label] = {}
 var _preparer := Button.new()
 var _retour := Button.new()
 var _suite := Button.new()
+var succes := Button.new()
 var _paysage := Paysage.new()
 var _boss := Portrait.new()
 
@@ -77,8 +80,8 @@ func _init(p: Partie) -> void:
 	_partie = p
 	position = Vector2(-160, 0)
 	size = Vector2(1160, 540)
-	_texte("titre", Rect2(95, 20, 288, 54), 25, Style.CONTOUR, true)
-	_texte("total", Rect2(375, 23, 162, 46), 17, PAPIER)
+	_texte("titre", Rect2(93, 20, 154, 54), 17, Style.CONTOUR, true)
+	_texte("total", Rect2(411, 23, 130, 46), 16, PAPIER)
 	for n: int in range(1, p.aventure.niveaux.size() + 1):
 		_ajouter_carte(n)
 	_action(_preparer, Rect2(763, 463, 369, 51), _demander, 17)
@@ -97,6 +100,17 @@ func _init(p: Partie) -> void:
 	_texte("forces", Rect2(582, 377, 550, 27), 15, PETROLE)
 	_texte("astuce", Rect2(582, 403, 550, 27), 15)
 	_texte("consigne", Rect2(580, 431, 554, 27), 14, Style.FAUVE, false, false)
+	# En dernier : Tab passe toujours de la carte à sa préparation.
+	_action(succes, Rect2(252, 25, 152, 42), voir_succes.emit, 14)
+	for etat: String in ["normal", "hover"]:
+		var cadre := Style.boite(Style.OR if etat == "normal" else Style.PECHE_SURVOL, Style.FAUVE, 2, 14, 4, 1)
+		cadre.content_margin_left = 30
+		succes.add_theme_stylebox_override(etat, cadre)
+	succes.draw.connect(func() -> void:
+		PageSucces.coupe(succes, Vector2(17, 21), 1.05, Style.FAUVE)
+		if not _partie.succes.a_lire.is_empty():
+			Lisse.cercle(succes, Vector2(146, 5), 7, PAPIER)
+			Lisse.cercle(succes, Vector2(146, 5), 5, ENCRES[0]))
 
 
 func _ready() -> void:
@@ -256,7 +270,11 @@ func _afficher() -> void:
 	if a.ascension_max > 1:
 		_textes.total.text += "\n" + Langues.texte("ASCENSION_RECORD", [a.ascension_max])
 	_textes.total.add_theme_constant_override("line_spacing", -3)
-	_textes.total.add_theme_font_size_override("font_size", 13 if a.ascension_max > 1 else 17)
+	_textes.total.add_theme_font_size_override("font_size", 12 if a.ascension_max > 1 else 16)
+	succes.text = Langues.texte("SUCCES_OUVRIR", PageSucces.resume(_partie))
+	var large := succes.get_theme_font("font").get_string_size(succes.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	succes.add_theme_font_size_override("font_size", mini(14, floori(14 * 116 / large)))
+	succes.queue_redraw()
 	_retour.text = Langues.texte("CARNET_RETOUR")
 	_suite.visible = not suite.is_empty()
 	if _suite.visible:
@@ -428,7 +446,7 @@ func _draw() -> void:
 		Lisse.rect(self, Rect2(546, y - 3, 28, 5), Style.OR, 2.5)
 	var fini := _partie.aventure.carnet.total() == 30
 	_embleme(self, Vector2(59, 46), fini)
-	Lisse.rect(self, Rect2(375, 26, 162, 40), PETROLE, 18)
+	Lisse.rect(self, Rect2(411, 26, 130, 40), PETROLE, 18)
 	if fini:
 		draw_style_box(Style.dore(), Rect2(27, 468, 510, 46))
 		for cote: int in [-1, 1]:

@@ -10,6 +10,7 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+const PageSucces := preload("res://scripts/interface/succes.gd")
 const ENCRE := Bande.ENCRE
 const CREME := Bande.IVOIRE
 const OR := Bande.OR
@@ -27,6 +28,7 @@ const TAILLE_TITRE_COMPACT := 10
 const MARGE_OBJECTIF := 7
 const DUREE_ACCUEIL := 2.4
 const DUREE_TAMPON := 2.15
+const DUREE_SUCCES := 3.6
 ## À mi-impact, le chiffre et la cible sortante ont libéré la place.
 const FIN_SORTIE := 0.56
 const TETE_MAILLET := Rect2(-4, -8.5, 8, 5)
@@ -45,6 +47,9 @@ var largeur := 0.0
 var compacte := false
 var bandeau := false
 var alerte := false
+## La sauvage qui passe au village a le trait « vigoureuse » : pastille dorée, puis son annonce à la place du titre.
+var alerte_vigoureuse := false
+var annonce_vigueur := false
 ## Libellé court fourni par le choix de destination (sans effet sur la simulation).
 var objectif := "":
 	set(valeur):
@@ -78,6 +83,8 @@ var _accueil := 0.0
 var _age_tampons := -1.0
 var _rang_tampon := 0
 var _total_tampons := 0
+## Les succès de l'annonce en cours. Plusieurs d'un coup n'en font qu'une.
+var _succes_annonces: Array[String] = []
 var _elan := 0.0
 var _frappe := 0.0
 var _recolte := false
@@ -303,6 +310,15 @@ static func _annonces_du_repos(a: Partie.Aventure) -> Array:
 	return liste
 
 
+## Un succès attend lui aussi le repos : il n'y prend que la place du compte à rebours, jamais celle du combat,
+## du butin ou de l'objectif. Interrompu, il revient au repos suivant.
+func _annonces_a_montrer() -> Array:
+	var liste := _annonces_du_repos(partie.aventure)
+	if not _succes_annonces.is_empty():
+		liste.append("succes")
+	return liste
+
+
 static func details_tampons(a: Partie.Aventure) -> PackedStringArray:
 	var lignes := PackedStringArray()
 	for id: String in _tampons_du_repos(a):
@@ -334,7 +350,9 @@ func _suivre_tampons(delta: float, gain: Dictionary) -> void:
 		return
 	if delta <= 0:
 		return
-	var nouveaux := _annonces_du_repos(a)
+	if _rencontre > 0 and gain.get("id_rencontre", -1) >= _rencontre:
+		_succes_annonces = partie.succes.a_annoncer.duplicate()
+	var nouveaux := _annonces_a_montrer()
 	if _rencontre > 0 and gain.get("id_rencontre", -1) >= _rencontre and not nouveaux.is_empty():
 		_total_tampons = a.carnet.total() - _tampons_du_repos(a).size()
 		_rang_tampon = 0
@@ -352,8 +370,12 @@ func _suivre_tampons(delta: float, gain: Dictionary) -> void:
 		return
 	var restants := nouveaux.size() - _rang_tampon
 	var disponible := a.repos - partie.fraction_seconde + _age_tampons
-	var duree := minf(DUREE_TAMPON, disponible / restants)
+	var succes: bool = nouveaux[_rang_tampon] == "succes"
+	var duree := minf(DUREE_SUCCES if succes else DUREE_TAMPON, disponible / restants)
 	if occupe or _age_tampons >= duree:
+		if succes and not occupe:
+			for id: String in _succes_annonces:
+				partie.succes.a_annoncer.erase(id)
 		# Une empreinte déjà montrée ne revient pas après une interruption.
 		_rang_tampon += 1
 		_age_tampons = 0.0 if occupe else _age_tampons - duree
@@ -362,9 +384,15 @@ func _suivre_tampons(delta: float, gain: Dictionary) -> void:
 
 
 func _tampon_visible() -> String:
+	var annonce := _annonce_visible()
+	return "" if annonce == "succes" else annonce
+
+
+## Tampon, palier ou succès : ce que le cartel du repos montre en ce moment.
+func _annonce_visible() -> String:
 	if _age_tampons < 0 or _accueil > 0 or revelation.visible or bandeau:
 		return ""
-	var nouveaux := _annonces_du_repos(partie.aventure)
+	var nouveaux := _annonces_a_montrer()
 	return nouveaux[_rang_tampon] if _rang_tampon < nouveaux.size() else ""
 
 
@@ -771,7 +799,9 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	if alerte:
 		var x := largeur - 19 if bandeau else fin_entete - 8
 		Lisse.cercle(self, Vector2(x, 8), 7, ENCRE)
-		_texte("!", Rect2(x - 6, 1, 12, 14), 12, OR)
+		if alerte_vigoureuse:
+			Lisse.cercle(self, Vector2(x, 8), 5.8, OR)
+		_texte("!", Rect2(x - 6, 1, 12, 14), 12, ENCRE if alerte_vigoureuse else OR)
 	if bandeau:
 		return
 	var place := _terrain - (16 if alerte else 3) - 5
@@ -793,6 +823,8 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var roles := Langues.texte("EXP_EQUIPE", [combattants, heros.size() - combattants])
 	if _mesure(texte + " · " + roles, 10) <= place:
 		texte += " · " + roles
+	if annonce_vigueur:
+		texte = Langues.texte("SAUVAGE_ALERTE")
 	var cadre := _cadre_titre(texte, place)
 	cadre.position.x += insigne
 	Bande.cuir(self, cadre)
@@ -900,7 +932,7 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 		haut.size.y = roundf(haut.size.y * 0.5)
 		jauge.position.y = haut.end.y
 		jauge.size.y = minf(16, cadre.end.y - jauge.position.y - (3 if _separe else 0))
-	var tampon := _tampon_visible()
+	var tampon := _annonce_visible()
 	# L'annonce d'un palier est rare : elle prend toute la largeur.
 	if not xp.is_empty() and tampon != "palier":
 		var espace := _mesure(xp, 10) + 3
@@ -925,6 +957,9 @@ func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
 	if id == "palier":
 		_dessiner_palier(haut, bas)
 		return
+	if id == "succes":
+		_dessiner_succes(haut, bas)
+		return
 	var total := _total_tampons + _rang_tampon + 1
 	var pose := smoothstep(0, 0.26, _age_tampons)
 	var centre := Vector2(haut.position.x + 6, haut.get_center().y - 2 * (1 - pose))
@@ -934,6 +969,16 @@ func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
 	var ligne := "%s · %d/30" % [gain_tampons(1), total]
 	_texte(ligne, haut.grow_side(SIDE_LEFT, -13), 12, VERT)
 	_texte(_detail_tampon(id, a.dernier_gain), bas, 12, CREME)
+
+
+## Le nom du succès sur toute la ligne, ou leur nombre s'il y en a plusieurs.
+func _dessiner_succes(haut: Rect2, bas: Rect2) -> void:
+	var nombre := _succes_annonces.size()
+	var pose := smoothstep(0, 0.3, _age_tampons)
+	PageSucces.coupe(self, Vector2(haut.position.x + 6, haut.get_center().y), 0.62 + 0.25 * sin(PI * pose), OR)
+	haut = haut.grow_side(SIDE_LEFT, -14)
+	_texte(Langues.texte(_succes_annonces[0]) if nombre == 1 else Langues.texte("SUCCES_GROUPE", [nombre]), haut, 12, OR)
+	_texte(Langues.texte("SUCCES_ANNONCE" if nombre == 1 else "CARNET_TITRE"), bas, 11, CREME)
 
 
 ## Le nouveau palier : deux lignes dorées, et des éclats qui s'ouvrent au-dessus du trio.

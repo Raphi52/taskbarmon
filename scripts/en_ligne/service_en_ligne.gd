@@ -38,6 +38,8 @@ const APP_TEST := 480
 const CLASSEMENT_EQUIPE := "team_score"
 ## Steam limite les envois de score (10 par 10 minutes, un seul en cours : doc ISteamUserStats::UploadLeaderboardScore).
 const PERIODE_SCORE_MS := 600000
+## Un envoi de succès refusé ou resté sans réponse repart après ce délai.
+const PERIODE_SUCCES_MS := 60000
 ## Équipes-fantômes d'exemple du mode local et réglages du croisement.
 const CHEMIN_CROISEMENT := "res://donnees/croisement.json"
 ## Nom du fichier de l'équipe-fantôme dans Steam Cloud (partagé, puis attaché au classement).
@@ -104,6 +106,12 @@ var _confirmation_vide: bool = false
 var _classement: int = 0
 var _score_envoye: int = 0
 var _dernier_envoi_ms: int = -PERIODE_SCORE_MS
+## Succès que Steam a enregistrés pendant cette session, et ceux de l'envoi en cours. Propres au compte connecté.
+var _succes_enregistres := {}
+var _succes_en_cours: Array[String] = []
+var _dernier_succes_ms := -PERIODE_SUCCES_MS
+## Le dernier envoi a échoué au moins en partie : attendre PERIODE_SUCCES_MS avant le suivant.
+var _succes_refuses := false
 ## Les réponses du classement ne portent pas le compte demandeur. Une seule demande
 ## par signal reste en vol, même pendant une bascule A → B → A.
 var _session := 0
@@ -259,6 +267,9 @@ func _oublier_compte() -> void:
 	_classement = 0
 	_score_envoye = 0
 	_dernier_envoi_ms = -PERIODE_SCORE_MS
+	_succes_enregistres.clear()
+	_succes_en_cours.clear()
+	_succes_refuses = false
 	_octets_publies.clear()
 	_octets_en_cours.clear()
 	_joueurs.clear()
@@ -298,6 +309,7 @@ func brancher_steam(steam: Object, app_id: int) -> bool:
 	steam.connect("leaderboard_scores_downloaded", _sur_classement_amis)
 	steam.connect("download_ugc_result", _sur_fichier_telecharge)
 	steam.connect("persona_state_change", _sur_nom_change)
+	steam.connect("user_stats_stored", _sur_succes_enregistres)
 	set_process(true)
 	if not _connecter_compte():
 		return _rester_local("aucun compte Steam connecté")
@@ -481,6 +493,43 @@ func envoyer_score_equipe(creatures: Array) -> void:
 	_dernier_envoi_ms = maintenant
 	_steam.call("uploadLeaderboardScore", score, true, PackedInt32Array(), _classement)
 	_score_envoye = score
+
+
+## Envoie les succès gagnés que Steam n'a pas encore enregistrés pendant cette session. Tous repartent au premier
+## appel d'un lancement : ceux gagnés sans Steam arrivent alors, et Steam ignore ceux qu'il connaît déjà.
+## `compte` : le propriétaire de la partie. Un autre compte connecté n'en reçoit aucun. Jamais sur l'app de test.
+## setAchievement(achievement_name: String) -> bool, storeStats() -> bool, user_stats_stored(game_id, result) :
+## https://codeberg.org/godotsteam/godotsteam/src/tag/v4.24-gde/godotsteam.cpp
+func envoyer_succes(ids: Array, compte: String) -> void:
+	if not _session_jeu() or compte != str(_compte):
+		return
+	var maintenant := Time.get_ticks_msec()
+	# La réponse d'un ancien compte se laisse aussi attendre : elle ne dit pas de qui elle parle.
+	if maintenant - _dernier_succes_ms < PERIODE_SUCCES_MS and (_succes_refuses or _rappels.has(_sur_succes_enregistres)):
+		return
+	var nouveaux := ids.filter(func(id: String) -> bool: return not _succes_enregistres.has(id))
+	if nouveaux.is_empty():
+		return
+	_dernier_succes_ms = maintenant
+	# Steam rend faux pour un succès qui n'est pas déclaré sur Steamworks. Les autres partent quand même.
+	_succes_en_cours.assign(nouveaux.filter(func(id: String) -> bool: return bool(_steam.call("setAchievement", id))))
+	_succes_refuses = _succes_en_cours.size() < nouveaux.size()
+	if _succes_en_cours.is_empty():
+		return
+	_rappels[_sur_succes_enregistres] = _session
+	if not bool(_steam.call("storeStats")):
+		_rappels.erase(_sur_succes_enregistres)
+		_succes_refuses = true
+
+
+func _sur_succes_enregistres(_jeu: int, resultat: int) -> void:
+	if not _reponse_actuelle(_sur_succes_enregistres):
+		return
+	if resultat != RESULTAT_OK:
+		_succes_refuses = true
+		return
+	for id: String in _succes_en_cours:
+		_succes_enregistres[id] = true
 
 
 ## Équipe-fantôme : publie le résumé de l'équipe (scripts/croisement/equipe_fantome.gd) avec le score du classement.

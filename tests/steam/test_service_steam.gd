@@ -296,7 +296,7 @@ func test_le_faux_steam_suit_la_vraie_classe_de_godotsteam() -> void:
 				"Steam.%s : nombre d'arguments" % nom)
 			if nom in ["getAllItems", "getResultItems", "getResultStatus", "checkResultSteamID",
 					"getResultTimestamp", "triggerItemDrop", "destroyResult", "getAppID", "getSteamID",
-					"loggedOn", "run_callbacks", "steamShutdown", "steamInitEx"]:
+					"loggedOn", "run_callbacks", "steamShutdown", "steamInitEx", "setAchievement", "storeStats"]:
 				var signature: Dictionary = signatures[nom]
 				verifier_egal(_arguments(methode), _arguments(signature), "Steam.%s : ordre, noms et types" % nom)
 				verifier_egal(methode["return"].type, signature["return"].type, "Steam.%s : type du retour" % nom)
@@ -704,4 +704,126 @@ func test_liens_officiels_lies_au_jeu_et_a_la_session() -> void:
 	service.brancher_steam(faux, APP_DU_JEU)
 	faux.run_callbacks()
 	verifier(service.lien_steam(true).is_empty() and not service.lien_steam(false).is_empty(), "marché non configuré")
+	service.free()
+
+
+# --- Succès --------------------------------------------------------------------------------------------------------
+
+const Succes := preload("res://scripts/jeu/succes.gd")
+const BOSS := "SUCCES_PREMIER_BOSS"
+const MOI := "76561190000000001"
+
+
+func _faux_avec_succes() -> FauxSteam:
+	var faux := FauxSteam.new()
+	faux.succes_declares = Succes.LISTE.keys()
+	return faux
+
+
+## Rien ne doit partir avant une minute après un échec : le test avance l'horloge du service.
+func _attendre_succes(service: Service) -> void:
+	service._dernier_succes_ms -= Service.PERIODE_SUCCES_MS
+
+
+func test_succes_envoyes_au_jeu_puis_une_seule_fois() -> void:
+	var faux := _faux_avec_succes()
+	var service := _service_steam(faux)
+	faux.appels.clear()
+	service.envoyer_succes([BOSS, "SUCCES_FUSION"], MOI)
+	verifier_egal(faux.appels, [["setAchievement", BOSS], ["setAchievement", "SUCCES_FUSION"], ["storeStats"]],
+		"tous préparés, puis un seul enregistrement")
+	service.envoyer_succes([BOSS, "SUCCES_FUSION"], MOI)
+	verifier_egal(faux.nombre_appels("storeStats"), 1, "attendre la réponse de Steam")
+	faux.run_callbacks()
+	service.envoyer_succes([BOSS, "SUCCES_FUSION"], MOI)
+	verifier_egal(faux.nombre_appels("setAchievement"), 2, "déjà enregistrés pendant cette session")
+	service.envoyer_succes([BOSS, "SUCCES_FUSION", "SUCCES_DUEL"], MOI)
+	verifier_egal(faux.nombre_appels("setAchievement"), 3, "seul le nouveau part")
+	service.envoyer_succes([], MOI)
+	verifier_egal(faux.nombre_appels("storeStats"), 2, "rien à envoyer, aucun appel")
+	service.free()
+
+
+func test_succes_rien_sur_480_ni_en_local() -> void:
+	var faux := _faux_avec_succes()
+	var service := _service_steam(faux, 480)
+	verifier_egal(service.etat_steam, "test_480", "app de test")
+	service.envoyer_succes([BOSS], MOI)
+	service.envoyer_succes([BOSS], "")
+	verifier_egal(faux.nombre_appels("setAchievement") + faux.nombre_appels("storeStats"), 0, "aucun succès sur 480")
+	service.free()
+	var local := Service.new()
+	local.envoyer_succes([BOSS], MOI)
+	local.envoyer_succes([BOSS], "")
+	verifier_egal(local.mode, "local", "sans Steam : rien, sans erreur")
+	local.free()
+
+
+func test_succes_en_panne_repartent_apres_une_minute_ou_au_lancement_suivant() -> void:
+	var faux := _faux_avec_succes()
+	var service := _service_steam(faux)
+	faux.connecte = false
+	service.envoyer_succes([BOSS], MOI)
+	verifier_egal(faux.nombre_appels("setAchievement"), 0, "client hors connexion")
+	faux.connecte = true
+	service._process(2.0)
+	for refus: String in ["storeStats", "rappel"]:
+		faux.stats_acceptees = refus != "storeStats"
+		faux.resultat_stats = 2
+		faux.appels.clear()
+		service.envoyer_succes([BOSS], MOI)
+		faux.run_callbacks()
+		service.envoyer_succes([BOSS], MOI)
+		verifier_egal(faux.nombre_appels("storeStats"), 1, "pas d'insistance après un refus : " + refus)
+		verifier(faux.succes_par_compte.is_empty(), "rien d'acquis chez Steam : " + refus)
+		_attendre_succes(service)
+	faux.stats_acceptees = true
+	faux.resultat_stats = 1
+	service.envoyer_succes([BOSS], MOI)
+	faux.run_callbacks()
+	verifier_egal(faux.succes_par_compte, {int(MOI): {BOSS: true}}, "reçu une fois Steam revenu")
+	service.free()
+	faux.appels.clear()
+	var relance := _service_steam(faux)
+	relance.envoyer_succes([BOSS, "SUCCES_DUEL"], MOI)
+	faux.run_callbacks()
+	verifier_egal(faux.nombre_appels("setAchievement"), 2, "au lancement suivant, tout ce qui est gagné repart")
+	verifier(faux.succes_par_compte[int(MOI)].has("SUCCES_DUEL"), "un succès gagné sans Steam arrive")
+	relance.free()
+
+
+func test_succes_pas_encore_declare_ne_bloque_pas_les_autres() -> void:
+	var faux := _faux_avec_succes()
+	faux.succes_declares = [BOSS]
+	var service := _service_steam(faux)
+	service.envoyer_succes(["SUCCES_DUEL", BOSS], MOI)
+	faux.run_callbacks()
+	verifier_egal(faux.succes_par_compte, {int(MOI): {BOSS: true}}, "le succès déclaré arrive")
+	service.envoyer_succes(["SUCCES_DUEL", BOSS], MOI)
+	verifier_egal(faux.nombre_appels("setAchievement"), 2, "pas d'essai à chaque sauvegarde")
+	faux.succes_declares = Succes.LISTE.keys()
+	_attendre_succes(service)
+	service.envoyer_succes(["SUCCES_DUEL", BOSS], MOI)
+	faux.run_callbacks()
+	verifier(faux.succes_par_compte[int(MOI)].has("SUCCES_DUEL"), "envoyé dès qu'il est déclaré")
+	service.free()
+
+
+func test_succes_jamais_donnes_a_un_autre_compte() -> void:
+	var faux := _faux_avec_succes()
+	var service := _service_steam(faux)
+	service.envoyer_succes([BOSS], MOI)
+	var tardive := faux._differer_rappels()
+	faux.mon_id = AMI_A
+	service._process(0.1)
+	verifier_egal(service.compte_progression(), str(AMI_A), "le second compte est connecté")
+	faux.appels.clear()
+	service.envoyer_succes([BOSS], MOI)
+	verifier_egal(faux.nombre_appels("setAchievement"), 0, "la partie du premier compte n'offre rien au second")
+	service.envoyer_succes(["SUCCES_DUEL"], str(AMI_A))
+	verifier_egal(faux.nombre_appels("setAchievement"), 0, "la réponse au premier compte est encore attendue")
+	tardive.call()
+	service.envoyer_succes(["SUCCES_DUEL"], str(AMI_A))
+	faux.run_callbacks()
+	verifier_egal(faux.succes_par_compte, {int(MOI): {BOSS: true}, AMI_A: {"SUCCES_DUEL": true}}, "chacun les siens")
 	service.free()

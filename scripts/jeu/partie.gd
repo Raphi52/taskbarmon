@@ -20,7 +20,7 @@ signal butin_obtenu(details: Dictionary)
 signal niveau_gagne(creature: Dictionary)
 signal evolution(creature: Dictionary)
 signal oeuf_commence(oeuf: Dictionary)
-## Une sauvage arrive sur la bande ({espece, niveau}) : celui qui la montre appelle tenter_capture quand
+## Une sauvage arrive sur la bande ({espece, niveau}, plus {vigoureuse, potentiel} si elle porte ce trait) : celui qui la montre appelle tenter_capture quand
 ## l'équipe la rejoint. Sans personne pour la montrer (sans écran), elle passe sans être attrapée.
 signal sauvage_apparue(sauvage: Dictionary)
 signal sauvage_resolue(sauvage: Dictionary, capturee: bool)
@@ -29,6 +29,8 @@ signal postes_changes
 signal propriete_changee(inventaire: ProprieteSteam)
 ## Le trop-plein a fait franchir un ou plusieurs rangs de Maîtrise du Village (rang atteint).
 signal maitrise_montee(rang: int)
+## Un ou plusieurs succès viennent d'être gagnés (scripts/jeu/succes.gd).
+signal succes_gagnes
 
 const JournalDuels := preload("res://scripts/croisement/journal_duels.gd")
 const CHEMIN_ESPECES := "res://donnees/especes.json"
@@ -44,6 +46,7 @@ const Reproduction := preload("res://scripts/jeu/reproduction.gd")
 const Combinateur := preload("res://scripts/jeu/combinateur.gd")
 const Carburant := preload("res://scripts/jeu/carburant.gd")
 const TalentsVillage := preload("res://scripts/jeu/talents_village.gd")
+const Succes := preload("res://scripts/jeu/succes.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
@@ -96,6 +99,11 @@ var prochain_uid: int = 1
 var hasard: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Tirages du butin de biome, séparés des sauvages et de la fabrication pour ne pas décaler leurs suites.
 var hasard_butin: RandomNumberGenerator = RandomNumberGenerator.new()
+## Trait et potentiel des sauvages vigoureuses. Séparés aussi : ni leur espèce, ni leur niveau, ni leur heure n'en dépendent.
+var hasard_vigueur: RandomNumberGenerator = RandomNumberGenerator.new()
+## Vrai dès la première sauvage venue. Celle-là, au début du jeu, reste toujours ordinaire.
+var sauvage_deja_venue := false
+var succes := Succes.new()
 ## Les scénarios qui isolent la fabrication peuvent couper les tirages sur leur seule partie.
 var butin_actif := true
 var steam := ProprieteSteam.new()
@@ -110,6 +118,9 @@ var _empreinte_lue := ""
 func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	hasard.randomize()
 	hasard_butin.randomize()
+	hasard_vigueur.randomize()
+	duels.ajoute.connect(relever_succes)
+	propriete_changee.connect(relever_succes.unbind(1))
 	_regles_aventure = lire_json(CHEMIN_AVENTURE)
 	aventure = Aventure.new(_regles_aventure, 1, _attaques_gisement)
 	reglages = p_reglages if not p_reglages.is_empty() else lire_json(CHEMIN_EQUILIBRAGE)
@@ -161,6 +172,8 @@ func nouvelle() -> void:
 	oeufs.assign([{}])
 	reproduction.depuis_dict({}, especes)
 	combinateur.depuis_dict({}, especes, _niveau_max())
+	succes.depuis_dict([])
+	sauvage_deja_venue = false
 	prochain_uid = 1
 	ressources = _ressources_vides()
 	for nom: String in (depart.get("ressources", {}) as Dictionary):
@@ -196,7 +209,7 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 		# La rencontre reste exactement en place. Pendant l'absence, tous rentrent au village.
 		simuler_hors_ligne(secondes)
 		return resultat
-	atelier.avancer(secondes)
+	_fabriquer_pendant(secondes)
 	# Le village et les récompenses avancent dans le même ordre quel que soit le découpage des images.
 	var total: float = _quantite(fraction_seconde + secondes)
 	var pas: int = floori(total)
@@ -209,7 +222,7 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 		if prochain_sauvage <= 0.0:
 			programmer_sauvage()
 			if not especes.is_empty():
-				sauvage_apparue.emit({"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()})
+				sauvage_apparue.emit(_nouvelle_sauvage())
 		# La victoire sauvegarde immédiatement, après toutes les horloges de cette seconde.
 		_explorer(resultat.speciales, festin)
 	return resultat
@@ -251,6 +264,7 @@ func _explorer(speciales: Array, festin: bool) -> void:
 			capture = ajouter_creature(gain.espece, 1, 0, "boss")
 	_butin_de_biome(gain)
 	if gain.type == "boss":
+		relever_succes()
 		# Jeu sauvegarde dès ce signal. Le tirage et son état doivent déjà être acquis.
 		victoire_boss.emit(gain.espece, gain.id_rencontre, capture)
 
@@ -278,6 +292,8 @@ func _butin_de_biome(gain: Dictionary) -> void:
 			details.piece = atelier.ajouter_piece(details.recette, int(tirage.qualite))
 	if details.piece == 0:
 		details.qualite = -1
+	if details.piece != 0:
+		relever_succes()
 	if details.essences > 0 or details.piece != 0:
 		butin_obtenu.emit(details)
 
@@ -294,6 +310,7 @@ func simuler_hors_ligne(secondes: float) -> Dictionary:
 	var verse_avant := carburant.verse
 	if duree > 0.0:
 		_rattraper(duree, pas)
+		relever_succes()
 	var gains: Dictionary = {}
 	for nom: String in ressources:
 		gains[nom] = float(ressources[nom]) - float(avant.get(nom, 0.0))
@@ -301,6 +318,29 @@ func simuler_hors_ligne(secondes: float) -> Dictionary:
 	return {"secondes": duree, "gains": gains, "naissances": creatures.size() - nombre_avant,
 		"maitrise": {"rang": carburant.rang, "rangs": carburant.rang - rang_avant,
 			"verse": _quantite(carburant.verse - verse_avant)}}
+
+
+## La démo et une partie que ce jeu ne sait pas lire ne donnent rien.
+func relever_succes() -> void:
+	if not sans_droit_aux_succes() and succes.relever(self):
+		succes_gagnes.emit()
+
+
+func sans_droit_aux_succes() -> bool:
+	return demonstration or version_future
+
+
+func _gagner_succes(id: String) -> void:
+	if not sans_droit_aux_succes() and succes.gagner(id):
+		succes_gagnes.emit()
+
+
+## Une commande livre ses pièces sans signal : le sac qui grandit suffit à le savoir.
+func _fabriquer_pendant(secondes: float) -> void:
+	var avant := atelier.pieces.size()
+	atelier.avancer(secondes)
+	if atelier.pieces.size() != avant:
+		relever_succes()
 
 
 func _rattraper(duree: float, pas: float) -> void:
@@ -1092,6 +1132,8 @@ func _ajouter_xp(creature: Dictionary, xp: float, notifier: bool) -> bool:
 			niveau_gagne.emit(creature)
 			if evolue:
 				evolution.emit(creature)
+			if evolue or creature.niveau == niveau_max:
+				relever_succes()
 	if int(creature["niveau"]) >= niveau_max:
 		creature["xp"] = 0.0
 	return monte
@@ -1610,7 +1652,15 @@ func peut_fusionner(piece: int) -> bool:
 
 ## La pièce visée monte d'une qualité là où elle est, même portée.
 func fusionner(piece: int) -> bool:
-	return atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1), payer)
+	if not atelier.fusionner(piece, matieres(piece).slice(0, atelier.fusion - 1), payer):
+		return false
+	_apres_fusion()
+	return true
+
+
+func _apres_fusion() -> void:
+	_gagner_succes(Succes.FUSION)
+	relever_succes()
 
 
 func cout_affutage(piece: int) -> Dictionary:
@@ -1640,6 +1690,8 @@ func fusionner_tout() -> int:
 					break
 				groupe = groupe.slice(atelier.fusion - 1)
 				total += 1
+	if total > 0:
+		_apres_fusion()
 	return total
 
 
@@ -1760,9 +1812,27 @@ func chance_capture(niveau_sauvage: int) -> float:
 func tenter_capture(sauvage: Dictionary) -> bool:
 	var capturee: bool = hasard.randf() < chance_capture(int(sauvage.get("niveau", 1)))
 	if capturee:
-		ajouter_creature(str(sauvage["espece"]), int(sauvage.get("niveau", 1)), 0, "capture")
+		var trait_ := {}
+		if sauvage.get("vigoureuse", false):
+			trait_ = {"vigoureuse": true, "potentiel": sauvage.potentiel.duplicate()}
+		ajouter_creature(str(sauvage["espece"]), int(sauvage.get("niveau", 1)), 0, "capture", {}, trait_)
+		_gagner_succes(Succes.SAUVAGE)
 	sauvage_resolue.emit(sauvage, capturee)
 	return capturee
+
+
+## Une vigoureuse a au moins `potentiel_min` dans chaque aptitude, quand une naissance peut partir de 0.
+## Jamais une variante rare : celles-là ne viennent que de Steam.
+func _nouvelle_sauvage() -> Dictionary:
+	var sauvage := {"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()}
+	var regles: Dictionary = _regle("sauvages", "vigoureuse", {})
+	if sauvage_deja_venue and hasard_vigueur.randf() < float(regles.get("chance", 0.0)):
+		sauvage.vigoureuse = true
+		sauvage.potentiel = {}
+		for cle: String in Caracteristiques.APTITUDES:
+			sauvage.potentiel[cle] = hasard_vigueur.randi_range(int(regles.potentiel_min), Caracteristiques.PLAFOND)
+	sauvage_deja_venue = true
+	return sauvage
 
 
 func _niveau_sauvage() -> int:
@@ -1813,6 +1883,7 @@ func ajouter_creature(espece: String, niveau: int, variante: int, origine: Strin
 		# Les trois Mons combinés quittent la bande même si personne ne change de poste.
 		affecter(origine == "combinaison")
 	creature_ajoutee.emit(creature, origine)
+	relever_succes()
 	return creature
 
 
@@ -2063,6 +2134,8 @@ func vers_dict() -> Dictionary:
 			"potentiel": creature.potentiel.duplicate(), "boss": creature.boss})
 		if creature.has("ascendance"):
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
+		if creature.has("vigoureuse"):
+			equipe[-1].vigoureuse = true
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
 		"bonus_historiques": _bonus_historiques.duplicate(true),
 		"talents_village": _talents_village.vers_dict(),
@@ -2070,7 +2143,8 @@ func vers_dict() -> Dictionary:
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "oeufs": oeufs.duplicate(true), "carburant": carburant.vers_dict(),
-		"prochain_sauvage": prochain_sauvage, "prochain_uid": prochain_uid}
+		"prochain_sauvage": prochain_sauvage, "sauvage_deja_venue": sauvage_deja_venue,
+		"succes": succes.vers_dict(), "prochain_uid": prochain_uid}
 
 
 ## Le stade conditionne les rangs autorisés, y compris pour les anciens records.
@@ -2092,6 +2166,11 @@ func depuis_dict(donnees: Dictionary) -> void:
 		atelier.hasard.state = int(donnees.etat_fabrication)
 	if donnees.has("etat_butin"):
 		hasard_butin.state = int(donnees.etat_butin)
+	if donnees.has("etat_vigueur"):
+		hasard_vigueur.state = int(donnees.etat_vigueur)
+	succes.depuis_dict(donnees.get("succes"))
+	# Une partie d'avant ce trait compte comme déjà visitée.
+	sauvage_deja_venue = not is_same(donnees.get("sauvage_deja_venue"), false)
 	village.depuis_dict(donnees.get("village", {}))
 	# Avant le Carnet, qui borne ses records avec le Festin déjà joué. Anciennes sauvegardes : tout éteint.
 	carburant.depuis_dict(donnees.get("carburant", {}))
@@ -2140,6 +2219,8 @@ func depuis_dict(donnees: Dictionary) -> void:
 			var parents := Reproduction.relire(f.ascendance, especes)
 			if not parents.is_empty():
 				creatures[-1].ascendance = parents
+		if is_same(f.get("vigoureuse"), true):
+			creatures[-1].vigoureuse = true
 	# Vérifier chaque ancienne victoire dans la collection locale, avant de relire Steam.
 	var parcours: Dictionary = donnees.get("aventure", {})
 	aventure.relire_boss(parcours, trouver)
@@ -2242,7 +2323,7 @@ func _lire_partie(chemin: String, recuperer_fiches := false) -> Dictionary:
 		return {}
 	if donnees.creatures.is_empty():
 		return {}
-	for cle: String in ["etat_hasard", "etat_fabrication", "etat_butin"]:
+	for cle: String in ["etat_hasard", "etat_fabrication", "etat_butin", "etat_vigueur"]:
 		if donnees.has(cle) and not str(donnees[cle]).is_valid_int():
 			return {}
 	for cle: String in ["ressources", "village"]:
@@ -2328,6 +2409,7 @@ func sauvegarder(chemin: String, maintenant: float) -> bool:
 	donnees["etat_hasard"] = str(hasard.state)
 	donnees["etat_fabrication"] = str(atelier.hasard.state)
 	donnees["etat_butin"] = str(hasard_butin.state)
+	donnees["etat_vigueur"] = str(hasard_vigueur.state)
 	if not ecrire_json(chemin, donnees, valide):
 		return false
 	_chemin_lu = chemin
@@ -2380,6 +2462,7 @@ func charger(chemin: String, maintenant: float) -> Dictionary:
 	if donnees.is_empty():
 		return {}
 	depuis_dict(donnees)
+	relever_succes()
 	# Une horloge qui recule (heure changée à la main) ne fait rien gagner ni perdre.
 	return simuler_hors_ligne(maxf(0.0, maintenant - float(donnees.get("horodatage", maintenant))))
 

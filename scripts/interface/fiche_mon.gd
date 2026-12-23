@@ -116,6 +116,7 @@ func _init(p: Partie) -> void:
 	_titre.add_theme_color_override("font_color", Style.OR)
 	_titre.add_theme_font_size_override("font_size", 16)
 	identite.add_child(_titre)
+	_detail.mouse_filter = MOUSE_FILTER_PASS
 	_detail.add_theme_font_size_override("font_size", 13)
 	_detail.add_theme_color_override("font_color", Style.CREME)
 	identite.add_child(_detail)
@@ -573,6 +574,10 @@ func rafraichir() -> void:
 		complement = _type(c) + " · " + Langues.texte("SHINY_DEMO" if c.get("demo", false) else "STEAM_SUR_PC")
 	elif c.has("ascendance"):
 		complement = Langues.texte("NUR_PARENTS", [c.ascendance.a.uid, c.ascendance.b.uid])
+	_detail.tooltip_text = ""
+	if c.get("vigoureuse", false):
+		complement = Langues.texte("SAUVAGE_VIGOUREUSE") + ("" if complement.is_empty() else " · " + complement)
+		_detail.tooltip_text = Langues.texte("SAUVAGE_VIGOUREUSE_AIDE", [int(partie.reglages.sauvages.vigoureuse.potentiel_min)])
 	# Avec trois noms et numéros longs, partager les deux lignes pour laisser
 	# la largeur des cinq valeurs et de leurs écarts, même au niveau maximal.
 	var police := _detail.get_theme_font("font")

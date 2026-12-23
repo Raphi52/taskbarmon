@@ -128,6 +128,17 @@ proposé, puis **Apply changes**.
   Les tampons et les records restent ceux du palier 1. Le carnet affiche à part **Best tier**. Sur la bande basse,
   la pastille **T2** remplace **Replay**. Le butin reste lié au compte. Aux paliers élevés, Steam ne reçoit pas
   plus d’une demande de rare par tour du sommet du palier 1.
+- **Succès** — Ouvrir **Travel journal → Achievements**. La page montre les **18 succès** gagnés ou à gagner et
+  l’avancement de ceux qui se comptent. Ils arrivent sans clic et ne se perdent jamais. Une coupe s’allume
+  sur la patte dès le gain. Sur la bande, le nom s’affiche au repos suivant de l’équipe, à la place du compte à
+  rebours. Une ancienne partie reçoit d’un coup ce qu’elle peut prouver, avec une seule annonce. Une sauvage
+  attrapée ou une fusion d’avant n’a laissé aucune trace : la prochaine compte. La démo et les duels contre
+  les équipes d’exemple ne donnent rien. Règles dans [succes.gd](scripts/jeu/succes.gd).
+- **Sauvages** — Une sauvage passe toutes les 20 à 40 minutes de jeu ouvert. Environ une sur trois est
+  **vigoureuse** : chacun de ses cinq potentiels vaut au moins **60**, alors qu’une naissance ordinaire peut partir de 0.
+  Elle s’annonce à son arrivée, avec des étoiles dorées et une pastille dorée. Le trait reste affiché dans sa fiche.
+  La chance de capture ne change pas et ce n’est jamais une rare échangeable. La toute première, à 90 s, est
+  toujours ordinaire. Les réglages sont dans `sauvages.vigoureuse` de [equilibrage.json](donnees/equilibrage.json).
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Les résidents produisent en plus de l’équipe en expédition.
   Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec
@@ -234,6 +245,10 @@ consommation de l’œuf. Seul Steam décide du gain. Le nouveau-né peut porter
 l’inventaire confirme l’objet exact sur le bon compte. Une annonce seule ne suffit pas. Si le tirage
 échoue ou ne donne rien, le Mon reste acquis. Aucun tirage à la nurserie ou pendant l’absence,
 aucun rattrapage à la reconnexion. La démo simule des variantes sans créer d’objet échangeable.
+
+Les **succès** partent vers Steam uniquement avec l’AppID du jeu, sur le compte propriétaire de la partie. Ceux gagnés
+sans Steam repartent au lancement suivant. Les déclarer d’abord à la main avec la
+[liste prête à recopier](steam/A-FAIRE-PAR-RAPHAEL.md#6-succès-à-déclarer).
 
 L'AppID de développement **480** ne permet ni tirage réel dans ce jeu ni accès au marché depuis la fiche.
 Les essais avec le faux service ne valident ni la distribution ni les échanges sur Steam.

@@ -78,7 +78,12 @@
     "ecart_niveau": 2,
     "vitesse_pixels_seconde": 70,
     "point_rencontre": 0.40,
-    "suspense_secondes": 1.6
+    "suspense_secondes": 1.6,
+    "vigoureuse": {
+      "_lisez_moi": "Part des sauvages vigoureuses et potentiel minimum de leurs cinq aptitudes, de 0 à 100 (une naissance ordinaire va de 0 à 100). Tirage séparé : ni le rythme des passages ni la chance de capture n'en dépendent. La toute première sauvage, à 90 s, est toujours ordinaire.",
+      "chance": 0.35,
+      "potentiel_min": 60
+    }
   },
   "capture": {
     "poids_sauvage": 2.0,

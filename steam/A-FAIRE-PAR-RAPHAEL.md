@@ -118,3 +118,36 @@ le marché est définitif selon la [FAQ Valve](https://help.steampowered.com/en/
 5. Couper la connexion, la rétablir, changer de compte, recharger puis contrôler que seul l’inventaire
    confirmé du compte actif ouvre les droits. Conserver des preuves datées et expurgées pour chaque résultat.
    Tant que ces preuves privées manquent, garder le marché indiqué comme non vérifié.
+
+## 6. Succès à déclarer
+
+- [ ] Dans **Stats & Achievements → Achievement Configuration**, créer ces 18 succès, tous **Set By : Client** et non cachés.
+  Copier l’identifiant dans **API Name**, sans espace ni changement : le jeu envoie exactement ce nom. Ajouter ensuite
+  les trois langues (English, French, Simplified Chinese) avec **Display Name** (nom) et **Description**.
+- [ ] Donner à chaque succès ses deux images, gagné et à gagner. Le dépôt n’en contient pas encore.
+- [ ] Publier la configuration, puis vérifier en version privée qu’un premier boss débloque `SUCCES_PREMIER_BOSS`.
+  Le jeu n’envoie rien sur l’app de test 480. Tant qu’un succès n’est pas déclaré, Steam le refuse. Le jeu
+  le garde et le renvoie une fois par minute au plus, puis à chaque lancement.
+
+Ne pas renommer un identifiant déjà publié. `tests/jeu/test_succes.gd` échoue si ce tableau et le jeu diffèrent.
+
+| Identifiant (API Name) | Nom EN | Description EN | Nom FR | Description FR | Nom zh_CN | Description zh_CN |
+|---|---|---|---|---|---|---|
+| `SUCCES_PREMIER_BOSS` | Boss? What Boss? | Beat your first boss. | Un boss ? Quel boss ? | Bats ton premier boss. | 首领？哪位？ | 击败第一个首领。 |
+| `SUCCES_DIX_BOSS` | Ten Sulking Bosses | Beat all ten bosses. | Dix boss qui boudent | Bats les dix boss. | 十位首领在赌气 | 击败全部十个首领。 |
+| `SUCCES_TAMPONS` | Ink on Every Paw | Collect the 30 stamps in the travel journal. | De l’encre plein les pattes | Réunis les 30 tampons du carnet de voyage. | 满爪印泥 | 集齐旅行手册的 30 枚印章。 |
+| `SUCCES_EVOLUTION` | They Grow Up So Fast | See a Mon evolve for the first time. | Ça grandit si vite | Vois un Mon évoluer pour la première fois. | 长得真快 | 首次见证伙伴进化。 |
+| `SUCCES_NIVEAU_30` | Employee of the Century | Bring a Mon to level 30. | Employé du siècle | Amène un Mon au niveau 30. | 世纪最佳员工 | 将一名伙伴升到 30 级。 |
+| `SUCCES_COLLECTION` | Even the Sofa Is Taken | Own every species at least once. | Complet, même le canapé | Obtiens chaque espèce au moins une fois. | 连沙发都坐满了 | 每个种类都至少获得一次。 |
+| `SUCCES_PIECE_RARE` | Dressed to Dig | Get a rare piece of gear or better. | Sur son trente et un | Obtiens une pièce rare ou mieux. | 盛装开工 | 获得一件稀有或更高品质的装备。 |
+| `SUCCES_PIECE_EPIQUE` | Too Fancy for the Mine | Get an epic piece of gear or better. | Trop chic pour la mine | Obtiens une pièce épique ou mieux. | 下矿穿这个？ | 获得一件史诗或更高品质的装备。 |
+| `SUCCES_PIECE_LEGENDAIRE` | The Museum Called | Get a legendary piece of gear. | Le musée a appelé | Obtiens une pièce légendaire. | 博物馆来电 | 获得一件传说装备。 |
+| `SUCCES_FUSION` | Three Hats in One | Fuse three identical pieces of gear. | Trois chapeaux en un | Fusionne trois pièces identiques. | 三顶帽子变一顶 | 合成三件相同的装备。 |
+| `SUCCES_COMBINAISON` | Group Hug | Combine three Mons of the same species. | Câlin collectif | Combine trois Mons de la même espèce. | 抱成一团 | 融合三名同种伙伴。 |
+| `SUCCES_NAISSANCE` | Very Tiny Intern | Welcome a baby from the nursery. | Stagiaire minuscule | Accueille un bébé de la nurserie. | 迷你实习生 | 迎来育幼室的第一只宝宝。 |
+| `SUCCES_SAUVAGE` | Hired on the Spot | Your team catches a passing wild Mon. | Embauche immédiate | Ton équipe attrape une sauvage de passage. | 当场录用 | 队伍捕获一名路过的野生伙伴。 |
+| `SUCCES_RARE` | New Haircut? | Discover a rare color. | Nouvelle coiffure ? | Découvre une couleur rare. | 换发型了？ | 发现一种稀有配色。 |
+| `SUCCES_DUEL` | Polite Headbutt | Win a duel against another player. | Coup de boule poli | Gagne un duel contre un autre joueur. | 礼貌头槌 | 在与其他玩家的对战中获胜。 |
+| `SUCCES_ASCENSION_2` | One More Floor | Open Ascension tier 2. | Encore un étage | Ouvre le palier 2 de l’Ascension. | 再上一层 | 解锁进阶第 2 阶。 |
+| `SUCCES_ASCENSION_5` | Is There a Lift? | Open Ascension tier 5. | Y a pas d’ascenseur ? | Ouvre le palier 5 de l’Ascension. | 没有电梯吗？ | 解锁进阶第 5 阶。 |
+| `SUCCES_ASCENSION_10` | Above the Weather | Open Ascension tier 10. | Au-dessus de la météo | Ouvre le palier 10 de l’Ascension. | 比天气还高 | 解锁进阶第 10 阶。 |

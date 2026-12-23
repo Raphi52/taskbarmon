@@ -532,3 +532,52 @@ CARBURANT_SURCHAUFFE,Overheat,Surchauffe,过热
 CARBURANT_SURCHAUFFE_AIDE,Incubator speed ×%d. Burns resources while an egg incubates; rare draws never depend on it.,Couveuse ×%d. Brûle des ressources pendant que l’œuf couve ; le tirage des rares n’en dépend jamais.,孵化速度 ×%d。孵蛋时消耗资源；稀有掉落与此无关。
 CARBURANT_GRATUIT,free,gratuit,免费
 CARBURANT_PAR_OEUF,/h/egg,/h/œuf,/小时/蛋
+SUCCES_TITRE,Achievements,Succès,成就
+SUCCES_TOTAL,%d/%d earned,%d/%d gagnés,已达成 %d/%d
+SUCCES_OUVRIR,Achievements %d/%d,Succès %d/%d,成就 %d/%d
+SUCCES_ANNONCE,Achievement!,Succès !,达成成就！
+SUCCES_GROUPE,+%d achievements,+%d succès,+%d 项成就
+SUCCES_GAGNE,Earned,Gagné,已达成
+SUCCES_A_GAGNER,To earn,À gagner,未达成
+SUCCES_NOUVEAU,New!,Nouveau !,新！
+SUCCES_REGLE,They come on their own as you play. Nothing to buy or click.,"Ils arrivent tout seuls en jouant. Rien à acheter, rien à cliquer.",玩着玩着就会达成，无需购买，也无需点击。
+SUCCES_DEMO,The demo earns nothing. Your real game keeps its own list.,La démo ne donne rien. Ta vraie partie garde sa propre liste.,演示模式不计成就。正式存档有自己的列表。
+SUCCES_PREMIER_BOSS,Boss? What Boss?,Un boss ? Quel boss ?,首领？哪位？
+SUCCES_PREMIER_BOSS_AIDE,Beat your first boss.,Bats ton premier boss.,击败第一个首领。
+SUCCES_DIX_BOSS,Ten Sulking Bosses,Dix boss qui boudent,十位首领在赌气
+SUCCES_DIX_BOSS_AIDE,Beat all ten bosses.,Bats les dix boss.,击败全部十个首领。
+SUCCES_TAMPONS,Ink on Every Paw,De l’encre plein les pattes,满爪印泥
+SUCCES_TAMPONS_AIDE,Collect the 30 stamps in the travel journal.,Réunis les 30 tampons du carnet de voyage.,集齐旅行手册的 30 枚印章。
+SUCCES_EVOLUTION,They Grow Up So Fast,Ça grandit si vite,长得真快
+SUCCES_EVOLUTION_AIDE,See a Mon evolve for the first time.,Vois un Mon évoluer pour la première fois.,首次见证伙伴进化。
+SUCCES_NIVEAU_30,Employee of the Century,Employé du siècle,世纪最佳员工
+SUCCES_NIVEAU_30_AIDE,Bring a Mon to level 30.,Amène un Mon au niveau 30.,将一名伙伴升到 30 级。
+SUCCES_COLLECTION,Even the Sofa Is Taken,"Complet, même le canapé",连沙发都坐满了
+SUCCES_COLLECTION_AIDE,Own every species at least once.,Obtiens chaque espèce au moins une fois.,每个种类都至少获得一次。
+SUCCES_PIECE_RARE,Dressed to Dig,Sur son trente et un,盛装开工
+SUCCES_PIECE_RARE_AIDE,Get a rare piece of gear or better.,Obtiens une pièce rare ou mieux.,获得一件稀有或更高品质的装备。
+SUCCES_PIECE_EPIQUE,Too Fancy for the Mine,Trop chic pour la mine,下矿穿这个？
+SUCCES_PIECE_EPIQUE_AIDE,Get an epic piece of gear or better.,Obtiens une pièce épique ou mieux.,获得一件史诗或更高品质的装备。
+SUCCES_PIECE_LEGENDAIRE,The Museum Called,Le musée a appelé,博物馆来电
+SUCCES_PIECE_LEGENDAIRE_AIDE,Get a legendary piece of gear.,Obtiens une pièce légendaire.,获得一件传说装备。
+SUCCES_FUSION,Three Hats in One,Trois chapeaux en un,三顶帽子变一顶
+SUCCES_FUSION_AIDE,Fuse three identical pieces of gear.,Fusionne trois pièces identiques.,合成三件相同的装备。
+SUCCES_COMBINAISON,Group Hug,Câlin collectif,抱成一团
+SUCCES_COMBINAISON_AIDE,Combine three Mons of the same species.,Combine trois Mons de la même espèce.,融合三名同种伙伴。
+SUCCES_NAISSANCE,Very Tiny Intern,Stagiaire minuscule,迷你实习生
+SUCCES_NAISSANCE_AIDE,Welcome a baby from the nursery.,Accueille un bébé de la nurserie.,迎来育幼室的第一只宝宝。
+SUCCES_SAUVAGE,Hired on the Spot,Embauche immédiate,当场录用
+SUCCES_SAUVAGE_AIDE,Your team catches a passing wild Mon.,Ton équipe attrape une sauvage de passage.,队伍捕获一名路过的野生伙伴。
+SUCCES_RARE,New Haircut?,Nouvelle coiffure ?,换发型了？
+SUCCES_RARE_AIDE,Discover a rare color.,Découvre une couleur rare.,发现一种稀有配色。
+SUCCES_DUEL,Polite Headbutt,Coup de boule poli,礼貌头槌
+SUCCES_DUEL_AIDE,Win a duel against another player.,Gagne un duel contre un autre joueur.,在与其他玩家的对战中获胜。
+SUCCES_ASCENSION_2,One More Floor,Encore un étage,再上一层
+SUCCES_ASCENSION_2_AIDE,Open Ascension tier 2.,Ouvre le palier 2 de l’Ascension.,解锁进阶第 2 阶。
+SUCCES_ASCENSION_5,Is There a Lift?,Y a pas d’ascenseur ?,没有电梯吗？
+SUCCES_ASCENSION_5_AIDE,Open Ascension tier 5.,Ouvre le palier 5 de l’Ascension.,解锁进阶第 5 阶。
+SUCCES_ASCENSION_10,Above the Weather,Au-dessus de la météo,比天气还高
+SUCCES_ASCENSION_10_AIDE,Open Ascension tier 10.,Ouvre le palier 10 de l’Ascension.,解锁进阶第 10 阶。
+SAUVAGE_VIGOUREUSE,Hardy,Vigoureuse,强健
+SAUVAGE_VIGOUREUSE_AIDE,Hardy: every potential is at least %d/100.,Vigoureuse : chaque potentiel vaut au moins %d/100.,强健：每项潜力至少 %d/100。
+SAUVAGE_ALERTE,Hardy wild!,Vigoureuse !,强健野生！

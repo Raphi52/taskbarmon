@@ -16,6 +16,7 @@ signal leaderboard_ugc_set(leaderboard_handle: int, result: int)
 signal leaderboard_scores_downloaded(message: String, leaderboard_handle: int, leaderboard_entries: Array)
 signal download_ugc_result(result: int, download_data: Dictionary)
 signal persona_state_change(steam_id: int, flags: int)
+signal user_stats_stored(game_id: int, result: int)
 
 ## Réponse de steamInitEx : 0 = démarré ; 2 = pas de client Steam (Steam.SteamAPIInitResult).
 var statut_init: int = 0
@@ -56,6 +57,14 @@ var cloud_accepte: bool = true
 var attaches: Dictionary = {}
 ## Résultat que rendra attachLeaderboardUGC (2 = k_EResultFail : pas encore d'entrée au classement).
 var resultat_attache: int = 1
+## Succès déclarés sur Steamworks, et ceux que Steam a enregistrés par compte. Comme le vrai client, setAchievement
+## ne fait que préparer : rien n'est acquis avant storeStats.
+var succes_declares: Array = []
+var succes_par_compte: Dictionary = {}
+var succes_prepares: Array[String] = []
+## storeStats refuse tout de suite, ou user_stats_stored rend ce code (2 = k_EResultFail).
+var stats_acceptees: bool = true
+var resultat_stats: int = 1
 
 var _app_id: int = 0
 var _prochaine_poignee: int = 1
@@ -210,6 +219,26 @@ func ugcDownload(content: int, priority: int) -> void:
 func ugcRead(content: int, data_size: int, offset: int, action: int) -> PackedByteArray:
 	appels.append(["ugcRead", content, data_size, offset, action])
 	return (fichiers_partages.get(content, PackedByteArray()) as PackedByteArray).slice(offset, offset + data_size)
+
+
+func setAchievement(achievement_name: String) -> bool:
+	appels.append(["setAchievement", achievement_name])
+	if achievement_name not in succes_declares:
+		return false
+	succes_prepares.append(achievement_name)
+	return true
+
+
+func storeStats() -> bool:
+	appels.append(["storeStats"])
+	if not stats_acceptees:
+		return false
+	if resultat_stats == 1:
+		for nom: String in succes_prepares:
+			succes_par_compte.get_or_add(mon_id, {})[nom] = true
+	succes_prepares.clear()
+	_rappels.append(user_stats_stored.emit.bind(_app_id, resultat_stats))
+	return true
 
 
 func steamShutdown() -> void:

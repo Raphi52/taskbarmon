@@ -56,6 +56,7 @@ var _boss := Portrait.new()
 var _preparation := Control.new()
 var _ascension := Panel.new()
 var carnet: CarnetVoyage
+var succes: CarnetVoyage.PageSucces
 ## Biome de la carte montrée : l'Essence qu'on y gagne (donnees/aventure.json, biomes).
 var biome := PanelContainer.new()
 var _essence := TextureRect.new()
@@ -131,6 +132,7 @@ func _changer_palier(pas: int) -> void:
 
 ## Le raccourci de Mon équipe revient à la validation, même après un détour par le carnet.
 func montrer_preparation() -> void:
+	_fermer_succes()
 	if carnet != null and carnet.visible:
 		_retour_carnet(0)
 
@@ -142,9 +144,31 @@ func ouvrir_carnet(n: int = 0) -> void:
 		carnet = CarnetVoyage.new(partie)
 		carnet.retour.connect(_retour_carnet)
 		add_child(carnet)
+		carnet.voir_succes.connect(ouvrir_succes)
+	_fermer_succes()
 	_preparation.hide()
 	carnet.ouvrir(n)
 	actualiser()
+
+
+## La page couvre le carnet. En sortir y revient, sur la même carte.
+func ouvrir_succes() -> void:
+	if succes == null:
+		succes = CarnetVoyage.PageSucces.new(partie)
+		succes.hide()
+		succes.retour.connect(func() -> void:
+			_fermer_succes()
+			carnet.succes.grab_focus())
+		add_child(succes)
+	carnet.hide()
+	succes.show()
+
+
+func _fermer_succes() -> void:
+	if succes != null and succes.visible:
+		succes.hide()
+		carnet.show()
+		actualiser()
 
 
 func _marque_page() -> Dictionary:
@@ -398,6 +422,9 @@ func _draw() -> void:
 
 func actualiser() -> void:
 	groupe.synchroniser()
+	if succes != null and succes.visible:
+		succes.actualiser()
+		return
 	var route := parcours()
 	poste = route.poste
 	numero = route.numero

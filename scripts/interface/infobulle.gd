@@ -1,5 +1,5 @@
 ## Infobulle d'une créature survolée : son nom (dans la langue du jeu, selon son stade), son niveau, son métier, et
-## « Rare » ou « Sauvage » s'il y a lieu. Posée par scripts/interface/interface.gd dans une petite fenêtre au-dessus
+## « Rare », « Sauvage » ou « Vigoureuse » s'il y a lieu. Posée par scripts/interface/interface.gd dans une petite fenêtre au-dessus
 ## de la bande, qui ne prend ni le focus ni les clics.
 extends PanelContainer
 
@@ -33,11 +33,19 @@ func _init() -> void:
 
 
 ## `fiche` : espèce de donnees/especes.json. `variante` > 0 : rare. `sauvage` : elle traverse la bande.
-func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage: bool) -> void:
+func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage: bool,
+		vigoureuse := false) -> void:
 	_nom.text = Langues.nom_espece(fiche, stade)
 	_details.text = "%s · %s" % [Langues.texte("INFOBULLE_NIVEAU", [niveau]), Langues.metier(str(fiche.get("metier", "")))]
-	_marque.visible = sauvage or variante > 0
-	_marque.text = Langues.texte("INFOBULLE_SAUVAGE") if sauvage else Langues.texte("INFOBULLE_RARE")
+	var marques := PackedStringArray()
+	if sauvage:
+		marques.append(Langues.texte("INFOBULLE_SAUVAGE"))
+	elif variante > 0:
+		marques.append(Langues.texte("INFOBULLE_RARE"))
+	if vigoureuse:
+		marques.append(Langues.texte("SAUVAGE_VIGOUREUSE"))
+	_marque.visible = not marques.is_empty()
+	_marque.text = " · ".join(marques)
 	_marque.add_theme_color_override("font_color", Style.ROSE.darkened(0.2) if sauvage else Color("c98a00"))
 	size = Vector2.ZERO
 	reset_size()

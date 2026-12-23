@@ -149,7 +149,12 @@ func _installer_carnet() -> void:
 		boite.content_margin_left = 54
 		carnet.add_theme_stylebox_override(style, boite)
 	_embleme.mouse_filter = MOUSE_FILTER_IGNORE
-	_embleme.draw.connect(func() -> void: CarnetVoyage._embleme(_embleme, Vector2.ZERO, _destination == 0))
+	_embleme.draw.connect(func() -> void:
+		CarnetVoyage._embleme(_embleme, Vector2.ZERO, _destination == 0)
+		if not partie.succes.a_lire.is_empty():
+			Lisse.cercle(_embleme, Vector2(18, -17), 11, Style.CONTOUR)
+			Lisse.cercle(_embleme, Vector2(18, -17), 9.5, Style.OR)
+			CarnetVoyage.PageSucces.coupe(_embleme, Vector2(18, -17), 0.75, Style.FAUVE))
 	carnet.add_child(_embleme)
 	carnet.pressed.connect(func() -> void: voir_carnet.emit(_destination))
 	add_child(carnet)

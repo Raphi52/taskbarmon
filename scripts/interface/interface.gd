@@ -17,6 +17,7 @@ const Collection := preload("res://scripts/interface/collection.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
+const PageSucces := preload("res://scripts/interface/succes.gd")
 const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Sons := preload("res://scripts/interface/sons.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -116,6 +117,9 @@ func _ready() -> void:
 		_jeu.affichage.rare_revelee.connect(_annoncer)
 		_jeu.partie.propriete_changee.connect(_verifier_compte.unbind(1))
 		collection.suivre(_jeu.partie)
+		# Les découvertes du profil viennent d'être relues : une seule annonce avec celles de la partie.
+		_jeu.partie.relever_succes()
+		_jeu.partie.succes_gagnes.connect(queue_redraw)
 		collection.etat_sauvegarde_change.connect(_signaler_sauvegarde)
 		if _jeu.partie.version_future or _jeu.echec_sauvegarde:
 			_signaler_sauvegarde.call_deferred()
@@ -433,6 +437,11 @@ func _draw() -> void:
 		Lisse.cercle(self, badge, 7.5, Bande.ENCRE)
 		Lisse.cercle(self, badge, 6.3, Panneau.Style.ORANGE)
 		Lisse.polygone(self, Panneau.Etoiles.etoile(badge, 5), Bande.ENCRE)
+	elif _jeu != null and _jeu.partie != null and not _jeu.partie.succes.a_lire.is_empty():
+		var badge := c + Vector2(-7, -7)
+		Lisse.cercle(self, badge, 7.5, Bande.ENCRE)
+		Lisse.cercle(self, badge, 6.3, Bande.OR)
+		PageSucces.coupe(self, badge, 0.5, Bande.FAUVE)
 	if not reglages.bande_masquee:
 		var etiquette := Langues.texte("BANDE_EQUIPE")
 		var cadre := _cadre_equipe()
@@ -798,12 +807,14 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 	var niveau: int = _niveau_sauvage
 	var stade: int = c.stade
 	var variante: int = c.variante
+	var vigoureuse: bool = c.sauvage and _jeu._sauvage_donnees.get("vigoureuse", false)
 	if not c.sauvage:
 		var creature: Dictionary = _jeu.partie.trouver(c.uid)
 		if creature.is_empty():
 			return false
 		niveau = int(creature["niveau"])
 		stade = int(creature["stade"])
+		vigoureuse = creature.get("vigoureuse", false)
 	if _fenetre_infobulle == null:
 		_fenetre_infobulle = Window.new()
 		_fenetre_infobulle.name = "FenetreInfobulle"
@@ -814,7 +825,7 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 		_infobulle = Infobulle.new()
 		_fenetre_infobulle.add_child(_infobulle)
 		add_child(_fenetre_infobulle)
-	_infobulle.montrer(fiche, niveau, stade, variante, c.sauvage)
+	_infobulle.montrer(fiche, niveau, stade, variante, c.sauvage, vigoureuse)
 	_fenetre_infobulle.size = Vector2i(_infobulle.get_combined_minimum_size().ceil())
 	_placer_infobulle()
 	_fenetre_infobulle.show()

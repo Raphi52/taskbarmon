@@ -7,7 +7,7 @@ et la base d’images publique ne sont pas fournis. Le marché du jeu reste **no
 
 ## Avant la revue de la boutique
 
-- [ ] Présenter la version jouable sur Windows avec ses **10 espèces**, ses 10 cartes et ses 30 tampons.
+- [ ] Présenter la version jouable sur Windows avec ses **40 espèces**, ses 10 cartes et ses 30 tampons.
   Les captures doivent venir du jeu livré. Réserver les mentions du marché, du classement entre amis
   et de la synchronisation entre PC aux fonctions effectivement testées sur l’application Steam du jeu.
 - [ ] Renseigner les illustrations créées avec l’aide de l’IA dans la partie **Pre-Generated** du
@@ -31,32 +31,33 @@ et la base d’images publique ne sont pas fournis. Le marché du jeu reste **no
 
 ## 2. Images et définitions, après accord pour chaque envoi
 
-- [ ] Choisir une adresse HTTPS stable, de préférence versionnée. Publier uniquement les 60 PNG de
-  `icones/`, sans planche, relevé de contrôle ni JSON de développement. Vérifier hors session les 60
-  réponses HTTPS, le type PNG, les dimensions, le décodage et la correspondance avec les empreintes locales.
+- [ ] Choisir une adresse HTTPS stable, de préférence versionnée. Publier uniquement les 240 PNG de
+  `.outils\preparation-steam\caravane-en\icones\` (120 rares, en 200 et 2 048 pixels), sans planche,
+  relevé de contrôle ni JSON de développement. Vérifier hors session les 240 réponses HTTPS,
+  le type PNG, les dimensions, le décodage et la correspondance avec les empreintes locales.
   Valve récupère et conserve les images en cache. Les formats recommandés sont 200 × 200 et 2 048 × 2 048.
   Voir [les propriétés des objets](https://partner.steamgames.com/doc/features/inventory/schema).
 - [ ] Créer le catalogue **Reel** avec le même couple AppID et base HTTPS que l’export. Vérifier
   `steam/verifier-marche.ps1 -Mode Reel`. Ce contrôle ne contacte aucun hébergeur.
 - [ ] Dans [Steam Inventory](https://partner.steamgames.com/apps/inventoryservice/), sélectionner l’application,
   conserver une copie du schéma précédent, charger uniquement le **nouveau** `itemdefs.json` préparé.
-  Examiner les erreurs et avertissements avant toute validation. Comparer les 43 définitions relues aux
+  Examiner les erreurs et avertissements avant toute validation. Comparer les 163 définitions relues aux
   données envoyées, y compris les liens, noms EN/FR/zh simplifié, types, droits et champs du jeu.
   Contrôler en particulier la réaffectation du 100 à Bouloche et l’absence de ses anciens paramètres.
 - [ ] Activer « Enable Inventory Service » une fois le schéma validé. Avec la visibilité « Private »,
   seuls les membres du groupe partenaire ont accès aux objets en jeu. Garder la visibilité adaptée à
   l’essai autorisé. Confirmer quelles modifications doivent être publiées pour ce test avant de les appliquer.
   Voir le [guide Valve](https://partner.steamgames.com/doc/features/inventory).
-- [ ] Confirmer que seuls les 30 shinies ont `tradable` et `marketable` à vrai, sans tarif direct.
-  Les générateurs 100–109 n’ont aucun droit de vente ou d’échange. Les cosmétiques 5001–5003 sont
+- [ ] Confirmer que seuls les 120 shinies ont `tradable` et `marketable` à vrai, sans tarif direct.
+  Les générateurs 100–139 n’ont aucun droit de vente ou d’échange. Les cosmétiques 5001–5003 sont
   masqués, réservés au jeu, sans prix ni image publique et non échangeables. Aucun objet pour les
   communes, bébés, ressources, équipements ou niveaux.
 
 ## 3. Plafond commun et abus
 
 - [ ] Dans **Community → Inventory Service → Playtime Item Grants**, viser **60 minutes de jeu**,
-  une fenêtre activée de **10 080 minutes** et **3 gains maximum par compte**, tous boss confondus.
-  Relire les valeurs application et les dix générateurs. Ne mettre sur aucun des dix les propriétés
+  une fenêtre activée de **10 080 minutes** et **3 gains maximum par compte**, boss et couveuse confondus.
+  Relire les valeurs application et les 40 générateurs. Ne mettre sur aucun des 40 les propriétés
   `drop_interval`, `use_drop_window`, `drop_window` ou `drop_max_per_window`, même vides.
   Une telle propriété séparerait son compteur selon [Playtime Item Drops](https://partner.steamgames.com/doc/features/inventory/schema#PlaytimeDrops).
   Vérifier la période effective et son renouvellement avant de parler de semaine glissante.
@@ -102,7 +103,8 @@ le marché est définitif selon la [FAQ Valve](https://help.steampowered.com/en/
    le passage des équipes et les duels sans avantage de rareté. Un score envoyé par le client reste déclaratif.
 2. Sur une version privée autorisée lancée via Steam, faire vaincre un boss à A. Observer séparément
    le refus ou le résultat vide, puis un gain effectif. Recouper espèce et variante avec le générateur du boss,
-   l’inventaire Steam et la relecture complète du jeu. Vérifier l’absence de tirage hors ligne et à la naissance.
+   l’inventaire Steam et la relecture complète du jeu. Vérifier qu’une éclosion de
+   couveuse peut aussi donner un rare, mais jamais une naissance en nurserie ni le jeu hors ligne.
    Alterner les boss sur A jusqu’au plafond, documenter le refus du quatrième gain et le renouvellement.
    Un seul résultat vide ne suffit pas à démontrer le plafond.
 3. Choisir B sans victoire sur cette espèce. Après les délais applicables, tester d’abord un échange

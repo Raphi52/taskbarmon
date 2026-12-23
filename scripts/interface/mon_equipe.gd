@@ -414,10 +414,12 @@ func _lieu(c: Dictionary) -> String:
 	return Village.nom(c.poste) if c.poste != "" else Langues.texte("ROLE_RESERVE")
 
 
-func _forces(c: Dictionary, specialite: String) -> String:
-	var stats := partie.forces_aventure(c, role_de(c))
-	return "%s %.1f · %s %.1f" % [Langues.texte("EXP_ATTAQUE_COURTE"), stats.combat,
-		Village.nom(specialite), stats[specialite]]
+func _forces(c: Dictionary, specialite: String, avec_baisse := true) -> String:
+	var role := role_de(c)
+	var stats := partie.forces_aventure(c, role)
+	var baisse := func(cle: String) -> String: return Village.baisse_du_role(partie, role, cle) if avec_baisse else ""
+	return "%s %.1f%s · %s %.1f%s" % [Langues.texte("EXP_ATTAQUE_COURTE"), stats.combat, baisse.call("combat"),
+		Village.nom(specialite), stats[specialite], baisse.call(specialite)]
 
 
 func _actualiser_liste(specialite: String) -> void:
@@ -459,7 +461,9 @@ func _actualiser_liste(specialite: String) -> void:
 		_actualiser_insigne(id, c)
 		b.set_pressed_no_signal(c.uid == uid)
 		b.text = "%s #%d · %s\n%s → %s\n%s" % [nom(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]),
-			_lieu(c), Langues.texte(ROLES[c.priorite]), _forces(c, specialite)]
+			_lieu(c), Langues.texte(ROLES[c.priorite]), _forces(c, specialite, false)]
+		# La carte est trop étroite pour la baisse due au rôle : elle se lit au survol.
+		b.tooltip_text = Langues.texte(ROLES[role_de(c)]) + " · " + _forces(c, specialite)
 
 
 func _actualiser_detail(specialite: String) -> String:

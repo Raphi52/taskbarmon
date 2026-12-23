@@ -197,6 +197,13 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 		_recolte_parcours = int(position.recolte_parcours)
 
 
+## Ce qu'il reste d'une force selon le rôle : un récolteur frappe moins fort, un combattant récolte moins.
+func part_du_role(role: String, cle: String) -> float:
+	if (role == COMBAT) == (cle == COMBAT):
+		return 1.0
+	return float(priorites.attaque_recolteur if cle == COMBAT else priorites.recolte_combattant)
+
+
 func aptitude() -> String:
 	return str(cible.poste) if cible.type == "ressource" else COMBAT
 

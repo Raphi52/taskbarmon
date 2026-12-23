@@ -609,13 +609,14 @@ func _forces(c: Dictionary) -> Dictionary:
 
 
 func _actualiser_valeurs(c: Dictionary) -> void:
+	var en_aventure := partie.aventuriers.has(c.uid)
 	var actuelles := _forces(c)
 	var futures := actuelles
 	if piece != 0 and partie.porteur(piece) != uid:
 		futures = _forces(partie.avec_piece(c, partie.atelier.emplacement(piece), piece))
 	for cle: String in valeurs:
 		var note: Label = valeurs[cle].valeur
-		valeurs[cle].titre.text = Village.nom(cle)
+		valeurs[cle].titre.text = Village.nom(cle) + (Village.baisse_du_role(partie, c.priorite, cle) if en_aventure else "")
 		var ecart: float = futures[cle] - actuelles[cle]
 		if is_zero_approx(ecart):
 			note.text = "%.1f" % actuelles[cle]

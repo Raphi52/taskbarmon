@@ -22,6 +22,10 @@ function Test-ProfilsPaquet([string]$Pck, [string]$Rep, [string]$Godot) {
     if ($alerte.Count -ne 1) { throw 'Clé SAUVEGARDE_ECHEC absente ou ambiguë dans interface.csv.' }
 
     $echecs = @()
+    # Hors du projet, Godot lance la sonde par « natif/... ». Les terminaux d'agents interdisent à Windows de chercher
+    # un programme dans le dossier courant : le paquet serait refusé à tort. Levé ici seulement, puis rétabli.
+    $rechercheLocale = $env:NoDefaultCurrentDirectoryInExePath
+    $env:NoDefaultCurrentDirectoryInExePath = $null
     Push-Location -LiteralPath $Rep
     try {
         foreach ($scenario in 'partie','retour','carnet','persistante','sortie','fermeture','windows','absence') {
@@ -63,6 +67,7 @@ function Test-ProfilsPaquet([string]$Pck, [string]$Rep, [string]$Godot) {
             }
         }
     } finally {
+        $env:NoDefaultCurrentDirectoryInExePath = $rechercheLocale
         Pop-Location
     }
     if ($echecs.Count) { throw "PCK refusé : $($echecs -join ', ')." }

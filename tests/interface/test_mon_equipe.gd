@@ -118,6 +118,7 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	var choisis: Array[int] = []
 	t.selection_changee.connect(func(id: int) -> void: choisis.append(id))
 	_clic(cas, "candidat0")
+	verifier(t._boutons.candidat0.tooltip_text.contains("(−"), "baisse du rôle au survol : " + t._boutons.candidat0.tooltip_text)
 	var id: int = cas.p.aventure.boss_vaincus.tricopaga
 	verifier_egal([t.uid, t._portraits.detail.uid, choisis], [id, id, [id]], "résident consulté avant l'échange")
 	_touche(cas, KEY_TAB)
@@ -133,9 +134,10 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	_clic(cas, "recolte")
 	verifier(t._boutons.recolte.button_pressed and t._textes.carte.text.contains("→"), "priorité et conséquences")
 	var forces: String = t._textes.forces.text
+	verifier(forces.contains(" (−60%) · "), "la baisse d'attaque du récolteur est écrite : " + forces)
 	_clic(cas, "combat")
 	verifier(t.priorites.is_empty(), "retour à la priorité réelle")
-	verifier(t._textes.forces.text != forces, "les forces du Mon suivent son rôle")
+	verifier(t._textes.forces.text != forces and t._textes.forces.text.ends_with(" (−75%)"), "les forces du Mon suivent son rôle")
 	_clic(cas, "annuler")
 	verifier_egal(t.equipe, cas.p.aventuriers, "échange annulé")
 	_touche(cas, KEY_PAGEUP, true)

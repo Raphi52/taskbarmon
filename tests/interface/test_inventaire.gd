@@ -713,3 +713,25 @@ func test_textes_et_cibles_en_place_avec_une_grande_collection() -> void:
 	cas._disposer(cas.panneau)
 	verifier(sac._defilement.get_v_scroll_bar().visible, "le sac défile")
 	_fin()
+
+
+## En aventure, les valeurs sont celles du parcours, plus basses qu'au village : le titre dit de combien et pourquoi.
+func test_la_reduction_du_role_se_lit_dans_le_titre() -> void:
+	_ouvrir([])
+	var mon := p.trouver(sac.uid)
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for role: String in ["recolte", "combat"]:
+			mon.priorite = role
+			sac.actualiser()
+			for cle: String in sac.valeurs:
+				var titre: Label = sac.valeurs[cle].titre
+				var attendu := "" if (cle == "combat") == (role == "combat") else (" (−60%)" if cle == "combat" else " (−75%)")
+				verifier_egal(titre.text, Panneau.Expedition.Village.nom(cle) + attendu, "%s, %s, %s" % [code, role, cle])
+				verifier(titre.position.x + titre.get_minimum_size().x + sac.valeurs[cle].valeur.get_minimum_size().x
+					< sac.valeurs[cle].valeur.get_rect().end.x, "le titre ne touche pas la valeur : " + titre.text)
+	Langues.choisir("fr")
+	p.choisir_aventuriers(p.aventuriers.filter(func(id: int) -> bool: return id != mon.uid) as Array[int])
+	sac.actualiser()
+	verifier(not p.aventuriers.has(mon.uid) and sac.valeurs.combat.titre.text == "Combat", "au village, valeur entière sans mention")
+	_fin()

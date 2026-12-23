@@ -587,3 +587,20 @@ func test_ancienne_partie_choix_manuel_maximum_et_cartes() -> void:
 				if controle.visible:
 					verifier(cadre.encloses(controle.get_global_rect()), "%s %d hors panneau : %s" % [code, numero, controle.name])
 	_fin()
+
+
+## Le même Mon vaut 30 en combat dans Village et 12 ici : la réduction du rôle doit se lire à côté du nombre.
+func test_la_reduction_du_role_se_lit_a_cote_de_la_valeur() -> void:
+	_debut()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for role: String in ["recolte", "combat"]:
+			for i: int in 3:
+				_clic("place%d" % i)
+				_clic(role + str(i))
+				var note: Label = e._textes["forces%d" % i]
+				var lignes := note.text.split("\n")
+				verifier_egal([lignes[0].ends_with(" (−60%)"), lignes[1].ends_with(" (−75%)")], [role == "recolte", role == "combat"],
+					"%s, place %d, %s : %s" % [code, i, role, note.text])
+				verifier(note.get_minimum_size().x <= 167, "les forces tiennent sous le portrait : " + note.text)
+	_fin()

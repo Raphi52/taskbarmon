@@ -44,6 +44,12 @@ static func nom(cle: String) -> String:
 	return Langues.texte(NOMS[cle])
 
 
+## Ce que le rôle en aventure retire à cette force, à écrire à côté : le même Mon vaut plus au village.
+static func baisse_du_role(partie_lue: Partie, role: String, cle: String) -> String:
+	var part := partie_lue.aventure.part_du_role(role, cle)
+	return "" if part >= 1.0 else " (−%d%%)" % roundi(100.0 * (1.0 - part))
+
+
 static func temps(duree: int) -> String:
 	return Langues.texte("VILLAGE_REPLI") if duree < 0 else Langues.texte("VILLAGE_TEMPS", [duree])
 

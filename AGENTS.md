@@ -67,5 +67,9 @@ jour ; on ne retarde pas le reste pour lui.
   `git add -A`, de `reset --hard`, de `stash` ni de `checkout --` sur le travail des autres.
 - Chaque fonctionnalité a un test qui tourne sans écran (`--headless`) ; une modification d'écran se prouve par une
   capture lue.
+- `build\windows` est la version que Raphaël lance (ignorée par git, donc jamais à jour toute seule). Une fois le
+  travail réuni sur main et testé, le dernier à finir (le chef, pour un plan de lots) la refait depuis
+  `D:\TaskbarMon` avec `exporter.ps1`, puis la contrôle avec
+  `tests\verifier-export.ps1 -Distribution .\build\windows`.
 - Séparation avec Autowin OS : ne jamais nommer ce jeu dans un fichier suivi par git de `D:\AutoWinOS` (motif gardé dans
   `D:\AutoWinOS\entreprise\usinejeux\identite.json`). Les outils propres au jeu restent ici.

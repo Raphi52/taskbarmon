@@ -556,10 +556,8 @@ func _forces_avec_bonus(creature: Dictionary, priorite: String, bonus: Dictionar
 	var valeurs := stats(creature)
 	valeurs.combat *= (1.0 + bonus.force / 100.0) * festin
 	var facteur: float = atelier.facteur(creature, Aventure.RECOLTE) * (1.0 + bonus.recolte / 100.0) * festin
-	if priorite == Aventure.COMBAT:
-		facteur *= float(aventure.priorites.recolte_combattant)
-	else:
-		valeurs.combat *= float(aventure.priorites.attaque_recolteur)
+	valeurs.combat *= aventure.part_du_role(priorite, Aventure.COMBAT)
+	facteur *= aventure.part_du_role(priorite, Aventure.RECOLTE)
 	for cle: String in valeurs:
 		if cle != Aventure.COMBAT:
 			valeurs[cle] *= facteur

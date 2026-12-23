@@ -515,8 +515,9 @@ func _actualiser_equipe() -> void:
 		groupe.habiller(_portraits[id], c)
 		_textes["nom%d" % i].text = groupe.nom(c)
 		_textes["niveau%d" % i].text = Langues.texte("FICHE_NIVEAU", [c.niveau])
-		_textes["forces%d" % i].text = "%s %.1f\n%s %.1f" % [Village.nom("combat"), forces.combat,
-			Village.nom(specialite), forces[specialite]]
+		_textes["forces%d" % i].text = "%s %.1f%s\n%s %.1f%s" % [
+			Village.nom("combat"), forces.combat, Village.baisse_du_role(partie, role, "combat"),
+			Village.nom(specialite), forces[specialite], Village.baisse_du_role(partie, role, specialite)]
 		for choix: String in ROLES:
 			_boutons[choix + str(i)].set_pressed_no_signal(choix == role)
 	_textes.equipe.text = groupe.resume()

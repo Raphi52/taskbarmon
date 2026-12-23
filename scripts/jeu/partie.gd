@@ -47,6 +47,7 @@ const Combinateur := preload("res://scripts/jeu/combinateur.gd")
 const Carburant := preload("res://scripts/jeu/carburant.gd")
 const TalentsVillage := preload("res://scripts/jeu/talents_village.gd")
 const Succes := preload("res://scripts/jeu/succes.gd")
+const Onglets := preload("res://scripts/jeu/onglets.gd")
 const CHEMIN_AVENTURE := "res://donnees/aventure.json"
 ## Pas comptable commun aux taux horaires, aux secondes et aux 15 images/s. Le lecteur JSON
 ## peut décaler le dernier bit d'un flottant. Une unité vaut 1/100 000 de point par heure pendant 1 s.
@@ -104,6 +105,8 @@ var hasard_vigueur: RandomNumberGenerator = RandomNumberGenerator.new()
 ## Vrai dès la première sauvage venue. Celle-là, au début du jeu, reste toujours ordinaire.
 var sauvage_deja_venue := false
 var succes := Succes.new()
+## Onglets du panneau encore fermés ou jamais visités. Tout est ouvert tant que le jeu n'appelle pas debuter().
+var onglets := Onglets.new()
 ## Les scénarios qui isolent la fabrication peuvent couper les tirages sur leur seule partie.
 var butin_actif := true
 var steam := ProprieteSteam.new()
@@ -173,6 +176,7 @@ func nouvelle() -> void:
 	reproduction.depuis_dict({}, especes)
 	combinateur.depuis_dict({}, especes, _niveau_max())
 	succes.depuis_dict([])
+	onglets.depuis_dict({})
 	sauvage_deja_venue = false
 	prochain_uid = 1
 	ressources = _ressources_vides()
@@ -225,6 +229,7 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 				sauvage_apparue.emit(_nouvelle_sauvage())
 		# La victoire sauvegarde immédiatement, après toutes les horloges de cette seconde.
 		_explorer(resultat.speciales, festin)
+		relever_onglets()
 	return resultat
 
 
@@ -318,6 +323,18 @@ func simuler_hors_ligne(secondes: float) -> Dictionary:
 	return {"secondes": duree, "gains": gains, "naissances": creatures.size() - nombre_avant,
 		"maitrise": {"rang": carburant.rang, "rangs": carburant.rang - rang_avant,
 			"verse": _quantite(carburant.verse - verse_avant)}}
+
+
+## L'étape qui rend chaque onglet utile. Un œuf commencé pendant une absence se voit à la première seconde du retour.
+func relever_onglets() -> void:
+	if onglets.fermes.is_empty():
+		return
+	onglets.relever(aventure.boss_vaincus.size(), {
+		"collection": sauvage_deja_venue,
+		"expedition": aventure.dernier_gain.get("defaite", false),
+		"ressources": oeufs.any(func(o: Dictionary) -> bool: return not o.is_empty()),
+		"inventaire": not atelier.pieces.is_empty(),
+	})
 
 
 ## La démo et une partie que ce jeu ne sait pas lire ne donnent rien.
@@ -2144,7 +2161,7 @@ func vers_dict() -> Dictionary:
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "oeufs": oeufs.duplicate(true), "carburant": carburant.vers_dict(),
 		"prochain_sauvage": prochain_sauvage, "sauvage_deja_venue": sauvage_deja_venue,
-		"succes": succes.vers_dict(), "prochain_uid": prochain_uid}
+		"succes": succes.vers_dict(), "onglets": onglets.vers_dict(), "prochain_uid": prochain_uid}
 
 
 ## Le stade conditionne les rangs autorisés, y compris pour les anciens records.
@@ -2169,6 +2186,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	if donnees.has("etat_vigueur"):
 		hasard_vigueur.state = int(donnees.etat_vigueur)
 	succes.depuis_dict(donnees.get("succes"))
+	onglets.depuis_dict(donnees.get("onglets"))
 	# Une partie d'avant ce trait compte comme déjà visitée.
 	sauvage_deja_venue = not is_same(donnees.get("sauvage_deja_venue"), false)
 	village.depuis_dict(donnees.get("village", {}))

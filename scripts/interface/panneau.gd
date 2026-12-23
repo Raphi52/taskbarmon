@@ -9,7 +9,7 @@ signal fermeture_demandee
 signal quitter_demande
 signal retour_consulte
 signal revelation_lue(uid: int)
-## "son", "volume_son", "demarrage", "bande_masquee", "langue", "vue", "au_dessus", "objectif" ou "accueil_vu".
+## "son", "volume_son", "demarrage", "bande_masquee", "langue", "vue", "au_dessus" ou "objectif".
 signal reglage_change(cle: String)
 signal son_demande(motif: String)
 
@@ -32,6 +32,7 @@ const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Inventaire := preload("res://scripts/interface/inventaire.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
 const Aventure := preload("res://scripts/interface/aventure.gd")
+const Pancarte := preload("res://scripts/interface/pancarte.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
@@ -51,6 +52,10 @@ enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES",
 	"ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
+## Ce que dit la pancarte de chaque onglet qui s'ouvre en cours de partie (scripts/jeu/onglets.gd).
+const CLES_PANCARTES := {"village": "PANCARTE_VILLAGE", "collection": "PANCARTE_COLLECTION",
+	"expedition": "PANCARTE_EXPEDITION", "atelier": "PANCARTE_ATELIER", "ressources": "PANCARTE_RESSOURCES",
+	"inventaire": "PANCARTE_INVENTAIRE"}
 const CLES_COLLECTION := ["COLLECTION_STATS", "COMBI_NOM", "ONGLET_NURSERIE"]
 ## Sur la carte d'un Mon qui ne peut pas entrer dans le cadre de droite.
 const CLES_REFUS := {"rare": "INFOBULLE_RARE", "nurserie": "ONGLET_NURSERIE", "aventure": "ONGLET_EQUIPE",
@@ -83,6 +88,12 @@ var _focus_avant_guide: Control
 var _titres: Dictionary = {}
 var _feuille := Panel.new()
 var _boutons_onglets: Array[Button] = []
+## Anneau vert de chaque onglet ouvert mais jamais visité, par nom d'onglet.
+var _anneaux: Dictionary[String, Panel] = {}
+## Tient la place des onglets encore fermés, pour que les autres gardent leur largeur.
+var _place_libre := Control.new()
+var pancarte := Pancarte.new()
+var tout_ouvrir := Button.new()
 var _pages: Array[Control] = []
 var _fermer: Button = null
 var _resume: Array[Label] = []
@@ -143,14 +154,8 @@ var _notices: TextEdit
 var _etat_sauvegarde := Label.new()
 var _echec_sauvegarde := false
 const CLES_VUES := ["BANDE_AVENTURE", "ONGLET_VILLAGE", "BANDE_DEUX", "BANDE_GRAND"]
-const CLES_ACCUEIL := ["ACCUEIL_ETAPE_1", "ACCUEIL_ETAPE_2", "ACCUEIL_ETAPE_3"]
-const VISITE_EQUIPE := &"accueil_equipe_visitee"
 var _titre_langue: Label = null
 var _boutons_langues: Dictionary = {}
-var _bandeau_accueil := Panel.new()
-var _accueil_titre := Label.new()
-var _accueil_etapes: Array[Button] = []
-var _accueil_fermer := Button.new()
 var _pret := false
 var _attente: float = 0.0
 
@@ -172,6 +177,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 		bilan_retour = BilanRetour.new(partie, bilan)
 		bilan_retour.action.pressed.connect(_suivre_bilan)
 	_construire()
+	partie.onglets.change.connect(_suivre_onglets)
 	collection.changee.connect(_remplir_collection)
 	partie.niveau_gagne.connect(_niveau_collection)
 	partie.propriete_changee.connect(fiche_mon.rafraichir.unbind(1))
@@ -197,6 +203,9 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
 	_feuille.visible = expedition.visible
+	if not aventure.visible:
+		partie.onglets.visiter(_nom_onglet(onglet))
+	_suivre_onglets()
 	if onglet == Onglet.RESSOURCES and _repere_retour != null and _repere_retour.visible:
 		_repere_retour.hide()
 		retour_consulte.emit()
@@ -265,9 +274,9 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 		return
 	var actif := _direct if aventure.visible else _boutons_onglets[onglet]
 	var pas := 1 if touche.keycode == KEY_PAGEDOWN else -1
-	var index := posmod(actif.get_index() + pas, _boutons_onglets.size() + 1)
-	var suivant := actif.get_parent().get_child(index) as Button
-	suivant.pressed.emit()
+	var ouverts := actif.get_parent().get_children().filter(func(n: Node) -> bool:
+		return n is Button and n.toggle_mode and n.visible)
+	(ouverts[posmod(ouverts.find(actif) + pas, ouverts.size())] as Button).pressed.emit()
 	get_viewport().set_input_as_handled()
 
 
@@ -323,6 +332,7 @@ func rafraichir(reprise := false) -> void:
 		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
 		if _titres.has(i):
 			_titres[i].text = _boutons_onglets[i].text
+	_ecrire_pancarte()
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
 	_aide.tooltip_text = Langues.texte("GUIDE_AIDE") + " (F1)"
 	_aide.accessibility_name = _aide.tooltip_text
@@ -366,10 +376,10 @@ func rafraichir(reprise := false) -> void:
 	_case_dessus.set_pressed_no_signal(reglages.vue == "grand" or reglages.au_dessus)
 	_actualiser_aide_bande()
 	_titre_langue.text = Langues.texte("REGLAGE_LANGUE")
+	tout_ouvrir.text = Langues.texte("REGLAGE_TOUT_OUVRIR")
 	etat_sauvegarde(_echec_sauvegarde)
 	for code: String in _boutons_langues:
 		(_boutons_langues[code] as Button).set_pressed_no_signal(code == reglages.langue)
-	_actualiser_accueil()
 
 
 ## Le thème du panneau est en place avant le premier dessin. Sous Windows, rattacher
@@ -440,6 +450,20 @@ func _construire() -> void:
 	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
 	entete.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
 	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
+	_place_libre.name = "PlaceLibre"
+	_place_libre.mouse_filter = MOUSE_FILTER_IGNORE
+	_place_libre.size_flags_horizontal = SIZE_EXPAND_FILL
+	entete.add_child(_place_libre)
+	entete.move_child(_place_libre, _boutons_onglets[Onglet.REGLAGES].get_index())
+	for nom: String in CLES_PANCARTES:
+		var bouton := _boutons_onglets[Onglet[nom.to_upper()]]
+		var anneau := Panel.new()
+		anneau.mouse_filter = MOUSE_FILTER_IGNORE
+		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.VERT, 3, 10, 0, 0))
+		bouton.add_child(anneau)
+		anneau.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, -3)
+		_point_vert(anneau, 3)
+		_anneaux[nom] = anneau
 	_aide.name = "Guide"
 	_aide.text = "?"
 	_aide.custom_minimum_size = Vector2(33, 33)
@@ -516,106 +540,48 @@ func _construire() -> void:
 				page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			pages.add_child(page)
 		_pages.append(page)
-	_construire_accueil(pages)
+	pancarte.pressed.connect(func() -> void:
+		_son_clic()
+		montrer_onglet(Onglet[pancarte.noms[0].to_upper()]))
+	pancarte.finie.connect(func() -> void:
+		partie.onglets.annonces.append_array(pancarte.noms)
+		_suivre_onglets())
+	pages.add_child(pancarte)
 
 
-func _construire_accueil(pages: Control) -> void:
-	if not reglages.accueil_vu and partie.aventure.boss_vaincus.is_empty():
-		partie.victoire_boss.connect(_actualiser_accueil.unbind(3), CONNECT_ONE_SHOT)
-	mon_equipe.visibility_changed.connect(_suivre_visite_equipe)
-	expedition._preparation.visibility_changed.connect(_suivre_visite_equipe)
-	_bandeau_accueil.name = "BandeauAccueil"
-	_bandeau_accueil.position = Vector2(302, 450)
-	_bandeau_accueil.size = Vector2(498, 84)
-	_bandeau_accueil.add_theme_stylebox_override("panel", Style.cuir())
-	pages.add_child(_bandeau_accueil)
-	var entete := HBoxContainer.new()
-	entete.position = Vector2(12, 6)
-	entete.size = Vector2(474, 26)
-	entete.add_theme_constant_override("separation", 8)
-	_bandeau_accueil.add_child(entete)
-	_accueil_titre.name = "TitreAccueil"
-	_texte_clair(_accueil_titre, 14)
-	_accueil_titre.add_theme_color_override("font_color", Style.OR)
-	_accueil_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_accueil_titre.size_flags_horizontal = SIZE_EXPAND_FILL
-	_accueil_titre.clip_text = true
-	entete.add_child(_accueil_titre)
-	_accueil_fermer.name = "AcquitterAccueil"
-	_accueil_fermer.custom_minimum_size = Vector2(88, 24)
-	_accueil_fermer.size_flags_vertical = SIZE_SHRINK_CENTER
-	_accueil_fermer.add_theme_font_size_override("font_size", 13)
-	_accueil_fermer.add_theme_stylebox_override("normal", Style.dore())
-	_accueil_fermer.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	_accueil_fermer.pressed.connect(_acquitter_accueil)
-	entete.add_child(_accueil_fermer)
-	var etapes := HBoxContainer.new()
-	etapes.position = Vector2(12, 36)
-	etapes.size = Vector2(474, 40)
-	etapes.add_theme_constant_override("separation", 4)
-	_bandeau_accueil.add_child(etapes)
-	for i: int in CLES_ACCUEIL.size():
-		if i > 0:
-			var fleche := Label.new()
-			_texte_clair(fleche, 14)
-			fleche.add_theme_color_override("font_color", Style.OR)
-			fleche.text = "→"
-			fleche.custom_minimum_size.x = 14
-			etapes.add_child(fleche)
-		var bouton := Button.new()
-		bouton.name = "AccueilEtape%d" % (i + 1)
-		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
-		bouton.custom_minimum_size.y = 38
-		bouton.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bouton.add_theme_font_size_override("font_size", 12)
-		bouton.add_theme_constant_override("line_spacing", -2)
-		bouton.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		bouton.pressed.connect(_sur_etape_accueil.bind(i))
-		etapes.add_child(bouton)
-		_accueil_etapes.append(bouton)
+static func _nom_onglet(id: int) -> String:
+	return str(Onglet.keys()[id]).to_lower()
 
 
-## Le panneau est recréé à chaque ouverture. Les réglages vivent toute la session.
-func _suivre_visite_equipe() -> void:
-	if _pret and (mon_equipe.is_visible_in_tree() or expedition._preparation.is_visible_in_tree()):
-		reglages.set_meta(VISITE_EQUIPE, true)
+## La barre, la pancarte et le bouton des réglages suivent les onglets ouverts par la partie.
+func _suivre_onglets() -> void:
+	var o := partie.onglets
+	for nom: String in _anneaux:
+		_boutons_onglets[Onglet[nom.to_upper()]].visible = nom not in o.fermes
+		_anneaux[nom].visible = nom in o.nouveaux
+	_place_libre.visible = not o.fermes.is_empty()
+	_place_libre.size_flags_stretch_ratio = maxi(1, o.fermes.size())
+	tout_ouvrir.visible = _place_libre.visible
+	pancarte.annoncer(o.a_annoncer())
+	pancarte.visible = aventure.visible and not pancarte.noms.is_empty()
+	_ecrire_pancarte()
 
 
-func _actualiser_accueil() -> void:
-	_bandeau_accueil.visible = not reglages.accueil_vu and aventure.visible
-	_accueil_titre.text = Langues.texte("ACCUEIL_TITRE")
-	_accueil_fermer.text = Langues.texte("ACCUEIL_COMPRIS")
-	var etats := [
-		not partie.aventure.boss_vaincus.is_empty(),
-		reglages.has_meta(VISITE_EQUIPE),
-		partie.village.niveaux.values().any(func(n: int) -> bool: return int(n) > 1),
-	]
-	for i: int in _accueil_etapes.size():
-		var bouton := _accueil_etapes[i]
-		bouton.text = Langues.texte(CLES_ACCUEIL[i])
-		var fait: bool = etats[i]
-		var fond := Color("dff7eb") if fait else Style.CREME
-		var bord := Style.VERT if fait else Style.OR
-		bouton.add_theme_stylebox_override("normal", Style.boite(fond, bord, 2 if fait else 1, 8, 5, 2))
-		bouton.add_theme_stylebox_override("hover", Style.boite(Style.PECHE_SURVOL, Style.OR, 2, 8, 5, 2))
-
-
-func _sur_etape_accueil(index: int) -> void:
-	_son_clic()
-	if index == 0:
-		_ouvrir_carnet(1)
-	elif index == 1:
-		montrer_onglet(Onglet.EXPEDITION)
-		expedition.montrer_preparation()
-	elif index == 2:
-		montrer_onglet(Onglet.VILLAGE)
-
-
-func _acquitter_accueil() -> void:
-	reglages.accueil_vu = true
-	_bandeau_accueil.visible = false
-	_son_clic()
-	reglage_change.emit("accueil_vu")
+func _ecrire_pancarte() -> void:
+	var titres := PackedStringArray()
+	for nom: String in pancarte.noms:
+		titres.append(Langues.texte(CLES_ONGLETS[Onglet[nom.to_upper()]]))
+	if titres.size() == 1:
+		var boss: Dictionary = partie.especes[partie.aventure.niveaux[0].boss]
+		var valeurs := [Langues.nom_espece(boss)] if pancarte.noms[0] == "village" else []
+		pancarte.ecrire(titres[0], Langues.texte(CLES_PANCARTES[pancarte.noms[0]], valeurs))
+	elif titres.size() > 1:
+		# Deux lignes égales au-delà de trois noms : la planche n'en porte pas une troisième.
+		var coupe := titres.size() if titres.size() <= 3 else ceili(titres.size() / 2.0)
+		var lignes := " · ".join(titres.slice(0, coupe))
+		if coupe < titres.size():
+			lignes += "\n" + " · ".join(titres.slice(coupe))
+		pancarte.ecrire(Langues.texte("PANCARTE_PLUSIEURS", [titres.size()]), lignes)
 
 
 func _son_clic() -> void:
@@ -807,15 +773,21 @@ func _case_stat(id: String, taille: int, couleur: Color) -> void:
 
 ## Le point est dans le bouton existant. Il ne prend ni place ni clic.
 func signaler_retour() -> void:
-	_repere_retour = Panel.new()
-	_repere_retour.mouse_filter = MOUSE_FILTER_IGNORE
-	_repere_retour.add_theme_stylebox_override("panel", Style.boite(Style.VERT, Style.CONTOUR, 1, 5, 0, 0))
-	_boutons_onglets[Onglet.RESSOURCES].add_child(_repere_retour)
-	_repere_retour.set_anchors_preset(PRESET_TOP_RIGHT)
-	_repere_retour.offset_left = -14
-	_repere_retour.offset_right = -4
-	_repere_retour.offset_top = 4
-	_repere_retour.offset_bottom = 14
+	_repere_retour = _point_vert(_boutons_onglets[Onglet.RESSOURCES])
+
+
+## Dans le coin de l'onglet, à la même place pour un retour à lire et pour un onglet neuf.
+static func _point_vert(parent: Control, bord := 0) -> Panel:
+	var point := Panel.new()
+	point.mouse_filter = MOUSE_FILTER_IGNORE
+	point.add_theme_stylebox_override("panel", Style.boite(Style.VERT, Style.CONTOUR, 1, 5, 0, 0))
+	parent.add_child(point)
+	point.set_anchors_preset(PRESET_TOP_RIGHT)
+	point.offset_left = -14 - bord
+	point.offset_right = -4 - bord
+	point.offset_top = 4 + bord
+	point.offset_bottom = 14 + bord
+	return point
 
 
 func _suivre_bilan() -> void:
@@ -1055,8 +1027,12 @@ func _page_reglages() -> Control:
 	_licences.pressed.connect(_basculer_licences)
 	_quitter.name = "Quitter"
 	_quitter.pressed.connect(quitter_demande.emit)
+	tout_ouvrir.name = "ToutOuvrir"
+	tout_ouvrir.pressed.connect(func() -> void:
+		_son_clic()
+		partie.onglets.tout_ouvrir())
 	var ligne: HBoxContainer = _titres[Onglet.REGLAGES].get_parent()
-	for bouton: Button in [_licences, _quitter]:
+	for bouton: Button in [tout_ouvrir, _licences, _quitter]:
 		bouton.size_flags_vertical = SIZE_SHRINK_CENTER
 		bouton.custom_minimum_size = Vector2(126, 40)
 		bouton.mouse_default_cursor_shape = CURSOR_POINTING_HAND

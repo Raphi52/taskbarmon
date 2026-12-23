@@ -23,6 +23,7 @@ static var _theme: WeakRef
 static var _cuir: StyleBoxTexture
 static var _or: StyleBoxTexture
 static var _capsule: StyleBoxTexture
+static var _bois: StyleBoxTexture
 
 
 ## Le moteur partage chaque image tant qu’une vue la garde. Les pages fermées et les
@@ -81,6 +82,13 @@ static func capsule() -> StyleBoxTexture:
 	if not _capsule:
 		_capsule = _degrade(FAUVE, CONTOUR, 21, 3)
 	return _capsule
+
+
+## Planche de la pancarte. Le cadre sombre se dessine dessous.
+static func bois() -> StyleBoxTexture:
+	if not _bois:
+		_bois = _degrade(Color("e9b26b"), Color("c07c3b"), 8, 0)
+	return _bois
 
 
 ## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut

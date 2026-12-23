@@ -197,7 +197,10 @@ func test_premier_lancement_sans_recu_ni_signal() -> void:
 	_charger(0)
 	parcours._ouvrir()
 	var v := parcours.vue
-	parcours._clic(v._boutons_onglets[Onglet.RESSOURCES])
+	# Au premier lancement, cet onglet n'est pas encore dans la barre : le guide de poche y mène.
+	parcours._clic(v._aide)
+	parcours._clic(v._guide.ressources)
+	verifier_egal(v.onglet, Onglet.RESSOURCES, "le guide ouvre Ressources")
 	verifier(essai.jeu.bilan_retour.is_empty() and v.bilan_retour == null, "page initiale sans fausse absence")
 	verifier(not essai.ui._retour_a_lire and v._repere_retour == null, "aucun repère")
 	parcours._clic(v._boutons_onglets[Onglet.REGLAGES])

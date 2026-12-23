@@ -12,6 +12,10 @@
 ## Godot_console.exe --path <dépôt> --write-movie <dossier>/image.png --fixed-fps 15 --quit-after 6
 ##     res://scenes/interface/apercu_panneau.tscn -- --sans-steam --langue fr --onglet collection
 ## Remplacer « --onglet collection » par « --infobulle » pour voir une commune, une rare au stade 2 et une sauvage.
+##
+## « --debut 36 » remplace la partie de démonstration par une partie neuve jouée 36 secondes sans clic : les premiers
+## onglets, la pancarte (scripts/jeu/onglets.gd). « --png <fichier> » photographie le panneau seul puis ferme : ni
+## override.cfg ni film, à lancer sur un bureau caché.
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -34,25 +38,57 @@ func _ready() -> void:
 	var reglages: Reglages = Reglages.new()
 	reglages.langue = langue
 	Langues.choisir(langue)
-	var partie: Partie = _partie_de_demo()
+	var debut := int(_option(arguments, "--debut", "-1"))
+	var partie: Partie = _partie_de_demo() if debut < 0 else _partie_neuve(debut)
 	if arguments.has("--infobulle"):
 		_montrer_infobulles(partie)
 		return
 	var collection: Collection = Collection.new()
 	collection.suivre(partie)
-	collection.noter_vue("ornisoc")
+	if debut < 0:
+		collection.noter_vue("ornisoc")
 	# Démarrage avec Windows : un registre imaginaire, jamais celui du poste.
 	var demarrage: DemarrageWindows = DemarrageWindows.new()
 	demarrage.executeur = func(_arguments: PackedStringArray) -> int: return 1
 	var panneau: Panneau = Panneau.new()
 	panneau.preparer(partie, collection, reglages, demarrage)
-	panneau.position = Vector2(26.0, 26.0)
-	add_child(panneau)
+	var png := _option(arguments, "--png", "")
+	var cadre := SubViewport.new()
+	if png.is_empty():
+		panneau.position = Vector2(26.0, 26.0)
+		add_child(panneau)
+	else:
+		cadre.size = Panneau.TAILLE
+		cadre.transparent_bg = true
+		cadre.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(cadre)
+		cadre.add_child(panneau)
 	if not montrer_vue(panneau, onglet):
 		printerr("Onglet inconnu : ", onglet)
 		get_tree().quit(1)
 		return
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
+	if not png.is_empty():
+		_photographier(cadre, png)
+
+
+## Assez d'images pour que la pancarte soit descendue.
+func _photographier(cadre: SubViewport, png: String) -> void:
+	# En mode économe, une page immobile n'est plus redessinée : la photo n'arriverait jamais.
+	OS.low_processor_usage_mode = false
+	await get_tree().create_timer(1.5).timeout
+	await RenderingServer.frame_post_draw
+	get_tree().quit(cadre.get_texture().get_image().save_png(png))
+
+
+static func _partie_neuve(secondes: int) -> Partie:
+	var partie := Partie.new()
+	partie.hasard.seed = 13
+	partie.hasard_butin.seed = 13
+	partie.nouvelle()
+	partie.onglets.debuter()
+	partie.avancer(secondes, true)
+	return partie
 
 
 ## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection.

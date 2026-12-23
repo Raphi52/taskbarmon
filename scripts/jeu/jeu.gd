@@ -148,6 +148,7 @@ func _ouvrir_partie() -> void:
 		var bilan: Dictionary = partie.charger(chemin_sauvegarde, Time.get_unix_time_from_system())
 		if bilan.is_empty():
 			partie.nouvelle()
+			partie.onglets.debuter()
 		else:
 			# Ne pas rejouer une naissance si le jeu s'arrête dès la reprise.
 			if bilan.naissances > 0:
@@ -1009,6 +1010,7 @@ func _preparer_demo() -> void:
 	facteur_temps = float(regles.get("facteur_temps", 60))
 	partie.hasard.seed = int(regles.get("graine", 1))
 	partie.nouvelle()
+	partie.onglets.debuter()
 	partie.creatures.clear()
 	partie.aventuriers.clear()
 	for espece: Variant in regles.get("especes", []):

@@ -36,8 +36,6 @@ var volume_son: int = VOLUME_DEFAUT:
 var bande_masquee: bool = false
 ## Anglais par défaut à la construction ; au premier lancement normal sans reglages.cfg, détecté (Steam puis OS).
 var langue: String = Langues.PAR_DEFAUT
-## Vrai une fois le bandeau d'accueil guidé du premier lancement acquitté.
-var accueil_vu: bool = false
 
 
 ## Relit les réglages ; un fichier absent ou illisible laisse les valeurs par défaut.
@@ -63,7 +61,6 @@ func charger(chemin: String, detecter_langue: bool = false, langue_client_steam:
 	decalage = maxi(0, str(fichier.get_value(SECTION, "decalage", decalage)).to_int())
 	au_dessus = fichier.get_value(SECTION, "au_dessus", false) == true
 	objectif = str(fichier.get_value(SECTION, "objectif", ""))
-	accueil_vu = fichier.get_value(SECTION, "accueil_vu", accueil_vu) == true
 
 
 ## Écrit les réglages ; chemin vide (mode démo) : rien n'est écrit.
@@ -82,7 +79,6 @@ func enregistrer(chemin: String) -> bool:
 	fichier.set_value(SECTION, "decalage", decalage)
 	fichier.set_value(SECTION, "au_dessus", au_dessus)
 	fichier.set_value(SECTION, "objectif", objectif)
-	fichier.set_value(SECTION, "accueil_vu", accueil_vu)
 	return fichier.save(chemin) == OK
 
 

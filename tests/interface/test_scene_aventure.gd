@@ -56,7 +56,7 @@ func test_recu_du_premier_combat_en_aventure_et_expedition() -> void:
 		var cadre := Vue.CADRE_GAIN
 		var echelle := TAILLE_VUE / Vue.REPERE
 		var zone := Rect2(cadre.position * echelle, cadre.size * echelle)
-		verifier(not zone.intersects(panneau._bandeau_accueil.get_rect()), "reçu dégagé dès les Premiers pas")
+		verifier(not zone.intersects(Panneau.Pancarte.CADRE), "reçu dégagé même quand une pancarte descend")
 		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION)
 		var etiquette: Label = panneau.expedition._textes.gain
 		var prefixe := "Reçu " if g.credite > 0 else ""

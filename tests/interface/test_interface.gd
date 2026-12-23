@@ -474,7 +474,12 @@ func test_le_guide_ouvre_le_carnet_sans_changer_le_parcours() -> void:
 		if carnet != null:
 			carnet.pressed.emit()
 			verifier(panneau.expedition.carnet.is_visible_in_tree(), "la carte est affichée")
-		verifier_egal(_jeu().partie.vers_dict(), avant, "le guide ne dépense rien et ne change pas le trajet")
+		var apres := _jeu().partie.vers_dict()
+		verifier("expedition" in avant.onglets.fermes and "expedition" not in apres.onglets.fermes,
+			"partie neuve : le raccourci laisse l'onglet Expédition ouvert")
+		avant.erase("onglets")
+		apres.erase("onglets")
+		verifier_egal(apres, avant, "le guide ne dépense rien et ne change pas le trajet")
 	_demonter()
 
 

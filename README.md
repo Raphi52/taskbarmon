@@ -67,10 +67,29 @@ Une équipe endommagée est reprise depuis la copie complète si elle existe. À
 de récupérer les fiches lisibles et conserve le fichier abîmé sous le suffixe `.illisible-<empreinte>`.
 Les découvertes des deux copies de la même collection se cumulent, y compris les étoiles des apparences vendues.
 
+**Les onglets arrivent un à un.** Une partie neuve commence avec **Adventure**, **My Team** et **Settings**.
+Chaque étape en ouvre un autre, sans clic. Une pancarte en bois l’annonce sept secondes sur **Adventure**,
+et l’onglet garde un repère vert jusqu’à sa première visite.
+
+| Onglet | S’ouvre | Au plus tard | Partie sans clic |
+|---|---|---|---|
+| **Village** | 1er boss capturé | 1er boss | 0:36 |
+| **Collection** | 1re créature sauvage | 3e boss | 1:30 |
+| **Expedition** | 1re défaite | 3e boss | 2:45 |
+| **Crafting** | 3e boss capturé | 3e boss | 6:45 |
+| **Resources** | 1er œuf en couveuse | 4e boss | 7:19 |
+| **Inventory** | 1re pièce reçue | 4e boss | 16 min au plus |
+
+Un raccourci vers une page encore fermée l’ouvre pour de bon : le carnet, le guide **?**, les flèches **→**.
+**Settings → Open every tab** les ouvre tous d’un coup. Une partie d’avant cette règle garde ses neuf onglets.
+La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le panneau d’une partie neuve à la
+36ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd).
+
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
    Si seule la patte reste visible, cliquer dessus puis décocher **Settings → Hide the game strip**.
-2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**. Au départ, Amewthyst,
+2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**, ou
+   **My Team → Expedition →** si l’onglet n’est pas encore là. Au départ, Amewthyst,
    Spudbud et Gearbil partent ensemble. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
    Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Les trois combattent et récoltent.
    Le village reçoit leur butin même sans résident.

@@ -23,6 +23,8 @@ func _monter_neuve() -> void:
 	chemin = "user://tests/bande-%d" % Time.get_ticks_usec()
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, chemin.path_join("partie.json"))
 	_charger_scene()
+	# Ces parcours visitent toutes les pages. Leur arrivée une à une a son test : test_onglets_progressifs.gd.
+	jeu.partie.onglets.tout_ouvrir()
 	verifier_egal(ui.reglages.vue, "aventure", "vue initiale")
 	verifier_egal(ui.reglages.largeur, 365, "largeur initiale")
 

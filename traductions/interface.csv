@@ -493,11 +493,14 @@ COMBI_LANCER,Combine,Combiner,融合
 COMBI_SUITE,Not happy with it? Combine it with 2 others to draw again.,Pas convaincu ? Combine-le avec 2 autres pour retenter ta chance.,不满意？再和另外2只融合一次吧。
 COMBI_ENCORE,New combination,Nouvelle combinaison,重新融合
 REGLAGE_VOLUME,Volume,Volume,音量
-ACCUEIL_TITRE,First steps · Your team plays on its own,Premiers pas · Ton équipe joue toute seule,新手引导 · 小队会自动冒险
-ACCUEIL_ETAPE_1,1. Watch the 1st boss,1. Observer le 1er boss,1. 观察首位首领
-ACCUEIL_ETAPE_2,2. Team & Expedition,2. Équipe & Expédition,2. 队伍与远征
-ACCUEIL_ETAPE_3,3. Upgrade a building,3. Améliorer un bâtiment,3. 升级村庄建筑
-ACCUEIL_COMPRIS,Got it,Compris,知道了
+PANCARTE_VILLAGE,%s just moved in,%s vient d’y emménager,%s刚刚搬进来了
+PANCARTE_COLLECTION,Every Mon you meet is kept here,Retrouve ici chaque Mon croisé,遇到的每只伙伴都在这里
+PANCARTE_EXPEDITION,Choose who fights and who gathers,Choisis qui combat et qui récolte,选择谁战斗，谁采集
+PANCARTE_ATELIER,Craft gear for your team,Fabrique des pièces pour l’équipe,为小队制作装备
+PANCARTE_RESSOURCES,Keep an eye on your stocks and eggs,Suis tes stocks et tes œufs,查看你的库存和蛋
+PANCARTE_INVENTAIRE,Give your Mons their gear,Équipe tes Mons avec tes pièces,给伙伴穿上装备
+PANCARTE_PLUSIEURS,%d new tabs,%d nouveaux onglets,%d个新标签页
+REGLAGE_TOUT_OUVRIR,Open every tab,Ouvrir tous les onglets,打开所有标签页
 RESSOURCE_ESSENCE_SOUTERRAINS,Underground Essence,Essence des Souterrains,地下精华
 RESSOURCE_ESSENCE_RIVAGES,Shore Essence,Essence des Rivages,海岸精华
 RESSOURCE_ESSENCE_HAUTEURS,Highland Essence,Essence des Hauteurs,高地精华

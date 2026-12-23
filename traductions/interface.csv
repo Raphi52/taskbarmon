@@ -207,6 +207,19 @@ CROISEMENT_RIVAL,Rival,Rival,对手
 CROISEMENT_INCONNU,Player,Joueur,玩家
 CROISEMENT_MONDE,World,Monde,世界
 CROISEMENT_SANS_SCORE,No scores available,Aucun score disponible,暂无排名
+ASCENSION_TITRE,Ascension,Ascension,进阶
+ASCENSION_PALIER,Tier %d,Palier %d,第 %d 阶
+ASCENSION_SIGLE,T%d,P%d,%d阶
+ASCENSION_DEBLOQUE,Tier %d unlocked!,Palier %d débloqué !,第 %d 阶已解锁！
+ASCENSION_PROMESSE,Tougher foes · Richer loot,Plus dur · Plus de butin,敌人更强 · 收获更丰
+ASCENSION_RECORD,Best tier: %d,Meilleur palier : %d,最高：第 %d 阶
+ASCENSION_VIE,Enemy HP ×%.2f,PV ennemis ×%.2f,敌方生命 ×%.2f
+ASCENSION_RIPOSTE,Enemy hits ×%.2f,Riposte ×%.2f,敌方反击 ×%.2f
+ASCENSION_RECOLTE,Haul ×%.2f,Récolte ×%.2f,采集量 ×%.2f
+ASCENSION_XP,XP ×%.2f,XP ×%.2f,经验 ×%.2f
+ASCENSION_QUALITE,Epic+ gear %.1f%%,Épique et + %.1f %%,史诗以上 %.1f%%
+ASCENSION_AIDE,Compared with tier 1. Epic+ gear: share of the gear found on this map that is epic or legendary.,Par rapport au palier 1. Épique et + : part des pièces trouvées sur cette carte qui sont épiques ou légendaires.,与第 1 阶相比。史诗以上：本关所获装备中史诗或传说品质所占的比例。
+ASCENSION_ENTRAINEMENT,Training before the next try,Entraînement avant un nouvel essai,先历练一番，再来挑战
 AVENTURE_NIVEAU,Map %d,Niv. %d,第%d关
 AVENTURE_ENNEMI,Enemy · %s,Ennemi · %s,敌人 · %s
 AVENTURE_BOSS,Boss · %s,Boss · %s,首领 · %s

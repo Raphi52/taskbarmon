@@ -694,6 +694,8 @@ func _verifier_evenements_sonores() -> void:
 	var rencontre := int(gain.get("id_rencontre", 0))
 	if rencontre != _derniere_recolte_aventure:
 		_derniere_recolte_aventure = rencontre
+		if gain.has("palier_debloque"):
+			_sons.jouer("palier")
 		if not gain.is_empty() and not bool(gain.get("defaite", false)) and str(gain.get("type", "")) == "ressource" \
 				and panneau_ouvert() and _panneau != null and _panneau.aventure.visible:
 			_sons.jouer("recolte")

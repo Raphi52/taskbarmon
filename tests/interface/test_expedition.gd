@@ -604,3 +604,72 @@ func test_la_reduction_du_role_se_lit_a_cote_de_la_valeur() -> void:
 					"%s, place %d, %s : %s" % [code, i, role, note.text])
 				verifier(note.get_minimum_size().x <= 167, "les forces tiennent sous le portrait : " + note.text)
 	_fin()
+
+
+## Le palier se choisit avec les mêmes brouillon et validation que la carte.
+func test_selecteur_de_palier_annonces_et_choix_dans_les_trois_langues() -> void:
+	_debut()
+	p.avancer(5376.0, true)
+	var a := p.aventure
+	verifier_egal(a.carnet.total(), 30, "trente tampons gagnés sans clic")
+	a.reprendre_progression()
+	e.actualiser()
+	verifier(e._ascension.visible and e._boutons.palier_moins.disabled and not e._boutons.palier_plus.disabled, "palier 2 proposé")
+	verifier_egal(e._textes.meilleur_palier.text, "Meilleur palier : 2", "meilleur palier à part")
+	var base: Dictionary = e._projet.cartes[1]
+	_clic("palier_plus")
+	verifier_egal([e.ascension, e.numero, a.ascension], [2, 1, 1], "regarder un palier ne lance rien")
+	var vue_deux: Dictionary = e._projet.cartes[1]
+	verifier(vue_deux.richesse.mine > base.richesse.mine and vue_deux.cycle > base.cycle, "prévision du palier regardé")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		e.actualiser()
+		verifier(e._textes.palier.text.contains("2"), "palier nommé " + code)
+		verifier(e._textes.difficulte.text.contains("×%.2f" % a.paliers.facteur("vie", 2))
+			and e._textes.avantages.text.contains("×%.2f" % a.paliers.facteur("recolte", 2)), "difficulté et gain chiffrés " + code)
+		_ascension_lisible(code)
+		verifier(e._boutons.avancer.get_minimum_size().x <= 146, "Avancer tient " + code)
+	# L'annonce, plus longue que le titre, prend sa place pendant le repos.
+	var recu := a.dernier_gain
+	var repos := a.repos
+	a.dernier_gain = recu.merged({"palier_debloque": 12}, true)
+	a.repos = 9
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		e.actualiser()
+		verifier_egal(e._textes.ascension.text, Langues.texte("ASCENSION_DEBLOQUE", [12]), "palier fêté " + code)
+		_ascension_lisible(code)
+	a.dernier_gain = recu
+	a.repos = repos
+	Langues.choisir("fr")
+	e.actualiser()
+	_clic("suivante")
+	verifier(e._boutons.lancer.disabled and e._textes.boss.text.contains("Battre la carte 1"), "carte 2 du palier 2 fermée")
+	_clic("precedente")
+	_clic("lancer")
+	verifier_egal([a.carte_ciblee, a.ascension_ciblee, a.ascension, a.niveau], [1, 2, 2, 1], "choix appliqué")
+	verifier(e._textes.actuel.text.begins_with("P2 · "), "palier joué annoncé : " + e._textes.actuel.text)
+	verifier_egal(vue.expedition.groupe.parcours.call().ascension, 2, "Mon équipe compare au même palier")
+	e.ouvrir_carnet(1)
+	verifier_egal(e.carnet._projet.ascension, 1, "le carnet compare au palier 1")
+	verifier(e.carnet._textes.total.text.contains("30/30") and e.carnet._textes.total.text.contains("Meilleur palier : 2"), "meilleur palier dans le carnet")
+	e.carnet.retour.emit(0)
+	_clic("avancer")
+	_clic("lancer")
+	verifier_egal([a.carte_ciblee, a.ascension], [0, 1], "progression reprise où elle en était")
+	_fin()
+
+
+func _ascension_lisible(code: String) -> void:
+	for id: String in ["ascension", "palier", "difficulte", "avantages", "meilleur_palier"]:
+		var l: Label = e._textes[id]
+		var taille := l.get_theme_font_size("font_size")
+		var mesure := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille)
+		verifier(mesure.x <= l.size.x and e._ascension.get_rect().encloses(l.get_rect()) and taille >= 10,
+			"%s tient dans son cadre %s : %s à %d px" % [id, code, mesure, taille])
+
+
+func test_pas_de_selecteur_avant_le_dixieme_boss() -> void:
+	_debut()
+	verifier(not e._ascension.visible and not e._boutons.palier_plus.visible, "aucun palier à choisir au début")
+	_fin()

@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Carnet := preload("res://scripts/jeu/carnet.gd")
+const Ascension := preload("res://scripts/jeu/ascension.gd")
 const MAX_AVENTURIERS := 3
 const COMBAT := "combat"
 const RECOLTE := "recolte"
@@ -25,6 +26,23 @@ var niveau_debloque := 1
 var carte_ciblee := 0
 ## En progression, le niveau joué peut être un repli ou un rejeu, même si d'autres sont ouverts.
 var niveau_progression := 1
+## Palier joué. Les niveaux ci-dessus restent ceux du palier 1, où se gagnent tampons et records.
+var ascension := 1
+var ascension_max := 1
+## Cartes ouvertes au palier le plus haut. Les paliers inférieurs sont déjà parcourus.
+var carte_ascension := 1
+var ascension_ciblee := 1
+var ascension_progression := 1
+var paliers: Ascension
+var _regles: Dictionary
+var _cartes: Array
+## Défaites sans avoir repris la carte perdue, puis victoires dues avant de retenter.
+var _revers := 0
+var _perdue := [1, 1]
+var _attente := 0
+## Un essai joue une seule carte : il s'arrête au bilan, sans choisir la suite.
+var _essai := false
+var _depuis_tirage := -1
 ## Une seule rencontre en suspens par carte. Les récompenses et le repos restent globaux.
 var _suspensions: Dictionary = {}
 var _plafond_gisement := -1
@@ -54,7 +72,10 @@ var regles_butin: Dictionary = {}
 
 func _init(regles: Dictionary, depart: int = 1, attaques_gisement: Callable = Callable()) -> void:
 	_attaques_gisement = attaques_gisement
+	_regles = regles
 	niveaux = regles.niveaux
+	paliers = Ascension.new(regles.get("ascension", {}), niveaux)
+	_cartes = niveaux
 	carnet = Carnet.new(niveaux, boss_vaincus)
 	etapes = regles.etapes
 	priorites = regles.priorites
@@ -77,6 +98,7 @@ func _commencer(numero: int, index: int) -> void:
 	niveau = numero
 	if carte_ciblee == 0:
 		niveau_progression = numero
+		ascension_progression = ascension
 	etape = index
 	id_rencontre += 1
 	secondes = 0
@@ -84,7 +106,7 @@ func _commencer(numero: int, index: int) -> void:
 	_bonus_gisement = 0
 	_coups_combat = 0
 	vie = vie_max
-	var fiche: Dictionary = niveaux[niveau - 1]
+	var fiche: Dictionary = _cartes[niveau - 1]
 	var regle: Dictionary = etapes[etape]
 	var espece := ""
 	if regle.type == "boss":
@@ -107,43 +129,74 @@ static func _poste(fiche: Dictionary, index: int) -> String:
 	return fiche.postes[mini(index >> 1, 1)]
 
 
+func _choisir_palier(palier: int) -> void:
+	ascension = palier
+	_cartes = paliers.cartes(palier)
+
+
+func cartes_ouvertes(palier: int) -> int:
+	if palier == 1:
+		return niveau_debloque
+	if palier < 1 or palier > ascension_max:
+		return 0
+	return carte_ascension if palier == ascension_max else niveaux.size()
+
+
+func carnet_complet() -> bool:
+	return boss_vaincus.size() == niveaux.size() and carnet.total() == 3 * niveaux.size()
+
+
+## Vrai tant que l'équipe s'entraîne ailleurs que sur la carte choisie par le joueur.
+func en_entrainement() -> bool:
+	return carte_ciblee != 0 and [ascension, niveau] != [ascension_ciblee, carte_ciblee]
+
+
 ## Le raccourci historique rejoue une fois puis enchaîne sur le niveau suivant.
 func rejouer(numero: int) -> bool:
-	if numero < 1 or numero > niveau_debloque:
+	if numero < 1 or numero > cartes_ouvertes(ascension):
 		return false
 	carte_ciblee = 0
 	_changer_carte(numero, true)
 	return true
 
 
-func choisir_carte(numero: int) -> bool:
-	if numero < 1 or numero > niveau_debloque:
+func choisir_carte(numero: int, palier := 1) -> bool:
+	if numero < 1 or numero > cartes_ouvertes(palier):
 		return false
-	if carte_ciblee != numero:
+	if carte_ciblee != numero or ascension_ciblee != palier:
 		carte_ciblee = numero
-		_changer_carte(numero)
+		ascension_ciblee = palier
+		_revers = 0
+		_attente = 0
+		_changer_carte(numero, false, palier)
 	return true
 
 
 func reprendre_progression() -> void:
 	if carte_ciblee != 0:
 		carte_ciblee = 0
-		if boss_vaincus.size() == niveaux.size() and carnet.total() == 3 * niveaux.size():
+		if ascension_progression == 1 and carnet_complet():
 			niveau_progression = niveaux.size()
-		_changer_carte(niveau_progression)
+		_changer_carte(niveau_progression, false, ascension_progression)
 
 
-func _changer_carte(numero: int, recommencer: bool = false) -> void:
-	if numero == niveau and not recommencer:
+func _changer_carte(numero: int, recommencer: bool = false, palier := ascension) -> void:
+	var ailleurs := numero != niveau or palier != ascension
+	if not ailleurs and not recommencer:
 		return
-	if numero != niveau and not _au_depart():
-		_suspensions[str(niveau)] = _position()
+	if ailleurs and not _au_depart():
+		_suspensions[_cle(niveau, ascension)] = _position()
 	if recommencer:
-		_suspensions.erase(str(numero))
+		_suspensions.erase(_cle(numero, palier))
 	# Le repos et son bilan sont dus même en changeant de carte.
 	if repos == 0:
 		dernier_gain = {}
-	_entrer(numero)
+	_entrer(numero, palier)
+
+
+## Les cartes du palier 1 gardent la clé des anciennes sauvegardes.
+static func _cle(numero: int, palier: int) -> String:
+	return str(numero) if palier == 1 else "%d:%d" % [palier, numero]
 
 
 func _au_depart() -> bool:
@@ -157,9 +210,10 @@ func _position() -> Dictionary:
 		"coups_combat": _coups_combat, "charges": _charges.duplicate()}
 
 
-func _entrer(numero: int) -> void:
-	var position: Dictionary = _suspensions.get(str(numero), {})
-	_suspensions.erase(str(numero))
+func _entrer(numero: int, palier := ascension) -> void:
+	_choisir_palier(palier)
+	var position: Dictionary = _suspensions.get(_cle(numero, palier), {})
+	_suspensions.erase(_cle(numero, palier))
 	_restaurer(numero, position)
 
 
@@ -175,7 +229,7 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 		var bonus: Variant = position.get("bonus_gisement")
 		var degats := int(cible.total) - restant
 		_coups_combat = clampi(int(position.get("coups_combat", 0)), 0, degats)
-		if _entier(bonus) and bonus > 0 and degats > 0 and bonus <= _bonus_possible(niveaux[numero - 1], etape, degats):
+		if _entier(bonus) and bonus > 0 and degats > 0 and bonus <= _bonus_possible(_cartes[numero - 1], etape, degats):
 			_bonus_gisement = int(bonus)
 	else:
 		# Avant les compétences, chaque coup non décisif recevait exactement une riposte.
@@ -184,7 +238,7 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 			_coups_combat = int(coups)
 		elif cible.riposte > 0:
 			# fix-ok: à 570 s dans 52c2b0a, les 70 PV perdus au Pic font cinq coups de 14, pas deux de 26.
-			var ancienne := int(niveaux[numero - 1].get("riposte_avant_competences", cible.riposte))
+			var ancienne := int(_cartes[numero - 1].get("riposte_avant_competences", cible.riposte))
 			_coups_combat = floori(float(vie_max - vie) / ancienne) if (vie_max - vie) % ancienne == 0 else -1
 	_temps_parcours = 0
 	_recolte_parcours = 0
@@ -192,7 +246,8 @@ func _restaurer(numero: int, position: Dictionary, avec_carnet: bool = true) -> 
 		return
 	# Une sauvegarde ancienne ou incomplète garde le combat, sans chronométrer sa seule fin.
 	_temps_parcours = -1
-	if avec_carnet and _mesure_possible(numero, position.get("temps_parcours"), position.get("recolte_parcours"), null, etape):
+	# Le carnet ne mesure que le palier 1.
+	if avec_carnet and ascension == 1 and _mesure_possible(numero, position.get("temps_parcours"), position.get("recolte_parcours"), null, etape):
 		_temps_parcours = int(position.temps_parcours)
 		_recolte_parcours = int(position.recolte_parcours)
 
@@ -223,8 +278,8 @@ static func _relire_charges(position: Dictionary) -> Dictionary:
 func butin(index: int, force: float) -> int:
 	var regle: Dictionary = etapes[index]
 	if regle.type != "ressource":
-		return int(regle.butin)
-	return _prise(niveaux[niveau - 1], index, force)
+		return roundi(float(regle.butin) * paliers.facteur("recolte", ascension))
+	return _prise(_cartes[niveau - 1], index, force)
 
 
 func _prise(fiche: Dictionary, index: int, force: float = INF) -> int:
@@ -437,6 +492,8 @@ static func _entier(valeur: Variant) -> bool:
 ## s'entraîne sur le palier précédent, puis retente naturellement le niveau perdu.
 func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 	var resultat := {"gain": {}, "speciales": []}
+	if _depuis_tirage >= 0:
+		_depuis_tirage += 1
 	if repos > 0:
 		repos -= 1
 		return resultat
@@ -464,7 +521,7 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		var appui: Dictionary = effets.get("appui", niveaux[niveau - 1].get("appui", priorites.appui_normal))
 		degats += renforts * int(appui.attaque)
 		base -= renforts * int(appui.protection)
-	base = clampi(base, mini(niveaux[0].riposte, cible.riposte), cible.riposte)
+	base = clampi(base, mini(_cartes[0].riposte, cible.riposte), cible.riposte)
 	var riposte := roundi(base * (1.0 - float(effets.get("riposte", 0)) / 100.0))
 	for attaque: Dictionary in effets.get("attaques", []):
 		if (attaque.effet == "gisement") != gisement:
@@ -498,19 +555,18 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 	# Les coups déjà portés suivent la rencontre suspendue, y compris au gisement.
 	# En démo le village avance de plusieurs secondes de jeu entre deux coups.
 	var coups_payes := clampi(_coups_combat + 1, 1, int(cible.total))
-	var xp := snappedf(_xp_par_coup * coups_payes * secondes_par_coup / _secondes_chrono_par_coup, 0.1)
+	var xp := snappedf(_xp_par_coup * coups_payes * secondes_par_coup / _secondes_chrono_par_coup \
+		* paliers.facteur("xp", ascension), 0.1)
 	var obtenu := _plafond_gisement + _bonus_gisement if gisement else butin(etape, force_equipe)
 	dernier_gain = {"type": cible.type, "espece": cible.espece, "id_rencontre": id_rencontre,
-		"niveau": niveau, "etape": etape, "vie": vie, "restant": restant,
+		"niveau": niveau, "ascension": ascension, "etape": etape, "vie": vie, "restant": restant,
 		"poste": cible.poste, "xp": xp, "obtenu": obtenu if vie > 0 else 0,
 		"quantite": 0, "credite": 0.0,
 		"defaite": vie == 0, "capture": false}
 	if vie == 0:
 		dernier_gain.xp = 0.0
-		var repli := maxi(1, niveau - 1)
-		if niveau == niveau_progression:
-			niveau_progression = repli
-		_entrer(repli)
+		if not _essai:
+			_replier(effets)
 	elif cible.type == "boss":
 		dernier_gain.capture = not boss_vaincus.has(cible.espece)
 		# La victoire tombe sur un coup entier. Garder les fractions en secondes
@@ -519,17 +575,8 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		var coups := maxi(0, _temps_parcours) / secondes_par_coup
 		dernier_gain.temps_parcours = coups * _secondes_chrono_par_coup
 		dernier_gain.recolte_parcours = _recolte_parcours
-		var suivant: int = mini(niveaux.size(), niveau + 1)
-		# Partie crédite cette victoire juste après avancer. Préparer la suite dès
-		# la dixième prise, même si la boucle choisie retarde le départ. Lors d'un
-		# repli en mode ciblé, continuer en revanche de remonter vers la cible.
-		if (carte_ciblee == 0 or carte_ciblee == niveau) \
-				and boss_vaincus.size() + int(dernier_gain.capture) == niveaux.size():
-			suivant = carnet.suivante(dernier_gain)
-		if niveau == niveau_progression or suivant > niveau_debloque:
-			niveau_progression = suivant
-		niveau_debloque = maxi(niveau_debloque, suivant)
-		_entrer(niveau if carte_ciblee == niveau else suivant)
+		if not _essai:
+			_poursuivre(effets)
 	else:
 		if cible.type == "ressource" and _temps_parcours >= 0:
 			_recolte_parcours += obtenu
@@ -538,6 +585,124 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		repos = secondes_par_coup * 3
 	resultat.gain = dernier_gain
 	return resultat
+
+
+## La carte seule, jouée par la vraie simulation avec les forces données.
+static func essai(regles: Dictionary, numero: int, palier: int, cadence: int) -> RefCounted:
+	var a := new(regles)
+	a._essai = true
+	a.secondes_par_coup = cadence
+	a._choisir_palier(palier)
+	a._commencer(numero, 0)
+	return a
+
+
+## Le combat n'a aucun hasard : mêmes forces, même issue. Sans les aptitudes de l'équipe, ne rien promettre.
+func gagnable(numero: int, palier: int, forces: Dictionary) -> bool:
+	var a := essai(_regles, numero, palier, 1)
+	while a.repos == 0:
+		if not forces.has(a.aptitude()):
+			return false
+		a.avancer(forces[a.aptitude()], forces)
+	return not a.dernier_gain.defaite and a.dernier_gain.vie >= paliers.regle("vie_min")
+
+
+func _aller(numero: int, palier: int) -> void:
+	if carte_ciblee != 0 and [ascension, niveau] == [ascension_progression, niveau_progression]:
+		niveau_progression = numero
+		ascension_progression = palier
+	_entrer(numero, palier)
+
+
+func _replier(forces: Dictionary) -> void:
+	if ascension == 1:
+		_aller(maxi(1, niveau - 1), 1)
+		return
+	if _revers == 0:
+		_perdue = [ascension, niveau]
+	_revers += 1
+	if _revers < paliers.regle("revers"):
+		_aller(maxi(1, niveau - 1), ascension)
+		return
+	_revers = 0
+	_attente = paliers.regle("victoires_avant_retour")
+	var refuge := _refuge(forces)
+	_aller(refuge[1], refuge[0])
+
+
+## La plus haute carte sûre sous le palier perdu, pour s'y renforcer.
+func _refuge(forces: Dictionary) -> Array:
+	for palier: int in range(ascension - 1, 0, -1):
+		# La première carte est la plus facile : si elle résiste, tout le palier résiste.
+		if not gagnable(1, palier, forces):
+			continue
+		for numero: int in range(cartes_ouvertes(palier), 0, -1):
+			if gagnable(numero, palier, forces):
+				return [palier, numero]
+	return [1, 1]
+
+
+func _poursuivre(forces: Dictionary) -> void:
+	var complet := carnet_complet()
+	if niveau == niveaux.size() and ascension == ascension_max:
+		ascension_max += 1
+		carte_ascension = 1
+		dernier_gain.palier_debloque = ascension_max
+	elif ascension > 1 and ascension == ascension_max:
+		carte_ascension = maxi(carte_ascension, niveau + 1)
+	# Tant que des tampons manquent, et pour toute boucle du palier 1, rien ne change.
+	if ascension == 1 and (ascension_ciblee == 1 if carte_ciblee != 0 else not complet or niveau < niveaux.size()):
+		_poursuivre_carnet()
+		return
+	if ascension > _perdue[0] or (ascension == _perdue[0] and niveau >= _perdue[1]):
+		_revers = 0
+	_attente = maxi(0, _attente - 1)
+	var suite := _suite(forces)
+	_aller(suite[1], suite[0])
+
+
+func _poursuivre_carnet() -> void:
+	var suivant: int = mini(niveaux.size(), niveau + 1)
+	# Partie crédite cette victoire juste après avancer. Préparer la suite dès
+	# la dixième prise, même si la boucle choisie retarde le départ. Lors d'un
+	# repli en mode ciblé, continuer en revanche de remonter vers la cible.
+	if (carte_ciblee == 0 or carte_ciblee == niveau) \
+			and boss_vaincus.size() + int(dernier_gain.capture) == niveaux.size():
+		suivant = carnet.suivante(dernier_gain)
+	if ascension_progression == 1 and (niveau == niveau_progression or suivant > niveau_debloque):
+		niveau_progression = suivant
+	niveau_debloque = maxi(niveau_debloque, suivant)
+	_entrer(niveau if carte_ciblee == niveau else suivant)
+
+
+## Rend [palier, carte]. La carte qui vient d'être gagnée reste le repli sûr de tous les cas.
+func _suite(forces: Dictionary) -> Array:
+	var ici := [ascension, niveau]
+	if carte_ciblee == 0 and not carnet_complet():
+		return [1, carnet.prochain().get("numero", niveaux.size())]
+	if _attente > 0:
+		return ici
+	var but := [ascension_ciblee, carte_ciblee] if carte_ciblee != 0 else [ascension_max, carte_ascension]
+	if ici == but:
+		return ici
+	var pas := [ascension, niveau + 1] if niveau < niveaux.size() else [ascension + 1, 1]
+	for choix: Array in [but, pas]:
+		if choix[1] <= cartes_ouvertes(choix[0]) and gagnable(choix[1], choix[0], forces):
+			return choix
+	return ici
+
+
+## Steam garde son rythme : une carte courte d'un palier élevé ne demande pas plus de
+## tirages que le meilleur tour du sommet, répété sans fin avant l'Ascension.
+func tirage_rare_permis(gain: Dictionary) -> bool:
+	if int(gain.get("ascension", 1)) > 1:
+		var sommet := carnet.carte(niveaux.size())
+		var tour: int = (sommet.record_secondes if sommet.record_secondes > 0 else sommet.seuil_secondes) \
+			+ 3 * _secondes_chrono_par_coup
+		if _depuis_tirage >= 0 and _depuis_tirage < tour:
+			return false
+	_depuis_tirage = 0
+	return true
 
 
 # --- Butin de biome (lié au compte, jamais sur le marché Steam) ------------------------------------------------
@@ -579,16 +744,18 @@ func tirer_butin(gain: Dictionary, hasard: RandomNumberGenerator) -> Dictionary:
 		quantite = int(regles_butin.get("essence_ennemi", 0))
 	var qualite := -1
 	if hasard.randf() < float(regles_butin.get("chance_piece_boss" if boss else "chance_piece_ennemi", 0.0)):
-		qualite = _tirer_qualite(numero, hasard)
+		qualite = _tirer_qualite(numero, hasard, int(gain.get("ascension", 1)))
 	return {"carte": numero, "biome": biome(numero), "type": gain.type, "essence": essence, "essences": quantite,
 		"palier": palier_de_carte(numero), "qualite": qualite}
 
 
-func _tirer_qualite(numero: int, hasard: RandomNumberGenerator) -> int:
+func _tirer_qualite(numero: int, hasard: RandomNumberGenerator, palier := 1) -> int:
 	var lignes: Array = regles_butin.get("qualites_par_carte", [])
 	if lignes.is_empty():
 		return 0
 	var parts: Array = lignes[clampi(numero, 1, lignes.size()) - 1]
+	if palier > 1:
+		parts = paliers.chances(parts, palier)
 	var total := 0
 	for part: Variant in parts:
 		total += int(part)
@@ -600,10 +767,22 @@ func _tirer_qualite(numero: int, hasard: RandomNumberGenerator) -> int:
 	return 0
 
 
+## Part des pièces trouvées sur cette carte qui sont épiques ou légendaires, de 0 à 1.
+func chance_belle_piece(numero: int, palier: int) -> float:
+	var parts := paliers.chances(regles_butin.qualites_par_carte[numero - 1], palier)
+	var total := 0
+	for part: int in parts:
+		total += part
+	return float(parts[-1] + parts[-2]) / total
+
+
 func vers_dict() -> Dictionary:
 	var etat := _position()
 	etat.merge({"niveau": niveau, "niveau_debloque": niveau_debloque, "id_rencontre": id_rencontre,
 		"carte_ciblee": carte_ciblee, "niveau_progression": niveau_progression,
+		"ascension": ascension, "ascension_max": ascension_max, "carte_ascension": carte_ascension,
+		"ascension_ciblee": ascension_ciblee, "ascension_progression": ascension_progression,
+		"revers": _revers, "perdue": _perdue.duplicate(), "attente": _attente,
 		"suspensions": _suspensions.duplicate(true), "carnet": carnet.vers_dict(),
 		"boss_vaincus": boss_vaincus.duplicate(), "repos": repos, "dernier_gain": dernier_gain.duplicate(true)})
 	return etat
@@ -670,14 +849,27 @@ func relire_parcours(d: Dictionary, format_pv: Resistances = Resistances.INCONNU
 	niveau_debloque = clampi(int(d.get("niveau_debloque", 1)), 1, niveaux.size())
 	id_rencontre = maxi(0, int(d.get("id_rencontre", 1)) - 1)
 	var avec_carnet := d.get("carnet") is Dictionary
-	var active := clampi(int(d.get("niveau", 1)), 1, niveau_debloque)
-	_restaurer(active, _relire_position(active, d, format_pv), avec_carnet)
+	_relire_paliers(d)
+	var palier := _lire_palier(d, "ascension")
+	var source_active := d
+	if palier == 1 and _lire(d, "ascension", 1) != 1:
+		# Un palier refusé ne prête pas sa position à une carte du palier 1.
+		source_active = {}
+	_choisir_palier(palier)
+	var active := clampi(int(d.get("niveau", 1)), 1, cartes_ouvertes(palier))
+	_restaurer(active, _relire_position(active, source_active, format_pv) if palier == 1 else source_active, avec_carnet)
 	carte_ciblee = int(d.get("carte_ciblee", 0))
-	if carte_ciblee < niveau or carte_ciblee > niveau_debloque:
+	ascension_ciblee = _lire_palier(d, "ascension_ciblee")
+	if carte_ciblee < 1 or carte_ciblee > cartes_ouvertes(ascension_ciblee) or ascension_ciblee < ascension \
+			or (ascension_ciblee == ascension and carte_ciblee < niveau):
 		carte_ciblee = 0
+		ascension_ciblee = 1
 	niveau_progression = niveau
+	ascension_progression = ascension
 	if carte_ciblee != 0:
-		niveau_progression = clampi(int(d.get("niveau_progression", niveau_debloque)), 1, niveau_debloque)
+		ascension_progression = _lire_palier(d, "ascension_progression")
+		var ouvertes := cartes_ouvertes(ascension_progression)
+		niveau_progression = clampi(int(d.get("niveau_progression", ouvertes)), 1, ouvertes)
 	_suspensions.clear()
 	var pauses: Variant = d.get("suspensions")
 	if pauses is Dictionary:
@@ -687,7 +879,7 @@ func relire_parcours(d: Dictionary, format_pv: Resistances = Resistances.INCONNU
 			champs.erase("recolte_parcours")
 		for numero: int in range(1, niveau_debloque + 1):
 			var cle := str(numero)
-			if numero != niveau and pauses.get(cle) is Dictionary:
+			if (numero != niveau or ascension != 1) and pauses.get(cle) is Dictionary:
 				# JSON relit les entiers comme des flottants, même pour les cartes en attente.
 				var source := _relire_position(numero, pauses[cle], format_pv)
 				var position := {}
@@ -697,6 +889,7 @@ func relire_parcours(d: Dictionary, format_pv: Resistances = Resistances.INCONNU
 					if _entier(source.get(champ)):
 						position[champ] = int(source[champ])
 				_suspensions[cle] = position
+		_relire_pauses_des_paliers(pauses, champs)
 	# Les dix records relus ensemble disposent de la même collection.
 	var verifier := _mesure_possible
 	if avec_carnet and not d.carnet.is_empty() and _attaques_gisement.is_valid():
@@ -710,12 +903,62 @@ func relire_parcours(d: Dictionary, format_pv: Resistances = Resistances.INCONNU
 		dernier_gain = {}
 		repos = 0
 		return
+	dernier_gain.ascension = _lire_palier(dernier_gain, "ascension")
+	if dernier_gain.has("palier_debloque") and _lire(dernier_gain, "palier_debloque", 0) != dernier_gain.ascension + 1:
+		dernier_gain.erase("palier_debloque")
 	for cle: String in ["id_rencontre", "niveau", "etape", "vie", "restant", "quantite", "obtenu",
-			"temps_parcours", "recolte_parcours"]:
+			"temps_parcours", "recolte_parcours", "palier_debloque"]:
 		if dernier_gain.has(cle):
 			dernier_gain[cle] = int(dernier_gain[cle])
 	dernier_gain.obtenu = dernier_gain.get("obtenu", dernier_gain.quantite)
 	dernier_gain.credite = float(dernier_gain.get("credite", dernier_gain.quantite))
+
+
+## JSON rend des flottants. Au-delà de 2^53 ils ne comptent plus à l'unité : refusés comme le reste.
+static func _lire(d: Dictionary, cle: String, defaut: int) -> int:
+	var valeur: Variant = d.get(cle)
+	return int(valeur) if _entier(valeur) and absf(valeur) < 9007199254740992.0 else defaut
+
+
+func _lire_palier(d: Dictionary, cle: String) -> int:
+	var palier := _lire(d, cle, 1)
+	return palier if cartes_ouvertes(palier) > 0 else 1
+
+
+## Sans plafond, mais jamais plus haut que les rencontres jouées ne le permettent :
+## un palier demande au moins dix cartes entières.
+func _relire_paliers(d: Dictionary) -> void:
+	ascension_max = 2 if boss_vaincus.has(niveaux[-1].boss) else 1
+	carte_ascension = 1
+	var palier := _lire(d, "ascension_max", 1)
+	@warning_ignore("integer_division")
+	var possible := 2 + _lire(d, "id_rencontre", 0) / (niveaux.size() * etapes.size())
+	if ascension_max == 2 and palier >= 2 and palier <= possible:
+		ascension_max = palier
+		carte_ascension = clampi(_lire(d, "carte_ascension", 1), 1, niveaux.size())
+	_revers = clampi(_lire(d, "revers", 0), 0, paliers.regle("revers"))
+	_attente = clampi(_lire(d, "attente", 0), 0, paliers.regle("victoires_avant_retour"))
+	_perdue = [1, 1]
+	var perdue: Variant = d.get("perdue")
+	if perdue is Array and perdue.size() == 2 and perdue.all(_entier):
+		_perdue = [int(perdue[0]), int(perdue[1])]
+
+
+func _relire_pauses_des_paliers(pauses: Dictionary, champs: Array) -> void:
+	for cle: Variant in pauses:
+		var morceaux := str(cle).split(":")
+		if morceaux.size() != 2 or not pauses[cle] is Dictionary:
+			continue
+		var palier := int(morceaux[0])
+		var numero := int(morceaux[1])
+		if palier < 2 or numero < 1 or numero > cartes_ouvertes(palier) or _cle(numero, palier) != cle \
+				or [palier, numero] == [ascension, niveau]:
+			continue
+		var position := {"charges": _relire_charges(pauses[cle])}
+		for champ: String in champs:
+			if _entier(pauses[cle].get(champ)):
+				position[champ] = int(pauses[cle][champ])
+		_suspensions[cle] = position
 
 
 func _recu_affichable(gain: Dictionary) -> bool:

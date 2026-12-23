@@ -241,7 +241,11 @@ func _explorer(speciales: Array, festin: bool) -> void:
 		gagner_xp(membre, _xp_aventure(membre, gain.xp, festin))
 	var capture := {}
 	if gain.type == "boss":
-		aventure.carnet.enregistrer(gain)
+		if gain.ascension == 1:
+			aventure.carnet.enregistrer(gain)
+		else:
+			# Tampons et records restent ceux du palier 1.
+			gain.nouveaux_tampons = []
 		if gain.capture:
 			aventure.boss_vaincus[gain.espece] = prochain_uid
 			capture = ajouter_creature(gain.espece, 1, 0, "boss")
@@ -799,7 +803,7 @@ func duree_parcours(equipe: Array = aventuriers) -> int:
 ## En progression libre, le trio aux réglages de départ peut jouer le défi de
 ## récolte une fois le chrono acquis. Ni équipement ni préférences ne changent.
 func _priorites_du_tour() -> Dictionary:
-	if aventure.carte_ciblee != 0 or aventure.boss_vaincus.size() != aventure.niveaux.size() \
+	if aventure.ascension != 1 or aventure.carte_ciblee != 0 or aventure.boss_vaincus.size() != aventure.niveaux.size() \
 			or aventure.carnet.carte(aventure.niveau).objectif != Aventure.RECOLTE:
 		return {}
 	# La démo choisit trois aventuriers parmi sept Mons. Même une autre
@@ -827,21 +831,22 @@ func prevoir_aventure(equipe: Array = aventuriers, priorites: Dictionary = {}) -
 		priorites = _priorites_du_tour()
 	var projet := _preparer_equipe(equipe, priorites)
 	if projet.refus == "":
-		projet.merge(_parcours(aventure.niveau, projet, priorites))
+		projet.merge(_parcours(aventure.niveau, projet, priorites, aventure.ascension))
 	return projet
 
 
 ## Comparaison de tours entiers, pas du reliquat d'une rencontre interrompue.
 ## Les revenus/h des résidents (constants) prennent de la place dans le stock,
 ## mais seuls les crédits du trio comptent par minute. Aucune dépense anticipée.
-func prevoir_cartes(equipe: Array = aventuriers, priorites: Dictionary = {}) -> Dictionary:
+func prevoir_cartes(equipe: Array = aventuriers, priorites: Dictionary = {}, palier := 1) -> Dictionary:
 	var projet := _preparer_equipe(equipe, priorites)
 	if projet.refus != "":
 		return projet
 	var cartes := {}
 	for numero: int in range(1, aventure.niveaux.size() + 1):
-		cartes[numero] = _parcours(numero, projet, priorites)
+		cartes[numero] = _parcours(numero, projet, priorites, palier)
 	projet.cartes = cartes
+	projet.ascension = palier
 	projet.besoins = _besoins(cartes)
 	projet.hypotheses = {"tour_complet": true, "xp": true, "repos": true,
 		"plafond_stock": reglages.get("plafond_stock", INF), "revenus_constants": true,
@@ -900,14 +905,13 @@ func _prevoir_production(stocks: Dictionary, production: Dictionary, places: Arr
 
 ## Joue les vraies rencontres sans signaux, tirages, captures ni changements sur les Mons.
 ## En défaite : les prises acquises restent visibles, le temps va jusqu'au repli inclus.
-func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictionary:
-	var essai := Aventure.new(_regles_aventure, numero)
-	essai.secondes_par_coup = aventure.secondes_par_coup
+func _parcours(numero: int, projet: Dictionary, priorites: Dictionary, palier: int) -> Dictionary:
+	var essai: Aventure = Aventure.essai(_regles_aventure, numero, palier, aventure.secondes_par_coup)
 	var membres: Array[Dictionary] = []
 	for uid: int in projet.equipe:
 		membres.append(trouver(uid).duplicate())
 	var forces: Dictionary = projet.forces
-	var fiche: Dictionary = aventure.niveaux[numero - 1]
+	var fiche: Dictionary = aventure.paliers.cartes(palier)[numero - 1]
 	var richesse: Dictionary = fiche.get("richesse", {}).duplicate()
 	var dominante: String = fiche.postes[0]
 	for poste: String in fiche.postes:
@@ -971,7 +975,7 @@ func _parcours(numero: int, projet: Dictionary, priorites: Dictionary) -> Dictio
 	var defaite: bool = essai.dernier_gain.defaite
 	# Le chrono prédit est celui du carnet. Le cycle, les stocks et les débits
 	# restent calculés avec le temps réellement écoulé au village.
-	return {"numero": numero, "nom": fiche.nom, "boss": fiche.boss, "accessible": numero <= aventure.niveau_debloque,
+	return {"numero": numero, "ascension": palier, "nom": fiche.nom, "boss": fiche.boss, "accessible": numero <= aventure.cartes_ouvertes(palier),
 		"richesse": richesse, "dominante": ressource_du_poste(dominante), "gains": gains,
 		"brut": brut, "credite": credite, "par_minute": par_minute, "vie_min": vie_min, "maitrise": maitrise,
 		"recolte_parcours": essai.dernier_gain.get("recolte_parcours", 0),
@@ -1926,7 +1930,7 @@ func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
 			return {"refus": "plein"}
 	var projet := _projection(equipe, {}, uid, role)
 	if projet.refus == "":
-		projet.merge(_parcours(aventure.niveau, projet, {}))
+		projet.merge(_parcours(aventure.niveau, projet, {}, aventure.ascension))
 	return projet
 
 

@@ -41,6 +41,9 @@ var poste := ""
 var numero := 1
 ## -1 suit le choix réel, 0 suit la progression, 1..10 fixe la destination.
 var _destination := -1
+## Palier regardé, puis celui de la destination en attente.
+var ascension := 1
+var _palier := 1
 var _projet := {}
 var _conseil := 0
 var _poste_manquant := ""
@@ -51,6 +54,7 @@ var _barre := ProgressBar.new()
 var _paysage := Control.new()
 var _boss := Portrait.new()
 var _preparation := Control.new()
+var _ascension := Panel.new()
 var carnet: CarnetVoyage
 ## Biome de la carte montrée : l'Essence qu'on y gagne (donnees/aventure.json, biomes).
 var biome := PanelContainer.new()
@@ -94,7 +98,9 @@ static func objectif(p: Partie, choix: String) -> String:
 func parcours() -> Dictionary:
 	var a := partie.aventure
 	var cible := _destination if _destination >= 0 else a.carte_ciblee
+	var palier := _palier if _destination >= 0 else a.ascension_ciblee
 	return {"numero": cible if cible > 0 else a.niveau_progression,
+		"ascension": palier if cible > 0 else a.ascension_progression,
 		"poste": objectif(partie, reglages.objectif), "cible": cible}
 
 
@@ -110,9 +116,17 @@ func _suivre(id: String) -> void:
 	actualiser()
 
 
-func _choisir_carte(n: int) -> void:
-	_destination = -1 if n == partie.aventure.carte_ciblee else n
+func _choisir_carte(n: int, palier := ascension) -> void:
+	var a := partie.aventure
+	_destination = -1 if n == a.carte_ciblee and (n == 0 or palier == a.ascension_ciblee) else n
+	_palier = palier
 	actualiser()
+
+
+## Même carte au palier voisin, ou la plus haute déjà ouverte.
+func _changer_palier(pas: int) -> void:
+	var palier := ascension + pas
+	_choisir_carte(mini(numero, partie.aventure.cartes_ouvertes(palier)), palier)
 
 
 ## Le raccourci de Mon équipe revient à la validation, même après un détour par le carnet.
@@ -135,7 +149,7 @@ func ouvrir_carnet(n: int = 0) -> void:
 
 func _marque_page() -> Dictionary:
 	var c := partie.aventure.carnet
-	if _destination > 0 and _destination <= partie.aventure.niveau_debloque:
+	if _destination > 0 and _palier == 1 and _destination <= partie.aventure.niveau_debloque:
 		var fiche := c.carte(_destination)
 		if fiche.objectif != "":
 			return fiche
@@ -147,7 +161,7 @@ func _marque_page() -> Dictionary:
 func _resume_carnet() -> String:
 	var fiche := _marque_page()
 	var texte := CarnetVoyage.resume(partie, fiche)
-	if _projet.refus != "" or fiche.get("numero") != numero or fiche.objectif == "boss":
+	if _projet.refus != "" or fiche.get("numero") != numero or ascension != 1 or fiche.objectif == "boss":
 		return texte
 	var carte: Dictionary = _projet.cartes[numero]
 	if carte.defaite:
@@ -160,7 +174,7 @@ func _retour_carnet(n: int) -> void:
 	carnet.hide()
 	_preparation.show()
 	if n > 0 and n <= partie.aventure.niveau_debloque:
-		_choisir_carte(n)
+		_choisir_carte(n, 1)
 		_boutons["place%d" % place].grab_focus()
 	else:
 		actualiser()
@@ -179,13 +193,13 @@ func _priorite(i: int, role: String) -> void:
 
 func _lancer() -> void:
 	var a := partie.aventure
-	if _destination > a.niveau_debloque or not groupe.appliquer():
+	if _destination > a.cartes_ouvertes(_palier) or not groupe.appliquer():
 		actualiser()
 		return
 	if _destination == 0:
 		a.reprendre_progression()
 	elif _destination > 0:
-		a.choisir_carte(_destination)
+		a.choisir_carte(_destination, _palier)
 	modification.emit()
 	_annuler()
 
@@ -269,10 +283,11 @@ func _construire() -> void:
 	_texte("carte", Rect2(42, 97, 231, 35), 16, true)
 	_texte("boss", Rect2(7, 139, 177, 46), 14, true, Color.WHITE)
 	_construire_biome()
+	_construire_ascension()
 	_texte("richesse", Rect2(2, 215, 311, 29), 15, true)
 	_bouton("conseil", Rect2(9, 248, 297, 32), func() -> void: _choisir_carte(_conseil), 14, Style.PECHE)
 	_bouton("rester", Rect2(9, 287, 146, 36), func() -> void: _choisir_carte(numero)).toggle_mode = true
-	_bouton("avancer", Rect2(160, 287, 146, 36), _choisir_carte.bind(0)).toggle_mode = true
+	_bouton("avancer", Rect2(160, 287, 146, 36), func() -> void: _choisir_carte(0)).toggle_mode = true
 	_texte("actuel", Rect2(3, 330, 309, 28), 14, true)
 	_texte("gain", Rect2(3, 356, 309, 27), 14, false, VERT)
 
@@ -301,6 +316,53 @@ func _construire() -> void:
 	_texte("residents", Rect2(6, 493, 605, 42), 14)
 	_bouton("lancer", Rect2(621, 414, 207, 72), _lancer, 16, MENTHE)
 	_bouton("fiche", Rect2(621, 493, 207, 36), func() -> void: voir_fiche.emit(equipe[place]))
+
+
+## Sous le carnet : le palier, ce qu'il coûte et ce qu'il rapporte. Absent tant que le palier 2 est fermé.
+func _construire_ascension() -> void:
+	_ascension.position = Vector2(-164, 352)
+	_ascension.size = Vector2(150, 188)
+	_ascension.add_theme_stylebox_override("panel", Style.cuir())
+	_ascension.mouse_filter = MOUSE_FILTER_PASS
+	_preparation.add_child(_ascension)
+	_texte("ascension", Rect2(-160, 357, 142, 21), 15, true, Style.CREME)
+	_bouton("palier_moins", Rect2(-156, 379, 30, 32), func() -> void: _changer_palier(-1), 17).text = "←"
+	_bouton("palier_plus", Rect2(-52, 379, 30, 32), func() -> void: _changer_palier(1), 17).text = "→"
+	_texte("palier", Rect2(-126, 379, 74, 32), 17, true, Style.OR)
+	_texte("difficulte", Rect2(-158, 413, 138, 38), 14, true, Style.PECHE)
+	_texte("avantages", Rect2(-158, 450, 138, 57), 14, true, MENTHE)
+	_texte("meilleur_palier", Rect2(-158, 509, 138, 24), 13, true, Style.CREME)
+	for id: String in ["ascension", "palier", "difficulte", "avantages", "meilleur_palier"]:
+		_textes[id].add_theme_constant_override("line_spacing", -4)
+		# Sinon un texte long élargit le libellé avant que Pose.ajuster ne le réduise.
+		_textes[id].clip_text = true
+
+
+func _actualiser_ascension() -> void:
+	var a := partie.aventure
+	var ouverte: bool = a.ascension_max > 1 and _projet.refus == ""
+	_ascension.visible = ouverte
+	for id: String in ["palier_moins", "palier_plus"]:
+		_boutons[id].visible = ouverte
+	for id: String in ["ascension", "palier", "difficulte", "avantages", "meilleur_palier"]:
+		_textes[id].visible = ouverte
+	if not ouverte:
+		return
+	Style.desactiver(_boutons.palier_moins, ascension <= 1)
+	Style.desactiver(_boutons.palier_plus, ascension >= a.ascension_max)
+	var ouvert := Affichage.palier_du_repos(a)
+	_textes.ascension.text = Langues.texte("ASCENSION_TITRE") if ouvert == 0 else Langues.texte("ASCENSION_DEBLOQUE", [ouvert])
+	_textes.ascension.add_theme_color_override("font_color", Style.CREME if ouvert == 0 else Style.OR)
+	_ascension.tooltip_text = Langues.texte("ASCENSION_AIDE")
+	_textes.palier.text = Langues.texte("ASCENSION_PALIER", [ascension])
+	_textes.difficulte.text = "%s\n%s" % [Langues.texte("ASCENSION_VIE", [a.paliers.facteur("vie", ascension)]),
+		Langues.texte("ASCENSION_RIPOSTE", [a.paliers.facteur("riposte", ascension)])]
+	_textes.avantages.text = "%s\n%s\n%s" % [Langues.texte("ASCENSION_RECOLTE", [a.paliers.facteur("recolte", ascension)]),
+		Langues.texte("ASCENSION_XP", [a.paliers.facteur("xp", ascension)]),
+		Langues.texte("ASCENSION_QUALITE", [100.0 * a.chance_belle_piece(numero, ascension)])]
+	_textes.meilleur_palier.text = Langues.texte("ASCENSION_RECORD", [a.ascension_max])
+	for id: String in ["difficulte", "avantages", "ascension", "palier"]:
+		Pose.ajuster(_textes[id], {"palier": 17, "ascension": 15}.get(id, 13))
 
 
 func _construire_biome() -> void:
@@ -339,8 +401,11 @@ func actualiser() -> void:
 	var route := parcours()
 	poste = route.poste
 	numero = route.numero
-	var reel := partie.prevoir_cartes()
-	_projet = partie.prevoir_cartes(equipe, priorites) if groupe.en_attente() else reel
+	ascension = route.ascension
+	# Le carnet compare toujours au palier 1, le seul à donner des tampons.
+	var palier := 1 if carnet != null and carnet.visible else ascension
+	var reel := partie.prevoir_cartes(partie.aventuriers, {}, palier)
+	_projet = partie.prevoir_cartes(equipe, priorites, palier) if groupe.en_attente() else reel
 	if carnet != null and carnet.visible:
 		carnet.actualiser(_projet, priorites, _destination)
 		return
@@ -363,6 +428,7 @@ func actualiser() -> void:
 		_textes[id].visible = disponible
 	_paysage.visible = disponible
 	biome.visible = disponible
+	_actualiser_ascension()
 	_actualiser_butin()
 	if _projet.refus != "":
 		_textes.prevision.text = Langues.texte("NUR_TRAVAIL" if _projet.refus == "travail" else "EXP_AJOUTER")
@@ -426,7 +492,7 @@ func _indiquer_source() -> void:
 		if _poste_manquant not in carte.postes:
 			continue
 		var nom := Langues.texte(carte.nom)
-		if i >= partie.aventure.niveau_debloque:
+		if i >= partie.aventure.cartes_ouvertes(ascension):
 			_boutons.conseil.text = Langues.texte("EXP_DEBLOQUER", [nom])
 			if _projet.refus == "":
 				_conseil = i + 1
@@ -468,6 +534,9 @@ func _actualiser_carte(cible: int) -> void:
 	_boutons.rester.text = Langues.texte("EXP_RESTER" if carte.accessible else "EXP_VERROU")
 	Style.desactiver(_boutons.rester, not carte.accessible)
 	_boutons.avancer.text = Langues.texte("EXP_AVANCER" if a.carte_ciblee == 0 else "EXP_REPRENDRE", [a.niveau_progression])
+	if a.ascension_progression > 1:
+		_boutons.avancer.text += " · " + Affichage.sigle(a.ascension_progression)
+	Pose.ajuster_bouton(_boutons.avancer, 14)
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
 	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
@@ -482,13 +551,16 @@ func _actualiser_carte(cible: int) -> void:
 	_textes.actuel.text = Langues.texte("EXP_EN_COURS", [a.niveau, nom, a.restant, a.cible.total])
 	if a.repos > 0:
 		_textes.actuel.text = Langues.texte("EXP_REPOS", [a.repos, a.niveau])
+	if a.ascension > 1:
+		_textes.actuel.text = Affichage.sigle(a.ascension) + " · " + _textes.actuel.text
 	var g := a.dernier_gain
 	_textes.gain.text = Langues.texte("EXP_FILON" if a.cible.type == "ressource" else "EXP_PREMIER")
 	if not g.is_empty():
 		if g.defaite:
 			_textes.gain.text = Langues.texte("EXP_REVERS", [g.restant]) if g.has("restant") else Langues.texte("VILLAGE_REPLI")
 		else:
-			_textes.gain.text = Langues.recu(partie.ressource_du_poste(g.poste), g) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
+			_textes.gain.text = Langues.texte("ASCENSION_ENTRAINEMENT") if a.en_entrainement() and a.ascension_ciblee > 1 \
+				else Langues.recu(partie.ressource_du_poste(g.poste), g) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
 func _actualiser_equipe() -> void:

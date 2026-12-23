@@ -253,6 +253,10 @@ func _afficher() -> void:
 	var suite := c.prochain()
 	_textes.titre.text = Langues.texte("CARNET_TITRE")
 	_textes.total.text = Langues.texte("CARNET_TOTAL", [total])
+	if a.ascension_max > 1:
+		_textes.total.text += "\n" + Langues.texte("ASCENSION_RECORD", [a.ascension_max])
+	_textes.total.add_theme_constant_override("line_spacing", -3)
+	_textes.total.add_theme_font_size_override("font_size", 13 if a.ascension_max > 1 else 17)
 	_retour.text = Langues.texte("CARNET_RETOUR")
 	_suite.visible = not suite.is_empty()
 	if _suite.visible:
@@ -344,7 +348,7 @@ func _commandes(essai: Dictionary) -> void:
 		_preparer.text = Langues.texte("CARNET_CONFIRMER", [numero])
 	elif essai.is_empty():
 		_preparer.text = Langues.texte("EXP_AJOUTER")
-	elif a.carte_ciblee == numero:
+	elif a.carte_ciblee == numero and a.ascension_ciblee == 1:
 		_preparer.text = Langues.texte("CARNET_EN_COURS")
 
 

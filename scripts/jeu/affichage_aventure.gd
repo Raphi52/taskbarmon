@@ -163,6 +163,11 @@ func intervalles_clic() -> Array[Vector2]:
 	return zones
 
 
+## Sur la bande basse, l'insigne du palier prend la place du rejeu, toujours possible dans Expédition.
+func _rejeu_visible() -> bool:
+	return partie.aventure.niveau > 1 and not (compacte and partie.aventure.ascension > 1)
+
+
 func _bouton() -> Rect2:
 	var w := 51.0 if compacte else 62.0
 	var fin := _terrain - (16 if alerte else 2)
@@ -180,7 +185,7 @@ func _bouton() -> Rect2:
 
 
 func clic(point: Vector2) -> bool:
-	if not is_visible_in_tree() or bandeau or heros.is_empty() or partie.aventure.niveau <= 1 or not _bouton().has_point(point - position):
+	if not is_visible_in_tree() or bandeau or heros.is_empty() or not _rejeu_visible() or not _bouton().has_point(point - position):
 		return false
 	var ok := partie.aventure.rejouer(partie.aventure.niveau - 1)
 	if ok:
@@ -281,6 +286,23 @@ static func _tampons_du_repos(a: Partie.Aventure) -> Array:
 	return g.get("nouveaux_tampons", [])
 
 
+static func sigle(palier: int) -> String:
+	return Langues.texte("ASCENSION_SIGLE", [palier])
+
+
+## Le palier ouvert par la victoire dont on lit le bilan, 0 le reste du temps.
+static func palier_du_repos(a: Partie.Aventure) -> int:
+	return int(a.dernier_gain.get("palier_debloque", 0)) if a.repos > 0 else 0
+
+
+## Les tampons d'abord, puis le palier : la bande n'a la place que d'une annonce à la fois.
+static func _annonces_du_repos(a: Partie.Aventure) -> Array:
+	var liste := _tampons_du_repos(a).duplicate()
+	if palier_du_repos(a) > 0:
+		liste.append("palier")
+	return liste
+
+
 static func details_tampons(a: Partie.Aventure) -> PackedStringArray:
 	var lignes := PackedStringArray()
 	for id: String in _tampons_du_repos(a):
@@ -312,9 +334,9 @@ func _suivre_tampons(delta: float, gain: Dictionary) -> void:
 		return
 	if delta <= 0:
 		return
-	var nouveaux := _tampons_du_repos(a)
+	var nouveaux := _annonces_du_repos(a)
 	if _rencontre > 0 and gain.get("id_rencontre", -1) >= _rencontre and not nouveaux.is_empty():
-		_total_tampons = a.carnet.total() - nouveaux.size()
+		_total_tampons = a.carnet.total() - _tampons_du_repos(a).size()
 		_rang_tampon = 0
 		_age_tampons = 0.0
 		return
@@ -342,7 +364,7 @@ func _suivre_tampons(delta: float, gain: Dictionary) -> void:
 func _tampon_visible() -> String:
 	if _age_tampons < 0 or _accueil > 0 or revelation.visible or bandeau:
 		return ""
-	var nouveaux := _tampons_du_repos(partie.aventure)
+	var nouveaux := _annonces_du_repos(partie.aventure)
 	return nouveaux[_rang_tampon] if _rang_tampon < nouveaux.size() else ""
 
 
@@ -728,7 +750,7 @@ func _draw() -> void:
 	var butin: bool = not gain.is_empty() and not gain.defaite
 	# Seul le titre de la cible partage la rangée du haut avec le rejeu
 	# et l'alerte. La jauge, les XP et le reçu conservent leur largeur.
-	var bouton := _bouton() if not bandeau and a.niveau > 1 else Rect2()
+	var bouton := _bouton() if not bandeau and _rejeu_visible() else Rect2()
 	var fin := maxf(_terrain, bouton.end.x + (16 if alerte else 2))
 	_dessiner_action()
 	_dessiner_cartels(butin, fin)
@@ -757,6 +779,8 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 		Bande.cuir(self, bouton)
 		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), bouton.grow(-2), 10 if compacte else 11)
 		place = bouton.position.x - MARGE_OBJECTIF
+	var insigne := _dessiner_insigne(a.ascension) if a.ascension > 1 else 0.0
+	place -= insigne
 	var niveau := Langues.texte("AVENTURE_NIVEAU", [a.niveau])
 	var etape := "%d/%d" % [a.etape + 1, a.etapes.size()]
 	var texte := niveau + "  " + etape
@@ -770,8 +794,20 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	if _mesure(texte + " · " + roles, 10) <= place:
 		texte += " · " + roles
 	var cadre := _cadre_titre(texte, place)
+	cadre.position.x += insigne
 	Bande.cuir(self, cadre)
 	_texte(texte, _zone_titre(cadre), TAILLE_TITRE_COMPACT if compacte else 11, OR)
+
+
+## Pastille dorée du palier, devant le titre. Rend la largeur prise.
+func _dessiner_insigne(palier: int) -> float:
+	var texte := sigle(palier)
+	var haut := HAUTEUR_TITRE_COMPACT if compacte else 16.0
+	var cadre := Rect2(2, 0 if compacte else 2, _mesure(texte, 11) + 10, haut)
+	Lisse.rect(self, cadre, ENCRE, 6)
+	Lisse.rect(self, cadre.grow(-1.5), OR, 5)
+	_texte(texte, _zone_titre(cadre), 11, ENCRE)
+	return cadre.size.x + 1
 
 
 func _cadre_titre(texte: String, place: float) -> Rect2:
@@ -864,12 +900,13 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 		haut.size.y = roundf(haut.size.y * 0.5)
 		jauge.position.y = haut.end.y
 		jauge.size.y = minf(16, cadre.end.y - jauge.position.y - (3 if _separe else 0))
-	if not xp.is_empty():
+	var tampon := _tampon_visible()
+	# L'annonce d'un palier est rare : elle prend toute la largeur.
+	if not xp.is_empty() and tampon != "palier":
 		var espace := _mesure(xp, 10) + 3
 		_texte(xp, Rect2(jauge.end.x - espace, jauge.position.y, espace, jauge.size.y), 10, OR)
 		jauge.size.x -= espace
 	haut = haut.grow_side(SIDE_LEFT, minf(0, haut.position.x - fin_entete))
-	var tampon := _tampon_visible()
 	if tampon != "":
 		_dessiner_tampon(tampon, haut, jauge)
 		return
@@ -885,6 +922,9 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 ## de deux pixels et sa coche se pose sans déplacer le butin ni les XP.
 func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
 	var a := partie.aventure
+	if id == "palier":
+		_dessiner_palier(haut, bas)
+		return
 	var total := _total_tampons + _rang_tampon + 1
 	var pose := smoothstep(0, 0.26, _age_tampons)
 	var centre := Vector2(haut.position.x + 6, haut.get_center().y - 2 * (1 - pose))
@@ -894,3 +934,15 @@ func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
 	var ligne := "%s · %d/30" % [gain_tampons(1), total]
 	_texte(ligne, haut.grow_side(SIDE_LEFT, -13), 12, VERT)
 	_texte(_detail_tampon(id, a.dernier_gain), bas, 12, CREME)
+
+
+## Le nouveau palier : deux lignes dorées, et des éclats qui s'ouvrent au-dessus du trio.
+func _dessiner_palier(haut: Rect2, bas: Rect2) -> void:
+	_texte(Langues.texte("ASCENSION_DEBLOQUE", [palier_du_repos(partie.aventure)]), haut, 12, OR)
+	_texte(Langues.texte("ASCENSION_PROMESSE"), bas, 11, CREME)
+	var ouverture := smoothstep(0, 0.7, _age_tampons)
+	var centre := Vector2(_terrain * 0.45, _hauteur * 0.62)
+	for i: int in 9:
+		var direction := Vector2.LEFT.rotated(PI * i / 8.0)
+		var point := centre + direction * Vector2(_terrain * 0.42, _hauteur * 0.36) * ouverture
+		_eclat(point, 2.4 + 1.4 * sin(_age_tampons * 6.0 + i * 1.7), OR if i % 2 == 0 else CREME)

@@ -808,7 +808,8 @@ func _sur_victoire(espece: String, id: int, capture: Dictionary) -> void:
 		_inventaire()
 	if not enregistrer():
 		return
-	if _compte_actif() and partie.steam.compte == _compte and _service.demander_tirage_boss(espece, true):
+	if _compte_actif() and partie.steam.compte == _compte \
+			and partie.aventure.tirage_rare_permis(gain) and _service.demander_tirage_boss(espece, true):
 		_tirage = {"espece": espece, "compte": partie.steam.compte}
 
 

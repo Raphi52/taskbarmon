@@ -61,6 +61,9 @@ var _parcours: Array[Texture2D] = []
 var _paysage := Paysage.new()
 var _accueil := DUREE_ACCUEIL
 var _nom_equipe := ""
+## Palier de la carte montrée, et palier ouvert par la victoire en cours de bilan (0 sinon).
+var ascension := 1
+var _palier_ouvert := 0
 ## Essence du biome de la carte jouée (donnees/aventure.json, biomes), null hors biome.
 var essence: Texture2D
 ## Le dernier butin de biome (Essence ou pièce tombée sur un boss), vide tant que rien n'est tombé.
@@ -280,7 +283,7 @@ func actualiser(reprise := false) -> void:
 	etape = cible.get("etape", a.etape)
 	vie = cible.get("vie", a.vie)
 	restant = cible.get("restant", a.restant)
-	total = Partie.Aventure._resistance(a.niveaux[niveau - 1], a.etapes[etape]) if bilan else a.cible.total
+	total = Partie.Aventure._resistance(a.paliers.cartes(g.get("ascension", 1))[niveau - 1], a.etapes[etape]) if bilan else a.cible.total
 	_repos = Langues.texte("EXP_REPOS", [a.repos, a.niveau]) if bilan else ""
 	var nombre := 0
 	for i: int in equipe.size():
@@ -317,6 +320,8 @@ func actualiser(reprise := false) -> void:
 	compagnon.visible = etat == Etat.CAPTURE and not partie.aventuriers.has(compagnon.uid)
 	_socles.back().visible = adversaire.visible or gisement.visible or compagnon.visible
 	_itineraire(a.niveaux[niveau - 1])
+	ascension = g.get("ascension", 1) if bilan and nombre > 0 else a.ascension
+	_palier_ouvert = Affichage.palier_du_repos(a)
 	var id_essence := a.essence_de_carte(niveau)
 	essence = Objets.illustration(id_essence) if id_essence != "" else null
 	gain = _butin(g)
@@ -473,6 +478,8 @@ func _dessiner() -> void:
 			_jauge(droite, action, restant, total, Color("50d6f2"))
 		Etat.COMBAT:
 			_jauge(droite, titre, restant, total, ORANGE)
+	if _palier_ouvert > 0:
+		_annoncer_palier()
 	if etat != Etat.REVERS and not partie.aventure.dernier_gain.is_empty():
 		_indications.draw_style_box(Style.boite(Style.CONTOUR, Style.OR, 2, 14, 0, 0), CADRE_GAIN)
 		_texte(gain, CADRE_GAIN.grow_individual(-12, 0, -12, 0), 18, Style.CREME, true)
@@ -512,7 +519,10 @@ func _niveau() -> void:
 	if essence != null:
 		_indications.draw_texture_rect(essence, Rect2(26, 21, 32, 32), false)
 		titre_carte = Rect2(62, 23, 238, 29)
-	_texte("%02d  ·  %s" % [niveau, nom_carte], titre_carte, 22, Style.CREME)
+	var titre_complet := "%02d  ·  %s" % [niveau, nom_carte]
+	if ascension > 1:
+		titre_complet = Affichage.sigle(ascension) + "  ·  " + titre_complet
+	_texte(titre_complet, titre_carte, 22, Style.CREME)
 	_texte("%d / %d" % [etape + 1, _parcours.size()], Rect2(306, 23, 73, 29), 19, Style.OR, true)
 	var origine := Vector2(49, 73)
 	var pas := Vector2.RIGHT * 45
@@ -639,6 +649,26 @@ func _jauge(cadre: Rect2, nom: String, valeur: int, maximum: int, couleur: Color
 	var origine := barre.position + Vector2(0, 20)
 	_indications.draw_string_outline(_chiffres, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, barre.size.x, 20, 5, Style.NUIT)
 	_indications.draw_string(_chiffres, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, barre.size.x, 20, Color.WHITE)
+
+
+## Bannière du palier ouvert, tant que dure le repos.
+func _annoncer_palier() -> void:
+	var texte := Langues.texte("ASCENSION_DEBLOQUE", [_palier_ouvert])
+	# Entre l'itinéraire et le bilan, sans couvrir l'équipe.
+	var cadre := Rect2(402, 15, 253, 80)
+	_indications.draw_style_box(Style.dore(), cadre)
+	_texte(texte, Rect2(436, 22, 185, 36), 26, Style.CONTOUR, true)
+	_texte(Langues.texte("ASCENSION_PROMESSE"), Rect2(436, 58, 185, 26), 16, Style.CONTOUR, true)
+	for x: float in [cadre.position.x + 18, cadre.end.x - 18]:
+		_etoile(Vector2(x, 55), 15, Style.CONTOUR)
+		_etoile(Vector2(x, 55), 11, Color("fffeda"))
+
+
+func _etoile(centre: Vector2, rayon: float, couleur: Color) -> void:
+	var points := PackedVector2Array()
+	for i: int in 10:
+		points.append(centre + Vector2.UP.rotated(i * PI / 5) * rayon * (1.0 if i % 2 == 0 else 0.48))
+	Lisse.polygone(_indications, points, couleur)
 
 
 func _eclat() -> void:

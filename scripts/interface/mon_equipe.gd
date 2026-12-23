@@ -528,8 +528,8 @@ func actualiser() -> void:
 		choisir_place(place)
 		_alerte = "EQUIPE_CHANGE"
 	var route: Dictionary = parcours.call()
-	var reel := partie.prevoir_cartes()
-	var projet := partie.prevoir_cartes(equipe, priorites) if en_attente() else reel
+	var reel := partie.prevoir_cartes(partie.aventuriers, {}, route.ascension)
+	var projet := partie.prevoir_cartes(equipe, priorites, route.ascension) if en_attente() else reel
 	var possible: bool = projet.refus == ""
 	_actualiser_places()
 	var specialite := specialite_carte(route.numero, route.poste, projet)
@@ -555,6 +555,8 @@ func actualiser() -> void:
 func _afficher_carte(carte: Dictionary, bilan: String) -> void:
 	var ligne: Label = _textes.carte
 	var titre := Langues.texte("CARNET_CARTE", [carte.numero])
+	if carte.ascension > 1:
+		titre = Langues.texte("ASCENSION_PALIER", [carte.ascension]) + " · " + titre
 	if not carte.accessible:
 		titre += " · " + Langues.texte("EXP_VERROU")
 	ligne.text = titre + " · " + bilan

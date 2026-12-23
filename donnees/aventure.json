@@ -47,6 +47,16 @@
       [60, 23, 11, 5, 1]
     ]
   },
+  "ascension": {
+    "_lisez_moi": "Paliers sans fin (scripts/jeu/ascension.gd). Au palier N, chaque valeur du palier 1 est multipliée par 1 + part × (N - 1)^exposant : une grande marche au palier 2, puis des marches de plus en plus douces, car l'équipe gagne ses niveaux de moins en moins vite. Le palier 1 relit les cartes telles quelles. Qualité des pièces : la ligne de la carte glisse vers 'qualites_sommet' selon (N - 1) / (N - 1 + qualites_demi). Sans clic, l'équipe ne tente une carte que si elle la gagnerait maintenant en gardant 'vie_min' PV ; après 'revers' défaites elle redescend, puis gagne 'victoires_avant_retour' boss avant de retenter.",
+    "exposant": 0.35,
+    "parts": { "vie": 2.0, "riposte": 0.3, "recolte": 1.5, "xp": 0.25 },
+    "qualites_sommet": [30, 30, 22, 12, 6],
+    "qualites_demi": 10,
+    "vie_min": 10,
+    "revers": 2,
+    "victoires_avant_retour": 5
+  },
   "_avant_reequilibrage": "Valeurs de 7113eda pour relire les dégâts infligés et subis avant les PV de boss distincts.",
   "niveaux": [
     { "biome": "souterrains", "nom": "CARTE_MINE_MIEL", "richesse": { "mine": 1.00, "ferme": 0.88 },

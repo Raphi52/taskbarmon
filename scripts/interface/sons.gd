@@ -15,6 +15,7 @@ const MOTIFS := {
 	"craft": {"notes": [523.25, 659.26, 1046.50], "duree": 0.26, "pas": 0.075, "gain": 0.85, "harmonique": 0.20},
 	"fusion": {"notes": [440.0, 554.37, 659.26, 880.0, 1108.73], "duree": 0.28, "pas": 0.065, "gain": 0.90, "harmonique": 0.22},
 	"rare": {"notes": [523.25, 659.26, 783.99, 1046.50, 1318.51, 1567.98], "duree": 0.40, "pas": 0.085, "gain": 1.0, "harmonique": 0.24},
+	"palier": {"notes": [523.25, 659.26, 783.99, 1046.50, 783.99, 1046.50, 1318.51], "duree": 0.38, "pas": 0.10, "gain": 1.0, "harmonique": 0.22},
 	"clic": {"notes": [783.99], "duree": 0.065, "pas": 0.0, "gain": 0.42, "harmonique": 0.08},
 }
 

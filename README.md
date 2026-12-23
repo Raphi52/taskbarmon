@@ -116,7 +116,18 @@ proposé, puis **Apply changes**.
   des ressources, sans doubler le boss local ni son bonus. Dès la dixième capture, le trio parcourt
   les cartes encore incomplètes à tour de rôle. Il revient sur une carte si son défi reste à gagner.
   Avec les réglages de départ, il passe temporairement en récolte pour les défis de butin. Les priorités enregistrées
-  restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, le sommet se répète.
+  restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, l’équipe
+  commence l’Ascension.
+- **Ascension** — Vaincre le dixième boss ouvre le palier 2. Le dixième boss de chaque palier ouvre le suivant,
+  sans fin. Un palier reprend les dix cartes avec plus de vie, de riposte, de récolte, d’XP et de meilleures
+  chances de qualité. Les réglages sont dans le bloc `ascension` de [aventure.json](donnees/aventure.json).
+  Après les 30 tampons, l’équipe ne tente une carte que si elle la gagnerait avec ses forces actuelles.
+  Sinon elle rejoue la dernière carte gagnée. Après **2 défaites**, elle redescend et gagne **5 boss** avant
+  de retenter. Pour choisir, ouvrir **Expedition**, régler **Tier** avec les flèches sous le carnet, puis
+  **Repeat map → Apply changes**. Un palier trop dur reste le but choisi pendant que l’équipe s’entraîne plus bas.
+  Les tampons et les records restent ceux du palier 1. Le carnet affiche à part **Best tier**. Sur la bande basse,
+  la pastille **T2** remplace **Replay**. Le butin reste lié au compte. Aux paliers élevés, Steam ne reçoit pas
+  plus d’une demande de rare par tour du sommet du palier 1.
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Les résidents produisent en plus de l’équipe en expédition.
   Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec
@@ -248,7 +259,7 @@ Le trio garde ses priorités de départ et laisse les pièces gagnées dans le s
 | Première éclosion | 4 038 s |
 | Dixième boss, puis départ vers la première carte | 4 167 s |
 | 11ᵉ tampon | 4 191 s |
-| Carnet complet, retour au sommet | 5 376 s |
+| Carnet complet, dernier tour du sommet avant l’Ascension | 5 376 s |
 
 La ligne `RYTHME` mesure **579 s** au maximum entre deux tampons, entre le 8ᵉ et le 9ᵉ.
 La ligne `PIC` donne **555 s** entre les deux derniers boss. Après la dixième capture,
@@ -271,9 +282,19 @@ entre deux boss (4 131 s pour neuf intervalles). Les trois minutes concernent do
 
 La [mesure sur huit heures](tests/jeu/test_economie.gd) utilise la graine 13 pour reproduire les tirages.
 Bouloche atteint le niveau 10 à **4 080 s**, après la première évolution du trio. Le sac reçoit
-**25 pièces**, dont **0 légendaire**. Dans un essai séparé avec trois brassards communs fabriqués
+**14 pièces**, dont **1 légendaire**. Dans un essai séparé avec trois brassards communs fabriqués
 après le premier boss, le trio capture le dixième à **2 835 s**. Avec le tirage naturel de l’atelier
 (graine 13, deux communs et un peu commun), il met **2 907 s**.
+
+La [mesure de l’Ascension](tests/jeu/test_ascension.gd) prolonge cette partie, toujours sans clic.
+
+| Temps de jeu | Palier ouvert | Niveaux du trio | Pièces | Légendaires | Défaites depuis le carnet |
+|---|---:|---|---:|---:|---:|
+| 8 h | 5 | 19, 19, 19 | 14 | 1 | 0 |
+| 24 h | 9 | 24, 24, 25 | 29 | 1 | 0 |
+
+Les paliers 2 à 9 s’ouvrent à 4 167, 9 537, 16 833, 25 098, 32 814, 49 200, 68 853 et 74 376 s.
+Avec cinq autres graines, le trio gagne de 0 à 2 légendaires en 24 h.
 
 Les lignes `BRASSARD` et `TEMPS` isolent l’effet d’un seul brassard, livré à **39 s**.
 Sur la même sauvegarde, le trio termine en **4 167 s** si la pièce reste dans le sac et en

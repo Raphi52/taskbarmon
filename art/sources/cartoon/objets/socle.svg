@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3.16 -2.03 614.33 292.06" width="610" height="290">
+<g stroke="#2b2033" stroke-linejoin="round" stroke-linecap="round">
+<clipPath id="z1"><path id="z1t" d="M38 140L66 200L118 216L150 250L214 246L262 280L330 262L396 276L432 242L492 226L520 188L570 140Z"/></clipPath><use href="#z1t" fill="#a99cc9" stroke="none"/>
+<g clip-path="url(#z1)" stroke="none"><path d="M30 206L120 230L200 200L262 250L340 226L400 246L470 196L590 150V290H30Z" fill="#7d6fa6"/></g>
+<use href="#z1t" fill="none" stroke-width="11"/>
+<path d="M118 216L128 190M214 246L222 212M330 262L322 214M432 242L424 206" fill="none" stroke="#2b2033" stroke-width="7"/>
+<clipPath id="z2"><path id="z2t" d="M10 108A294 100 0 0 1 598 108C598 128 590 142 574 152C560 176 534 168 526 172C510 196 484 186 470 188C450 210 420 200 404 200C380 220 346 208 328 206C300 222 268 212 252 206C224 218 190 206 180 200C150 208 124 196 114 186C88 190 70 176 62 164C30 160 10 134 10 108Z"/></clipPath><use href="#z2t" fill="#86dc5a" stroke="none"/>
+<g clip-path="url(#z2)" stroke="none"><path d="M10 110C50 230 560 230 598 110V230H10Z" fill="#55b34a"/><path d="M10 104A294 100 0 0 1 598 104A294 82 0 0 1 10 104Z" fill="#86dc5a"/><path d="M92 70C150 44 210 34 280 30" fill="none" stroke="#c4f59a" stroke-width="13"/></g>
+<use href="#z2t" fill="none" stroke-width="11"/>
+<path d="M60 92h.1" fill="none" stroke="#2b2033" stroke-width="32"/>
+<path d="M51 92h.1M69 92h.1M60 84h.1M60 100h.1" fill="none" stroke="#fff" stroke-width="15"/>
+<path d="M60 92h.1" fill="none" stroke="#ffc93c" stroke-width="9"/>
+<path d="M104 140h.1" fill="none" stroke="#2b2033" stroke-width="32"/>
+<path d="M95 140h.1M113 140h.1M104 132h.1M104 148h.1" fill="none" stroke="#ffc6d8" stroke-width="15"/>
+<path d="M104 140h.1" fill="none" stroke="#ffc93c" stroke-width="9"/>
+<path d="M508 140h.1" fill="none" stroke="#2b2033" stroke-width="32"/>
+<path d="M499 140h.1M517 140h.1M508 132h.1M508 148h.1" fill="none" stroke="#fff" stroke-width="15"/>
+<path d="M508 140h.1" fill="none" stroke="#ffc93c" stroke-width="9"/>
+<path d="M548 82h.1" fill="none" stroke="#2b2033" stroke-width="32"/>
+<path d="M539 82h.1M557 82h.1M548 74h.1M548 90h.1" fill="none" stroke="#ffc6d8" stroke-width="15"/>
+<path d="M548 82h.1" fill="none" stroke="#ffc93c" stroke-width="9"/>
+<path d="M196 168l-6 -14M204 168v-16M212 168l6 -14M396 170l-6 -14M404 170v-16M412 170l6 -14" fill="none" stroke="#2f9a58" stroke-width="7"/>
+</g></svg>

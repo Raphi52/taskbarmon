@@ -238,7 +238,7 @@ func _peindre_lignee() -> void:
 	Lisse.ligne(_trait, a, b, Style.ENCRE, 3)
 	Lisse.polyligne(_trait, PackedVector2Array([b + Vector2(-7, -6), b, b + Vector2(-7, 6)]), Style.ENCRE, 3)
 	var x := _debut_variantes() - 3
-	_trait.draw_line(Vector2(x, 18), Vector2(x, _lignee.size.y - 18), Style.RAIL_BARRE, 2)
+	Lisse.ligne(_trait, Vector2(x, 18), Vector2(x, _lignee.size.y - 18), Style.RAIL_BARRE, 2)
 
 
 ## Relu chaque seconde : les images ne se rechargent que pour un autre Mon.

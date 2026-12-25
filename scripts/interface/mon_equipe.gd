@@ -629,6 +629,7 @@ func _actualiser_forces(c: Dictionary, specialite: String) -> void:
 		ligne.valeur.text = Langues.nombre(stats[stat], 1)
 		ligne.barre.value = 100.0 * stats[stat] / maxf(0.1, 1.5 * maxf(stats.combat, stats[specialite]))
 		ligne.baisse.text = Village.baisse_du_role(partie, role_de(c), stat).strip_edges()
+		ligne.baisse.visible = ligne.baisse.text != ""
 
 
 func _actualiser_detail(specialite: String) -> String:

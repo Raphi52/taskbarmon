@@ -42,7 +42,8 @@ func _clic(cas: Souris, id: String) -> void:
 func _forces_lues(t: Panneau.MonEquipe) -> Array[String]:
 	var lignes: Array[String] = []
 	for ligne: Dictionary in t._forces_detail.values():
-		verifier(ligne.valeur.is_visible_in_tree() and ligne.baisse.is_visible_in_tree(), "force visible " + ligne.nom.text)
+		verifier(ligne.valeur.is_visible_in_tree(), "force visible " + ligne.nom.text)
+		verifier(ligne.baisse.is_visible_in_tree() == (ligne.baisse.text != ""), "baisse montrée seulement quand le rôle en a une : " + ligne.nom.text)
 		lignes.append("%s %s %s" % [ligne.nom.text, ligne.valeur.text, ligne.baisse.text])
 	return lignes
 

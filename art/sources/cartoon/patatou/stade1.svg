@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Patatou, stade 1 : bébé patate, large chapeau de paille à ruban rouge, germe à deux feuilles, épi de maïs dans les bras. -->
+<style>
+svg{--corps:#e3ae5e;--ombre:#bd7f38;--reflet:#f8d691}
+svg.v1{--corps:#8fd152;--ombre:#5ba53a;--reflet:#c8f090}
+svg.v2{--corps:#ac74f4;--ombre:#7d49d2;--reflet:#d6b4ff}
+svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
+</style>
+<defs>
+<path id="patate" d="M150 226C182 164 376 158 412 222C426 250 420 284 432 320C462 400 420 484 288 486C150 488 88 414 118 342C132 306 136 262 150 226Z"/><clipPath id="patate-c"><use href="#patate"/></clipPath>
+<path id="bord" d="M50 238C34 220 44 200 74 186C150 150 212 138 276 138C352 138 432 164 472 206C490 234 470 252 438 240C340 200 200 204 92 248C76 252 60 248 50 238Z"/><clipPath id="bord-c"><use href="#bord"/></clipPath>
+<path id="calotte" d="M160 176C158 112 206 74 274 74C342 74 388 110 390 170C330 146 222 146 160 176Z"/><clipPath id="calotte-c"><use href="#calotte"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- pieds -->
+<path d="M190 470C186 452 206 444 226 450C246 458 250 482 238 496C226 502 196 502 188 492C184 484 186 476 190 470Z" fill="var(--corps)"/><path d="M326 494C314 480 322 458 344 450C366 446 384 456 380 474C384 486 380 494 372 498C358 502 336 502 326 494Z" fill="var(--corps)"/>
+<!-- patate -->
+<use href="#patate" fill="var(--corps)"/>
+<g clip-path="url(#patate-c)" stroke="none"><path d="M110 330C150 420 220 456 300 456C370 456 410 420 440 340L440 500L110 500Z" fill="var(--ombre)"/><path d="M100 200C200 176 380 176 450 220L440 262C340 222 210 226 110 268Z" fill="var(--ombre)"/>
+<path d="M148 330C142 352 142 372 150 392" fill="none" stroke="var(--reflet)" stroke-width="12"/><g fill="var(--ombre)"><ellipse cx="196" cy="290" rx="9" ry="6"/><ellipse cx="150" cy="430" rx="10" ry="7"/><ellipse cx="222" cy="446" rx="8" ry="6"/><ellipse cx="404" cy="372" rx="7" ry="9"/></g></g><use href="#patate" fill="none"/>
+<!-- visage -->
+<ellipse cx="282" cy="298" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="288" cy="298" rx="27" ry="36" fill="#2b2033"/><path d="M265 314C276 306 300 306 311 314C308 328 299 334 288 334C277 334 268 328 265 314Z" fill="#4a6b26"/><circle cx="294" cy="281" r="12" fill="#fff"/></g>
+<ellipse cx="394" cy="294" rx="20" ry="34" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="392" cy="294" rx="17" ry="32" fill="#2b2033"/><path d="M378 308C385 301 399 301 406 308C404 320 399 326 392 326C385 326 380 320 378 308Z" fill="#4a6b26"/><circle cx="395" cy="279" r="9.5" fill="#fff"/>
+<ellipse cx="240" cy="344" rx="22" ry="14" fill="#ff9d8e"/><ellipse cx="418" cy="336" rx="9" ry="11" fill="#ff9d8e"/></g>
+<path d="M320 328Q344 338 368 327Q368 366 344 367Q321 365 320 328Z" fill="#7a2440" stroke-width="6"/><path d="M328 353Q344 342 361 352Q356 364 344 364Q333 363 328 353Z" fill="#ff8398" stroke="none"/>
+<!-- germe et chapeau -->
+<path d="M262 80C258 64 260 50 268 38" fill="none" stroke-width="20"/><path d="M262 84C258 64 260 50 268 38" fill="none" stroke="#6cc24a" stroke-width="7"/>
+<path d="M266 44C236 50 208 34 204 10C238 4 266 16 266 44Z" fill="#7bd052" stroke-width="7.5"/><path d="M268 46C274 20 302 8 334 18C328 46 300 58 268 46Z" fill="#7bd052" stroke-width="7.5"/><path d="M222 18C234 22 244 28 252 36M316 26C304 28 292 32 282 38" fill="none" stroke="#c0f08e" stroke-width="6"/>
+<use href="#bord" fill="#ffd45e"/>
+<g clip-path="url(#bord-c)" stroke="none"><path d="M20 262C120 196 200 182 290 180C370 180 430 200 490 236L480 280L30 280Z" fill="#e9a531"/><path d="M78 204C96 194 114 187 132 181" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
+<use href="#calotte" fill="#ffd45e"/>
+<g clip-path="url(#calotte-c)" stroke="none"><path d="M150 180C156 120 180 88 226 72C202 100 196 130 200 160Z" fill="#e9a531"/><path d="M230 98C244 92 258 90 274 90" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#calotte" fill="none"/>
+<g clip-path="url(#calotte-c)"><path d="M140 142C220 106 330 106 410 138L410 190L140 190Z" fill="#ef4850" stroke-width="6.5"/><path d="M150 172C220 140 330 140 400 168L400 190L150 190Z" fill="#c22f42" stroke="none"/></g>
+<path d="M160 176C158 112 206 74 274 74C342 74 388 110 390 170C330 146 222 146 160 176Z" fill="none"/>
+<path d="M160 160C130 144 104 150 94 172C108 180 116 190 116 206C140 204 158 188 166 172Z" fill="#ef4850" stroke-width="7.5"/><path d="M160 156C140 128 116 116 90 124C94 138 92 148 86 160C108 172 142 172 164 164Z" fill="#ef4850" stroke-width="7.5"/><path d="M108 138C122 140 134 146 144 154" fill="none" stroke="#ff938d" stroke-width="6"/><circle cx="168" cy="162" r="14" fill="#ef4850" stroke-width="7.5"/>
+<!-- épi de maïs et bras -->
+<g transform="translate(28 62) rotate(14 306 430) scale(.9)"><path d="M272 440C264 392 280 352 306 350C332 352 348 392 340 440C332 462 280 462 272 440Z" fill="#ffd83d" stroke-width="7.5"/><path d="M294 356C288 384 288 410 292 440M318 356C324 384 324 410 320 440M278 378L334 378M273 402L339 402M272 426L340 426" fill="none" stroke="#e79a1c" stroke-width="4.5"/>
+<path d="M306 476C268 474 252 442 258 402C282 410 298 430 306 452C314 430 330 410 354 402C360 442 344 474 306 476Z" fill="#6cc24a" stroke-width="7.5"/><path d="M270 422C274 438 282 450 292 458" fill="none" stroke="#b9e56c" stroke-width="6"/></g>
+<path d="M168 380C206 384 246 402 254 424C258 442 242 454 224 450C200 446 180 436 166 420" fill="var(--corps)" stroke-width="8.5"/><path d="M412 386C390 380 356 392 348 410C344 428 358 440 376 436C396 430 410 416 414 402" fill="var(--corps)" stroke-width="8.5"/>
+</g></svg>

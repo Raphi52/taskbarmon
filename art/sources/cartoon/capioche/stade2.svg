@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Capiqueur, stade 2 de Capioche : marteau-piqueur à pointe d'ambre, lunettes sur le casque, dos couvert d'ambres. -->
+<style>
+svg{--corps:#d98a4e;--ombre:#b2622f;--reflet:#f3b47c}
+svg.v1{--corps:#62d047;--ombre:#36a136;--reflet:#a8f284}
+svg.v2{--corps:#a070fa;--ombre:#7646dc;--reflet:#ccaeff}
+svg.v3{--corps:#ffcb38;--ombre:#eb9a1e;--reflet:#ffeb94}
+</style>
+<defs>
+<path id="tete" d="M160 236C158 172 206 128 290 128C356 128 398 150 420 196C458 202 484 226 486 268C488 322 452 356 384 358L276 358C204 358 162 310 160 236Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
+<path id="casque" d="M182 178C180 122 222 82 284 80C344 80 386 112 392 158C406 160 418 168 422 178C424 188 416 194 404 192C336 174 246 178 172 208C160 211 154 203 158 194C164 185 172 180 182 178Z"/><clipPath id="casque-c"><use href="#casque"/></clipPath>
+<path id="roche" d="M90 440C52 430 26 396 34 354C16 330 24 292 52 280C48 246 78 220 110 226C130 200 176 200 200 220L260 300L200 440Z"/><clipPath id="roche-c"><use href="#roche"/></clipPath>
+<path id="corps" d="M180 280C120 310 84 370 92 430C96 456 110 470 130 474L330 474C356 466 372 440 370 396C368 350 350 306 324 284Z"/><clipPath id="corps-c"><use href="#corps"/></clipPath>
+<path id="marteau" d="M366 324L454 324C464 324 468 332 466 342L456 408C454 416 448 420 440 420L380 420C372 420 366 416 364 408L354 342C352 332 356 324 366 324Z"/><clipPath id="marteau-c"><use href="#marteau"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- ambres du dos -->
+<g fill="#ff9d2e"><path d="M50 300L18 262L26 214L62 204L96 262Z"/><path d="M26 214L48 238L62 204ZM48 238L70 276" fill="#ffd97a" stroke-width="3.8"/>
+<path d="M88 250L76 176L104 132L146 146L164 236Z"/><path d="M76 176L112 188L146 146L104 132ZM112 188L122 240" fill="#ffd97a" stroke-width="3.8"/></g>
+<!-- dos de roche moussue -->
+<use href="#roche" fill="#8d8a9e"/><g clip-path="url(#roche-c)" stroke="none"><path d="M20 370C70 410 130 396 170 340L220 460L20 460Z" fill="#6b677f"/><path d="M20 310C40 332 58 306 76 316C94 330 104 292 128 302C148 310 154 280 176 290L230 200L30 200Z" fill="#7fbf3f"/><path d="M66 268C72 254 86 244 102 242" fill="none" stroke="#b9e56c" stroke-width="9"/></g><use href="#roche" fill="none"/>
+<path d="M66 372L56 350L70 332L92 340L94 370Z" fill="#ff9d2e" stroke-width="6"/><path d="M56 350L74 354L92 340L70 332Z" fill="#ffd97a" stroke-width="3.6"/>
+<!-- patte du fond -->
+<path d="M330 300C370 288 430 292 466 306L462 334C424 326 380 328 344 340Z" fill="var(--corps)"/>
+<!-- corps et pieds -->
+<use href="#corps" fill="var(--corps)"/><g clip-path="url(#corps-c)" stroke="none"><path d="M160 290C220 326 290 326 336 290L356 322C290 356 210 350 170 326C140 360 136 420 160 480L80 480L84 370Z" fill="var(--ombre)"/><path d="M250 366C222 400 224 446 240 480L340 480C360 440 354 396 330 366Z" fill="var(--reflet)"/></g><use href="#corps" fill="none"/>
+<path d="M104 480C104 456 128 444 156 448C186 452 200 470 194 490C186 504 120 506 110 496C106 492 104 486 104 480Z" fill="#7a4632"/><path d="M262 488C258 466 278 450 306 450C334 450 350 466 348 486C344 504 268 506 262 488Z" fill="#7a4632"/>
+<path d="M132 474C142 467 154 467 164 471M290 474C300 467 312 467 322 471" fill="none" stroke="#a8685c" stroke-width="6"/>
+<!-- marteau-piqueur -->
+<path d="M396 462L424 462L428 478L410 503L392 478Z" fill="#ff9d2e"/><path d="M392 478L410 484L428 478" fill="none" stroke-width="3.8"/>
+<path d="M386 420L434 420L430 446L390 446Z" fill="#8d8a9e"/><path d="M394 446L426 446L424 466L396 466Z" fill="#d7deee"/>
+<path d="M398 326L398 306L422 306L422 326Z" fill="#8d8a9e" stroke-width="6"/>
+<path d="M328 296L492 296C500 296 503 301 503 306C503 312 500 317 492 317L328 317C320 317 316 312 316 306C316 301 320 296 328 296Z" fill="#8d8a9e"/><path d="M362 304L450 304" fill="none" stroke="#c9c6d6" stroke-width="5"/>
+<use href="#marteau" fill="#ffc933"/><g clip-path="url(#marteau-c)" stroke="none"><path d="M350 384C390 392 430 392 470 384L470 430L350 430Z" fill="#ee9f1d"/><path d="M376 336L420 336" fill="none" stroke="#fff3b8" stroke-width="7"/></g><use href="#marteau" fill="none"/>
+<path d="M392 370L410 350L428 368L424 392L396 392Z" fill="#ff9d2e" stroke-width="5.5"/><path d="M392 370L410 376L428 368L410 350Z" fill="#ffd97a" stroke-width="3.6"/>
+<!-- tête -->
+<g transform="translate(36 18) scale(.8)" stroke-width="9.5">
+<g transform="rotate(-5 300 350)">
+<!-- oreille du fond -->
+<path d="M372 142C370 114 386 98 406 102C424 108 426 134 412 158Z" fill="var(--corps)"/>
+<!-- tête -->
+<use href="#tete" fill="var(--corps)"/>
+<g clip-path="url(#tete-c)" stroke="none"><path d="M150 252C178 318 226 338 296 340L396 338C446 336 476 308 490 280L500 380L150 380Z" fill="var(--ombre)"/><path d="M150 194C240 156 340 150 430 172L424 200C340 184 240 190 154 228Z" fill="var(--ombre)"/>
+<path d="M352 326C330 312 328 282 350 268C382 248 430 240 490 250L494 326C470 340 396 344 352 326Z" fill="var(--reflet)"/></g><use href="#tete" fill="none"/>
+<ellipse cx="282" cy="240" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="288" cy="240" rx="27" ry="36" fill="#2b2033"/><path d="M265 256C276 248 300 248 311 256C308 270 299 276 288 276C277 276 268 270 265 256Z" fill="#6b3823"/><circle cx="294" cy="223" r="12" fill="#fff"/></g>
+<ellipse cx="391" cy="220" rx="18" ry="30" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="389" cy="220" rx="15" ry="28" fill="#2b2033"/><path d="M377 232C383 226 395 226 401 232C399 243 395 248 389 248C383 248 379 243 377 232Z" fill="#6b3823"/><circle cx="392" cy="207" r="8.5" fill="#fff"/></g>
+<path d="M392 272C392 256 412 250 436 250C460 250 474 258 473 272C470 288 454 294 432 294C408 294 392 286 392 272Z" fill="#5b3030" stroke-width="6"/><path d="M410 264C418 260 428 259 438 260" fill="none" stroke="#a8685c" stroke-width="6"/>
+<path d="M432 296L432 306M382 304C390 322 416 324 432 306C444 320 460 318 466 304" fill="none" stroke-width="6.5"/>
+<ellipse cx="244" cy="292" rx="22" ry="14" fill="#ff8f8a" stroke="none"/>
+<path d="M170 192C146 188 134 166 144 148C156 132 182 134 194 154C200 170 192 190 170 192Z" fill="var(--corps)"/><path d="M172 176C160 174 156 164 160 156C166 150 176 154 180 162C182 170 178 176 172 176Z" fill="#7f4529" stroke="none"/>
+<!-- casque et germe -->
+<path d="M280 84C278 70 280 58 288 46" fill="none" stroke-width="20"/><path d="M280 90C278 70 280 58 288 46" fill="none" stroke="#6cc24a" stroke-width="7"/>
+<path d="M286 50C258 60 230 48 222 20C254 8 284 22 286 50Z" fill="#7bd052" stroke-width="7.5"/><path d="M288 50C292 22 318 6 350 14C346 44 318 60 288 50Z" fill="#7bd052" stroke-width="7.5"/><path d="M240 26C252 30 262 36 270 43M332 24C320 27 308 35 300 43" fill="none" stroke="#c0f08e" stroke-width="6"/>
+<use href="#casque" fill="#ffc933"/>
+<g clip-path="url(#casque-c)" stroke="none"><path d="M146 222C156 162 176 118 220 98C202 126 196 152 200 170C262 146 330 140 392 158L436 176L424 206C336 176 240 180 146 222Z" fill="#ee9f1d"/><path d="M244 106C256 99 270 96 286 96" fill="none" stroke="#fff3b8" stroke-width="12"/></g><use href="#casque" fill="none"/>
+<path d="M184 176C246 152 328 146 391 160" fill="none" stroke-width="6.5"/>
+<path d="M160 190C240 156 340 150 408 170L412 192C340 172 246 180 168 212Z" fill="#7a4632" stroke-width="8"/>
+<rect x="232" y="138" width="66" height="50" rx="22" transform="rotate(-9 265 163)" fill="#d7deee" stroke-width="8"/><rect x="246" y="150" width="38" height="26" rx="12" transform="rotate(-9 265 163)" fill="#6cb8f5" stroke-width="5"/>
+<rect x="314" y="131" width="60" height="48" rx="21" transform="rotate(-2 344 155)" fill="#d7deee" stroke-width="8"/><rect x="327" y="142" width="34" height="25" rx="11" transform="rotate(-2 344 155)" fill="#6cb8f5" stroke-width="5"/><path d="M254 164L264 155M334 156L344 147" fill="none" stroke="#fff" stroke-width="5"/>
+</g></g>
+<!-- pattes sur la poignée -->
+<path d="M188 318C226 304 300 300 344 292C362 290 370 302 366 316C362 330 348 334 332 334C290 344 240 366 206 372" fill="var(--corps)"/><path d="M326 294C338 304 340 322 332 334C348 334 362 332 368 316C372 300 360 288 344 291Z" fill="#7a4632"/>
+<path d="M448 300C448 288 462 284 474 288C488 292 492 306 486 318C478 328 458 328 452 318Z" fill="#7a4632"/>
+</g></svg>

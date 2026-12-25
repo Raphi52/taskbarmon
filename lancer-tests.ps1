@@ -56,12 +56,12 @@ if ($LASTEXITCODE -ne 0 -or $import -match '^\s*(SCRIPT ERROR|ERROR):') {
 }
 
 # Les plus gros fichiers d'abord : un long parti en dernier ferait attendre tout le banc.
-# test_ascension.gd passe devant : petit fichier, mais il joue 24 h de partie d'un seul tenant (le plus long du banc).
+# test_ascension_24h.gd passe devant : petit fichier, mais le plus long du banc (24 h de partie d'un seul tenant).
 $attente = [Collections.Generic.Queue[string]]::new()
 if ($cible) { $attente.Enqueue($cible) }
 else {
   Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -Recurse -File -Filter 'test_*.gd' |
-    Where-Object { $_.Extension -eq '.gd' } | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
+    Where-Object { $_.Extension -eq '.gd' } | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension_24h.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
     ForEach-Object { $attente.Enqueue($_.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/')) }
 }
 

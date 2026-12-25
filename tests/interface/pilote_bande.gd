@@ -1,6 +1,10 @@
 ## Bureau caché : Godot --path <jeu> -s res://tests/interface/pilote_bande.gd -- --sans-steam essai1
 ## Sous %TEMP%/Mon-bande-essai1 : écrire dans ordre.txt « identifiant état », attendre identifiant.json.
 ## États : combat, recolte, boss, capture, sauvage, amis, photo, figer, animer, fin. Un même nom retrouve la partie.
+## rare, eclosion : le grand moment sur la bande ; rare_carnet : la page qui suit dans le panneau. guide : le guide de
+## poche. bulle : l'infobulle du chef. titre : le titre posé sous le pointeur. moment : la suite d'un grand moment.
+## temps : 0,35 s d'horloge réelle, pour suivre une marche ou un coup image par image. vue-village, vue-deux, vue-grand,
+## vue-aventure, large (480 px), langue-en, langue-zh_CN, langue-fr : sans passer par le panneau.
 ## Panneau déjà ouvert : reglages, aventure, village, deux, grand, masquer, fr, en, zh_CN, fermer.
 ## duels : un passage joué d'un coup (il frappe le boss de la semaine), puis Mon équipe → Duels sur le boss ; duel : le
 ## dernier duel de la même page.
@@ -8,6 +12,8 @@
 ## La fenêtre et ses contrôles reçoivent les messages Windows normalement. Seule l'horloge de
 ## la partie est manuelle pour pouvoir photographier une rencontre au même instant.
 extends SceneTree
+
+const DepartTrio := preload("res://tests/depart_trio.gd")
 
 var dossier: String
 var bande: Node
@@ -39,6 +45,8 @@ func _demarrer() -> void:
 	jeu = bande.get_node("Jeu")
 	interface = bande.get_node("Interface")
 	jeu.facteur_temps = 0.0
+	# Un Mon seul au départ : le trio de ces photos a déjà acheté ses deux places.
+	DepartTrio.completer(jeu.partie)
 	if not FileAccess.file_exists(dossier.path_join("partie.json")):
 		interface.reglages.langue = "fr"
 		interface.reglages.appliquer()
@@ -90,6 +98,11 @@ func _demarrer() -> void:
 					c._commencer_duel()
 					while c.phase == c.Phase.DUEL:
 						c.avancer(1.0)
+				# Les autres équipes du carnet, pour une liste pleine : victoires et défaites.
+				var membres: Array = jeu.partie.JournalDuels.Equipe.resumer(jeu.partie.creatures)
+				for exemple: Dictionary in jeu.partie.lire_json("res://donnees/croisement.json").exemples:
+					var resultat: Dictionary = jeu.partie.JournalDuels.Duel.jouer(membres, exemple.equipe, jeu.partie.lire_json("res://donnees/croisement.json").duel, jeu.partie._niveau_evolution())
+					jeu.partie.duels.enregistrer(exemple.nom, membres, exemple.equipe, jeu.partie._niveau_evolution(), resultat, {"recolte": 0.25})
 				if not interface.panneau_ouvert():
 					interface.ouvrir_panneau()
 					await process_frame
@@ -103,11 +116,47 @@ func _demarrer() -> void:
 					quit(6)
 					return
 				p.duels._choisir(0)
+			"rare", "eclosion":
+				var fiche: Dictionary = jeu.partie.especes["baobo"]
+				if ordre[1] == "rare":
+					jeu.affichage.reveler(fiche.id, 2, true)
+				else:
+					jeu.partie.ajouter_creature(fiche.id, 1, 0, "eclosion")
+				await create_timer(0.3).timeout
+			"moment":
+				await create_timer(0.25).timeout
+			"rare_carnet", "guide":
+				interface.fermer_panneau()
+				if ordre[1] == "rare_carnet":
+					jeu.affichage.reveler("baobo", 2, true)
+				interface.ouvrir_panneau()
+				await process_frame
+				if ordre[1] == "rare_carnet":
+					interface.panneau().reveler(interface._decouvertes.back())
+				if ordre[1] == "guide":
+					interface.panneau()._aide.pressed.emit()
+				await create_timer(0.8).timeout
+			"bulle", "titre":
+				interface.survoler(jeu.affichage.heros.values()[0].position - Vector2(0, 6 if ordre[1] == "bulle" else 30))
+				await create_timer(0.4).timeout
 			"figer", "animer":
 				# Comparer la région Win32 et le PNG de la même image, même en grand format.
 				paused = ordre[1] == "figer"
 			"photo":
 				pass
+			"temps":
+				jeu.facteur_temps = 1.0
+				await create_timer(0.35).timeout
+				jeu.facteur_temps = 0.0
+			"large":
+				interface.reglages.largeur = 480
+				interface._sur_reglage_change("vue")
+			_ when ordre[1].begins_with("vue-"):
+				interface.reglages.vue = ordre[1].trim_prefix("vue-")
+				interface._sur_reglage_change("vue")
+			_ when ordre[1].begins_with("langue-"):
+				interface.reglages.langue = ordre[1].trim_prefix("langue-")
+				interface._sur_reglage_change("langue")
 			_:
 				if not _commande_panneau(ordre[1]):
 					quit(6)
@@ -164,6 +213,10 @@ func _photo(nom: String) -> void:
 		if fenetre.get_texture().get_image().save_png(chemin + "-panneau.png") != OK:
 			quit(7)
 			return
+	if interface.infobulle_visible():
+		interface._fenetre_infobulle.get_texture().get_image().save_png(chemin + "-bulle.png")
+	if interface._fenetre_apparition != null:
+		interface._fenetre_apparition.get_texture().get_image().save_png(chemin + "-instant.png")
 	if root.get_texture().get_image().save_png(chemin + ".png") != OK:
 		quit(8)
 		return

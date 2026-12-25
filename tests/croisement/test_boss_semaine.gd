@@ -412,11 +412,13 @@ func test_l_ecran_du_boss_suit_le_coup_du_passage_et_la_part_d_un_ami() -> void:
 	verifier(h._vue_boss.visible, "le boss choisi reste affiché après le duel")
 	verifier_egal(h._boss_jauge.value, float(b.restants()), "la jauge montre le dernier coup")
 	verifier_egal(h._boss_pv.text, h.Langues.texte("BOSS_SEMAINE_PV", [b.restants(), b.pv_max]), "les PV montrés aussi")
-	verifier_egal(h._boss_paliers[0].get_theme_color("font_color"), h.Style.CONTOUR, "le palier de 10 % passe en doré")
+	verifier_egal(h._boss_paliers[0].get_theme_color("font_color"), h.Style.ENCRE, "le palier de 10 % passe en jaune")
 	var recus: Array[Dictionary] = [_ami("Mochi", 3000)]
 	c._sur_fantomes_recus(recus)
 	verifier_egal(h._boss_jauge.value, float(b.restants()), "la part d'un ami qui grandit est montrée à son arrivée")
-	verifier(h._boss_parts.text.contains("Mochi   ·   3000"), "sa ligne aussi : « %s »" % h._boss_parts.text)
+	var rangees := h._boss_parts.filter(func(l: Label) -> bool: return l.visible).map(
+		func(l: Label) -> String: return "%s · %s" % [l.text, (l.get_node("Degats") as Label).text])
+	verifier(rangees.has("1   Mochi · 3000"), "sa rangée aussi, en tête : %s" % [rangees])
 	_demonter()
 
 func test_avec_steam_les_parts_voyagent_dans_le_fichier_d_equipe() -> void:

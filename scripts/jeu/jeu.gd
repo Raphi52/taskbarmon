@@ -20,7 +20,6 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const AffichageAventure := preload("res://scripts/jeu/affichage_aventure.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
-const POLICE_BANDE := preload(Langues.CHEMIN_POLICE)
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const DecorationVillage := preload("res://scripts/jeu/decoration_village.gd")
@@ -41,8 +40,8 @@ const HAUTEUR_BANDEAU := 19.0
 const DUREE_ALERTE_VIGUEUR := 2.8
 const MARGE_POSTE := 2.0
 const PAS_GROUPE := 0.5
-const COULEURS_RESSOURCES := {"minerai": Color("7fc8f0"), "recolte": Color("8fd16a"), "outils": Color("f2a541"),
-	"plats": Color("f27c8c")}
+const COULEURS_RESSOURCES := {"minerai": Style.METIERS.mine, "recolte": Style.METIERS.ferme,
+	"outils": Style.METIERS.atelier, "plats": Style.METIERS.cuisine}
 
 const ETOILE: PackedVector2Array = [Vector2(0, -3.6), Vector2(1.1, -1.1), Vector2(3.6, 0), Vector2(1.1, 1.1),
 	Vector2(0, 3.6), Vector2(-1.1, 1.1), Vector2(-3.6, 0), Vector2(-1.1, -1.1)]
@@ -499,7 +498,7 @@ func _cadre_stock(poste: Dictionary, rang: int, nombre: int) -> Rect2:
 	var limite := centre_couveuse() - RAYON_COUVEUSE - PLACE_ALERTE
 	var pas := minf(2.0 * demi, limite / nombre)
 	var texte := _stock(poste)
-	var chiffres := ThemeDB.fallback_font.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var chiffres := Bande.police().get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	var largeur := maxf(17.0, floorf(minf(pas - 3.0, chiffres + 22.0)))
 	var gauche := minf(centre - demi + 4.0, centre + demi - largeur - 1.5)
 	var fin := limite - (nombre - 1 - rang) * pas
@@ -513,7 +512,7 @@ func _stock(poste: Dictionary) -> String:
 		for effet: Dictionary in _effets:
 			if effet.genre == "gain_poste" and effet.poste == poste.id:
 				var bilan := "%s %s" % [valeur, effet.texte]
-				if ThemeDB.fallback_font.get_string_size(bilan, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= _demi_poste() * 2 - 16:
+				if Bande.police().get_string_size(bilan, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x <= _demi_poste() * 2 - 16:
 					return bilan
 				return effet.texte
 	return valeur
@@ -576,7 +575,7 @@ func cadre_vigueur() -> Rect2:
 			or (croisement != null and croisement.bandeau.deux_lignes):
 		return Rect2()
 	var taille := 11 if compacte else 14
-	var largeur := POLICE_BANDE.get_string_size(Langues.texte("SAUVAGE_ALERTE"), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
+	var largeur := Bande.police().get_string_size(Langues.texte("SAUVAGE_ALERTE"), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
 	var gauche := Bande.cadre_jeu(_largeur).position.x + 2 if compacte else 2.0
 	var devant := _sauvage.position.x + CreatureJeu.HAUTEUR_IMAGE * 0.5 * _sauvage.scale.x + 5
 	var x := clampf(devant, gauche, maxf(gauche, fin_postes() - largeur))
@@ -779,7 +778,7 @@ func _sur_niveau_gagne(creature: Dictionary) -> void:
 		return # Les XP de l'aventure ont leur propre emplacement.
 	var v: CreatureJeu = _visuels.get(int(creature["uid"]))
 	if v != null:
-		_effet("gain", v.position.x, 1.2, "+1", Color("ffe066"))
+		_effet("gain", v.position.x, 1.2, "+1", Style.JAUNE)
 
 
 func _compte_actif() -> bool:
@@ -1119,20 +1118,20 @@ func _peindre_dessus() -> void:
 	elif not cadres.is_empty() and not partie.aventuriers.is_empty() and partie.aventuriers.size() == partie.creatures.size():
 		var texte := Langues.texte("BANDE_ABSENTS", [partie.aventuriers.size()])
 		var taille := 11 if compacte else 14
-		var largeur := POLICE_BANDE.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
+		var largeur := Bande.police().get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + 14
 		var centre := 16 + _village() * 0.5 if compacte else (centre_du_poste("atelier") + centre_du_poste("cuisine")) * 0.5
 		if largeur < _village():
-			_etiquette(Rect2(centre - largeur / 2, 18 if compacte else 23, largeur, taille + 6), texte, Bande.IVOIRE)
+			_etiquette(Rect2(centre - largeur / 2, 18 if compacte else 23, largeur, taille + 6), texte)
 
 
-func _etiquette(cadre: Rect2, texte: String, couleur: Color) -> void:
+func _etiquette(cadre: Rect2, texte: String, fond := Style.BLANC) -> void:
 	var taille := int(cadre.size.y) - 6
-	Bande.cuir(_dessus, cadre)
-	_dessus.draw_string(POLICE_BANDE, cadre.position + Vector2(0, taille + 1), texte,
-		HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, couleur)
+	Bande.carte(_dessus, cadre, fond)
+	_dessus.draw_string(Bande.police(), cadre.position + Vector2(0, taille + 1), texte,
+		HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, CONTOUR)
 
 
-## Trois étoiles dorées tournent autour de la vigoureuse, et son nom de trait s'affiche à l'arrivée.
+## Trois étoiles jaunes tournent autour de la vigoureuse, et son nom de trait s'affiche à l'arrivée.
 func _peindre_vigueur() -> void:
 	var rayon := CreatureJeu.HAUTEUR_IMAGE * _sauvage.scale.y * 0.5
 	var centre := _sauvage.position - Vector2(0, rayon)
@@ -1140,26 +1139,25 @@ func _peindre_vigueur() -> void:
 		var angle := _temps * 2.2 + TAU * i / 3.0
 		_dessus.draw_set_transform(centre + Vector2(cos(angle) * rayon, sin(angle) * rayon * 0.8), angle, Vector2.ONE)
 		Lisse.polyligne(_dessus, ETOILE, CONTOUR, 2.4, true)
-		Lisse.polygone(_dessus, ETOILE, Bande.OR)
+		Lisse.polygone(_dessus, ETOILE, Style.JAUNE)
 	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
 	var cadre := cadre_vigueur()
 	if cadre.has_area():
-		_etiquette(cadre, Langues.texte("SAUVAGE_ALERTE"), Bande.OR)
+		_etiquette(cadre, Langues.texte("SAUVAGE_ALERTE"), Style.JAUNE)
 
 
-## Compteur brillant d'une ressource : pastille de couleur et nombre, dans un cadre aux coins ronds.
+## Compteur d'une ressource : la couleur de son métier et le nombre, sur une petite carte blanche.
 func _peindre_compteur(cadre: Rect2, ressource: String, texte: String) -> void:
-	var police: Font = ThemeDB.fallback_font
-	Bande.cuir(_dessus, cadre.grow(1.0))
+	var police := Bande.police()
+	Bande.carte(_dessus, cadre.grow(1.0))
 	var couleur: Color = _couleur_ressource(ressource)
 	var centre := cadre.position + Vector2(7.0, 7.5)
-	Lisse.cercle(_dessus, centre, 5.0, couleur.darkened(0.35))
-	Lisse.cercle(_dessus, centre, 3.8, couleur)
-	Lisse.cercle(_dessus, centre - Vector2(1.2, 1.3), 1.3, Color(1, 1, 1, 0.8))
+	Lisse.cercle(_dessus, centre, 4.6, couleur)
+	Lisse.cercle(_dessus, centre - Vector2(1.3, 1.4), 1.3, Color(Style.BLANC, 0.8))
 	var largeur := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	var facteur := minf(1.0, (cadre.size.x - 16.0) / largeur)
 	_dessus.draw_set_transform(cadre.position + Vector2(14, 12), 0.0, Vector2(facteur, 1.0))
-	_dessus.draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Bande.IVOIRE)
+	_dessus.draw_string(police, Vector2.ZERO, texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CONTOUR)
 	_dessus.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -1184,18 +1182,20 @@ func _peindre_couveuse(c: float) -> void:
 	draw_texture_rect(_illustration("oeuf"), Rect2(-cote * 0.5, -cote, cote, cote), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var jauge := Rect2(cadre.position.x + 2, pied.y - 3, largeur - 4, 5)
-	Lisse.rect(self, jauge, CONTOUR, 2.5)
-	var charge := jauge.grow(-1)
+	Lisse.rect(self, jauge.grow(1), Style.BLANC, 3.5)
+	Lisse.rect(self, jauge, Style.RAIL_BARRE, 2.5)
+	var charge := jauge
 	charge.size.x *= clampf(avancement, 0.0, 1.0)
 	if charge.size.x > 0:
-		Lisse.rect(self, charge, Bande.OR, 1.5)
+		Lisse.rect(self, charge, Style.METIERS.cuisine, 2.5)
 
 
 func _peindre_bulle_sauvage(p: Vector2) -> void:
-	Lisse.cercle(_dessus, p, 7.0, CONTOUR)
-	Lisse.cercle(_dessus, p, 5.8, Bande.OR if _sauvage_vigoureuse() else Color("fff7ea"))
+	Lisse.cercle(_dessus, p, 7.0, Style.BLANC)
+	Lisse.cercle(_dessus, p, 5.8, Style.JAUNE if _sauvage_vigoureuse() else Style.RAIL)
 	var texte: String = "!" if _phase_sauvage == PhaseSauvage.APPROCHE else "?"
-	_dessus.draw_string(ThemeDB.fallback_font, p + Vector2(-2.5, 4.0), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("e0483c"))
+	_dessus.draw_string(Bande.police(), p + Vector2(-6, 4.0), texte, HORIZONTAL_ALIGNMENT_CENTER, 12, 11,
+		CONTOUR if _sauvage_vigoureuse() else Style.BLANC)
 
 
 func _peindre_effet(effet: Dictionary) -> void:
@@ -1207,8 +1207,8 @@ func _peindre_effet(effet: Dictionary) -> void:
 				x = centre_du_poste(str(effet["poste"]))
 			var p := Vector2(x - 8.0, 38.0 - t * 8.0 if compacte else 30.0 - t * 18.0)
 			var couleur: Color = effet["couleur"]
-			_dessus.draw_string_outline(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(CONTOUR, 1.0 - t))
-			_dessus.draw_string(ThemeDB.fallback_font, p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(couleur, 1.0 - t))
+			_dessus.draw_string_outline(Bande.police(), p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, Color(CONTOUR, 1.0 - t))
+			_dessus.draw_string(Bande.police(), p, str(effet["texte"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(couleur, 1.0 - t))
 		"coeur":
 			_coeur(Vector2(x, 27.0 - t * 4.0 if compacte else 18.0 - t * 12.0), 5.0, 1.0 - t, _dessus)
 		"coeurs":
@@ -1217,16 +1217,16 @@ func _peindre_effet(effet: Dictionary) -> void:
 				_coeur(Vector2(x + dx, 30.0 - t * 26.0 - absf(i - 2) * 3.0), 5.0 + (i % 2), 1.0 - t * t, _dessus)
 		"fuite":
 			for i: int in 4:
-				Lisse.cercle(_dessus, Vector2(x - 8.0 - i * 9.0 - t * 20.0, _sol() - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(0.85, 0.8, 0.75, 0.7 * (1.0 - t)))
+				Lisse.cercle(_dessus, Vector2(x - 8.0 - i * 9.0 - t * 20.0, _sol() - 4.0 - i * 2.0), 4.0 + t * 4.0, Color(Style.BLANC, 0.8 * (1.0 - t)))
 		"eclosion":
 			for i: int in 6:
 				var a: float = -PI * float(i) / 5.0
 				var p: Vector2 = Vector2(x, _sol() - 22.0) + Vector2(cos(a), sin(a)) * (6.0 + t * 26.0)
 				Lisse.polygone(_dessus, PackedVector2Array([p + Vector2(-3, 0), p + Vector2(0, -4), p + Vector2(3, 0)]), Color(1.0, 0.97, 0.9, 1.0 - t))
-			Lisse.cercle(_dessus, Vector2(x, _sol() - 22.0), 6.0 + t * 20.0, Color(1.0, 0.95, 0.6, 0.45 * (1.0 - t)))
+			Lisse.cercle(_dessus, Vector2(x, _sol() - 22.0), 6.0 + t * 20.0, Color(Style.JAUNE, 0.45 * (1.0 - t)))
 		"evolution":
 			Lisse.arc(_dessus, Vector2(x, _sol() - 22.0), 8.0 + t * 26.0, 0.0, TAU, Color(1, 1, 1, 1.0 - t), 3.0, 32)
-			Lisse.arc(_dessus, Vector2(x, _sol() - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(1.0, 0.9, 0.4, 1.0 - t), 2.0)
+			Lisse.arc(_dessus, Vector2(x, _sol() - 22.0), 4.0 + t * 16.0, 0.0, TAU, Color(Style.JAUNE, 1.0 - t), 2.0)
 
 
 ## Un cœur d'un seul contour (courbe classique du cœur) : rien ne se recouvre, il s'efface sans foncer nulle part.
@@ -1236,7 +1236,7 @@ func _coeur(p: Vector2, r: float, alpha: float, calque: Node2D) -> void:
 		var a: float = TAU * float(i) / 28.0
 		var haut: float = 13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)
 		points.append(p + Vector2(16.0 * pow(sin(a), 3.0), -haut) * (r / 16.0) + Vector2(0.0, 0.2 * r))
-	Lisse.polygone(calque, points, Color(1.0, 0.42, 0.6, alpha))
+	Lisse.polygone(calque, points, Color(Style.DANGER, alpha))
 
 
 func _regle(section: String, cle: String, defaut: Variant) -> Variant:

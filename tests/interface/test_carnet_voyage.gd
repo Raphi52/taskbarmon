@@ -234,21 +234,22 @@ func _mesurer(b: Control, largeur: float, hauteur: float) -> void:
 func _relire() -> void:
 	var livre := e.carnet
 	for b: Button in livre._cartes:
-		_mesurer(b, 250, 70)
+		_mesurer(b, 216, 88)
+		verifier(b.get_theme_font_size("font_size") >= 12, "nom de lieu lisible " + b.text)
 	if livre._suite.visible:
-		_mesurer(livre._suite, 510, 46)
-	_mesurer(livre._retour, 167, 51)
-	_mesurer(livre._preparer, 369, 51)
+		_mesurer(livre._suite, 442, 44)
+	_mesurer(livre._retour, 220, 40)
+	_mesurer(livre._preparer, 348, 40)
 	for id: String in livre._textes:
 		var l := livre._textes[id]
 		_mesurer(l, l.size.x, l.size.y)
 		verifier(livre.get_global_rect().encloses(l.get_global_rect()), "texte dans le carnet " + l.text)
 		if id.begins_with("case"):
 			var colonne := int(id.right(1))
-			var limite: int = [769, 890, 1000, 1132][colonne]
+			var limite: int = [780, 926, 1046, 1170][colonne]
 			verifier(l.get_rect().end.x <= limite, "colonne " + l.text)
 		elif id in ["lieu", "nom"]:
-			verifier(l.get_rect().end.x <= 906, "légende " + l.text)
+			verifier(l.get_rect().end.x <= 820, "légende " + l.text)
 
 
 func test_dix_destinations_en_trois_langues_et_ouverture_depuis_le_direct() -> void:

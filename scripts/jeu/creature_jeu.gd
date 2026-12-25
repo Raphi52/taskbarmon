@@ -73,7 +73,7 @@ void fragment() {
 			vec2 dy = vec2(0.0, pas.y);
 			float bord = max(max(texture(TEXTURE, UV + dx).a, texture(TEXTURE, UV - dx).a),
 			                 max(texture(TEXTURE, UV + dy).a, texture(TEXTURE, UV - dy).a));
-			COLOR.rgb = mix(vec3(0.18, 0.085, 0.065), COLOR.rgb, smoothstep(0.10, 0.72, COLOR.a));
+			COLOR.rgb = mix(vec3(0.169, 0.125, 0.2), COLOR.rgb, smoothstep(0.10, 0.72, COLOR.a));
 			COLOR.a = max(COLOR.a, bord * 0.92);
 		}
 	}
@@ -272,7 +272,7 @@ func _dessiner_corps() -> void:
 		for y: float in [-8.0, -4.0]:
 			var points := PackedVector2Array([Vector2(-18, y), Vector2(-14, y - 2.5), Vector2(-10, y)])
 			Lisse.polyligne(self, points, CONTOUR, 4.0)
-			Lisse.polyligne(self, points, Color("ffdc89"), 2.0)
+			Lisse.polyligne(self, points, Color("ffd93d"), 2.0)
 
 
 ## Seule la part de l'image à gauche de coupe_droite est dessinée. Le bord se

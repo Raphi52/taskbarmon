@@ -26,6 +26,7 @@ const FicheMon := preload("res://scripts/interface/fiche_mon.gd")
 const CadreCollection := preload("res://scripts/interface/cadre_collection.gd")
 const Combinateur := preload("res://scripts/interface/combinateur.gd")
 const Nurserie := preload("res://scripts/interface/nurserie.gd")
+const Pose := preload("res://scripts/interface/pose.gd")
 const Expedition := preload("res://scripts/interface/expedition.gd")
 const HistoriqueDuels := preload("res://scripts/interface/historique_duels.gd")
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
@@ -36,11 +37,24 @@ const Pancarte := preload("res://scripts/interface/pancarte.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
+const Carte := preload("res://scripts/interface/carte_mon.gd")
+const Vignette := Carte.Vignette
+const Etoiles := Carte.Etoiles
+const Etat := Carte.Etat
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
-## Après le cadre (12 × 10), les onglets et leur marge, il reste 1176 × 541.
 const TAILLE := Vector2i(1200, 602)
+## Le rail d'onglets, à gauche sur toute la hauteur.
+const ZONE_RAIL := Rect2(12, 12, 84, 578)
+## La place d'une page, à droite du rail. Une page refaite reçoit le panneau entier (1200 × 602, repère des images
+## cibles) et pose son contenu ici ; elle le dit par `var page_refaite := true` dans son script.
+const ZONE_PAGE := Rect2(112, 12, 1074, 578)
+## « ? » et « × » : aucune page n'y pose rien.
+const ZONE_BOUTONS := Rect2(1098, 14, 88, 36)
+## Les pages pas encore refaites gardent leur repère de 1176 × 541, réduit pour tenir sous les deux boutons.
+const TAILLE_ANCIENNE := Vector2(1176, 541)
+const ANCIENNE := Rect2(110, 64, 1078, 496)
 const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
@@ -48,7 +62,6 @@ const PERIODE_RESSOURCES := 1.0
 enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
 ## Ce que montre le cadre à droite de la grille : le Mon choisi, les trois places du combinateur ou les deux parents.
 enum Vue { STATS, COMBINATEUR, NURSERIE }
-enum Etat { INCONNUE, VUE, OBTENUE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES",
 	"ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
@@ -78,7 +91,12 @@ var combinateur: Combinateur
 var nurserie: Nurserie
 var bilan_retour: BilanRetour
 var revelation: RevelationRare
-var _contenu := VBoxContainer.new()
+var _fond: StyleBoxTexture = Style.fond_panneau().duplicate()
+var _contenu := Control.new()
+## Toutes les pages ; dedans, l'hôte réduit de celles qui ne sont pas encore refaites.
+var _zone_pages := Control.new()
+var _hote := Control.new()
+var _rail := VBoxContainer.new()
 var _repere_retour: Panel
 
 var _direct := Button.new()
@@ -90,13 +108,15 @@ var _feuille := Panel.new()
 var _boutons_onglets: Array[Button] = []
 ## Anneau vert de chaque onglet ouvert mais jamais visité, par nom d'onglet.
 var _anneaux: Dictionary[String, Panel] = {}
-## Tient la place des onglets encore fermés, pour que les autres gardent leur largeur.
+## Tient la place des onglets encore fermés : Réglages reste en bas du rail.
 var _place_libre := Control.new()
 var pancarte := Pancarte.new()
 var tout_ouvrir := Button.new()
 var _pages: Array[Control] = []
 var _fermer: Button = null
+## Vues, obtenues, rares, et le mot « Obtenues » après son compte.
 var _resume: Array[Label] = []
+var _avancement := ProgressBar.new()
 var _grille: GridContainer = null
 var _guide_collection := Label.new()
 var _retour_collection := Button.new()
@@ -105,18 +125,24 @@ var _pile := ""
 var _refus_affiches: Dictionary[int, String] = {}
 var _selection := ""
 var _active: Carte
-var _cadre_portrait := Panel.new()
-var _cadre_combinateur := Panel.new()
-var _cadre_nurserie := Panel.new()
+## Cartes juste hors de l'écran, à préparer une par image pour que le défilement reste fluide.
+var _a_charger: Array[Carte] = []
+var _page_de_collection := Control.new()
+var _cadre_portrait := Control.new()
+var _cadre_combinateur := Control.new()
+var _cadre_nurserie := Control.new()
 ## Où un clic sur une carte fait entrer le Mon, null devant les stats.
 var _machine: CadreCollection
 var _vues_collection: Array[Button] = []
 var _portrait := Vignette.new()
-var _stats_collection := GridContainer.new()
+var _stats_collection := Control.new()
 var _nom := Label.new()
+var _puce := Style.Puce.new("", 30)
+var _niveau_fiche := Label.new()
 var _statut := Label.new()
 var _ouvrir := Button.new()
 var _variantes := Label.new()
+var _etoiles_fiche := Etoiles.new([] as Array[bool], 12.0)
 ## Ressource → {nom, quantite, rythme} (Labels).
 var _lignes_ressources: Dictionary = {}
 var _oeuf: Label = null
@@ -168,7 +194,7 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 	demarrage = p_demarrage
 	theme = Style.theme()
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_theme_stylebox_override("panel", Style.boite(Style.CONTOUR, Style.OR, 2, 13, 12, 10))
+	add_theme_stylebox_override("panel", _fond)
 	# Les textes sont traduits ici (Langues.texte), pas une deuxième fois par le moteur.
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	custom_minimum_size = TAILLE
@@ -202,7 +228,8 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	for i: int in _pages.size():
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
-	_feuille.visible = expedition.visible
+	_suivre_clavier_du_rail()
+	_feuille.visible = expedition.visible and expedition.get_parent() == _hote
 	if not aventure.visible:
 		partie.onglets.visiter(_nom_onglet(onglet))
 	_suivre_onglets()
@@ -216,13 +243,16 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if onglet == Onglet.VILLAGE:
 		fiche_mon.montrer()
 	rafraichir(aventure.visible)
+	_charger_cartes()
+	if onglet == Onglet.COLLECTION:
+		_faire_arriver()
 
 
 func montrer_collection(vue: Vue) -> void:
 	if onglet != Onglet.COLLECTION:
 		montrer_onglet(Onglet.COLLECTION)
 	_machine = [null, combinateur, nurserie][vue]
-	var cadres: Array[Panel] = [_cadre_portrait, _cadre_combinateur, _cadre_nurserie]
+	var cadres: Array[Control] = [_cadre_portrait, _cadre_combinateur, _cadre_nurserie]
 	for i: int in cadres.size():
 		cadres[i].visible = i == vue
 		_vues_collection[i].set_pressed_no_signal(i == vue)
@@ -272,16 +302,45 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 		return
 	if not touche.ctrl_pressed or touche.keycode not in [KEY_PAGEUP, KEY_PAGEDOWN]:
 		return
-	var actif := _direct if aventure.visible else _boutons_onglets[onglet]
-	var pas := 1 if touche.keycode == KEY_PAGEDOWN else -1
-	var ouverts := actif.get_parent().get_children().filter(func(n: Node) -> bool:
-		return n is Button and n.toggle_mode and n.visible)
-	(ouverts[posmod(ouverts.find(actif) + pas, ouverts.size())] as Button).pressed.emit()
+	_onglet_voisin(1 if touche.keycode == KEY_PAGEDOWN else -1)
 	get_viewport().set_input_as_handled()
+
+
+func _onglet_actif() -> Button:
+	return _direct if aventure.visible else _boutons_onglets[onglet]
+
+
+func _onglet_voisin(pas: int) -> void:
+	var ouverts := _rail.get_children().filter(func(n: Node) -> bool: return n is Button and n.visible)
+	(ouverts[posmod(ouverts.find(_onglet_actif()) + pas, ouverts.size())] as Button).pressed.emit()
+
+
+## Dans le rail, les flèches haut et bas ouvrent l'onglet voisin.
+func _clavier_du_rail(evenement: InputEvent) -> void:
+	for geste: Array in [["ui_up", -1], ["ui_down", 1]]:
+		if evenement.is_action_pressed(geste[0], true):
+			accept_event()
+			_onglet_voisin(geste[1])
+			return
+
+
+## Le rail est un seul arrêt de Tab, sur l'onglet ouvert. Tab reste sinon dans la page.
+func _suivre_clavier_du_rail() -> void:
+	var actif := _onglet_actif()
+	var dans_le_rail := false
+	for bouton: Node in _rail.get_children():
+		if bouton is Button and bouton != actif:
+			dans_le_rail = dans_le_rail or bouton.has_focus()
+			bouton.focus_mode = FOCUS_NONE
+	actif.focus_mode = FOCUS_ALL
+	if dans_le_rail and actif.is_visible_in_tree():
+		actif.grab_focus()
 
 
 func reveler(decouverte: RevelationRare.Decouverte) -> void:
 	_contenu.hide()
+	# La découverte peint jusqu'à ses bords : elle reste dans les coins ronds du panneau.
+	_marger(12, 10)
 	revelation = RevelationRare.new(partie, decouverte)
 	revelation.lue.connect(_revelation_lue)
 	add_child(revelation)
@@ -291,8 +350,16 @@ func _revelation_lue(uid: int) -> void:
 	revelation.hide()
 	revelation.queue_free()
 	revelation = null
+	_marger(0, 0)
 	_contenu.show()
 	revelation_lue.emit(uid)
+
+
+func _marger(cotes: float, hauts: float) -> void:
+	_fond.content_margin_left = cotes
+	_fond.content_margin_right = cotes
+	_fond.content_margin_top = hauts
+	_fond.content_margin_bottom = hauts
 
 
 func ouvrir_fiche(uid: int) -> void:
@@ -398,6 +465,8 @@ func _process(delta: float) -> void:
 	var guide_ouvert := _guide != null and _guide.visible
 	var immobile := aventure.visible or (duels != null and duels.visible) or onglet == Onglet.REGLAGES \
 		or (onglet == Onglet.COLLECTION and _machine == null)
+	if not _a_charger.is_empty() and is_visible_in_tree():
+		_a_charger.pop_front().charger()
 	if not is_visible_in_tree() or (not guide_ouvert and immobile):
 		return
 	_attente -= delta
@@ -422,84 +491,20 @@ func _process(delta: float) -> void:
 
 
 func _construire() -> void:
-	var colonne := _contenu
-	colonne.add_theme_constant_override("separation", 8)
-	add_child(colonne)
-	var entete := HBoxContainer.new()
-	entete.custom_minimum_size.y = 33
-	entete.add_theme_constant_override("separation", 5)
-	colonne.add_child(entete)
-	var groupe := ButtonGroup.new()
-	Style.onglet(_direct)
-	_direct.focus_mode = Control.FOCUS_NONE
-	_direct.button_group = groupe
-	_direct.pressed.connect(func() -> void:
-		_son_clic()
-		montrer_onglet(Onglet.EXPEDITION, true))
-	entete.add_child(_direct)
-	for i: int in CLES_ONGLETS.size():
-		var bouton := Button.new()
-		Style.onglet(bouton)
-		bouton.focus_mode = Control.FOCUS_NONE
-		bouton.button_group = groupe
-		bouton.pressed.connect(func() -> void:
-			_son_clic()
-			montrer_onglet(i))
-		entete.add_child(bouton)
-		_boutons_onglets.append(bouton)
-	entete.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
-	entete.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
-	entete.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
-	_place_libre.name = "PlaceLibre"
-	_place_libre.mouse_filter = MOUSE_FILTER_IGNORE
-	_place_libre.size_flags_horizontal = SIZE_EXPAND_FILL
-	entete.add_child(_place_libre)
-	entete.move_child(_place_libre, _boutons_onglets[Onglet.REGLAGES].get_index())
-	for nom: String in CLES_PANCARTES:
-		var bouton := _boutons_onglets[Onglet[nom.to_upper()]]
-		var anneau := Panel.new()
-		anneau.mouse_filter = MOUSE_FILTER_IGNORE
-		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.VERT, 3, 10, 0, 0))
-		bouton.add_child(anneau)
-		anneau.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, -3)
-		_point_vert(anneau, 3)
-		_anneaux[nom] = anneau
-	_aide.name = "Guide"
-	_aide.text = "?"
-	_aide.custom_minimum_size = Vector2(33, 33)
-	_aide.add_theme_font_size_override("font_size", 19)
-	_aide.add_theme_stylebox_override("normal", Style.dore())
-	_aide.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	_aide.focus_mode = Control.FOCUS_NONE
-	_aide.pressed.connect(_basculer_guide)
-	entete.add_child(_aide)
-	_fermer = Button.new()
-	_fermer.text = "×"
-	_fermer.focus_mode = Control.FOCUS_NONE
-	_fermer.custom_minimum_size = Vector2(32, 32)
-	_fermer.add_theme_stylebox_override("normal", Style.boite(Style.ROSE, Style.CONTOUR, 2, 16, 0, 0))
-	_fermer.add_theme_stylebox_override("hover", Style.boite(Style.ROSE.lightened(0.15), Style.CONTOUR, 2, 16, 0, 0))
-	_fermer.add_theme_stylebox_override("pressed", Style.boite(Style.ROSE.darkened(0.15), Style.CONTOUR, 2, 16, 0, 0))
-	_fermer.add_theme_color_override("font_color", Color.WHITE)
-	_fermer.add_theme_color_override("font_hover_color", Color.WHITE)
-	_fermer.add_theme_font_size_override("font_size", 20)
-	_fermer.pressed.connect(func() -> void:
-		_son_clic()
-		fermeture_demandee.emit())
-	entete.add_child(_fermer)
-	var pages := Control.new()
-	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	pages.clip_contents = true
-	colonne.add_child(pages)
-	Style.verger(pages)
-	_feuille.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.OR, 2, 10, 0, 0))
+	add_child(_contenu)
+	_zone_pages.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_zone_pages.mouse_filter = MOUSE_FILTER_IGNORE
+	_contenu.add_child(_zone_pages)
+	_placer_ancienne(_hote)
+	_zone_pages.add_child(_hote)
+	_construire_rail()
+	_feuille.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.OR, 2, 16, 0, 0))
 	_feuille.position = Vector2(158, -4)
 	_feuille.size = Vector2(860, 549)
-	pages.add_child(_feuille)
+	_hote.add_child(_feuille)
 	aventure = Aventure.new(partie)
 	aventure.voir_carnet.connect(_ouvrir_carnet)
-	aventure.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pages.add_child(aventure)
+	_loger(aventure)
 	fiche_mon = FicheMon.new(partie)
 	mon_equipe = MonEquipe.new(partie)
 	mon_equipe.voir_duels.connect(_ouvrir_duels)
@@ -533,12 +538,11 @@ func _construire() -> void:
 	for page: Control in [_page_collection(), fiche_mon, atelier, _page_ressources(), _page_reglages(),
 			expedition, mon_equipe, inventaire]:
 		if page.get_parent() == null:
-			if page == expedition:
+			_loger(page)
+			if page == expedition and page.get_parent() == _hote:
+				page.set_anchors_preset(PRESET_TOP_LEFT)
 				page.position = Vector2(168, 0)
 				page.size = Vector2(840, 540)
-			else:
-				page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			pages.add_child(page)
 		_pages.append(page)
 	pancarte.pressed.connect(func() -> void:
 		_son_clic()
@@ -546,7 +550,86 @@ func _construire() -> void:
 	pancarte.finie.connect(func() -> void:
 		partie.onglets.annonces.append_array(pancarte.noms)
 		_suivre_onglets())
-	pages.add_child(pancarte)
+	aventure.get_parent().add_child(pancarte)
+
+
+## Une page refaite occupe le panneau entier ; les autres entrent, réduites, à droite du rail.
+func _loger(page: Control) -> void:
+	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var refaite := page == _page_de_collection or "page_refaite" in page
+	(_zone_pages if refaite else _hote).add_child(page)
+
+
+static func _placer_ancienne(cadre: Control) -> void:
+	cadre.position = ANCIENNE.position
+	cadre.size = TAILLE_ANCIENNE
+	# Arrondie au 1/128 : une échelle exacte en binaire ne fait pas déborder une ligne d'une fraction de pixel.
+	var echelle := minf(ANCIENNE.size.x / TAILLE_ANCIENNE.x, ANCIENNE.size.y / TAILLE_ANCIENNE.y)
+	cadre.scale = Vector2.ONE * floorf(echelle * 128) / 128
+	cadre.mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _construire_rail() -> void:
+	var fond := Panel.new()
+	fond.name = "Rail"
+	fond.position = ZONE_RAIL.position
+	fond.size = ZONE_RAIL.size
+	fond.add_theme_stylebox_override("panel", Style.rail())
+	_contenu.add_child(fond)
+	_rail.position = Vector2(5, 5)
+	_rail.size = ZONE_RAIL.size - Vector2(10, 10)
+	_rail.add_theme_constant_override("separation", 1)
+	fond.add_child(_rail)
+	var groupe := ButtonGroup.new()
+	_ajouter_onglet(_direct, "aventure", groupe, montrer_onglet.bind(Onglet.EXPEDITION, true))
+	for i: int in CLES_ONGLETS.size():
+		var bouton := Button.new()
+		_ajouter_onglet(bouton, _nom_onglet(i), groupe, montrer_onglet.bind(i))
+		_boutons_onglets.append(bouton)
+	_rail.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
+	_rail.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
+	_rail.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
+	_place_libre.name = "PlaceLibre"
+	_place_libre.mouse_filter = MOUSE_FILTER_IGNORE
+	_place_libre.size_flags_vertical = SIZE_EXPAND_FILL
+	_rail.add_child(_place_libre)
+	_rail.move_child(_place_libre, _boutons_onglets[Onglet.REGLAGES].get_index())
+	for nom: String in CLES_PANCARTES:
+		var bouton := _boutons_onglets[Onglet[nom.to_upper()]]
+		var anneau := Panel.new()
+		anneau.mouse_filter = MOUSE_FILTER_IGNORE
+		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.REUSSITE, 3, 17, 0, 0))
+		bouton.add_child(anneau)
+		anneau.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_point_vert(anneau, 3)
+		_anneaux[nom] = anneau
+	_fermer = Button.new()
+	_aide.name = "Guide"
+	_aide.text = "?"
+	_aide.pressed.connect(_basculer_guide)
+	_fermer.text = "×"
+	_fermer.pressed.connect(func() -> void:
+		_son_clic()
+		fermeture_demandee.emit())
+	for bouton: Button in [_aide, _fermer]:
+		Style.bouton_rond(bouton)
+		bouton.focus_mode = Control.FOCUS_NONE
+		bouton.position = Vector2(1106 if bouton == _aide else 1150, 14)
+		bouton.size = Vector2(36, 36)
+		_contenu.add_child(bouton)
+
+
+func _ajouter_onglet(bouton: Button, icone: String, groupe: ButtonGroup, ouvrir: Callable) -> void:
+	Style.onglet_rail(bouton)
+	bouton.icon = Style.icone(icone)
+	bouton.custom_minimum_size = Vector2(74, 62)
+	bouton.focus_mode = Control.FOCUS_NONE
+	bouton.button_group = groupe
+	bouton.pressed.connect(func() -> void:
+		_son_clic()
+		ouvrir.call())
+	bouton.gui_input.connect(_clavier_du_rail)
+	_rail.add_child(bouton)
 
 
 static func _nom_onglet(id: int) -> String:
@@ -560,7 +643,6 @@ func _suivre_onglets() -> void:
 		_boutons_onglets[Onglet[nom.to_upper()]].visible = nom not in o.fermes
 		_anneaux[nom].visible = nom in o.nouveaux
 	_place_libre.visible = not o.fermes.is_empty()
-	_place_libre.size_flags_stretch_ratio = maxi(1, o.fermes.size())
 	tout_ouvrir.visible = _place_libre.visible
 	pancarte.annoncer(o.a_annoncer())
 	pancarte.visible = aventure.visible and not pancarte.noms.is_empty()
@@ -593,25 +675,26 @@ func _ouvrir_duels() -> void:
 	if duels == null:
 		duels = HistoriqueDuels.new(partie)
 		duels.retour.connect(montrer_onglet.bind(Onglet.EQUIPE))
-		mon_equipe.get_parent().add_child(duels)
-		duels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_loger(duels)
 	mon_equipe.hide()
 	duels.ouvrir()
 
 
 func _basculer_guide() -> void:
 	_son_clic()
-	var pages := aventure.get_parent() as Control
 	if _guide == null:
 		_guide = Guide.new()
 		_guide.carnet.pressed.connect(_ouvrir_carnet.bind(0))
 		_guide.village.pressed.connect(func() -> void: _voir_batiment(_guide.poste))
 		_guide.ressources.pressed.connect(montrer_onglet.bind(Onglet.RESSOURCES))
-		pages.get_parent().add_child(_guide)
-	if pages.visible:
+		_contenu.add_child(_guide)
+		_contenu.move_child(_guide, _zone_pages.get_index() + 1)
+		if not "page_refaite" in _guide:
+			_placer_ancienne(_guide)
+	if _zone_pages.visible:
 		_focus_avant_guide = get_viewport().gui_get_focus_owner()
-	_guide.visible = pages.visible
-	pages.visible = not _guide.visible
+	_guide.visible = _zone_pages.visible
+	_zone_pages.visible = not _guide.visible
 	if _guide.visible:
 		_guide.actualiser(partie, reglages.objectif)
 		_guide.carnet.grab_focus()
@@ -646,11 +729,6 @@ func _pastille(taille: int) -> Label:
 
 func _page(id: Onglet, infos: Array[Label]) -> Control:
 	var page := Control.new()
-	var fond := ColorRect.new()
-	fond.color = Color("09162326")
-	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fond.mouse_filter = MOUSE_FILTER_IGNORE
-	page.add_child(fond)
 	var entete := Panel.new()
 	entete.position = Vector2(138, 22)
 	entete.size = Vector2(900, 72)
@@ -672,103 +750,142 @@ func _page(id: Onglet, infos: Array[Label]) -> Control:
 	return page
 
 
+## Conforme à art/cible/collection.png : les places sont celles de l'image.
 func _page_collection() -> Control:
-	_resume = [Label.new(), _pastille(22), Label.new()]
-	_texte_clair(_resume[0], 18)
-	_texte_clair(_resume[2], 18)
-	var page := _page(Onglet.COLLECTION, [_resume[0], _resume[2], _resume[1]])
-	var fond := Panel.new()
-	fond.position = Vector2(29, 140)
-	fond.size = Vector2(745, 365)
-	fond.add_theme_stylebox_override("panel", Style.boite(Color("0a162bb5"), Style.OR, 3, 14, 0, 0))
-	page.add_child(fond)
+	var page := _page_de_collection
+	page.mouse_filter = MOUSE_FILTER_IGNORE
+	_titres[Onglet.COLLECTION] = Style.titre_page(page)
+	_resume = [Label.new(), Label.new(), Label.new(), Label.new()]
+	var ligne := HBoxContainer.new()
+	ligne.position = Vector2(114, 60)
+	ligne.size = Vector2(684, 32)
+	ligne.mouse_filter = MOUSE_FILTER_IGNORE
+	ligne.add_theme_constant_override("separation", 14)
+	page.add_child(ligne)
+	for info: Label in _resume:
+		Style.texte_clair(info, 14)
+	Style.texte_clair(_resume[1], 20, 800)
+	Style.barre(_avancement, Color("ffe45c"), Color(Style.BLANC, 0.33))
+	_avancement.size_flags_horizontal = SIZE_EXPAND_FILL
+	_avancement.size_flags_vertical = SIZE_SHRINK_CENTER
+	for element: Control in [_resume[1], _resume[3], _avancement, _resume[0], _resume[2]]:
+		ligne.add_child(element)
 	var defilement := ScrollContainer.new()
-	defilement.position = Vector2(18, 18)
-	defilement.size = Vector2(709, 329)
+	defilement.position = Vector2(107, 106)
+	defilement.size = Vector2(711, 496)
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	defilement.follow_focus = true
 	var barre := defilement.get_v_scroll_bar()
-	# Le défilement réserve la largeur du fond de la barre lors du calcul de la grille.
-	barre.add_theme_stylebox_override("scroll", Style.boite(Color(Style.NUIT, 0.6), Color.TRANSPARENT, 0, 5, 5, 0))
-	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		barre.add_theme_stylebox_override(etat, Style.boite(Style.OR, Style.CONTOUR, 1, 5, 0, 0))
-	fond.add_child(defilement)
+	Style.defilement(barre)
+	# Le défilement réserve la largeur du fond de la barre : dix pixels vides la séparent des cartes.
+	(barre.get_theme_stylebox("scroll") as StyleBoxFlat).content_margin_left = 16
+	(barre.get_theme_stylebox("scroll") as StyleBoxFlat).content_margin_right = 0
+	for etat: String in ["scroll", "grabber"]:
+		(barre.get_theme_stylebox(etat) as StyleBoxFlat).expand_margin_left = -10
+	barre.value_changed.connect(_charger_cartes)
+	page.add_child(defilement)
 	_grille = GridContainer.new()
-	_grille.add_theme_constant_override("h_separation", 11)
-	_grille.add_theme_constant_override("v_separation", 11)
+	_grille.add_theme_constant_override("h_separation", 0)
+	_grille.add_theme_constant_override("v_separation", 0)
 	_grille.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	defilement.add_child(_grille)
-	for cadre: Panel in [_cadre_portrait, _cadre_combinateur, _cadre_nurserie]:
-		cadre.position = Vector2(802, 140)
-		cadre.size = Vector2(345, 365)
-		cadre.add_theme_stylebox_override("panel", Style.cuir())
-		page.add_child(cadre)
-	_cadre_combinateur.add_child(combinateur)
-	_cadre_nurserie.add_child(nurserie)
 	for machine: CadreCollection in [combinateur, nurserie]:
-		machine.position = Vector2(8, 8)
-		(machine.get_parent() as Panel).hide()
-	_cadre_portrait.gui_input.connect(_clic_portrait)
-	var contenu := VBoxContainer.new()
-	contenu.position = Vector2(8, 8)
-	contenu.size = _cadre_portrait.size - 2 * contenu.position
-	contenu.add_theme_constant_override("separation", 3)
-	_cadre_portrait.add_child(contenu)
-	Style.verger(_portrait)
-	_texte_clair(_nom, 25)
-	_texte_clair(_variantes, 16)
-	_texte_clair(_statut, 16)
-	_statut.add_theme_color_override("font_color", Style.OR)
-	_ouvrir.name = "OuvrirFiche"
-	# Sans focus : le clavier reste sur la carte, où Entrée ouvre déjà la fiche.
-	_ouvrir.focus_mode = FOCUS_NONE
-	_ouvrir.custom_minimum_size.y = 34
-	_ouvrir.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	_ouvrir.add_theme_stylebox_override("normal", Style.dore())
-	_ouvrir.pressed.connect(_ouvrir_active)
-	_stats_collection.name = "StatsCollection"
-	_stats_collection.columns = Partie.Caracteristiques.APTITUDES.size()
-	_stats_collection.add_theme_constant_override("v_separation", 0)
-	for cle: String in Partie.Caracteristiques.APTITUDES:
-		_case_stat("Nom_" + cle, 13, Style.OR)
-	for cle: String in Partie.Caracteristiques.APTITUDES:
-		_case_stat(cle, 18, Style.CREME)
-	for element: Control in [_portrait, _nom, _variantes, _stats_collection, _statut]:
-		element.mouse_filter = MOUSE_FILTER_IGNORE
-		contenu.add_child(element)
-	contenu.add_child(_ouvrir)
-	_texte_clair(_guide_collection, 15)
-	_guide_collection.add_theme_color_override("font_outline_color", Style.CONTOUR)
-	_guide_collection.add_theme_constant_override("outline_size", 6)
+		var cadre := _cadre_combinateur if machine == combinateur else _cadre_nurserie
+		cadre.position = Vector2(836, 62)
+		cadre.size = CadreCollection.TAILLE
+		cadre.mouse_filter = MOUSE_FILTER_IGNORE
+		cadre.add_child(machine)
+		cadre.hide()
+		page.add_child(cadre)
+	_construire_fiche_collection()
+	page.add_child(_cadre_portrait)
+	Style.texte_clair(_guide_collection, 13)
+	_guide_collection.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_guide_collection.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	page.add_child(_guide_collection)
 	_retour_collection.name = "ToutesEspeces"
-	_retour_collection.position = Vector2(29, 100)
-	_retour_collection.size = Vector2(196, 34)
-	_retour_collection.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_retour_collection.position = Vector2(114, 13)
+	Style.bouton_secondaire(_retour_collection, 14)
+	for etat: String in ["normal", "hover", "pressed"]:
+		var fond := _retour_collection.get_theme_stylebox(etat)
+		fond.content_margin_left = 14
+		fond.content_margin_right = 14
+	_retour_collection.custom_minimum_size.y = 32
 	_retour_collection.pressed.connect(_voir_pile.bind(""))
 	page.add_child(_retour_collection)
-	var groupe := ButtonGroup.new()
+	var vues := Style.Capsule.new()
+	vues.position = Vector2(836, 14)
+	vues.size = Vector2(252, 36)
+	page.add_child(vues)
 	for i: int in CLES_COLLECTION.size():
-		var vue := Button.new()
-		Style.onglet(vue)
-		vue.button_group = groupe
-		vue.button_pressed = i == 0
-		vue.position = Vector2([802, 881, 1036][i], 100)
-		vue.size = Vector2([74, 150, 111][i], 34)
-		vue.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		vue.pressed.connect(montrer_collection.bind(i))
-		page.add_child(vue)
-		_vues_collection.append(vue)
+		_vues_collection.append(vues.ajouter("", montrer_collection.bind(i)))
 	return page
 
 
-func _case_stat(id: String, taille: int, couleur: Color) -> void:
-	var label := Label.new()
-	label.name = id
-	_texte_clair(label, taille)
-	label.add_theme_color_override("font_color", couleur)
-	label.size_flags_horizontal = SIZE_EXPAND_FILL
-	_stats_collection.add_child(label)
+## À droite de la grille : le Mon choisi en grand sur son socle, puis sa carte.
+func _construire_fiche_collection() -> void:
+	_cadre_portrait.position = Vector2(824, 56)
+	_cadre_portrait.size = Vector2(364, 534)
+	_cadre_portrait.gui_input.connect(_clic_portrait)
+	var socle := Style.Socle.new()
+	socle.position = Vector2(10, 200)
+	socle.size = Vector2(352, 108)
+	_cadre_portrait.add_child(socle)
+	_portrait.position = Vector2(56, 6)
+	_portrait.size = Vector2(262, 262)
+	_portrait.pivot_offset = Vector2(131, 262)
+	_portrait.cadrer(262, Vector2(131, 262))
+	_portrait.avec_ombre = false
+	_cadre_portrait.add_child(_portrait)
+	var carte := Panel.new()
+	carte.position = Vector2(12, 290)
+	carte.size = Vector2(350, 242)
+	carte.mouse_filter = MOUSE_FILTER_IGNORE
+	carte.add_theme_stylebox_override("panel", Style.carte())
+	_cadre_portrait.add_child(carte)
+	_puce.position = Vector2(18, 12)
+	carte.add_child(_puce)
+	for element: Array in [[_nom, 57, 10, 34, 23, 900, Style.ENCRE], [_niveau_fiche, 280, 16, 22, 14, 700, Style.SECONDAIRE],
+			[_variantes, 18, 43, 22, 14, 600, Style.SECONDAIRE], [_statut, 18, 96, 48, 14, 700, Style.SECONDAIRE]]:
+		var label := element[0] as Label
+		label.position = Vector2(element[1], element[2])
+		label.size = Vector2(314, element[3])
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = MOUSE_FILTER_IGNORE
+		label.add_theme_font_override("font", Style.fonte(element[5]))
+		label.add_theme_font_size_override("font_size", element[4])
+		label.add_theme_color_override("font_color", element[6])
+		carte.add_child(label)
+	_statut.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_statut.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_etoiles_fiche.position = Vector2(170, 43)
+	_etoiles_fiche.size = Vector2(38, 22)
+	carte.add_child(_etoiles_fiche)
+	_stats_collection.name = "StatsCollection"
+	_stats_collection.position = Vector2(18, 68)
+	_stats_collection.size = Vector2(314, 108)
+	_stats_collection.mouse_filter = MOUSE_FILTER_IGNORE
+	carte.add_child(_stats_collection)
+	for i: int in Partie.Caracteristiques.APTITUDES.size():
+		var cle: String = Partie.Caracteristiques.APTITUDES[i]
+		var nom := Pose.texte(_stats_collection, Rect2(0, 21 * i, 68, 21), 14, Style.ENCRE, false, HORIZONTAL_ALIGNMENT_LEFT)
+		nom.name = "Nom_" + cle
+		var barre := ProgressBar.new()
+		barre.name = "Barre_" + cle
+		Style.barre(barre, Style.METIERS.get(cle, Style.COMBAT))
+		barre.position = Vector2(74, 21 * i + 7)
+		barre.size = Vector2(194, 8)
+		_stats_collection.add_child(barre)
+		var valeur := Pose.texte(_stats_collection, Rect2(270, 21 * i, 44, 21), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT)
+		valeur.name = cle
+	_ouvrir.name = "OuvrirFiche"
+	# Sans focus : le clavier reste sur la carte, où Entrée ouvre déjà la fiche.
+	_ouvrir.focus_mode = FOCUS_NONE
+	Style.bouton_principal(_ouvrir)
+	_ouvrir.position = Vector2(18, 183)
+	_ouvrir.size = Vector2(314, 38)
+	_ouvrir.pressed.connect(_ouvrir_active)
+	carte.add_child(_ouvrir)
 
 
 ## Le point est dans le bouton existant. Il ne prend ni place ni clic.
@@ -1195,7 +1312,9 @@ static func _textes_licences() -> String:
 		FileAccess.get_file_as_string("res://addons/godotsteam/license.md"),
 		# Mention du fichier NotoSansSC-Regular.otf, table name, entrée 0.
 		"Noto Sans SC · © 2014-2021 Adobe (http://www.adobe.com/).",
-		FileAccess.get_file_as_string("res://assets/polices/OFL.txt")])
+		FileAccess.get_file_as_string("res://assets/polices/OFL.txt"),
+		"Nunito · © 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
+		FileAccess.get_file_as_string("res://assets/polices/OFL-nunito.txt")])
 	for composant: Dictionary in Engine.get_copyright_info():
 		textes.append(composant.name)
 		for bloc: Dictionary in composant.parts:
@@ -1212,6 +1331,7 @@ func _voir_pile(id: String) -> void:
 	_pile = id
 	(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
 	_remplir_collection(true)
+	_faire_arriver()
 
 
 func _niveau_collection(c: Dictionary) -> void:
@@ -1222,7 +1342,7 @@ func _niveau_collection(c: Dictionary) -> void:
 		return
 	carte.actualiser_niveau(c)
 	if carte == _active:
-		_variantes.text = carte.detail
+		_ecrire_rang(carte)
 		_actualiser_stats_collection(c)
 
 
@@ -1244,7 +1364,9 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
 			rares += 1 if collection.a_la_rare(id, variante) else 0
 	_resume[0].text = Langues.texte("COLLECTION_VUES", [collection.vues.size(), collection.nombre_especes()])
-	_resume[1].text = Langues.texte("COLLECTION_OBTENUES", [collection.obtenues.size(), collection.nombre_especes()])
+	_resume[1].text = "%d/%d" % [collection.obtenues.size(), collection.nombre_especes()]
+	_resume[3].text = Langues.texte("COLLECTION_OBTENUES")
+	_avancement.value = 100.0 * collection.obtenues.size() / collection.nombre_especes()
 	_resume[2].text = Langues.texte("COLLECTION_RARES", [rares, collection.nombre_rares_possibles()])
 
 	var uid := _active.uid if _active != null else 0
@@ -1269,15 +1391,23 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 		(_grille.get_parent() as ScrollContainer).scroll_vertical = 0
 	_retour_collection.visible = not _pile.is_empty()
 	_retour_collection.text = Langues.texte("COLLECTION_RETOUR")
-	# La consigne se centre entre le retour et les vues du cadre de droite.
-	_guide_collection.position = Vector2(29 if _pile.is_empty() else 235, 102)
-	_guide_collection.size = Vector2(792 - _guide_collection.position.x, 29)
+	(_titres[Onglet.COLLECTION] as Label).visible = _pile.is_empty()
+	# La consigne finit la ligne du titre, ou celle du retour qui le remplace dans une pile.
+	_retour_collection.reset_size()
+	var gauche := _retour_collection.position.x + _retour_collection.size.x + 16 if not _pile.is_empty() \
+		else 130 + Style.fonte(800).get_string_size(_titres[Onglet.COLLECTION].text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	_guide_collection.position = Vector2(gauche, 14)
+	_guide_collection.size = Vector2(798 - gauche, 32)
 	combinateur.espece = _pile
 	_refus_affiches.clear()
 	if _pile.is_empty():
 		_remplir_vitrine(ids, groupes, nombre_steam)
 	else:
 		_remplir_pile(exemplaires)
+	Pose.ajuster(_guide_collection, 13)
+	# Une marge sous la dernière rangée.
+	_grille.custom_minimum_size.y = ceili(_grille.get_child_count() / float(COLONNES)) * Carte.CELLULE.y + 8
+	_charger_cartes()
 	var cle := _selection if _pile.is_empty() else str(uid)
 	var carte := _grille.get_node_or_null("Carte_" + cle) as Carte
 	if carte != null:
@@ -1329,6 +1459,34 @@ func _remplir_vitrine(ids: Array[String], groupes: Dictionary, nombre_steam: int
 	_marquer_choisies()
 
 
+## Les cartes à l'écran ont leurs images tout de suite, la rangée suivante peu après ; les autres les rendent. Rien ne
+## reste chargé quand la page est fermée.
+func _charger_cartes(_position := 0.0) -> void:
+	_a_charger.clear()
+	var defilement := _grille.get_parent() as ScrollContainer
+	var haut := float(defilement.scroll_vertical)
+	var bas := haut + defilement.size.y
+	for i: int in _grille.get_child_count():
+		var carte := _grille.get_child(i) as Carte
+		@warning_ignore("integer_division")
+		var y := (i / COLONNES) * Carte.CELLULE.y
+		var ecart := maxf(haut - y - Carte.CELLULE.y, y - bas) if onglet == Onglet.COLLECTION and not aventure.visible else INF
+		if ecart < 0.0:
+			carte.charger()
+		elif ecart <= Carte.CELLULE.y:
+			_a_charger.append(carte)
+		elif ecart > 2.0 * Carte.CELLULE.y:
+			carte.liberer()
+
+
+func _faire_arriver() -> void:
+	var rang := 0
+	for carte: Carte in _grille.get_children():
+		if carte.vignette.chargee():
+			carte.arriver(0.015 * rang)
+			rang += 1
+
+
 func _remplir_pile(exemplaires: Array) -> void:
 	_guide_collection.text = Langues.texte("COLLECTION_CHOISIR",
 		[Langues.nom_espece(partie.especes[_pile]), exemplaires.size()])
@@ -1339,24 +1497,18 @@ func _remplir_pile(exemplaires: Array) -> void:
 		if aspects > 0:
 			_guide_collection.text = Langues.texte("ASPECT_PILE", [Langues.nom_espece(partie.especes[_pile]),
 				exemplaires.size() - aspects, aspects])
-	_grille.columns = mini(COLONNES, exemplaires.size())
+	_grille.columns = COLONNES
 	for c: Dictionary in exemplaires:
 		var carte := _carte(collection.fiche_exemplaire(c), 1)
-		if exemplaires.size() <= COLONNES:
-			carte.custom_minimum_size.y = _grille.get_parent().size.y
 		var aspect := partie.steam.liee(c.uid)
 		if not aspect:
 			carte.titre += " #%d" % c.uid
-		carte.niveau = Label.new()
-		_texte_clair(carte.niveau, Style.TAILLE_TEXTE)
-		carte.niveau.add_theme_color_override("font_color", Style.OR)
-		carte.boite.add_child(carte.niveau)
+		carte.niveau = carte.etiqueter("", "Niveau")
 		if _machine != null:
 			carte.refus = _relever_refus(c.uid)
 			if carte.refus != "":
-				_bloquer(carte, _motif(carte))
+				carte.bloquer(_motif(carte))
 		carte.actualiser_niveau(c)
-		_numero(carte, "Steam" if aspect else "#%d" % c.uid)
 		_grille.add_child(carte)
 	_marquer_choisies()
 
@@ -1366,13 +1518,6 @@ func _motif(carte: Carte) -> String:
 	if carte.refus == "absent":
 		return Langues.texte("STEAM_VERROU" if partie.steam.confirmee(carte.uid) else "STEAM_DOUTE")
 	return Langues.texte(CLES_REFUS[carte.refus])
-
-
-func _bloquer(carte: Carte, motif: String) -> void:
-	carte.motif = motif
-	carte.modulate.a = 0.5
-	carte.focus_mode = FOCUS_NONE
-	carte.mouse_default_cursor_shape = CURSOR_ARROW
 
 
 ## Devant toutes les espèces, la marque reste sur celle d'un Mon déjà entré.
@@ -1440,7 +1585,8 @@ func _agrandir(carte: Carte) -> void:
 	carte.activer(true)
 	_portrait.montrer(carte.fiche, carte.etat)
 	_nom.text = carte.titre
-	_variantes.text = carte.detail
+	_puce.metier = carte.fiche.metier if carte.etat != Etat.INCONNUE else ""
+	_ecrire_rang(carte)
 	_statut.text = carte.statut
 	_statut.visible = carte.uid == 0
 	_ouvrir.text = Langues.texte("STEAM_FICHE" if partie.steam.liee(carte.uid) else "FICHE_OUVRIR")
@@ -1451,6 +1597,25 @@ func _agrandir(carte: Carte) -> void:
 		_machine.survoler(carte.uid if carte.nombre == 1 and carte.motif.is_empty() else 0)
 
 
+## Le niveau à droite du nom, puis les rares de l'espèce ; dans une pile, ce qui rend cet exemplaire rare.
+func _ecrire_rang(carte: Carte) -> void:
+	_niveau_fiche.text = carte.rang
+	var obtenues: Array[bool] = []
+	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
+		obtenues.append(collection.a_la_rare(carte.fiche.id, variante))
+	_etoiles_fiche.obtenues = obtenues
+	_variantes.text = carte.precision if not carte.precision.is_empty() \
+		else Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
+	_variantes.reset_size()
+	_etoiles_fiche.position.x = _variantes.position.x + _variantes.size.x + 4
+	_niveau_fiche.reset_size()
+	_niveau_fiche.position.x = 332 - _niveau_fiche.size.x
+	# Le nom garde toute la place que le niveau lui laisse.
+	_nom.position.x = 57 if not _puce.metier.is_empty() else 18
+	_nom.size.x = _niveau_fiche.position.x - 8 - _nom.position.x
+	Carte._ajuster(_nom, 23, 14)
+
+
 ## Le portrait peut rester dans l'historique après la vente du dernier exemplaire.
 func _actualiser_stats_collection(c: Dictionary) -> void:
 	_stats_collection.visible = not c.is_empty() and not partie.steam.liee(c.uid)
@@ -1459,6 +1624,8 @@ func _actualiser_stats_collection(c: Dictionary) -> void:
 	var valeurs := partie.stats(c)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		(_stats_collection.get_node(cle) as Label).text = Langues.nombre(valeurs[cle], 1)
+		# La plus forte n'emplit pas la barre : elles se comparent entre elles, pas à un maximum.
+		(_stats_collection.get_node("Barre_" + cle) as ProgressBar).value = 100.0 * valeurs[cle] / maxf(0.1, 1.5 * valeurs.values().max())
 
 
 func _clic_portrait(evenement: InputEvent) -> void:
@@ -1484,14 +1651,11 @@ func _revenir_au_choix() -> void:
 
 ## Une carte par espèce dans la vitrine, une par numéro dans la pile.
 func _carte(fiche: Dictionary, nombre: int) -> Carte:
-	var carte := Carte.new()
-	carte.fiche = fiche
-	carte.etat = _etat(fiche.id)
-	carte.uid = fiche.get("portrait", {}).get("uid", 0)
-	carte.nombre = nombre
+	var numero := "%03d" % (collection.ids().find(fiche.id) + 1)
+	if not _pile.is_empty():
+		numero = "Steam" if partie.steam.liee(fiche.portrait.uid) else "#%d" % fiche.portrait.uid
+	var carte := Carte.new(fiche, _etat(fiche.id), nombre, numero)
 	carte.name = "Carte_%s" % (str(fiche.id) if _pile.is_empty() else str(carte.uid))
-	carte.custom_minimum_size = Vector2(114, 159)
-	carte.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	carte.mouse_entered.connect(_agrandir.bind(carte))
 	carte.mouse_exited.connect(_revenir_au_choix)
 	carte.focus_entered.connect(_agrandir.bind(carte))
@@ -1499,31 +1663,7 @@ func _carte(fiche: Dictionary, nombre: int) -> Carte:
 	if carte.uid != 0:
 		carte.focus_mode = Control.FOCUS_ALL
 		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	carte.vignette = Vignette.new(fiche, carte.etat)
-	carte.boite.add_child(carte.vignette)
-	var nom := carte.nom
-	nom.name = "Nom"
-	_texte_clair(nom, Style.TAILLE_TEXTE)
-	nom.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	nom.clip_text = true
-	carte.boite.add_child(nom)
-	carte.titre = Langues.texte("COLLECTION_INCONNUE") if carte.etat == Etat.INCONNUE \
-		else Langues.nom_espece(fiche, carte.vignette._creature.stade)
-	# Le nom de la pile ne change pas quand l'un des Mons évolue.
-	nom.text = Langues.nom_espece(fiche) if nombre > 1 and carte.etat != Etat.INCONNUE else carte.titre
 	return carte
-
-
-func _numero(carte: Carte, texte: String) -> void:
-	var badge := Label.new()
-	badge.name = "Quantite" if carte.nombre > 1 else "Numero"
-	badge.text = texte
-	_texte_clair(badge, 11 if carte.nombre > 1 and texte.contains("Steam") else Style.TAILLE_TEXTE)
-	badge.add_theme_color_override("font_color", Style.CONTOUR)
-	badge.add_theme_stylebox_override("normal", Style.boite(Style.OR, Style.CONTOUR, 2, 10, 7, 2))
-	badge.mouse_filter = MOUSE_FILTER_IGNORE
-	badge.position = Vector2(-4, -4)
-	carte.vignette.add_child(badge)
 
 
 func _nombre_aspects(groupe: Array) -> int:
@@ -1534,19 +1674,20 @@ func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 	var obtenues: Array[bool] = []
 	for variante: int in range(1, Collection.NOMBRE_VARIANTES + 1):
 		obtenues.append(collection.a_la_rare(carte.fiche.id, variante))
-	carte.boite.add_child(Etoiles.new(obtenues))
+	carte.etoiler(obtenues)
 	carte.variantes = Langues.texte("COLLECTION_VARIANTES", [obtenues.count(true), obtenues.size()])
 	carte.detail = carte.variantes
+	carte.precision = carte.variantes
 	carte.statut = Langues.texte(CLES_ETATS[carte.etat])
 	if aspects > 0:
 		var mons := carte.nombre - aspects
 		var texte := "Steam ×%d" % aspects
 		if mons > 0:
 			texte = "×%d · " % mons + texte
-		_numero(carte, texte)
+		carte.etiqueter(texte, "Quantite")
 		carte.statut = Langues.texte("ASPECT_PILE", [carte.titre, mons, aspects])
 	elif carte.nombre > 1:
-		_numero(carte, "×%d" % carte.nombre)
+		carte.etiqueter("×%d" % carte.nombre, "Quantite")
 		carte.statut = Langues.texte("COLLECTION_PILE", [carte.nombre])
 	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.variantes, carte.statut]
 	if carte.uid != 0:
@@ -1554,18 +1695,15 @@ func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 
 
 func _libres_en_vitrine(carte: Carte, duellistes: int) -> void:
-	var libres := Label.new()
-	_texte_clair(libres, Style.TAILLE_TEXTE)
-	libres.add_theme_color_override("font_color", Style.OR)
-	libres.text = _machine.etiquette(carte.nombre)
+	var libres := _machine.etiquette(carte.nombre)
 	if duellistes > 0:
-		libres.text += "\n%s ×%d" % [Langues.texte("COMBI_DUEL"), duellistes]
-	carte.boite.add_child(libres)
-	carte.tooltip_text = "%s\n%s" % [carte.nom.text, libres.text]
+		libres += "\n%s ×%d" % [Langues.texte("COMBI_DUEL"), duellistes]
+	carte.etiqueter(libres, "Libres")
+	carte.tooltip_text = "%s\n%s" % [carte.nom.text, libres]
 	if carte.nombre < _machine.minimum:
 		if duellistes > 0:
 			carte.refus = "duel"
-		_bloquer(carte, libres.text)
+		carte.bloquer(libres)
 
 
 ## Un clic choisit le Mon et montre ses stats à côté. Au clavier, la flèche l'a déjà choisi : Entrée ouvre sa fiche.
@@ -1784,159 +1922,3 @@ func _sur_langue(code: String) -> void:
 	reglages.langue = code
 	_son_clic()
 	reglage_change.emit("langue")
-
-
-# --- Petits dessins (toujours lissés) ------------------------------------------------------------------------
-
-## Les dos décalés restent dans la zone cliquable, même au bord du défilement.
-class Carte:
-	extends PanelContainer
-
-	var fiche: Dictionary
-	var uid: int
-	var nombre: int
-	var etat: Etat
-	var titre: String
-	var detail: String
-	var variantes: String
-	var statut: String
-	var boite := VBoxContainer.new()
-	var vignette: Vignette
-	var nom := Label.new()
-	var niveau: Label
-	## Déjà dans le cadre de droite, ou pourquoi il n'y entre pas (code, puis texte montré à la place du niveau).
-	var choisie := false:
-		set(valeur):
-			choisie = valeur
-			queue_redraw()
-	var refus := ""
-	var motif := ""
-	var _active := false
-
-	func _init() -> void:
-		var marge := StyleBoxEmpty.new()
-		marge.content_margin_top = 12
-		marge.content_margin_right = 12
-		marge.content_margin_left = 6
-		marge.content_margin_bottom = 6
-		add_theme_stylebox_override("panel", marge)
-		boite.add_theme_constant_override("separation", 1)
-		boite.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(boite)
-
-	func actualiser_niveau(mon: Dictionary) -> void:
-		if mon.has("objet_steam"):
-			detail = Langues.texte("SHINY_TYPE", [["I", "II", "III"][mon.variante - 1]]) + " · Steam"
-			if niveau != null:
-				niveau.text = detail if motif.is_empty() else motif
-			tooltip_text = "%s\n%s\n%s" % [titre, detail, mon.objet_steam]
-			return
-		detail = Langues.texte("FICHE_NIVEAU", [mon.niveau])
-		if niveau == null:
-			# La vitrine garde le compte des rares de l'espèce, déjà dans son infobulle.
-			detail += " · " + variantes
-			return
-		if fiche.portrait.variante != mon.variante:
-			detail += " · " + Langues.texte("SHINY_TYPE", [["I", "II", "III"][fiche.portrait.variante - 1]])
-		elif mon.variante > 0:
-			detail += " · " + Langues.texte("INFOBULLE_RARE")
-		niveau.text = detail if motif.is_empty() else motif
-		tooltip_text = "%s\n%s" % [titre, detail]
-		if not motif.is_empty():
-			tooltip_text += "\n" + motif
-
-	func activer(active: bool) -> void:
-		_active = active
-		queue_redraw()
-
-	func _draw() -> void:
-		var face := Rect2(Vector2(0, 6), size - Vector2(6, 6))
-		for i: int in range(mini(2, nombre - 1), 0, -1):
-			var dos := Rect2(face.position + Vector2(3, -3) * i, face.size)
-			draw_style_box(Style.boite(Style.FAUVE, Style.OR, 1, 10, 0, 0), dos)
-		var fond := Color("75452b") if _active else Color("152642cd")
-		var bord := Style.OR if _active else Color("fff5d489")
-		if choisie:
-			fond = Style.VERT.darkened(0.45)
-			bord = Style.VERT.lightened(0.4)
-		draw_style_box(Style.boite(fond, bord, 3 if _active or choisie else 1, 10, 0, 0), face)
-
-
-## Une créature en grand dans sa carte, immobile : celle du jeu (image de l'espèce, ou son dessin provisoire).
-class Vignette:
-	extends Control
-
-	# Pose immobile : corps et ombre jusqu'à -17, outil jusqu'à +32
-	# (poêle : main à 13,5 + manche de 12 + rayon de 6,5).
-	const GAUCHE := 17.0
-	const DROITE := 32.0
-	var _creature: CreatureJeu = null
-	var _obtenue: bool = false
-	var _socle := Style.illustration("socle")
-
-	func _init(fiche: Dictionary = {}, etat: int = Etat.INCONNUE) -> void:
-		size_flags_vertical = Control.SIZE_EXPAND_FILL
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_creature = CreatureJeu.new()
-		_creature.process_mode = Node.PROCESS_MODE_DISABLED
-		add_child(_creature)
-		resized.connect(_placer)
-		if not fiche.is_empty():
-			montrer(fiche, etat)
-
-	func montrer(fiche: Dictionary, etat: int) -> void:
-		_obtenue = etat == Etat.OBTENUE
-		_creature.configurer(fiche, {}, 0.0)
-		_creature.modulate = Color(0.13, 0.12, 0.18) if etat == Etat.INCONNUE else Color.WHITE
-		_placer()
-		queue_redraw()
-
-	func _placer() -> void:
-		var image := _creature.texture != null
-		var largeur := CreatureJeu.HAUTEUR_IMAGE if image else GAUCHE + DROITE
-		var hauteur := minf(size.y, size.x * 0.9)
-		var echelle := maxf(0, minf((size.x - 6) / largeur, hauteur * 0.86 / 44.0))
-		_creature.scale = Vector2.ONE * echelle
-		var decalage := 0.0 if image else (DROITE - GAUCHE) * echelle * 0.5
-		_creature.position = Vector2(size.x * 0.5 - decalage, _centre_socle().y - ceilf(2.0 * echelle))
-
-	func _centre_socle() -> Vector2:
-		return Vector2(size.x * 0.5, size.y * 0.5 + minf(size.y, size.x * 0.9) * 0.36)
-
-	func _draw() -> void:
-		var dimensions := Vector2(1, 0.27) * minf(size.x * 0.95, size.y * 1.1)
-		draw_texture_rect(_socle, Rect2(_centre_socle() - dimensions * 0.5, dimensions), false)
-		if not _obtenue:
-			return
-		var centre := Vector2(size.x - 9.0, 9.0)
-		Lisse.cercle(self, centre, 8.0, Style.CONTOUR)
-		Lisse.cercle(self, centre, 6.6, Style.VERT)
-		Lisse.polyligne(self, PackedVector2Array([centre + Vector2(-3.4, 0.2), centre + Vector2(-0.8, 2.8),
-			centre + Vector2(3.6, -2.6)]), Color.WHITE, 2.0)
-
-
-## Les variantes rares d'une espèce : une étoile par variante, dorée après découverte, pâle sinon.
-class Etoiles:
-	extends Control
-
-	var _obtenues: Array[bool] = []
-
-	func _init(obtenues: Array[bool]) -> void:
-		_obtenues = obtenues
-		custom_minimum_size = Vector2(70, 14)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	func _draw() -> void:
-		var pas: float = 15.0
-		var depart: float = size.x * 0.5 - pas * (_obtenues.size() - 1) * 0.5
-		for i: int in _obtenues.size():
-			var forme: PackedVector2Array = etoile(Vector2(depart + pas * i, size.y * 0.5), 6.0)
-			Lisse.polygone(self, forme, Style.OR if _obtenues[i] else Color("e4dbe8"))
-			Lisse.polyligne(self, forme, Style.CONTOUR if _obtenues[i] else Color("c9bccf"), 1.2, true)
-
-	static func etoile(centre: Vector2, rayon: float) -> PackedVector2Array:
-		var points := PackedVector2Array()
-		for i: int in 10:
-			var a: float = -PI * 0.5 + PI * float(i) / 5.0
-			points.append(centre + Vector2(cos(a), sin(a)) * (rayon if i % 2 == 0 else rayon * 0.45))
-		return points

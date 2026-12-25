@@ -12,10 +12,13 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 const CLES := Partie.Caracteristiques.APTITUDES
-const TAILLE := Vector2(329, 349)
-## Le numéro du Mon, puis cinq colonnes égales.
-const MARGE := 34.0
-const COLONNE := 59.0
+const TAILLE := Vector2(350, 526)
+## La carte blanche sous les places ou le Mon sorti. Dedans, le numéro du Mon, puis cinq colonnes égales.
+const CARTE := Rect2(0, 166, 350, 360)
+const BORD := 14.0
+const MARGE := 48.0
+const COLONNE := 57.0
+const PLACE := Vector2(108, 150)
 ## Un Mon seulement survolé, et les cases vides.
 const PALE := 0.55
 
@@ -30,15 +33,25 @@ var _survol := 0
 var _entetes: Array[Label] = []
 var _lignes: Array = []
 var _portraits: Array[Portrait] = []
-## Le Mon sorti, sur son socle.
+## Le Mon sorti, sur son socle lumineux.
 var _portrait := Portrait.new()
-var _socle := Style.illustration("socle")
+var _socle := Style.Socle.new(0.62)
 
 
 func _init(p: Partie) -> void:
 	partie = p
 	size = TAILLE
-	draw.connect(_peindre)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var carte := Panel.new()
+	carte.position = CARTE.position
+	carte.size = CARTE.size
+	carte.mouse_filter = MOUSE_FILTER_IGNORE
+	carte.add_theme_stylebox_override("panel", Style.carte())
+	add_child(carte)
+	_socle.size = Vector2(220, 68)
+	_socle.hide()
+	_portrait.avec_ombre = false
+	add_child(_socle)
 
 
 # --- Ce que chaque cadre décide ----------------------------------------------------------------------------------
@@ -86,28 +99,27 @@ func _retirer(i: int) -> void:
 
 func _ajouter_place(x: float) -> void:
 	var i := places.size()
-	var place := Pose.bouton(self, Rect2(x, 0, 101, 112), _retirer.bind(i), 13)
+	var place := Pose.bouton(self, Rect2(Vector2(x, 0), PLACE), _retirer.bind(i), 13)
 	place.name = "Place%d" % i
-	place.add_theme_color_override("font_color", Style.CREME)
-	place.add_theme_color_override("font_disabled_color", Style.OR)
-	for etat: String in ["normal", "disabled"]:
-		place.add_theme_stylebox_override(etat, Style.boite(Color("0a162bb5"), Style.OR, 2, 12, 4, 3))
+	place.add_theme_color_override("font_disabled_color", Style.ENCRE)
+	# Une place vide laisse voir le fond ; un Mon posé dedans a la carte blanche de la grille.
+	place.add_theme_stylebox_override("disabled", Style.boite(Color(Style.BLANC, 0.4), Color(Style.BLANC, 0.9), 2, 20, 4, 3))
+	place.add_theme_stylebox_override("normal", Style.boite(Style.BLANC, Color.TRANSPARENT, 0, 20, 4, 3))
 	for etat: String in ["hover", "pressed"]:
-		place.add_theme_stylebox_override(etat, Style.boite(Style.FAUVE, Style.ROSE, 3, 12, 4, 3))
-	place.add_theme_color_override("font_hover_color", Style.CREME)
+		place.add_theme_stylebox_override(etat, Style.boite(Color("ffeef0"), Style.DANGER, 3, 20, 4, 3))
 	places.append(place)
-	_portraits.append(_dessin(place, Vector2(50, 84)))
+	_portraits.append(_dessin(place, Vector2(PLACE.x * 0.5, 118)))
 
 
 ## Le numéro passe sous le portrait, le signe d'une place vide reste au milieu.
 func _remplir_place(i: int, c: Dictionary, vide: String, numero: String) -> void:
 	var place := places[i]
-	Village.portrait(partie, _portraits[i], c, 72)
+	Village.portrait(partie, _portraits[i], c, 104)
 	place.text = vide if c.is_empty() else numero
 	place.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	place.add_theme_font_size_override("font_size", 34 if c.is_empty() else 13)
+	place.add_theme_font_size_override("font_size", 38 if c.is_empty() else 14)
 	for etat: String in ["normal", "hover", "pressed", "disabled"]:
-		place.get_theme_stylebox(etat).content_margin_top = 3 if c.is_empty() else 88
+		place.get_theme_stylebox(etat).content_margin_top = 3 if c.is_empty() else 118
 	place.tooltip_text = "" if c.is_empty() else _titre(c)
 	Style.desactiver(place, c.is_empty())
 
@@ -120,29 +132,31 @@ func _dessin(parent: Control, pied: Vector2, dessin := Portrait.new()) -> Portra
 	return dessin
 
 
-func _peindre() -> void:
-	if _portrait.visible:
-		draw_texture_rect(_socle, Rect2(_portrait.position - Vector2(62, 16), Vector2(124, 32)), false)
+## Le Mon sorti, en grand sur le fond du panneau, avec son halo.
+func _montrer_sorti(c: Dictionary, taille: float) -> void:
+	Village.portrait(partie, _portrait, c, taille)
+	_socle.visible = _portrait.visible
+	_socle.position = _portrait.position - _socle.size * 0.5 - Vector2(0, 5)
 
 
 func _ajouter_entetes(y: float) -> void:
 	for i: int in CLES.size():
-		_entetes.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, 16), 13, Style.OR))
+		_entetes.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, 18), 13, Style.SECONDAIRE))
 
 
 ## Le numéro du Mon, puis ses cinq notes sous les mêmes colonnes.
 func _rangee(y: float, hauteur: float, taille: int) -> Array[Label]:
-	var ligne: Array[Label] = [Pose.texte(self, Rect2(0, y, MARGE, hauteur), taille, Style.OR)]
+	var ligne: Array[Label] = [Pose.texte(self, Rect2(BORD, y, MARGE - BORD, hauteur), taille, Style.SECONDAIRE)]
 	for i: int in CLES.size():
-		ligne.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, hauteur), taille, Style.CREME))
+		ligne.append(Pose.texte(self, Rect2(MARGE + COLONNE * i, y, COLONNE, hauteur), taille, Style.ENCRE))
 	return ligne
 
 
 func _ajouter_filet(y: float) -> void:
 	var filet := ColorRect.new()
-	filet.color = Color(Style.OR, 0.5)
-	filet.position = Vector2(4, y)
-	filet.size = Vector2(321, 1)
+	filet.color = Style.RAIL_BARRE
+	filet.position = Vector2(BORD, y)
+	filet.size = Vector2(CARTE.size.x - 2 * BORD, 2)
 	filet.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(filet)
 
@@ -165,8 +179,8 @@ static func _egaliser(labels: Array[Label], taille: int) -> void:
 
 static func _noter(label: Label, valeur: int, pale := false) -> void:
 	label.text = str(valeur)
-	label.add_theme_color_override("font_color", Style.VERT.lightened(0.4) if valeur >= 67 else
-		(Style.ROSE.lightened(0.45) if valeur <= 33 else Style.CREME))
+	label.add_theme_color_override("font_color", Style.REUSSITE_TEXTE if valeur >= 67 else
+		(Style.DANGER_TEXTE if valeur <= 33 else Style.ENCRE))
 	label.modulate.a = PALE if pale else 1.0
 
 
@@ -178,7 +192,7 @@ func _noter_ligne(ligne: Array[Label], c: Dictionary, pale: bool) -> void:
 	for i: int in CLES.size():
 		if c.is_empty():
 			ligne[i + 1].text = "—"
-			ligne[i + 1].add_theme_color_override("font_color", Style.CREME)
+			ligne[i + 1].add_theme_color_override("font_color", Style.SECONDAIRE)
 			ligne[i + 1].modulate.a = PALE
 		else:
 			_noter(ligne[i + 1], c.potentiel[CLES[i]], pale)

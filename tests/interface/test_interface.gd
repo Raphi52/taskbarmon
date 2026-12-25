@@ -290,7 +290,7 @@ func test_la_collection_suit_la_partie() -> void:
 	interface.ouvrir_panneau()
 	var panneau: Panneau = interface.panneau()
 	verifier_egal(panneau._grille.get_child_count(), _jeu().partie.especes.size(), "une carte par espèce")
-	verifier_egal(panneau._resume[1].text, "Caught: 3/%d" % _jeu().partie.especes.size(), "l'équipe de départ est obtenue")
+	verifier_egal(panneau._resume[1].text + " " + panneau._resume[3].text, "3/%d Caught" % _jeu().partie.especes.size(), "l'équipe de départ est obtenue")
 	var carte_ornisoc: Node = panneau._grille.get_node("Carte_ornisoc")
 	verifier_egal((carte_ornisoc.find_child("Nom", true, false) as Label).text, "???", "pas encore vue")
 	_jeu().partie.sauvage_apparue.emit({"espece": "ornisoc", "niveau": 2})

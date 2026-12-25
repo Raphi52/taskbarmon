@@ -265,7 +265,7 @@ func _lisibilite(cas: Souris, code: String) -> void:
 		var rect := texte.get_global_rect()
 		var minimum := texte.get_combined_minimum_size()
 		verifier(CADRE.encloses(rect) and cadre.encloses(rect) and not texte.clip_text
-			and rect.size.x >= minimum.x and rect.size.y >= minimum.y
+			and texte.size.x >= minimum.x and texte.size.y >= minimum.y
 			and not texte.text.is_empty() and not texte.text.contains("TALENT_"), contexte + " texte entier " + texte.text)
 	_libelle(arbre.acheter, contexte)
 	_libelle(f.talents, contexte)

@@ -1,11 +1,11 @@
 ﻿# Appelé par verifier-export.ps1 après identification du jeu et comparaison des pixels.
-# Les quatre scripts de test sont externes. Le jeu, ses scènes et ses traductions
+# Les cinq scripts de test sont externes. Le jeu, ses scènes et ses traductions
 # restent exclusivement dans le PCK passé à --main-pack.
 function Test-ProfilsPaquet([string]$Pck, [string]$Rep, [string]$Godot) {
     $tests = Split-Path $PSScriptRoot
     $depot = Split-Path $tests
     $externe = (New-Item -ItemType Directory -Path "$Rep\tests\steam").Parent.FullName
-    foreach ($nom in 'cas_de_test.gd','steam/faux_steam.gd','steam/test_profils.gd','steam/panne_bascule.gd') {
+    foreach ($nom in 'cas_de_test.gd','depart_trio.gd','steam/faux_steam.gd','steam/test_profils.gd','steam/panne_bascule.gd') {
         $source = [IO.File]::ReadAllText("$tests\$nom")
         [IO.File]::WriteAllText("$externe\$nom", $source.Replace('res://tests/', $externe.Replace('\','/') + '/'))
     }

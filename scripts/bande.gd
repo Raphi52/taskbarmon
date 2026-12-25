@@ -25,6 +25,9 @@ var _barre: Dictionary = {}
 var _contour_a_mesurer := true
 
 const PleinEcran := preload("res://scripts/plein_ecran.gd")
+## Posé par le banc de tests seulement : une vidéo ou un Bureau à distance en plein écran sur le PC masquait la bande et
+## fermait le panneau au milieu d'un test.
+const REGLAGE_IGNORER_PLEIN_ECRAN := "taskbar_mon/ignorer_plein_ecran"
 const Session := preload("res://scripts/session.gd")
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -335,7 +338,7 @@ func _process(delta: float) -> void:
 		_barre = etat.get("barre", {})
 		if _suivre_echelle(etat):
 			return
-		_masquer(PleinEcran.est_plein_ecran(etat))
+		_masquer(not bool(ProjectSettings.get_setting(REGLAGE_IGNORER_PLEIN_ECRAN, false)) and PleinEcran.est_plein_ecran(etat))
 		replacer()
 		if Session.repondre():
 			$Interface.ouvrir_panneau()

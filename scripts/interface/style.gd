@@ -12,6 +12,7 @@
 ##   onglet_rail(bouton)          habille un onglet du rail : icône au-dessus du libellé, pilule blanche quand il est ouvert.
 ##   bouton_principal(b, taille)  jaune, encre : UNE action par écran, la plus utile.
 ##   bouton_secondaire(b, taille) blanc, encre : les autres actions.
+##   bouton_danger(b, taille)     corail pâle : une action qui fait perdre quelque chose.
 ##   bouton_rond(b)               disque sombre, signe blanc : « ? » et « × ».
 ##   bouton_carte(b, rayon)       carte blanche à choisir : bord jaune quand elle l'est ; `alpha` la laisse voir le fond.
 ##   Capsule.new()                choix entre deux à quatre vues : `ajouter(libellé, rappel)` rend chaque bouton.
@@ -21,6 +22,8 @@
 ##   pastille(label, fond, encre) habille un Label en étiquette ronde ; `pastille_sombre(label)` sur une image.
 ##   Etiquette.new(taille)        étiquette ronde avec son icône : `montrer(texte, icône, fond, encre, teinte de l'icône)`.
 ##   repere(dessin, centre, r, e) disque d'état qui se lit sans la couleur : plus (LIBRE), coche (COMPLET), cadenas (VERROU).
+##   fond_effet(cle)              fond pâle d'un objet ou d'une carte selon ce qu'il améliore (métier, combat, récolte).
+##   ouvert_en_bas(boite)         les coins du haut deviennent droits : le pied blanc d'une carte.
 ##   anneau_selection(rayon)      anneau jaune de 4 px autour de l'objet choisi (StyleBox).
 ##   dessiner_barre(...)          même barre, dégradée, tracée par la page Aventure : « 43 / 43 » au milieu.
 ##   dessiner_puce(...)           la Puce, tracée par une page qui dessine déjà son cadre.
@@ -73,6 +76,15 @@ const JAUNE_PALE := Color("fff3bf")
 const TAMPON_VIDE := Color("8489a3")
 const METIERS := {"mine": Color("8b5cf6"), "ferme": Color("2fae66"), "atelier": Color("f58a1f"), "cuisine": Color("ef5a93")}
 const METIERS_PALES := {"mine": Color("efe8ff"), "ferme": Color("e2f8ea"), "atelier": Color("ffeedc"), "cuisine": Color("ffe6ef")}
+## Commun, Peu commun, Rare, Épique, Légendaire : beige, vert, bleu, violet, orange, éclaircis pour des cases blanches.
+## `QUALITES` borde, `QUALITES_PALES` remplit, `QUALITES_TEXTES` écrit sur le fond pâle.
+const QUALITES: Array[Color] = [Color("cbaa86"), Color("5fcb72"), Color("4ea6ff"), Color("b873f2"), Color("ffa938")]
+const QUALITES_PALES: Array[Color] = [Color("faf3ea"), Color("dff7e4"), Color("dcedff"), Color("f0e2ff"), Color("ffeccf")]
+const QUALITES_TEXTES: Array[Color] = [Color("7a5532"), Color("1a7135"), Color("1c5fae"), Color("7a32b8"), Color("935000")]
+## Ce qui n'est pas encore possible.
+const ETEINT := Color("f1f2f8")
+const DANGER_PALE := Color("ffeef0")
+const REUSSITE_PALE := Color("e2f8ea")
 
 ## Le trait prune des Mons et des décors, et l'ombre posée sous leurs pieds.
 const TRAIT := Color("2b2033")
@@ -202,6 +214,16 @@ static func rail() -> StyleBoxFlat:
 	return boite(Color(RAIL, 0.93), Color.TRANSPARENT, 0, 22, 0, 0)
 
 
+static func fond_effet(cle: String) -> Color:
+	return METIERS_PALES.get(cle, Color("ffe7e7") if cle == "combat" else Color("fff6d6"))
+
+
+static func ouvert_en_bas(forme: StyleBoxFlat) -> StyleBoxFlat:
+	forme.corner_radius_top_left = 0
+	forme.corner_radius_top_right = 0
+	return forme
+
+
 static func anneau_selection(rayon := 20) -> StyleBoxFlat:
 	var anneau := boite(Color.TRANSPARENT, JAUNE, 4, rayon + 4, 0, 0)
 	anneau.draw_center = false
@@ -236,7 +258,7 @@ static func bouton_principal(b: Button, taille := 16) -> void:
 
 
 static func bouton_secondaire(b: Button, taille := 14) -> void:
-	_etats(b, BOUTON_CLAIR, Color("dfe4fa"), Color("cfd7f7"), Color("f1f2f8"), 14, 8)
+	_etats(b, BOUTON_CLAIR, Color("dfe4fa"), Color("cfd7f7"), ETEINT, 14, 8)
 	_encre(b, ENCRE, SECONDAIRE)
 	b.add_theme_font_override("font", fonte(800))
 	b.add_theme_font_size_override("font_size", taille)
@@ -249,6 +271,13 @@ static func bouton_carte(b: Button, rayon := 18, alpha := 1.0) -> void:
 		var choisie: StyleBoxFlat = b.get_theme_stylebox(etat)
 		choisie.border_color = JAUNE
 		choisie.set_border_width_all(4)
+
+
+static func bouton_danger(b: Button, taille := 14) -> void:
+	_etats(b, DANGER_PALE, Color("ffe4e7"), Color("ffd6db"), ETEINT, 14, 8)
+	_encre(b, DANGER_TEXTE, SECONDAIRE)
+	b.add_theme_font_override("font", fonte(800))
+	b.add_theme_font_size_override("font_size", taille)
 
 
 static func bouton_rond(b: Button) -> void:

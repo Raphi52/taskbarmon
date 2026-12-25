@@ -178,6 +178,47 @@ func test_six_places_ensemble_a_la_souris() -> void:
 	_fin()
 
 
+## Pendant le glisser, seules les places qui acceptent la pièce s'allument ; tout s'éteint au relâchement.
+func test_les_bonnes_places_s_allument_pendant_le_glisser() -> void:
+	_ouvrir([["brassard", 0, 1]])
+	var allumees := func() -> Array:
+		return sac.places.keys().filter(func(place: String) -> bool: return sac.places[place].cible)
+	cas._bouger(_case("brassard").get_global_rect().get_center())
+	verifier_egal(allumees.call(), [], "rien avant de tenir la pièce")
+	cas._appuyer(true)
+	cas._bouger(cas.souris + Vector2(0, 18), true)
+	verifier(cas.vue.gui_is_dragging(), "pièce tenue")
+	verifier_egal(allumees.call(), ["corps"], "sa place seule")
+	verifier(sac.places.tete.modulate.a < 1.0 and sac.places.corps.modulate.a == 1.0, "les autres places s'effacent")
+	verifier(sac.mons.values().all(func(m: Control) -> bool: return m.cible), "chaque Mon peut la recevoir")
+	cas._bouger(Vector2(4, 4), true)
+	cas._appuyer(false)
+	cas._disposer(cas.panneau)
+	verifier_egal([allumees.call(), sac.places.tete.modulate.a, p.porteur(1)], [[], 1.0, 0], "relâchée dehors : tout s'éteint")
+	verifier(sac.mons.values().all(func(m: Control) -> bool: return not m.cible), "vignettes éteintes")
+	_fin()
+
+
+## La fiche montre la pièce portée à côté de celle qu'on regarde, dans les trois langues.
+func test_la_fiche_compare_avant_et_apres() -> void:
+	_ouvrir([["plastron", 0, 1], ["plastron", 2, 1]])
+	verifier(p.equiper(sac.uid, 1), "la commune est portée")
+	sac.actualiser()
+	cas._cliquer(_case("plastron", 2))
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		cas.panneau.rafraichir()
+		var textes := sac.comparaison.find_children("*", "Label", true, false) \
+			.filter(func(l: Label) -> bool: return l.is_visible_in_tree()).map(func(l: Label) -> String: return l.text)
+		var modele: Dictionary = p.atelier.recettes.plastron
+		for id: int in [1, 2]:
+			var bonus := Panneau.Inventaire.Objets.bonus(modele, p.atelier.bonus_piece(id), true)
+			verifier(textes.has(bonus), "%s : %s dans %s" % [code, bonus, textes])
+	cas._cliquer(sac.equiper)
+	verifier(sac.equiper.text == Langues.texte("ATELIER_RETIRER"), "portée : plus rien à remplacer")
+	_fin()
+
+
 func test_echanger_avec_le_porteur() -> void:
 	_ouvrir([["brassard", 0, 1], ["brassard", 1, 1]])
 	var moi: int = sac.uid
@@ -189,6 +230,23 @@ func test_echanger_avec_le_porteur() -> void:
 	cas._cliquer(c)
 	verifier(sac.equiper.text.begins_with("Échanger avec") and not sac.equiper.disabled, "échange proposé")
 	verifier(sac.recycler.disabled and not sac.recycler_pile.visible, "une pièce portée ne se recycle pas")
+	p.trouver(autre).espece = "patatou" # Un des noms les plus longs sur le bouton.
+	for recette: String in p.atelier.recettes:
+		p.atelier.pieces[2] = recette
+		if p.atelier.recettes[recette].emplacement != "corps":
+			continue
+		for code: String in Langues.CODES:
+			Langues.choisir(code)
+			cas.panneau.rafraichir()
+			verifier_egal(Place.debordements(sac) + Place.petits(sac), [] as Array[String], "fiche d'une pièce portée %s %s" % [recette, code])
+			verifier_egal(sac.equiper.size, Vector2(186, 48), "le bouton d'échange garde sa place " + code)
+			var lignes := [sac.nom_piece, sac.qualite, sac._porte, sac.effet, sac.detail, sac.comparaison]
+			for i: int in range(1, lignes.size()):
+				verifier(lignes[i].visible and lignes[i - 1].get_rect().end.y <= lignes[i].position.y + 1.0,
+					"lignes séparées %s %s %d : %s %s" % [recette, code, i, lignes[i - 1].get_rect(), lignes[i].get_rect()])
+	p.atelier.pieces[2] = "brassard"
+	Langues.choisir("fr")
+	cas.panneau.rafraichir()
 	cas._cliquer(sac.equiper)
 	verifier_egal([p.porteur(2), p.porteur(1)], [moi, autre], "les deux Mons ont échangé")
 	_fin()
@@ -409,7 +467,7 @@ func test_affutage_sur_une_pile_dans_les_trois_langues() -> void:
 		for i: int in zones.size():
 			for j: int in i:
 				verifier(not zones[i].get_global_rect().intersects(zones[j].get_global_rect()),
-					"%s : zones distinctes %d et %d" % [code, i, j])
+					"%s : zones distinctes %d et %d, %s %s" % [code, i, j, zones[i].get_rect(), zones[j].get_rect()])
 	verifier_egal(journal[0], 0, "changer de langue ne paie rien")
 	cas._cliquer(bouton)
 	verifier_egal([p.atelier.affutages, journal[0]], [{1: 15, 2: 14, 3: 14}, 1], "un exemplaire seulement")

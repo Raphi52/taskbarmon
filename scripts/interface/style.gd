@@ -22,6 +22,8 @@
 ##   Etiquette.new(taille)        étiquette ronde avec son icône : `montrer(texte, icône, fond, encre, teinte de l'icône)`.
 ##   repere(dessin, centre, r, e) disque d'état qui se lit sans la couleur : plus (LIBRE), coche (COMPLET), cadenas (VERROU).
 ##   anneau_selection(rayon)      anneau jaune de 4 px autour de l'objet choisi (StyleBox).
+##   dessiner_barre(...)          même barre, dégradée, tracée par la page Aventure : « 43 / 43 » au milieu.
+##   dessiner_puce(...)           la Puce, tracée par une page qui dessine déjà son cadre.
 ##   Socle.new()                  halo de cercles fins sous un Mon : le centre de l'ovale est le milieu du nœud.
 ##   titre_page(parent)           titre blanc en haut à gauche et son filet ; rend le Label.
 ##   texte_clair(label, taille)   texte blanc posé sur le fond coloré, avec le liseré qui le garde lisible.
@@ -50,6 +52,7 @@ const CARTE_BAS := Color("f3f5ff")
 const RAIL := Color("34364a")
 const RAIL_BARRE := Color("e6e9f7")
 const BOUTON_CLAIR := Color("eceffb")
+const PALE_SURVOL := Color("dfe4fa")
 const JAUNE := Color("ffd93d")
 const ETOILE := Color("f5b800")
 const ETOILE_VIDE := Color("c9cde0")
@@ -64,8 +67,25 @@ const BRANCHE_FEUILLE := Color("7fdba6")
 ## Les mêmes en texte sur une carte blanche : 4,5 pour 1 au moins.
 const REUSSITE_TEXTE := Color("187a4a")
 const DANGER_TEXTE := Color("c62f40")
+const INFO_TEXTE := Color("2f5bd0")
+const JAUNE_PALE := Color("fff3bf")
+## Un tampon ou une coupe pas encore gagnés, sur blanc.
+const TAMPON_VIDE := Color("8489a3")
 const METIERS := {"mine": Color("8b5cf6"), "ferme": Color("2fae66"), "atelier": Color("f58a1f"), "cuisine": Color("ef5a93")}
 const METIERS_PALES := {"mine": Color("efe8ff"), "ferme": Color("e2f8ea"), "atelier": Color("ffeedc"), "cuisine": Color("ffe6ef")}
+
+## Le trait prune des Mons et des décors, et l'ombre posée sous leurs pieds.
+const TRAIT := Color("2b2033")
+const OMBRE_SOL := Color("1f3b4a", 0.3)
+## Haut et bas des barres de vie dégradées.
+const VIE_ENNEMI: Array[Color] = [Color("ff8c8c"), DANGER]
+const VIE_EQUIPE: Array[Color] = [Color("5fdc9d"), REUSSITE]
+const RECOLTE: Array[Color] = [Color("7fa6ff"), INFO]
+## Bois de la pancarte, comme dans les décors : face, ombre, reflet.
+const BOIS := Color("cf8a4e")
+const BOIS_OMBRE := Color("a05d36")
+const BOIS_REFLET := Color("f0bd85")
+const CORDE := Color("e6c48c")
 
 # Transition (voir en tête).
 const CONTOUR := ENCRE
@@ -73,7 +93,7 @@ const FAUVE := Color("4b4f6e")
 const CREME := Color.WHITE
 const ORANGE := Color("ffcf4a")
 const PECHE := BOUTON_CLAIR
-const PECHE_SURVOL := Color("dfe4fa")
+const PECHE_SURVOL := PALE_SURVOL
 const ROSE := Color("d63f4f")
 const OR := Color("d5dcff")
 const VERT := REUSSITE
@@ -333,6 +353,27 @@ static func defilement(b: VScrollBar, clair := true) -> void:
 		b.add_theme_stylebox_override(etat, pouce)
 
 
+## `texte` se lit sur le rail comme sur la couleur grâce à son liseré.
+static func dessiner_barre(cible: CanvasItem, cadre: Rect2, part: float, couleurs: Array[Color], texte := "", taille := 13) -> void:
+	var rayon := roundi(cadre.size.y * 0.5)
+	cible.draw_style_box(boite(Color("dfe3f4"), Color.TRANSPARENT, 0, rayon, 0, 0), cadre)
+	if part > 0.0:
+		var pleine := Rect2(cadre.position, Vector2(maxf(cadre.size.y, cadre.size.x * minf(part, 1.0)), cadre.size.y))
+		cible.draw_style_box(_degrade("barre%s%d" % [couleurs[1].to_html(), rayon], couleurs, [0.0, 1.0], rayon), pleine)
+	if texte.is_empty():
+		return
+	var f := fonte(800)
+	var origine := cadre.position + Vector2(0, (cadre.size.y + f.get_ascent(taille) - f.get_descent(taille)) * 0.5)
+	cible.draw_string_outline(f, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, 4, Color(ENCRE, 0.85))
+	cible.draw_string(f, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, BLANC)
+
+
+static func dessiner_puce(cible: CanvasItem, cadre: Rect2, metier: String, image: Texture2D) -> void:
+	cible.draw_style_box(boite(METIERS[metier], Color.TRANSPARENT, 0, roundi(cadre.size.x / 3.0), 0, 0), cadre)
+	if image != null:
+		cible.draw_texture_rect(image, Rect2(cadre.get_center() - cadre.size * 0.34, cadre.size * 0.68), false)
+
+
 # --- Repères d'état ------------------------------------------------------------------------------------------------
 
 enum Repere { LIBRE, COMPLET, VERROU }
@@ -378,9 +419,7 @@ class Puce:
 	func _draw() -> void:
 		if _icone == null:
 			return
-		draw_style_box(Style.boite(METIERS[metier], Color.TRANSPARENT, 0, roundi(size.x / 3.0), 0, 0), Rect2(Vector2.ZERO, size))
-		var trait_icone := size * 0.68
-		draw_texture_rect(_icone, Rect2((size - trait_icone) * 0.5, trait_icone), false)
+		Style.dessiner_puce(self, Rect2(Vector2.ZERO, size), metier, _icone)
 
 
 ## Choix entre plusieurs vues : pilule blanche sur la vue ouverte. Les boutons se partagent la largeur selon leur texte.

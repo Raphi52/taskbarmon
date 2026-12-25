@@ -119,7 +119,7 @@ func test_vue_en_direct_sans_rejouer_la_partie() -> void:
 	var direct := vue.aventure
 	cas._cliquer(vue._direct)
 	verifier(direct.is_visible_in_tree() and vue._direct.button_pressed, "l'onglet Aventure répond")
-	verifier(absf(direct.size.y - direct.size.x * 0.46) < 1, "verger en 100:46")
+	verifier_egal(direct.get_global_rect(), Rect2(Vector2.ZERO, Panneau.TAILLE), "le paysage couvre le panneau")
 	verifier_egal(vue.texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "filtre des textures du panneau")
 	verifier(direct.partie == p and vue.expedition.partie == p, "même partie dans les deux vues")
 	var avant := p.vers_dict()

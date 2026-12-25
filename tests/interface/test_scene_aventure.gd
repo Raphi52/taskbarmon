@@ -5,7 +5,8 @@ const DepartTrio := preload("res://tests/depart_trio.gd")
 const Vue := preload("res://scripts/interface/aventure.gd")
 const Langues := Vue.Langues
 const Panneau := preload("res://scripts/interface/panneau.gd")
-const TAILLE_VUE := Vector2(1176, 541)
+const TAILLE_VUE := Vector2(1200, 602)
+const Paysage := Vue.Paysage
 
 
 func _ouvrir(p: Vue.Partie) -> Vue:
@@ -173,7 +174,7 @@ func test_coup_final_hors_champ_et_repli() -> void:
 	verifier(v.equipe[1].uid == uid and not v.compagnon.visible and not v._socles[3].visible, "aucun doublon pendant le repos")
 	var mon := v.equipe[1]
 	var hauteur: float = Vue._proportions[mon.texture.resource_path].y * mon.scale.y * Vue.Creature.HAUTEUR_IMAGE
-	verifier(mon.position.y - hauteur > 104 * v.size.y / Vue.REPERE.y, "tête dégagée sous le trajet")
+	verifier(mon.position.y - hauteur > Vue.CADRE_NIVEAU.end.y * v.size.y / Vue.REPERE.y, "tête dégagée sous le trajet")
 	verifier(p.choisir_aventuriers([1]), "équipe réduite")
 	p.aventure.depuis_dict({"niveau_debloque": 10, "niveau": 10, "etape": 4, "id_rencontre": 200})
 	v.actualiser(true)
@@ -190,8 +191,8 @@ func _verifier_socles(v: Vue) -> void:
 		var mon := v.equipe[i] if i < 3 else (v.compagnon if v.compagnon.visible else v.adversaire)
 		verifier(absf(mon.position.x - sol.get_center().x) < 1 and sol.has_point(mon.position), "pied sur le socle %d" % i)
 		var echelle := v.size / Vue.REPERE
-		var jauge := Rect2(Vector2(16, 355) * echelle, Vector2(235, 89) * echelle)
-		verifier(not sol.intersects(jauge), "socle %d dégagé de la jauge" % i)
+		for carte: Rect2 in [Vue.CADRE_NIVEAU, Vue.CADRE_CIBLE, Vue.CADRE_EQUIPE, Vue.CADRE_CARNET, Vue.CADRE_GAIN]:
+			verifier(not sol.intersects(Rect2(carte.position * echelle, carte.size * echelle)), "socle %d dégagé de %s" % [i, carte])
 	verifier(v._socles[0].get_rect().end.x < v._socles[3].position.x, "les deux socles au premier plan restent distincts")
 
 
@@ -200,8 +201,8 @@ func test_socles_et_langues() -> void:
 	var p := Vue.Partie.new()
 	DepartTrio.nouvelle(p)
 	var v := _ouvrir(p)
-	for largeur: int in [760, 960, 1176, 1440]:
-		v.size = Vector2(largeur, roundi(largeur * 0.46))
+	for largeur: int in [760, 960, 1200, 1440]:
+		v.size = Vector2(largeur, roundi(largeur * Vue.REPERE.y / Vue.REPERE.x))
 		_verifier_socles(v)
 	_jusqu_au_repos(v)
 	v._process(2)
@@ -211,12 +212,36 @@ func test_socles_et_langues() -> void:
 		Langues.choisir(code)
 		v.actualiser()
 		verifier_egal([v.nom_carte, v.specialite], [titres[code], metiers[code]], "carte et spécialité en " + code)
-		verifier(v._taille(v.titre, 252, 25) >= 18 and v._taille(v._repos, 288, 21) >= 16, "titres lisibles en " + code)
-		for largeur: int in [760, 960, 1176, 1440]:
-			v.size = Vector2(largeur, roundi(largeur * 0.46))
+		verifier(v._taille(v.titre, 268, 23, v._titres) >= 18 and v._taille(v._repos, 260, 14) >= 13, "titres lisibles en " + code)
+		for largeur: int in [760, 960, 1200, 1440]:
+			v.size = Vector2(largeur, roundi(largeur * Vue.REPERE.y / Vue.REPERE.x))
 			_verifier_socles(v)
 			var cadre := v.carnet.get_global_rect()
 			verifier(v.get_global_rect().encloses(cadre), "%s · carnet entier à %d px : %s" % [code, largeur, cadre])
-			verifier(cadre.position.x >= v.size.x * 0.68, "le carnet ne recouvre pas le reçu")
+			verifier(cadre.position.x >= Vue.CADRE_GAIN.end.x * v.size.x / Vue.REPERE.x, "le carnet ne recouvre pas le reçu")
+			for ligne: Label in [v.ligne_carnet, v.ligne_objectif]:
+				var corps := ligne.get_theme_font_size("font_size")
+				verifier(corps >= 12 and ligne.get_minimum_size().x <= ligne.size.x + 1, "%s · %s lisible (%d px)" % [code, ligne.text, corps])
 	v.free()
 	TranslationServer.set_locale(langue)
+
+
+## Chaque carte a son dessin (outils-art/paysages.py), aux cotes de la page, et le décor couvre tout cadre sans se déformer.
+func test_dix_decors_dessines() -> void:
+	var p := Vue.Partie.new()
+	DepartTrio.nouvelle(p)
+	var images := {}
+	var decor := Paysage.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(decor)
+	for carte: Dictionary in p.aventure.niveaux:
+		verifier(Paysage.LIEUX.has(carte.nom), "décor de " + carte.nom)
+		for taille: Vector2 in [Vector2(1200, 602), Vector2(592, 190), Vector2(1000, 460)]:
+			decor.size = taille
+			decor.ouvrir(carte.nom)
+			images[decor._decor.texture.resource_path] = true
+			for couche: TextureRect in [decor._ciel, decor._decor]:
+				verifier_egal(couche.texture.get_size(), Paysage.CADRE, "cotes de " + couche.texture.resource_path)
+			verifier(decor._scene.scale.x == decor._scene.scale.y and Rect2(decor._scene.position, decor._scene.size * decor._scene.scale)
+				.grow(0.1).encloses(Rect2(Vector2.ZERO, taille)), "%s couvre %s" % [carte.nom, taille])
+	verifier_egal(images.size(), 10, "dix dessins différents")
+	decor.free()

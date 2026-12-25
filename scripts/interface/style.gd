@@ -1,29 +1,91 @@
-## Caravane. Sur le verger, cuir fauve et texte ivoire. Sur les feuilles de
-## détail du village et d'Expédition, encre sombre et boutons clairs.
+## L'habillage de tout le jeu : couleurs, police, formes et composants (art/direction-artistique.md). Aucune autre page
+## n'invente une couleur ou une forme : elle prend ici, ou le composant s'ajoute ici.
+##
+## COMPOSANTS (tout est `static`, à appeler par Style.<nom>) :
+##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
+##   icone(nom)                   icône blanche au trait, à teinter : aventure, equipe, inventaire, expedition, collection,
+##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine.
+##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
+##   carte(rayon)                 carte blanche sans bordure (StyleBox).
+##   rail()                       fond du rail d'onglets sombre (StyleBox).
+##   onglet_rail(bouton)          habille un onglet du rail : icône au-dessus du libellé, pilule blanche quand il est ouvert.
+##   bouton_principal(b, taille)  jaune, encre : UNE action par écran, la plus utile.
+##   bouton_secondaire(b, taille) blanc, encre : les autres actions.
+##   bouton_rond(b)               disque sombre, signe blanc : « ? » et « × ».
+##   Capsule.new()                choix entre deux à quatre vues : `ajouter(libellé, rappel)` rend chaque bouton.
+##   Puce.new(metier, cote)       carré de couleur et icône du métier : mine, ferme, atelier, cuisine.
+##   barre(b, couleur)            habille une ProgressBar en barre de progression de 8 px sur rail gris bleuté.
+##   BarreVie.new()               barre de vie de 18 px, chiffre au milieu, rouge sous 30 % : `montrer(vie, total)`.
+##   pastille(label, fond, encre) habille un Label en étiquette ronde ; `pastille_sombre(label)` sur une image.
+##   anneau_selection(rayon)      anneau jaune de 4 px autour de l'objet choisi (StyleBox).
+##   Socle.new()                  halo de cercles fins sous un Mon : le centre de l'ovale est le milieu du nœud.
+##   titre_page(parent)           titre blanc en haut à gauche et son filet ; rend le Label.
+##   texte_clair(label, taille)   texte blanc posé sur le fond coloré, avec le liseré qui le garde lisible.
+##   defilement(barre, clair)     habille une VScrollBar : pouce fin, clair sur le fond, bleuté sur une carte.
+##   L'infobulle, l'interrupteur (CheckButton), le bouton et la barre de défilement de base sont dans theme().
+##
+## TRANSITION : CONTOUR, FAUVE, CREME, ORANGE, PECHE, ROSE, OR, VERT, GRIS_DOUX, NUIT, cuir(), dore(), capsule(), bois(),
+## onglet() et verger() gardent les pages pas encore refaites lisibles avec les nouvelles couleurs. Une page refaite ne
+## les emploie plus ; le lot de la cohérence générale les retire.
 extends RefCounted
 
 const Langues := preload("res://scripts/interface/langues.gd")
+const Lisse := preload("res://scripts/dessin_lisse.gd")
+## Une classe interne ne voit pas les fonctions du fichier qui la contient : elle passe par lui.
+const Style := preload("res://scripts/interface/style.gd")
 
-const CONTOUR := Color("39221c")
-const FAUVE := Color("8a4224")
-const CREME := Color("fff5d4")
-const ORANGE := Color("ffbf4a")
-const PECHE := Color("ffe7b2")
-const PECHE_SURVOL := Color("ffdb88")
-const ROSE := Color("d55554")
-const OR := Color("ffdc89")
-const VERT := Color("41c68f")
-const GRIS_DOUX := Color("786155")
-const NUIT := Color("0a132a")
+# --- Couleurs ------------------------------------------------------------------------------------------------------
+
+const ENCRE := Color("2f3142")
+const SECONDAIRE := Color("666b85")
+const BLANC := Color.WHITE
+const FOND_HAUT := Color("7197ea")
+const FOND_MILIEU := Color("a5b1f3")
+const FOND_BAS := Color("dcd8f9")
+const CARTE_BAS := Color("f3f5ff")
+const RAIL := Color("34364a")
+const RAIL_BARRE := Color("e6e9f7")
+const BOUTON_CLAIR := Color("eceffb")
+const JAUNE := Color("ffd93d")
+const ETOILE := Color("f5b800")
+const ETOILE_VIDE := Color("c9cde0")
+const REUSSITE := Color("2fbf7c")
+const DANGER := Color("ff5f6d")
+const INFO := Color("4c7dff")
+const COMBAT := Color("ff6b6b")
+## Les mêmes en texte sur une carte blanche : 4,5 pour 1 au moins.
+const REUSSITE_TEXTE := Color("187a4a")
+const DANGER_TEXTE := Color("c62f40")
+const METIERS := {"mine": Color("8b5cf6"), "ferme": Color("2fae66"), "atelier": Color("f58a1f"), "cuisine": Color("ef5a93")}
+const METIERS_PALES := {"mine": Color("efe8ff"), "ferme": Color("e2f8ea"), "atelier": Color("ffeedc"), "cuisine": Color("ffe6ef")}
+
+# Transition (voir en tête).
+const CONTOUR := ENCRE
+const FAUVE := Color("4b4f6e")
+const CREME := Color.WHITE
+const ORANGE := Color("ffcf4a")
+const PECHE := BOUTON_CLAIR
+const PECHE_SURVOL := Color("dfe4fa")
+const ROSE := Color("d63f4f")
+const OR := Color("d5dcff")
+const VERT := REUSSITE
+const GRIS_DOUX := SECONDAIRE
+const NUIT := Color("23253a")
+
 const TAILLE_TEXTE := 14
 const TAILLE_PETIT := 12
 const VERGER := preload("res://assets/caravane/verger.png")
+const NUNITO := preload("res://assets/polices/Nunito.ttf")
+
+# --- Mouvements ----------------------------------------------------------------------------------------------------
+
+## Secondes : un survol, un choix, une arrivée. Rien ne bouge en permanence.
+const DUREE_SURVOL := 0.12
+const DUREE_ARRIVEE := 0.2
 
 static var _theme: WeakRef
-static var _cuir: StyleBoxTexture
-static var _or: StyleBoxTexture
-static var _capsule: StyleBoxTexture
-static var _bois: StyleBoxTexture
+static var _fontes: Dictionary[int, WeakRef] = {}
+static var _boites: Dictionary[String, StyleBoxTexture] = {}
 
 
 ## Le moteur partage chaque image tant qu’une vue la garde. Les pages fermées et les
@@ -32,63 +94,155 @@ static func illustration(id: String) -> Texture2D:
 	return load("res://assets/caravane/%s.png" % id) as Texture2D
 
 
-static func police(famille := "Georgia", poids := 700, italique := false) -> Font:
-	var fonte := SystemFont.new()
-	fonte.font_names = PackedStringArray([famille])
-	fonte.font_weight = poids
-	fonte.font_italic = italique
-	fonte.fallbacks = [preload(Langues.CHEMIN_POLICE)]
-	return fonte
+static func icone(nom: String) -> Texture2D:
+	return load("res://assets/interface/%s.png" % nom) as Texture2D
 
 
-## Neuf zones extensibles. Les angles, les deux filets et le reflet gardent
-## leur épaisseur quelle que soit la largeur ou la hauteur du texte.
-static func _degrade(haut: Color, bas: Color, rayon: int, bord: int) -> StyleBoxTexture:
-	var cote := 96 if bord > 0 and rayon <= 12 else rayon * 2 + 6
-	var image := Image.create_empty(cote, cote, false, Image.FORMAT_RGBA8)
-	for y: int in cote:
-		var teinte := haut.lerp(bas, float(y) / (cote - 1))
-		for x: int in cote:
-			var coin := Vector2(mini(x, cote - 1 - x), mini(y, cote - 1 - y)) + Vector2.ONE * 0.5
-			var distance := rayon - (Vector2.ONE * rayon - coin).max(Vector2.ZERO).length()
-			var couleur := teinte
-			if bord > 0:
-				if y < bord * 2 + 3:
-					couleur = couleur.lightened(0.17)
-				couleur = OR.lerp(couleur, clampf(distance - bord * 2 + 0.5, 0, 1))
-				couleur = CONTOUR.lerp(couleur, clampf(distance - bord + 0.5, 0, 1))
-			couleur.a *= clampf(distance + 0.5, 0, 1)
-			image.set_pixel(x, y, couleur)
-	var boite_texture := StyleBoxTexture.new()
-	boite_texture.texture = ImageTexture.create_from_image(image)
-	boite_texture.set_texture_margin_all(rayon)
-	boite_texture.set_content_margin_all(0)
-	return boite_texture
+# --- Police --------------------------------------------------------------------------------------------------------
+
+## Partagée entre les fenêtres, relâchée avec la dernière.
+static func fonte(poids := 700) -> Font:
+	var gardee: FontVariation = _fontes[poids].get_ref() if _fontes.has(poids) else null
+	if gardee != null:
+		return gardee
+	var chinois := FontVariation.new()
+	chinois.base_font = preload(Langues.CHEMIN_POLICE)
+	# Noto Sans SC n'est embarquée qu'en maigre : le moteur l'épaissit pour suivre les titres.
+	chinois.variation_embolden = clampf((poids - 500) / 400.0, 0.0, 0.9)
+	# Ses lignes sont plus hautes que celles de Nunito : sans cela, chaque texte du jeu prendrait deux pixels de plus.
+	chinois.spacing_top = -2
+	var v := FontVariation.new()
+	v.base_font = NUNITO
+	v.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): poids}
+	v.fallbacks = [chinois]
+	_fontes[poids] = weakref(v)
+	return v
 
 
-static func cuir() -> StyleBoxTexture:
-	if not _cuir:
-		_cuir = _degrade(FAUVE, CONTOUR, 12, 3)
-	return _cuir
+## Transition. Seule la bande garde sa police étroite, prise dans Windows.
+static func police(famille := "", poids := 800, italique := false) -> Font:
+	if famille != "Calibri":
+		return fonte(poids)
+	var systeme := SystemFont.new()
+	systeme.font_names = PackedStringArray([famille])
+	systeme.font_weight = 700
+	systeme.font_italic = italique
+	systeme.fallbacks = [preload(Langues.CHEMIN_POLICE)]
+	return systeme
 
 
-static func dore() -> StyleBoxTexture:
-	if not _or:
-		_or = _degrade(Color("fff0b3"), ORANGE, 16, 0)
-	return _or
+# --- Formes --------------------------------------------------------------------------------------------------------
+
+## Neuf zones extensibles : les angles gardent leur rayon, le dégradé s'étire en hauteur.
+static func _degrade(nom: String, couleurs: Array[Color], positions: Array[float], rayon: int, hauteur := 0) -> StyleBoxTexture:
+	if _boites.has(nom):
+		return _boites[nom]
+	var cote := rayon * 2 + 6
+	var haut := maxi(hauteur, cote)
+	var fondu := Gradient.new()
+	fondu.colors = PackedColorArray(couleurs)
+	fondu.offsets = PackedFloat32Array(positions)
+	var image := Image.create_empty(cote, haut, false, Image.FORMAT_RGBA8)
+	for y: int in haut:
+		var teinte := fondu.sample(float(y) / (haut - 1))
+		image.fill_rect(Rect2i(0, y, cote, 1), teinte)
+		var bord := mini(y, haut - 1 - y) + 0.5
+		if bord >= rayon:
+			continue
+		for x: int in rayon:
+			var distance := rayon - Vector2(rayon - x - 0.5, rayon - bord).length()
+			var pixel := Color(teinte, teinte.a * clampf(distance + 0.5, 0.0, 1.0))
+			image.set_pixel(x, y, pixel)
+			image.set_pixel(cote - 1 - x, y, pixel)
+	var forme := StyleBoxTexture.new()
+	forme.texture = ImageTexture.create_from_image(image)
+	forme.set_texture_margin_all(rayon)
+	forme.set_content_margin_all(0)
+	_boites[nom] = forme
+	return forme
 
 
-static func capsule() -> StyleBoxTexture:
-	if not _capsule:
-		_capsule = _degrade(FAUVE, CONTOUR, 21, 3)
-	return _capsule
+static func fond_panneau() -> StyleBoxTexture:
+	return _degrade("panneau", [FOND_HAUT, FOND_MILIEU, FOND_BAS], [0.0, 0.52, 1.0], 26, 602)
 
 
-## Planche de la pancarte. Le cadre sombre se dessine dessous.
-static func bois() -> StyleBoxTexture:
-	if not _bois:
-		_bois = _degrade(Color("e9b26b"), Color("c07c3b"), 8, 0)
-	return _bois
+static func carte(rayon := 20) -> StyleBoxTexture:
+	return _degrade("carte%d" % rayon, [BLANC, CARTE_BAS], [0.0, 1.0], rayon)
+
+
+static func rail() -> StyleBoxFlat:
+	return boite(Color(RAIL, 0.93), Color.TRANSPARENT, 0, 22, 0, 0)
+
+
+static func anneau_selection(rayon := 20) -> StyleBoxFlat:
+	var anneau := boite(Color.TRANSPARENT, JAUNE, 4, rayon + 4, 0, 0)
+	anneau.draw_center = false
+	# L'anneau entoure la carte sans rien couvrir d'elle.
+	anneau.set_expand_margin_all(4)
+	return anneau
+
+
+# --- Boutons -------------------------------------------------------------------------------------------------------
+
+static func _etats(b: Button, normal: Color, survol: Color, appui: Color, inactif: Color, rayon: int, marge: float) -> void:
+	b.add_theme_stylebox_override("normal", boite(normal, Color.TRANSPARENT, 0, rayon, marge, 2))
+	b.add_theme_stylebox_override("hover", boite(survol, Color.TRANSPARENT, 0, rayon, marge, 2))
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, boite(appui, Color.TRANSPARENT, 0, rayon, marge, 2))
+	b.add_theme_stylebox_override("disabled", boite(inactif, Color.TRANSPARENT, 0, rayon, marge, 2))
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, INFO, 3, rayon, 0, 0))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+static func _encre(b: Button, couleur: Color, inactive: Color) -> void:
+	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_pressed_color"]:
+		b.add_theme_color_override(propriete, couleur)
+	b.add_theme_color_override("font_disabled_color", inactive)
+
+
+static func bouton_principal(b: Button, taille := 16) -> void:
+	_etats(b, JAUNE, Color("ffe26b"), Color("f7c91c"), Color("e4e7f4"), 16, 8)
+	_encre(b, ENCRE, SECONDAIRE)
+	b.add_theme_font_override("font", fonte(800))
+	b.add_theme_font_size_override("font_size", taille)
+
+
+static func bouton_secondaire(b: Button, taille := 14) -> void:
+	_etats(b, BOUTON_CLAIR, Color("dfe4fa"), Color("cfd7f7"), Color("f1f2f8"), 14, 8)
+	_encre(b, ENCRE, SECONDAIRE)
+	b.add_theme_font_override("font", fonte(800))
+	b.add_theme_font_size_override("font_size", taille)
+
+
+static func bouton_rond(b: Button) -> void:
+	_etats(b, RAIL, Color("4a4d68"), Color("23253a"), RAIL, 18, 0)
+	_encre(b, BLANC, BLANC)
+	b.add_theme_font_override("font", fonte(800))
+	b.add_theme_font_size_override("font_size", 19)
+
+
+static func onglet_rail(b: Button) -> void:
+	b.toggle_mode = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	# L'image ne pousse pas la hauteur du bouton : neuf onglets tiennent dans le rail.
+	b.expand_icon = true
+	b.add_theme_constant_override("icon_max_width", 24)
+	b.add_theme_constant_override("h_separation", 0)
+	b.add_theme_font_override("font", fonte(700))
+	b.add_theme_font_size_override("font_size", 11)
+	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.12), BLANC, Color.TRANSPARENT, 17, 1)
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var fond := b.get_theme_stylebox(etat)
+		fond.content_margin_top = 10
+		fond.content_margin_bottom = 0
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, JAUNE, 3, 17, 0, 0))
+	for propriete: String in ["font", "icon"]:
+		for etat: String in ["normal", "hover", "focus"]:
+			var cle := "%s_%scolor" % [propriete, "" if etat == "normal" and propriete == "font" else etat + "_"]
+			b.add_theme_color_override(cle, BLANC)
+		for etat: String in ["pressed", "hover_pressed"]:
+			b.add_theme_color_override("%s_%s_color" % [propriete, etat], ENCRE)
 
 
 ## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut
@@ -98,44 +252,196 @@ static func desactiver(bouton: Button, inactif: bool) -> void:
 	bouton.focus_mode = Control.FOCUS_CLICK if inactif else Control.FOCUS_ALL
 
 
-static func onglet(bouton: Button) -> void:
-	bouton.toggle_mode = true
-	bouton.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bouton.add_theme_font_size_override("font_size", 17)
-	bouton.add_theme_color_override("font_color", CREME)
-	bouton.add_theme_stylebox_override("normal", boite(FAUVE, OR, 1, 7, 6, 2))
-	bouton.add_theme_stylebox_override("hover", boite(PECHE, OR, 1, 7, 6, 2))
-	for etat: String in ["pressed", "hover_pressed"]:
-		bouton.add_theme_stylebox_override(etat, dore())
+# --- Textes et étiquettes -----------------------------------------------------------------------------------------
+
+static func texte_clair(label: Label, taille: int, poids := 700) -> void:
+	label.add_theme_font_override("font", fonte(poids))
+	label.add_theme_font_size_override("font_size", taille)
+	label.add_theme_color_override("font_color", BLANC)
+	label.add_theme_color_override("font_outline_color", Color("41579f", 0.6))
+	label.add_theme_constant_override("outline_size", 4)
 
 
-## Le verger est plus large que le cadre. On recoupe les deux côtés à parts égales (même calcul que
-## TextureRect.STRETCH_KEEP_ASPECT_COVERED). Le parent le peint lui-même, sans nœud à lui : un décor vide et visible
-## en premier enfant du conteneur des pages faisait perdre au lecteur d'écran tout le contenu du panneau après un
-## changement de langue (Godot 4.7.2, AccessKit ; mesuré au lot 7, conv-2552, tests/interface/test_arbre_competences.gd).
-static func verger(parent: Control) -> void:
-	parent.draw.connect(_peindre_verger.bind(parent))
-	parent.resized.connect(parent.queue_redraw)
+static func pastille(label: Label, fond: Color, encre: Color, taille := 13) -> void:
+	label.add_theme_font_override("font", fonte(800))
+	label.add_theme_font_size_override("font_size", taille)
+	label.add_theme_color_override("font_color", encre)
+	label.add_theme_stylebox_override("normal", boite(fond, Color.TRANSPARENT, 0, 10, 7, 1))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
-static func _peindre_verger(parent: Control) -> void:
-	var cadre := parent.size
-	if cadre.x <= 0.0 or cadre.y <= 0.0:
-		return
-	var image := VERGER.get_size()
-	var echelle := maxf(cadre.x / image.x, cadre.y / image.y)
-	var source := Rect2((image * echelle - cadre).abs() / echelle / 2.0, cadre / echelle)
-	parent.draw_texture_rect_region(VERGER, Rect2(Vector2.ZERO, cadre), source)
+static func pastille_sombre(label: Label, taille := 12) -> void:
+	pastille(label, Color(RAIL, 0.92), BLANC, taille)
 
+
+static func titre_page(parent: Control) -> Label:
+	var titre := Label.new()
+	texte_clair(titre, 26, 800)
+	titre.position = Vector2(114, 12)
+	titre.size = Vector2(684, 34)
+	titre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	titre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(titre)
+	var filet := TextureRect.new()
+	var fondu := GradientTexture2D.new()
+	fondu.gradient = Gradient.new()
+	fondu.gradient.colors = PackedColorArray([Color(BLANC, 0.69), Color(BLANC, 0.19)])
+	fondu.width = 128
+	fondu.height = 1
+	filet.texture = fondu
+	filet.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	filet.position = Vector2(114, 51)
+	filet.size = Vector2(684, 2)
+	filet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(filet)
+	return titre
+
+
+# --- Barres --------------------------------------------------------------------------------------------------------
+
+static func barre(b: ProgressBar, couleur: Color, fond := RAIL_BARRE) -> void:
+	b.show_percentage = false
+	b.custom_minimum_size.y = 8
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("background", boite(fond, Color.TRANSPARENT, 0, 4, 0, 0))
+	b.add_theme_stylebox_override("fill", boite(couleur, Color.TRANSPARENT, 0, 4, 0, 0))
+
+
+static func defilement(b: VScrollBar, clair := true) -> void:
+	# Les marges du rail fixent sa largeur, celles du curseur sa taille minimale.
+	b.add_theme_stylebox_override("scroll", boite(Color(BLANC if clair else ENCRE, 0.12), Color.TRANSPARENT, 0, 3, 3, 0))
+	var pouce := boite(Color(BLANC, 0.75) if clair else Color("a9b0d3"), Color.TRANSPARENT, 0, 3, 0, 10)
+	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		b.add_theme_stylebox_override(etat, pouce)
+
+
+# --- Composants qui se dessinent -----------------------------------------------------------------------------------
+
+## Icône du métier sur son carré de couleur.
+class Puce:
+	extends Control
+	var metier := "":
+		set(valeur):
+			metier = valeur
+			# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage.
+			_icone = Style.icone("metier-" + metier) if METIERS.has(metier) else null
+			queue_redraw()
+	var _icone: Texture2D
+
+	func _init(p_metier := "", cote := 24.0) -> void:
+		metier = p_metier
+		custom_minimum_size = Vector2(cote, cote)
+		size = custom_minimum_size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		if _icone == null:
+			return
+		draw_style_box(Style.boite(METIERS[metier], Color.TRANSPARENT, 0, roundi(size.x / 3.0), 0, 0), Rect2(Vector2.ZERO, size))
+		var trait_icone := size * 0.68
+		draw_texture_rect(_icone, Rect2((size - trait_icone) * 0.5, trait_icone), false)
+
+
+## Choix entre plusieurs vues : pilule blanche sur la vue ouverte. Les boutons se partagent la largeur selon leur texte.
+class Capsule:
+	extends PanelContainer
+	var boutons: Array[Button] = []
+	var _rangee := HBoxContainer.new()
+	var _groupe := ButtonGroup.new()
+
+	func _init() -> void:
+		add_theme_stylebox_override("panel", Style.boite(RAIL, Color.TRANSPARENT, 0, 18, 3, 3))
+		_rangee.add_theme_constant_override("separation", 0)
+		add_child(_rangee)
+
+	func ajouter(libelle: String, rappel: Callable) -> Button:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = _groupe
+		b.button_pressed = boutons.is_empty()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		Style._etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), BLANC, Color.TRANSPARENT, 15, 8)
+		b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, JAUNE, 2, 15, 0, 0))
+		Style._encre(b, BLANC, Color("b9bdd3"))
+		for etat: String in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(etat, ENCRE)
+		b.add_theme_font_override("font", Style.fonte(700))
+		b.add_theme_font_size_override("font_size", 13)
+		b.pressed.connect(rappel)
+		_rangee.add_child(b)
+		boutons.append(b)
+		ecrire(boutons.size() - 1, libelle)
+		return b
+
+	## La part de largeur suit la longueur du texte dans la langue du joueur.
+	func ecrire(i: int, libelle: String) -> void:
+		boutons[i].text = libelle
+		boutons[i].size_flags_stretch_ratio = maxf(1.0, Style.fonte(700).get_string_size(libelle, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0)
+
+
+## Barre de vie : le chiffre se lit sur le rail comme sur la couleur.
+class BarreVie:
+	extends Control
+	const ROUGE_SOUS := 0.3
+	var vie := 0.0
+	var total := 1.0
+
+	func _init() -> void:
+		custom_minimum_size.y = 18
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func montrer(p_vie: float, p_total: float) -> void:
+		vie = p_vie
+		total = maxf(1.0, p_total)
+		queue_redraw()
+
+	func _draw() -> void:
+		var part := clampf(vie / total, 0.0, 1.0)
+		draw_style_box(Style.boite(RAIL_BARRE, Color.TRANSPARENT, 0, 9, 0, 0), Rect2(Vector2.ZERO, size))
+		if part > 0.0:
+			var couleur := DANGER if part < ROUGE_SOUS else REUSSITE
+			draw_style_box(Style.boite(couleur, Color.TRANSPARENT, 0, 9, 0, 0), Rect2(0, 0, maxf(size.y, size.x * part), size.y))
+		var police_vie := Style.fonte(800)
+		var origine := Vector2(0, (size.y + police_vie.get_ascent(12) - police_vie.get_descent(12)) * 0.5)
+		draw_string_outline(police_vie, origine, str(ceili(vie)), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, 4, ENCRE)
+		draw_string(police_vie, origine, str(ceili(vie)), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, BLANC)
+
+
+## Halo clair sous un Mon en grand : un ovale plein et deux cercles fins.
+class Socle:
+	extends Control
+	## Demi-axes de l'ovale plein à l'échelle 1 ; les cercles vont jusqu'à 176 × 54.
+	const OVALE := Vector2(104, 30)
+	var echelle := 1.0:
+		set(valeur):
+			echelle = valeur
+			queue_redraw()
+
+	func _init(p_echelle := 1.0) -> void:
+		echelle = p_echelle
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var centre := size * 0.5
+		Lisse.polyligne(self, Lisse.points_ellipse(centre, Vector2(176, 54) * echelle, 96), Color(BLANC, 0.5), 1.0, true)
+		var tirets := Lisse.points_ellipse(centre, Vector2(140, 42) * echelle, 160)
+		for i: int in range(0, 160, 5):
+			Lisse.polyligne(self, tirets.slice(i, i + 4), Color(BLANC, 0.7), 1.0)
+		Lisse.ellipse(self, centre, OVALE * echelle, Color(BLANC, 0.45))
+		Lisse.polyligne(self, Lisse.points_ellipse(centre, OVALE * echelle, 72), BLANC, 2.0, true)
+
+
+# --- Thème commun --------------------------------------------------------------------------------------------------
 
 static func _interrupteur(t: Theme) -> void:
 	t.set_font_size("font_size", "CheckButton", 20)
 	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		t.set_color(propriete, "CheckButton", CREME)
-	t.set_color("font_disabled_color", "CheckButton", Color("e6c6ab"))
+	t.set_color("font_disabled_color", "CheckButton", Color("c9cde0"))
 	for etat: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
 		var actif := etat.begins_with("checked")
-		var fond := Color("1fc89b") if actif else Color("8e8d92")
+		var fond := REUSSITE if actif else Color("9aa0bb")
 		var centre := Vector2(46 if actif else 14, 14)
 		var image := Image.create_empty(60, 28, false, Image.FORMAT_RGBA8)
 		for x: int in 60:
@@ -154,36 +460,71 @@ static func theme() -> Theme:
 	if t != null:
 		return t
 	t = Theme.new()
-	t.default_font = police("Georgia", 400)
+	t.default_font = fonte(600)
 	t.default_font_size = TAILLE_TEXTE
-	t.set_color("font_color", "Label", CONTOUR)
-	t.set_font("font", "Button", police())
-	t.set_font("font", "CheckButton", t.get_font("font", "Button"))
-	t.set_stylebox("focus", "Button", boite(Color.TRANSPARENT, Color("19768a"), 3, 8, 0, 0))
-	t.set_stylebox("focus", "CheckButton", boite(Color.TRANSPARENT, OR, 2, 6, 0, 0))
+	t.set_color("font_color", "Label", ENCRE)
+	t.set_font("font", "Button", fonte(800))
+	t.set_font("font", "CheckButton", fonte(800))
+	t.set_stylebox("focus", "Button", boite(Color.TRANSPARENT, INFO, 3, 14, 0, 0))
+	t.set_stylebox("focus", "CheckButton", boite(Color.TRANSPARENT, JAUNE, 2, 8, 0, 0))
 	for propriete: String in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color", "font_pressed_color"]:
-		t.set_color(propriete, "Button", CONTOUR)
-	t.set_color("font_disabled_color", "Button", GRIS_DOUX)
+		t.set_color(propriete, "Button", ENCRE)
+	t.set_color("font_disabled_color", "Button", SECONDAIRE)
 	_interrupteur(t)
-	t.set_stylebox("normal", "Button", boite(CREME, FAUVE, 2, 8, 8, 4))
-	t.set_stylebox("hover", "Button", boite(PECHE_SURVOL, FAUVE, 2, 8, 8, 4))
+	t.set_stylebox("normal", "Button", boite(BLANC, OR, 1, 14, 8, 4))
+	t.set_stylebox("hover", "Button", boite(BOUTON_CLAIR, OR, 1, 14, 8, 4))
 	for etat: String in ["pressed", "hover_pressed"]:
-		t.set_stylebox(etat, "Button", boite(ORANGE, CONTOUR, 2, 8, 8, 4))
-	t.set_stylebox("disabled", "Button", boite(Color("ebdfcb"), GRIS_DOUX, 1, 8, 8, 4))
+		t.set_stylebox(etat, "Button", boite(JAUNE, Color.TRANSPARENT, 0, 14, 8, 4))
+	t.set_stylebox("disabled", "Button", boite(Color("e4e7f4"), Color.TRANSPARENT, 0, 14, 8, 4))
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var fond := Color(CREME, 0.12) if etat.contains("hover") else Color.TRANSPARENT
-		t.set_stylebox(etat, "CheckButton", boite(fond, Color.TRANSPARENT, 0, 6, 0, 2))
-	t.set_stylebox("panel", "PanelContainer", boite(CREME, CONTOUR, 3, 12, 12, 10))
-	t.set_stylebox("panel", "TooltipPanel", boite(CONTOUR, OR, 2, 8, 10, 6))
-	t.set_color("font_color", "TooltipLabel", CREME)
+		var fond := Color(BLANC, 0.12) if etat.contains("hover") else Color.TRANSPARENT
+		t.set_stylebox(etat, "CheckButton", boite(fond, Color.TRANSPARENT, 0, 8, 0, 2))
+	t.set_stylebox("panel", "PanelContainer", boite(BLANC, Color.TRANSPARENT, 0, 16, 12, 10))
+	t.set_stylebox("panel", "TooltipPanel", boite(RAIL, Color.TRANSPARENT, 0, 12, 12, 8))
+	t.set_color("font_color", "TooltipLabel", BLANC)
 	t.set_font_size("font_size", "TooltipLabel", TAILLE_PETIT)
 	# Les marges du rail fixent sa largeur, celles du curseur sa taille minimale.
-	t.set_stylebox("scroll", "VScrollBar", boite(Color(CONTOUR, 0.12), Color.TRANSPARENT, 0, 5, 5, 0))
-	var curseur := boite(FAUVE, Color.TRANSPARENT, 0, 5, 0, 10)
+	t.set_stylebox("scroll", "VScrollBar", boite(Color(ENCRE, 0.08), Color.TRANSPARENT, 0, 4, 4, 0))
+	var curseur := boite(Color("a9b0d3"), Color.TRANSPARENT, 0, 4, 0, 10)
 	for etat: String in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(etat, "VScrollBar", curseur)
 	_theme = weakref(t)
 	return t
+
+
+# --- Transition (voir en tête) -------------------------------------------------------------------------------------
+
+static func cuir() -> StyleBoxTexture:
+	return _degrade("cuir", [Color("454862"), RAIL], [0.0, 1.0], 16)
+
+
+static func dore() -> StyleBoxTexture:
+	return _degrade("dore", [Color("ffe26b"), JAUNE], [0.0, 1.0], 16)
+
+
+static func capsule() -> StyleBoxTexture:
+	return _degrade("capsule", [Color("454862"), RAIL], [0.0, 1.0], 21)
+
+
+## Planche de la pancarte.
+static func bois() -> StyleBoxTexture:
+	return _degrade("bois", [Color("e9b26b"), Color("c07c3b")], [0.0, 1.0], 8)
+
+
+static func onglet(b: Button) -> void:
+	b.toggle_mode = true
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bouton_secondaire(b, 15)
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, boite(JAUNE, Color.TRANSPARENT, 0, 14, 8, 2))
+
+
+## Le parent peint lui-même son fond, sans nœud à lui : un décor vide et visible en premier enfant du conteneur des
+## pages faisait perdre au lecteur d'écran tout le contenu du panneau après un changement de langue (Godot 4.7.2,
+## AccessKit ; mesuré au lot 7, conv-2552, tests/interface/test_arbre_competences.gd).
+static func verger(parent: Control) -> void:
+	parent.draw.connect(func() -> void: parent.draw_style_box(fond_panneau(), Rect2(Vector2.ZERO, parent.size)))
+	parent.resized.connect(parent.queue_redraw)
 
 
 ## Boîte aux coins ronds, bord lissé : `marge_x` / `marge_y` = place entre le bord et le contenu.

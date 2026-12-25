@@ -185,7 +185,7 @@ func test_collection_et_fiche_separent_apparences_et_capture_dans_les_trois_lang
 		var aspect: int = p.steam.fiches()[1].uid
 		cas._disposer(vue)
 		var pile := vue._grille.get_node("Carte_tricopaga") as Souris.Panneau.Carte
-		verifier_egal(pile.vignette.get_node("Quantite").text, "×1 · Steam ×2", code + " comptes séparés")
+		verifier_egal(pile.find_child("Quantite", true, false).text, "×1 · Steam ×2", code + " comptes séparés")
 		cas._cliquer(pile)
 		verifier_egal(vue._guide_collection.text, Souris.Langues.texte("ASPECT_PILE",
 			[Souris.Langues.nom_espece(p.especes.tricopaga), 1, 2]), code + " titre")

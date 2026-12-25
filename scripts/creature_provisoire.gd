@@ -31,6 +31,9 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 var x_min: float = 0.0
 var x_max: float = 0.0
 
+## Faux sur le socle lumineux du panneau, que l'ombre au sol recouvrirait de gris.
+var avec_ombre: bool = true
+
 var _etat: Etat = Etat.MARCHE
 var _cible_x: float = 0.0
 var _direction: float = 1.0
@@ -140,7 +143,7 @@ func _draw() -> void:
 	# Ombre au sol : ne suit pas le saut, rétrécit quand la créature monte.
 	# Une créature encore à demi cachée n'a pas d'ombre : elle déborderait sur les cartels.
 	var ombre: float = 1.0 - _saut / 24.0
-	if coupe_droite == INF:
+	if avec_ombre and coupe_droite == INF:
 		Lisse.ellipse(self, Vector2(0.0, -1.0), Vector2(TAILLE * ombre, TAILLE * 0.28), Color(0.0, 0.0, 0.0, 0.25))
 	# Corps : étirement autour des pieds, regard dans le sens de la marche.
 	draw_set_transform(Vector2(0.0, -_saut), 0.0, Vector2(_etirement.x * _direction, _etirement.y))

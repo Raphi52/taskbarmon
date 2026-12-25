@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Tractatou, stade 2 de Patatou : au volant de son petit tracteur vert, cageot de maïs à l'arrière. -->
+<style>
+svg{--corps:#e3ae5e;--ombre:#bd7f38;--reflet:#f8d691}
+svg.v1{--corps:#8fd152;--ombre:#5ba53a;--reflet:#c8f090}
+svg.v2{--corps:#ac74f4;--ombre:#7d49d2;--reflet:#d6b4ff}
+svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
+</style>
+<defs>
+<path id="patate" d="M150 226C182 164 376 158 412 222C426 250 420 284 432 320C462 400 420 484 288 486C150 488 88 414 118 342C132 306 136 262 150 226Z"/><clipPath id="patate-c"><use href="#patate"/></clipPath>
+<path id="bord" d="M50 238C34 220 44 200 74 186C150 150 212 138 276 138C352 138 432 164 472 206C490 234 470 252 438 240C340 200 200 204 92 248C76 252 60 248 50 238Z"/><clipPath id="bord-c"><use href="#bord"/></clipPath>
+<path id="calotte" d="M160 176C158 112 206 74 274 74C342 74 388 110 390 170C330 146 222 146 160 176Z"/><clipPath id="calotte-c"><use href="#calotte"/></clipPath>
+<path id="capot" d="M262 346C262 332 272 324 288 324L436 330C462 332 476 346 478 368L480 424L262 424Z"/><clipPath id="capot-c"><use href="#capot"/></clipPath>
+<path id="aile" d="M22 398C22 336 72 302 136 302C206 302 250 342 254 404L220 404C214 364 184 342 138 342C92 342 62 364 56 404Z"/><clipPath id="aile-c"><use href="#aile"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- cageot de maïs -->
+<g fill="#ffd83d" stroke-width="6"><path d="M14 268C6 238 18 210 36 208C56 212 62 240 56 270Z"/><path d="M50 268C46 234 60 214 78 216C96 222 98 246 90 270Z"/></g><path d="M28 212L28 262M43 212L44 262M14 228L54 228M12 244L56 244M70 220L66 262M84 222L82 262M54 236L94 238M54 250L92 252" fill="none" stroke="#e79a1c" stroke-width="3.6"/><path d="M8 264C6 246 10 238 20 236C26 248 30 254 34 264ZM56 264C56 250 62 244 74 246C76 254 78 258 80 264Z" fill="#6cc24a" stroke-width="5.5"/>
+<path d="M8 262L108 262L108 350L16 350Z" fill="#b06a3c"/><path d="M12 290L108 290M14 320L108 320" fill="none" stroke-width="5"/><path d="M22 276L60 276" fill="none" stroke="#d18d59" stroke-width="6"/>
+<!-- siège -->
+<path d="M92 340C84 306 86 274 98 258C110 250 128 254 134 268L150 340Z" fill="#7a4632"/>
+<!-- pot d'échappement -->
+<path d="M400 340L400 248L424 248L424 340Z" fill="#8d8a9e"/><path d="M392 252C390 236 397 228 412 228C427 228 434 236 432 252Z" fill="#ffc933" stroke-width="6.5"/>
+<!-- Patatou -->
+<g transform="translate(10 2) scale(.74)" stroke-width="9.5">
+<!-- patate -->
+<use href="#patate" fill="var(--corps)"/>
+<g clip-path="url(#patate-c)" stroke="none"><path d="M110 330C150 420 220 456 300 456C370 456 410 420 440 340L440 500L110 500Z" fill="var(--ombre)"/><path d="M100 200C200 176 380 176 450 220L440 262C340 222 210 226 110 268Z" fill="var(--ombre)"/>
+<path d="M148 330C142 352 142 372 150 392" fill="none" stroke="var(--reflet)" stroke-width="12"/><g fill="var(--ombre)"><ellipse cx="196" cy="290" rx="9" ry="6"/><ellipse cx="150" cy="430" rx="10" ry="7"/><ellipse cx="222" cy="446" rx="8" ry="6"/><ellipse cx="404" cy="372" rx="7" ry="9"/></g></g><use href="#patate" fill="none"/>
+<!-- visage -->
+<ellipse cx="282" cy="298" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="288" cy="298" rx="27" ry="36" fill="#2b2033"/><path d="M265 314C276 306 300 306 311 314C308 328 299 334 288 334C277 334 268 328 265 314Z" fill="#4a6b26"/><circle cx="294" cy="281" r="12" fill="#fff"/></g>
+<ellipse cx="394" cy="294" rx="20" ry="34" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="392" cy="294" rx="17" ry="32" fill="#2b2033"/><path d="M378 308C385 301 399 301 406 308C404 320 399 326 392 326C385 326 380 320 378 308Z" fill="#4a6b26"/><circle cx="395" cy="279" r="9.5" fill="#fff"/>
+<ellipse cx="240" cy="344" rx="22" ry="14" fill="#ff9d8e"/><ellipse cx="418" cy="336" rx="9" ry="11" fill="#ff9d8e"/></g>
+<path d="M320 328Q344 338 368 327Q368 366 344 367Q321 365 320 328Z" fill="#7a2440" stroke-width="6"/><path d="M328 353Q344 342 361 352Q356 364 344 364Q333 363 328 353Z" fill="#ff8398" stroke="none"/>
+<!-- germe et chapeau -->
+<path d="M262 80C258 64 260 50 268 38" fill="none" stroke-width="20"/><path d="M262 84C258 64 260 50 268 38" fill="none" stroke="#6cc24a" stroke-width="7"/>
+<path d="M266 44C236 50 208 34 204 10C238 4 266 16 266 44Z" fill="#7bd052" stroke-width="7.5"/><path d="M268 46C274 20 302 8 334 18C328 46 300 58 268 46Z" fill="#7bd052" stroke-width="7.5"/><path d="M222 18C234 22 244 28 252 36M316 26C304 28 292 32 282 38" fill="none" stroke="#c0f08e" stroke-width="6"/>
+<use href="#bord" fill="#ffd45e"/>
+<g clip-path="url(#bord-c)" stroke="none"><path d="M20 262C120 196 200 182 290 180C370 180 430 200 490 236L480 280L30 280Z" fill="#e9a531"/><path d="M78 204C96 194 114 187 132 181" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
+<use href="#calotte" fill="#ffd45e"/>
+<g clip-path="url(#calotte-c)" stroke="none"><path d="M150 180C156 120 180 88 226 72C202 100 196 130 200 160Z" fill="#e9a531"/><path d="M230 98C244 92 258 90 274 90" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#calotte" fill="none"/>
+<g clip-path="url(#calotte-c)"><path d="M140 142C220 106 330 106 410 138L410 190L140 190Z" fill="#ef4850" stroke-width="6.5"/><path d="M150 172C220 140 330 140 400 168L400 190L150 190Z" fill="#c22f42" stroke="none"/></g>
+<path d="M160 176C158 112 206 74 274 74C342 74 388 110 390 170C330 146 222 146 160 176Z" fill="none"/>
+<path d="M160 160C130 144 104 150 94 172C108 180 116 190 116 206C140 204 158 188 166 172Z" fill="#ef4850" stroke-width="7.5"/><path d="M160 156C140 128 116 116 90 124C94 138 92 148 86 160C108 172 142 172 164 164Z" fill="#ef4850" stroke-width="7.5"/><path d="M108 138C122 140 134 146 144 154" fill="none" stroke="#ff938d" stroke-width="6"/><circle cx="168" cy="162" r="14" fill="#ef4850" stroke-width="7.5"/>
+</g>
+<!-- tracteur -->
+<use href="#capot" fill="#5cbf4a"/><g clip-path="url(#capot-c)" stroke="none"><path d="M250 398C330 404 420 404 490 394L490 430L250 430Z" fill="#368f3c"/><path d="M286 339L384 343" fill="none" stroke="#b5ec8e" stroke-width="9"/></g><use href="#capot" fill="none"/>
+<path d="M448 346L474 350L478 410L448 410Z" fill="#ffc933" stroke-width="6"/><path d="M456 364L468 364M456 379L469 379M456 394L469 394" fill="none" stroke-width="5"/>
+<circle cx="426" cy="362" r="19" fill="#ffc933" stroke-width="6.5"/><circle cx="428" cy="362" r="11" fill="#fff4a8" stroke-width="4.5"/>
+<path d="M298 364L378 364M298 380L364 380" fill="none" stroke="#368f3c" stroke-width="7"/>
+<path d="M200 418L486 418C494 418 498 424 498 430C498 438 494 444 486 444L200 444Z" fill="#ffc933"/><path d="M290 428L360 428" fill="none" stroke="#fff3b8" stroke-width="5"/>
+<!-- volant et bras -->
+<path d="M292 332L276 304" fill="none" stroke-width="17"/><path d="M292 332L276 304" fill="none" stroke="#8d8a9e" stroke-width="5"/>
+<ellipse cx="272" cy="304" rx="40" ry="14" transform="rotate(-10 272 304)" fill="none" stroke-width="19"/><ellipse cx="272" cy="304" rx="40" ry="14" transform="rotate(-10 272 304)" fill="none" stroke="#7a4632" stroke-width="6.5"/>
+<clipPath id="buste"><use href="#patate" transform="translate(10 2) scale(.74)"/></clipPath>
+<g clip-path="url(#buste)"><path d="M60 296C130 280 200 286 232 296C248 304 248 322 232 328C200 334 160 332 60 330" fill="var(--corps)" stroke-width="7"/><path d="M350 262C316 264 296 280 292 294C292 308 306 314 318 308C330 302 340 296 352 292" fill="var(--corps)" stroke-width="7"/></g>
+<clipPath id="flancs"><rect y="250" width="512" height="62"/></clipPath><g clip-path="url(#flancs)"><use href="#patate" transform="translate(10 2) scale(.74)" fill="none" stroke-width="9.5"/></g>
+<use href="#aile" fill="#5cbf4a"/><g clip-path="url(#aile-c)" stroke="none"><path d="M150 346C200 350 226 372 222 410L262 410L250 350L200 314Z" fill="#368f3c"/><path d="M48 360C60 336 86 322 116 318" fill="none" stroke="#b5ec8e" stroke-width="8"/></g><use href="#aile" fill="none"/>
+<circle cx="138" cy="416" r="84" fill="#5b5470"/><path d="M71 437A71 71 0 0 0 205 437" fill="none" stroke="#403a55" stroke-width="14"/><path d="M221 416L208 424M213 452L198 454M190 481L175 476M156 497L145 487M120 497L114 483M86 481L87 466M63 452L71 439M55 416L68 408M63 380L78 378M86 351L101 356M120 335L131 345M156 335L162 349M190 351L189 366M213 380L205 393" fill="none" stroke-width="6.5"/><circle cx="138" cy="416" r="47" fill="#ffc933" stroke-width="6.5"/><path d="M106 424A34 34 0 0 0 170 424" fill="none" stroke="#ee9f1d" stroke-width="10"/><circle cx="138" cy="416" r="17" fill="#fff0a6" stroke-width="5"/>
+<circle cx="410" cy="448" r="53" fill="#5b5470"/><path d="M368 461A45 45 0 0 0 452 461" fill="none" stroke="#403a55" stroke-width="9"/><path d="M462 448L450 453M454 476L441 473M432 495L422 486M403 499L400 487M376 487L380 475M360 463L371 455M360 433L373 432M376 409L388 415M403 397L409 408M432 401L431 414M454 420L446 431" fill="none" stroke-width="6.5"/><circle cx="410" cy="448" r="30" fill="#ffc933" stroke-width="6.5"/><path d="M390 453A21 21 0 0 0 430 453" fill="none" stroke="#ee9f1d" stroke-width="6"/><circle cx="410" cy="448" r="11" fill="#fff0a6" stroke-width="5"/>
+</g></svg>

@@ -123,21 +123,65 @@ func test_sauvegarde_d_avant_reprise_et_donnees_abimees() -> void:
 	verifier_egal(p.onglets.vers_dict(), {}, "rien à garder une fois tout découvert")
 
 
-func test_barre_courte_puis_complete_a_largeur_egale() -> void:
+func test_rail_court_puis_complet_a_hauteur_egale() -> void:
 	var cas := _ouvrir()
 	var vue := cas.panneau
 	verifier_egal(_visibles(vue), ["equipe", "reglages"] as Array[String], "avec Aventure : trois onglets")
 	verifier(not vue.pancarte.visible, "aucune pancarte au départ")
 	var equipe := vue._boutons_onglets[Onglet.EQUIPE]
 	var reglages := vue._boutons_onglets[Onglet.REGLAGES]
-	var avant := [equipe.size.x, reglages.global_position.x]
-	verifier(reglages.global_position.x > 900, "Réglages reste à droite")
+	var avant := [equipe.size.y, reglages.global_position.y]
+	verifier(reglages.global_position.y > 500, "Réglages reste en bas")
 	cas.p.onglets.tout_ouvrir()
 	cas._disposer(vue)
 	verifier_egal(_visibles(vue).size(), 8, "avec Aventure : neuf onglets")
 	verifier(not vue._place_libre.visible, "plus de place libre")
-	verifier(absf(equipe.size.x - avant[0]) <= 4 and absf(reglages.global_position.x - avant[1]) <= 4,
-		"mêmes largeurs, à la séparation près : %s puis %s" % [avant, [equipe.size.x, reglages.global_position.x]])
+	verifier(absf(equipe.size.y - avant[0]) <= 4 and absf(reglages.global_position.y - avant[1]) <= 4,
+		"mêmes places, à la séparation près : %s puis %s" % [avant, [equipe.size.y, reglages.global_position.y]])
+	var langue := TranslationServer.get_locale()
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		cas._disposer(vue)
+		for bouton: Button in [vue._direct] + vue._boutons_onglets:
+			verifier(Panneau.ZONE_RAIL.encloses(bouton.get_global_rect()), "%s dans le rail en %s" % [bouton.text, code])
+			var largeur := bouton.get_theme_font("font").get_string_size(bouton.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			verifier(largeur <= bouton.size.x and bouton.icon != null, "« %s » entier sous son icône en %s" % [bouton.text, code])
+	Langues.choisir(langue)
+	cas._demonter()
+
+
+func test_les_fleches_parcourent_le_rail_et_tab_y_fait_un_seul_arret() -> void:
+	var cas := _ouvrir()
+	var vue := cas.panneau
+	var equipe := vue._boutons_onglets[Onglet.EQUIPE]
+	var reglages := vue._boutons_onglets[Onglet.REGLAGES]
+	vue._direct.grab_focus()
+	for etape: Array in [[KEY_DOWN, equipe], [KEY_DOWN, reglages], [KEY_DOWN, vue._direct], [KEY_UP, reglages], [KEY_UP, equipe]]:
+		cas._touche(etape[0])
+		var attendu := etape[1] as Button
+		verifier(attendu.has_focus() and attendu.button_pressed, "flèche jusqu'à %s, page ouverte" % attendu.text)
+		var arrets := vue._rail.get_children().filter(func(n: Node) -> bool: return n is Button and n.focus_mode == Control.FOCUS_ALL)
+		verifier_egal(arrets, [attendu], "un seul arrêt de Tab dans le rail")
+	cas._touche(KEY_TAB)
+	var suivant := cas.vue.gui_get_focus_owner()
+	verifier(suivant != null and vue.mon_equipe.is_ancestor_of(suivant), "Tab passe du rail à la page")
+	cas._demonter()
+
+
+## Les pages pas encore refaites restent entre le rail, les deux boutons ronds et les bords.
+func test_chaque_page_tient_a_droite_du_rail_sous_les_boutons() -> void:
+	var cas := _ouvrir()
+	var vue := cas.panneau
+	cas.p.onglets.tout_ouvrir()
+	var pages: Array = vue._pages.filter(func(p: Control) -> bool: return p.get_parent() == vue._hote)
+	pages.append(vue.aventure)
+	for page: Control in pages:
+		var cadre := page.get_global_rect()
+		verifier(cadre.position.x >= Panneau.ZONE_RAIL.end.x and Rect2(Vector2.ZERO, Panneau.TAILLE).encloses(cadre)
+			and not cadre.intersects(Panneau.ZONE_BOUTONS), "page %s dans sa zone : %s" % [page.name, cadre])
+	for bouton: Button in [vue._aide, vue._fermer]:
+		verifier(Panneau.ZONE_BOUTONS.encloses(bouton.get_global_rect()), "bouton %s à sa place" % bouton.text)
 	cas._demonter()
 
 

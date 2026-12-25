@@ -176,7 +176,7 @@ func _mode(auto: bool) -> void:
 
 func _disposer() -> void:
 	for i: int in boutons.size():
-		var x: float = [0.33, 0.67, 0.18, 0.5, 0.82][i]
+		var x: float = [0.33, 0.67, 0.165, 0.5, 0.835][i]
 		var y := 72.0 if i < 2 else size.y - 138.0
 		boutons[i].position = (Vector2(size.x * x, y) - boutons[i].size * 0.5).round()
 	queue_redraw()

@@ -18,9 +18,11 @@ const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
-## 1176 px de page moins les marges, la colonne des Mons et l'intervalle.
-const LARGEUR_ENTETE := 1176 - 16 - 228 - 12
+## La zone à droite de la colonne des Mons (x 342 à 1186).
+const LARGEUR_ENTETE := 844
 
+## Le panneau loge la page entière à côté du rail (panneau.gd).
+var page_refaite := true
 var partie: Partie
 var uid := 0
 var temoin := 0
@@ -60,6 +62,7 @@ var _defilement := ScrollContainer.new()
 var _liste := VBoxContainer.new()
 var _boutons := {}
 var _comparer := Button.new()
+var _decor: Texture2D
 var _bandeau := PanelContainer.new()
 var _page := Label.new()
 var _entete := PanelContainer.new()
@@ -71,19 +74,30 @@ var _stats := {}
 
 func _init(p: Partie) -> void:
 	partie = p
-	for bord: String in ["left", "top", "right", "bottom"]:
-		add_theme_constant_override("margin_" + bord, 8)
+	var marges := {"left": 112, "top": 12, "right": 14, "bottom": 12}
+	for bord: String in marges:
+		add_theme_constant_override("margin_" + bord, marges[bord])
+	draw.connect(_peindre_village)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 6)
+	add_child(page)
+	village = Village.new(p)
+	_construire_bandeau()
+	page.add_child(_bandeau)
 	var colonnes := HBoxContainer.new()
+	colonnes.size_flags_vertical = SIZE_EXPAND_FILL
 	colonnes.add_theme_constant_override("separation", 12)
-	add_child(colonnes)
+	page.add_child(colonnes)
 	var gauche := VBoxContainer.new()
-	gauche.custom_minimum_size.x = 228
+	gauche.custom_minimum_size.x = 218
 	gauche.add_theme_constant_override("separation", 6)
 	colonnes.add_child(gauche)
 	_defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_defilement.follow_focus = true
 	# Conserver sept lignes complètes même quand Comparer ou Propriété disparaît.
 	_defilement.get_v_scroll_bar().changed.connect(_montrer_selection, CONNECT_DEFERRED)
+	Style.defilement(_defilement.get_v_scroll_bar())
+	_defilement.get_v_scroll_bar().custom_minimum_size.x = 8
 	_defilement.custom_minimum_size.y = LIGNES * HAUTEUR_LIGNE + (LIGNES - 1) * INTERLIGNE
 	gauche.add_child(_defilement)
 	_liste.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -92,25 +106,22 @@ func _init(p: Partie) -> void:
 	_comparer.pressed.connect(_comparer_avec)
 	gauche.add_child(_comparer)
 	propriete.pressed.connect(_action_propriete)
-	propriete.add_theme_font_size_override("font_size", 12)
 	gauche.add_child(propriete)
 	for bouton: Button in [_comparer, propriete]:
-		bouton.custom_minimum_size.y = 38
-		bouton.add_theme_stylebox_override("normal", Style.dore())
+		Style.bouton_secondaire(bouton, 14)
+		bouton.custom_minimum_size.y = 46
 	var droite := VBoxContainer.new()
 	droite.size_flags_horizontal = SIZE_EXPAND_FILL
-	droite.add_theme_constant_override("separation", 5)
+	droite.add_theme_constant_override("separation", 8)
 	colonnes.add_child(droite)
 	p.creature_ajoutee.connect(_nouveau_mon)
-	village = Village.new(p)
-	_construire_bandeau()
-	droite.add_child(_bandeau)
 	visibility_changed.connect(_sur_visibilite)
 	village.size_flags_vertical = SIZE_EXPAND_FILL
 	droite.add_child(village)
 	village.modification.connect(_apres_action)
 	village.marche_demande.connect(_ouvrir.bind(true))
-	_entete.add_theme_stylebox_override("panel", Village.cuir(18, 7))
+	_entete.custom_minimum_size.y = 62
+	_entete.add_theme_stylebox_override("panel", Village.carte(16, 6))
 	droite.add_child(_entete)
 	var fiche := HBoxContainer.new()
 	fiche.add_theme_constant_override("separation", 16)
@@ -120,21 +131,23 @@ func _init(p: Partie) -> void:
 	identite.alignment = BoxContainer.ALIGNMENT_CENTER
 	identite.add_theme_constant_override("separation", 1)
 	fiche.add_child(identite)
-	_titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_titre.add_theme_color_override("font_color", Style.OR)
+	_titre.add_theme_font_override("font", Style.fonte(800))
 	_titre.add_theme_font_size_override("font_size", 16)
 	identite.add_child(_titre)
 	_detail.mouse_filter = MOUSE_FILTER_PASS
 	_detail.add_theme_font_size_override("font_size", 13)
-	_detail.add_theme_color_override("font_color", Style.CREME)
+	_detail.add_theme_color_override("font_color", Style.SECONDAIRE)
 	identite.add_child(_detail)
 	_scores.size_flags_horizontal = SIZE_EXPAND_FILL
+	_scores.add_theme_constant_override("separation", 6)
 	fiche.add_child(_scores)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
 		var note := Label.new()
 		note.mouse_filter = MOUSE_FILTER_PASS
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.size_flags_horizontal = SIZE_EXPAND_FILL
+		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		note.add_theme_font_override("font", Style.fonte(800))
 		note.add_theme_font_size_override("font_size", 13)
 		note.add_theme_constant_override("line_spacing", 0)
 		_scores.add_child(note)
@@ -255,42 +268,47 @@ func _actualiser_accessoires(c: Dictionary) -> void:
 
 
 func _construire_bandeau() -> void:
-	_bandeau.add_theme_stylebox_override("panel", Village.cuir(24, 6))
-	_bandeau.custom_minimum_size = Vector2(700, 56)
-	_bandeau.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_bandeau.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_bandeau.custom_minimum_size.y = 38
+	var marge := MarginContainer.new()
+	# Laisser le coin à « ? » et « × ».
+	marge.add_theme_constant_override("margin_right", 96)
+	_bandeau.add_child(marge)
 	var ligne := HBoxContainer.new()
-	_bandeau.add_child(ligne)
-	_page.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_page.add_theme_font_size_override("font_size", 29)
-	_page.add_theme_color_override("font_color", Style.CREME)
-	_page.size_flags_horizontal = SIZE_EXPAND_FILL
+	ligne.add_theme_constant_override("separation", 8)
+	marge.add_child(ligne)
+	Style.texte_clair(_page, 26, 800)
+	_page.custom_minimum_size.x = 222
 	ligne.add_child(_page)
-	_portee.add_theme_color_override("font_color", Style.OR)
-	_portee.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_portee.add_theme_font_size_override("font_size", 15)
-	_portee.size_flags_horizontal = SIZE_EXPAND_FILL
-	ligne.add_child(_portee)
+	Style.pastille_sombre(_portee, 13)
+	for texte: Label in [_portee, village.parcours]:
+		texte.mouse_filter = MOUSE_FILTER_PASS
+		texte.size_flags_vertical = SIZE_SHRINK_CENTER
+		ligne.add_child(texte)
+	var libre := Control.new()
+	libre.mouse_filter = MOUSE_FILTER_IGNORE
+	libre.size_flags_horizontal = SIZE_EXPAND_FILL
+	ligne.add_child(libre)
 	talents.name = "Talents"
 	talents.pressed.connect(_basculer_arbre.bind(true))
 	competences.name = "Competences"
 	competences.pressed.connect(_basculer_arbre)
-	# Le libellé change sous la souris. Godot calcule alors la largeur avec les marges du survol.
-	for etat: String in ["hover", "pressed"]:
-		var survol := Style.theme().get_stylebox(etat, "Button").duplicate() as StyleBox
-		survol.content_margin_left = 18
-		survol.content_margin_right = 18
-		competences.add_theme_stylebox_override(etat, survol)
-		talents.add_theme_stylebox_override(etat, survol)
 	for info: Button in [village.tout_auto, talents, competences]:
+		Style.bouton_secondaire(info, 15)
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
-		info.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-		info.add_theme_font_size_override("font_size", 16)
-		var fond := Style.dore().duplicate() as StyleBoxTexture
-		fond.content_margin_left = 18
-		fond.content_margin_right = 18
-		info.add_theme_stylebox_override("normal", fond)
+		for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var fond := info.get_theme_stylebox(etat) as StyleBoxFlat
+			fond.content_margin_left = 14
+			fond.content_margin_right = 14
 		ligne.add_child(info)
+
+
+## Le village dessiné couvre le panneau entier, sous le rail et les cartes. Peint par la page elle-même : un nœud de
+## décor en tête des pages ferait perdre le panneau au lecteur d'écran (Style.verger).
+func _peindre_village() -> void:
+	if _decor != null:
+		draw_texture_rect(_decor, Rect2(Vector2.ZERO, size), false)
 
 
 func montrer() -> void:
@@ -307,9 +325,12 @@ func _sur_visibilite() -> void:
 	# Le guide masque le parent de la fiche sans quitter l'onglet.
 	if not visible:
 		_fermer_arbre()
+		_decor = null
 
 
 func _fermer_arbre() -> void:
+	competences.focus_next = NodePath()
+	talents.focus_next = NodePath()
 	if arbre != null:
 		arbre.free()
 		arbre = null
@@ -324,12 +345,20 @@ func _basculer_arbre(pour_village := false) -> void:
 	elif pour_village:
 		arbre_talents = TalentsVillage.new(partie)
 		arbre_talents.modification.connect(_apres_action)
-		_bandeau.add_sibling(arbre_talents)
+		_poser_arbre(arbre_talents)
 	elif not partie.trouver(uid).is_empty():
 		arbre = Arbre.new(partie)
 		arbre.modification.connect(_apres_action)
-		_bandeau.add_sibling(arbre)
+		_poser_arbre(arbre)
 	rafraichir()
+
+
+func _poser_arbre(vue: Control) -> void:
+	vue.custom_minimum_size.x = minf(vue.custom_minimum_size.x, LARGEUR_ENTETE)
+	village.add_sibling(vue)
+	# La liste des Mons suit le bandeau dans la page : depuis « Retour », Tab va droit à ce que l'on vient d'ouvrir.
+	var retour_vue: Button = competences if vue == arbre else talents
+	retour_vue.focus_next = retour_vue.get_path_to(vue.find_children("*", "Button", true, false)[0])
 
 
 func _pages() -> void:
@@ -343,10 +372,12 @@ func _pages() -> void:
 	_entete.visible = arbre_talents == null
 	_comparer.visible = not _commerce.visible and _entete.visible
 	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
-	_bandeau.visible = not _commerce.visible
-	competences.visible = arbre_talents == null
+	# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage. Relâchée hors du village.
+	_decor = Style.illustration("village") if village.visible and is_visible_in_tree() else null
+	queue_redraw()
+	competences.visible = arbre_talents == null and not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_MON")
-	talents.visible = arbre == null
+	talents.visible = arbre == null and not _commerce.visible
 	talents.text = Langues.texte("CARNET_RETOUR" if arbre_talents != null else "TALENT_OUVRIR")
 	_portee.visible = arbre_talents != null
 	if arbre_talents != null:
@@ -357,8 +388,9 @@ func _pages() -> void:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
-		_page.text = Langues.texte("ONGLET_VILLAGE")
+		_page.text = Langues.texte("STEAM_FICHE" if _commerce.visible else "ONGLET_VILLAGE")
 	village.tout_auto.visible = village.visible
+	village.parcours.visible = village.visible
 	propriete.text = Langues.texte("CARNET_RETOUR" if _commerce.visible else "STEAM_FICHE")
 
 
@@ -533,12 +565,19 @@ func _glisser(_point: Vector2, id: int) -> Variant:
 	if not village.visible or c.is_empty():
 		return null
 	choisir(id)
+	# Le Mon et son nom suivent la souris, à gauche d'elle : la destination reste visible.
 	var apercu := Control.new()
 	apercu.theme = Style.theme()
-	var etiquette := Button.new()
+	var etiquette := Label.new()
 	etiquette.text = _nom(c)
+	Style.pastille(etiquette, Style.JAUNE, Style.ENCRE, 14)
 	apercu.add_child(etiquette)
-	etiquette.position = Vector2(-etiquette.get_combined_minimum_size().x - 72, -18)
+	etiquette.position = Vector2(-etiquette.get_combined_minimum_size().x - 72, -13)
+	var tenu := Portrait.new()
+	tenu.process_mode = PROCESS_MODE_DISABLED
+	tenu.position = Vector2(-42, 22)
+	Village.portrait(partie, tenu, c, 48)
+	apercu.add_child(tenu)
 	_boutons[id].set_drag_preview(apercu)
 	return id
 
@@ -579,24 +618,25 @@ func _ligne(c: Dictionary) -> Button:
 	bouton.custom_minimum_size.y = HAUTEUR_LIGNE
 	bouton.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	bouton.add_theme_font_size_override("font_size", 14)
+	Style.bouton_secondaire(bouton, 14)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var boite := Style.boite(Style.CONTOUR, Style.OR, 1, 9, 5, 3)
-		if etat != "normal":
-			boite = Style.theme().get_stylebox(etat, "Button").duplicate()
-		boite.content_margin_left = 56
-		boite.content_margin_right = 5
-		bouton.add_theme_stylebox_override(etat, boite)
-	bouton.add_theme_color_override("font_color", Style.CREME)
-	bouton.add_theme_color_override("font_focus_color", Style.CREME)
-	bouton.add_theme_color_override("font_pressed_color", Style.CONTOUR)
-	bouton.add_theme_color_override("font_hover_pressed_color", Style.CONTOUR)
+		var choisi := etat.contains("pressed")
+		var fond := Style.BOUTON_CLAIR if etat == "hover" else Style.BLANC
+		# L'anneau jaune du Mon choisi reste dans sa ligne, que l'ascenseur rogne au ras.
+		var cadre := Style.boite(fond, Style.JAUNE if choisi else Style.BLANC, 4, 14, 5, 3)
+		cadre.content_margin_left = 58
+		bouton.add_theme_stylebox_override(etat, cadre)
 	bouton.pressed.connect(choisir.bind(c.uid))
 	bouton.set_drag_forwarding(_glisser.bind(c.uid), Callable(), Callable())
 	var portrait := Portrait.new()
 	portrait.name = "Portrait"
 	portrait.process_mode = PROCESS_MODE_DISABLED
-	portrait.position = Vector2(28, 51)
+	portrait.position = Vector2(29, 51)
 	bouton.add_child(portrait)
+	var puce := Style.Puce.new("", 18)
+	puce.name = "Puce"
+	puce.position = Vector2(34, 36)
+	bouton.add_child(puce)
 	_liste.add_child(bouton)
 	return bouton
 
@@ -611,6 +651,7 @@ func _relire_liste() -> void:
 		var portrait := bouton.get_node("Portrait") as Portrait
 		Village.portrait(partie, portrait, c, 46)
 		bouton.text = "%s\n%s" % [_nom(c), _role(c)]
+		(bouton.get_node("Puce") as Style.Puce).metier = c.get("poste", "")
 		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else "%s · %s" % [
 			_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
 		bouton.set_pressed_no_signal(c.uid == uid)
@@ -692,8 +733,12 @@ func rafraichir() -> void:
 		if comparer:
 			valeur += " %+.1f" % ecart
 		note.text = "%s\n%s" % [Village.nom(cle), valeur]
-		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else
-			(Style.VERT.lightened(0.4) if ecart > 0 else Style.ROSE.lightened(0.55)))
+		# Le signe dit déjà le sens de l'écart ; la couleur l'appuie.
+		var egal := is_zero_approx(ecart)
+		note.add_theme_color_override("font_color", Style.ENCRE if egal else
+			(Style.REUSSITE_TEXTE if ecart > 0 else Style.DANGER_TEXTE))
+		note.add_theme_stylebox_override("normal", Style.boite(Color.TRANSPARENT if egal else
+			Color(Style.REUSSITE if ecart > 0 else Style.DANGER, 0.12), Color.TRANSPARENT, 0, 10, 4, 0))
 	if comparer and _entete.get_combined_minimum_size().x > LARGEUR_ENTETE:
 		_titre.text = _titre.text.replace("  ·  ", " · ")
 		_detail.text = _detail.text.replace("   ·   ", " · ")

@@ -33,7 +33,7 @@ var objectif := "":
 			selection = id
 			_dernier_achat = ""
 var _effet := Label.new()
-## Bandeau de la Maîtrise du Village (AGENTS.md, Économie, point 4), posé en haut à droite du paysage.
+## Carte de la Maîtrise du Village (AGENTS.md, Économie, point 4), sous le bâtiment choisi.
 var maitrise := PanelContainer.new()
 var maitrise_titre := Label.new()
 var maitrise_barre := ProgressBar.new()
@@ -95,18 +95,31 @@ func _init(p: Partie) -> void:
 	partie = p
 	add_theme_constant_override("separation", 0)
 	tout_auto.pressed.connect(_automatique)
+	# Ce qu'il faut faire à gauche, ce que l'on vise à droite, dans le ciel au-dessus des toits.
+	var conseils := HBoxContainer.new()
+	conseils.custom_minimum_size.y = 24
+	add_child(conseils)
+	for texte: Label in [aide, _effet]:
+		Style.pastille(texte, Color(Style.BLANC, 0.94), Style.ENCRE)
+		conseils.add_child(texte)
+	aide.size_flags_horizontal = SIZE_EXPAND | SIZE_SHRINK_BEGIN
+	_effet.hide()
+	_effet.add_theme_color_override("font_color", Style.REUSSITE_TEXTE)
 	add_child(paysage)
 	paysage.couveuse.pressed.connect(_changer_couveuse)
 	paysage.marche.pressed.connect(marche_demande.emit)
-	var fond := PanelContainer.new()
-	fond.add_theme_stylebox_override("panel", cuir(16, 5))
-	add_child(fond)
+	var marge := MarginContainer.new()
+	marge.add_theme_constant_override("margin_top", 8)
+	add_child(marge)
 	var bas := VBoxContainer.new()
-	# La rangée de la Maîtrise doit tenir dans les 541 px de la page (tests/interface/test_metiers_caravane.gd).
-	bas.add_theme_constant_override("separation", 2)
-	fond.add_child(bas)
+	bas.add_theme_constant_override("separation", 6)
+	marge.add_child(bas)
+	var fond := PanelContainer.new()
+	fond.custom_minimum_size.y = 66
+	fond.add_theme_stylebox_override("panel", carte(12, 6))
+	bas.add_child(fond)
 	for poste: Dictionary in p.postes():
-		_batiment(bas, poste.id)
+		_batiment(fond, poste.id)
 	# Avec le décalage en profondeur, le voisin géométrique de la ferme
 	# à gauche peut être le paiement au-dessous, même grisé.
 	var voisin: Button
@@ -121,56 +134,75 @@ func _init(p: Partie) -> void:
 		voisin = cible
 	visibility_changed.connect(_sur_visibilite)
 	var commandes := HBoxContainer.new()
+	commandes.custom_minimum_size.y = 36
+	commandes.add_theme_constant_override("separation", 6)
 	bas.add_child(commandes)
 	for role: String in ["aventure", "reserve", "auto"]:
-		commandes.add_child(_cible(role))
-	var focus := Style.boite(Color.TRANSPARENT, Style.ORANGE, 3, 9, 0, 0)
-	for bouton: Button in [tout_auto, cibles.aventure, cibles.reserve, cibles.auto]:
-		bouton.add_theme_stylebox_override("focus", focus)
-	for ligne: Dictionary in lignes.values():
-		ligne.hausse.add_theme_stylebox_override("focus", focus)
-	parcours.custom_minimum_size.x = 434
-	parcours.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	parcours.add_theme_color_override("font_color", Style.OR)
-	commandes.add_child(parcours)
-	var conseils := HBoxContainer.new()
-	bas.add_child(conseils)
-	for texte: Label in [aide, _effet]:
-		texte.size_flags_horizontal = SIZE_EXPAND_FILL
-		texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		texte.add_theme_font_size_override("font_size", 13)
-		conseils.add_child(texte)
-	_effet.hide()
-	_effet.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_effet.add_theme_color_override("font_color", Style.VERT.lightened(0.4))
-	_construire_maitrise(bas)
+		var bouton := _cible(role)
+		Style.bouton_secondaire(bouton, 13)
+		commandes.add_child(bouton)
+		_habiller_role(role, false)
+	Style.pastille_sombre(parcours)
+	_construire_maitrise(commandes)
 
 
-## Une rangée sous les commandes : sur le paysage, le bandeau cachait le toit de la ferme.
-func _construire_maitrise(bas: VBoxContainer) -> void:
+## Carte blanche aux marges voulues.
+static func carte(x: int, y: int) -> StyleBoxTexture:
+	var fond := Style.carte(16).duplicate() as StyleBoxTexture
+	fond.content_margin_left = x
+	fond.content_margin_right = x
+	fond.content_margin_top = y
+	fond.content_margin_bottom = y
+	return fond
+
+
+## Les trois destinations sans bâtiment prennent la même marque que les bâtiments : bord en attente d'un dépôt, jaune
+## plein sous la souris, rouge quand le Mon n'y entrera pas.
+func _habiller_role(role: String, refus: bool) -> void:
+	var bouton: Button = cibles[role]
+	var vise := _survol == role
+	var fond := Style.JAUNE if vise and not refus else Style.BLANC
+	var bord := Color.TRANSPARENT
+	if vise:
+		bord = Style.DANGER if refus else Style.ENCRE
+	elif paysage.depot:
+		bord = Style.ENCRE
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		bouton.add_theme_stylebox_override(etat, Style.boite(fond, bord, 2, 14, 12, 2))
+
+
+func _notification(quoi: int) -> void:
+	if quoi != NOTIFICATION_DRAG_BEGIN and quoi != NOTIFICATION_DRAG_END:
+		return
+	paysage.depot = quoi == NOTIFICATION_DRAG_BEGIN and is_visible_in_tree() and _accepter(Vector2.ZERO, get_viewport().gui_get_drag_data())
+	for role: String in ["aventure", "reserve", "auto"]:
+		_habiller_role(role, false)
+
+
+func _construire_maitrise(rangee: HBoxContainer) -> void:
 	maitrise.name = "Maitrise"
-	maitrise.add_theme_stylebox_override("panel", Style.boite(Color(Style.CONTOUR, 0.35), Color(Style.OR, 0.45), 1, 8, 10, 0))
-	bas.add_child(maitrise)
+	maitrise.size_flags_horizontal = SIZE_EXPAND_FILL
+	maitrise.size_flags_stretch_ratio = 4
+	maitrise.add_theme_stylebox_override("panel", carte(12, 2))
+	rangee.add_child(maitrise)
 	var ligne := HBoxContainer.new()
-	ligne.add_theme_constant_override("separation", 12)
+	ligne.add_theme_constant_override("separation", 10)
 	maitrise.add_child(ligne)
-	maitrise_titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	maitrise_titre.add_theme_font_size_override("font_size", 14)
-	maitrise_titre.add_theme_color_override("font_color", Style.OR)
+	maitrise_titre.add_theme_font_override("font", Style.fonte(800))
+	maitrise_titre.add_theme_font_size_override("font_size", 13)
 	maitrise_titre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ligne.add_child(maitrise_titre)
-	jauge(maitrise_barre)
-	maitrise_barre.custom_minimum_size.x = 140
+	Style.barre(maitrise_barre, Style.REUSSITE)
+	maitrise_barre.custom_minimum_size.x = 80
 	maitrise_barre.size_flags_horizontal = SIZE_EXPAND_FILL
 	maitrise_barre.size_flags_vertical = SIZE_SHRINK_CENTER
 	maitrise_barre.mouse_filter = MOUSE_FILTER_PASS
 	ligne.add_child(maitrise_barre)
 	maitrise_auto.name = "TropPlein"
 	maitrise_auto.add_theme_font_size_override("font_size", 13)
-	for couleur: String in ["font_color", "font_pressed_color", "font_focus_color"]:
-		maitrise_auto.add_theme_color_override(couleur, Style.CREME)
-	for couleur: String in ["font_hover_color", "font_hover_pressed_color"]:
-		maitrise_auto.add_theme_color_override(couleur, Style.OR)
+	for couleur: String in ["font_color", "font_pressed_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color"]:
+		maitrise_auto.add_theme_color_override(couleur, Style.ENCRE)
+	maitrise_auto.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, 8, 0, 0))
 	maitrise_auto.toggled.connect(_basculer_maitrise)
 	ligne.add_child(maitrise_auto)
 
@@ -207,36 +239,41 @@ func prix(cout: Dictionary, payable: bool) -> String:
 	return Langues.texte("VILLAGE_PAYER", [detail]) if payable else detail
 
 
-func _batiment(bas: VBoxContainer, id: String) -> void:
+func _batiment(fond: PanelContainer, id: String) -> void:
 	var taux := Label.new()
 	var equipe := Node2D.new()
 	paysage.ajouter(id, _cible(id), taux, equipe)
 	var detail := HBoxContainer.new()
-	bas.add_child(detail)
+	detail.add_theme_constant_override("separation", 12)
+	fond.add_child(detail)
+	var puce := Style.Puce.new(id, 44)
+	puce.size_flags_vertical = SIZE_SHRINK_CENTER
+	detail.add_child(puce)
+	var titre := Label.new()
+	titre.add_theme_font_override("font", Style.fonte(800))
+	titre.add_theme_font_size_override("font_size", 18)
+	var etat := Label.new()
+	etat.add_theme_font_size_override("font_size", 13)
+	etat.add_theme_color_override("font_color", Style.SECONDAIRE)
 	var identite := VBoxContainer.new()
 	identite.size_flags_horizontal = SIZE_EXPAND_FILL
 	identite.alignment = BoxContainer.ALIGNMENT_CENTER
-	identite.add_theme_constant_override("separation", 1)
-	detail.add_child(identite)
-	var titre := Label.new()
-	titre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	titre.add_theme_font_size_override("font_size", 17)
-	titre.add_theme_color_override("font_color", Style.OR)
+	identite.add_theme_constant_override("separation", 0)
 	identite.add_child(titre)
-	var etat := Label.new()
-	etat.add_theme_color_override("font_color", Style.CREME)
 	identite.add_child(etat)
-	# Au centre, la souris peut rejoindre le paiement sans traverser un autre toit.
+	detail.add_child(identite)
+	# Au milieu, sous la place du puits : la souris y arrive sans traverser un autre toit.
 	var hausse := Button.new()
-	hausse.custom_minimum_size = Vector2(260, 46)
-	hausse.add_theme_font_size_override("font_size", 14)
+	hausse.custom_minimum_size = Vector2(286, 48)
+	hausse.size_flags_vertical = SIZE_SHRINK_CENTER
+	Style.bouton_principal(hausse, 14)
 	hausse.pressed.connect(_ameliorer.bind(id))
 	detail.add_child(hausse)
 	var production := Label.new()
 	production.size_flags_horizontal = SIZE_EXPAND_FILL
-	production.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	production.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	production.add_theme_color_override("font_color", Style.CREME)
+	production.size_flags_vertical = SIZE_SHRINK_CENTER
+	production.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	production.add_theme_font_override("font", Style.fonte(700))
 	detail.add_child(production)
 	lignes[id] = {"taux": taux, "etat": etat, "hausse": hausse, "equipe": equipe,
 		"detail": detail, "titre": titre, "production": production}
@@ -399,7 +436,10 @@ func actualiser(id_mon: int) -> void:
 		_effet.text = Langues.texte("EXP_OBJECTIF", [nom(objectif)])
 		if _dernier_achat == objectif:
 			_effet.text = "%s · %s" % [nom(objectif), benefice(_achat[0], _achat[1], _achat[2], _achat[3])]
-	aide.add_theme_color_override("font_color", Style.CREME if refus == "" else Style.ROSE.lightened(0.55))
+	aide.add_theme_color_override("font_color", Style.ENCRE if refus == "" else Style.DANGER_TEXTE)
+	paysage.viser(_survol, refus != "")
+	for role: String in ["aventure", "reserve", "auto"]:
+		_habiller_role(role, refus != "")
 	_actualiser_maitrise()
 	_actualiser_couveuse()
 	for poste: Dictionary in partie.postes():
@@ -421,12 +461,9 @@ func actualiser(id_mon: int) -> void:
 		var label: Label = lignes[id].taux
 		label.text = Langues.texte("VILLAGE_TAUX", [gain])
 		var actif := selection == id
-		var couleur := Style.CONTOUR if actif else Style.OR
+		var couleur := Style.SECONDAIRE
 		if not is_zero_approx(difference):
-			if difference > 0:
-				couleur = Color("175037") if actif else Style.VERT.lightened(0.4)
-			else:
-				couleur = Color("902328") if actif else Style.ROSE.lightened(0.55)
+			couleur = Style.REUSSITE_TEXTE if difference > 0 else Style.DANGER_TEXTE
 		label.add_theme_color_override("font_color", couleur)
 		paysage.souligner(id, actif, _survol == id, label)
 		lignes[id].detail.visible = actif
@@ -438,14 +475,12 @@ func actualiser(id_mon: int) -> void:
 			Langues.texte("RESSOURCES_PLAFOND", [roundi(partie.plafond_ressource(poste.ressource))]), label.text]
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
-		var suivi := objectif == id
-		if suivi:
-			hausse.add_theme_stylebox_override("normal", Style.boite(Style.VERT.lightened(0.55), Style.CONTOUR, 2, 12, 8, 3))
-			hausse.add_theme_stylebox_override("disabled", Style.boite(Style.PECHE, Style.ORANGE, 2, 12, 8, 3))
-		else:
-			hausse.remove_theme_stylebox_override("normal")
-			hausse.remove_theme_stylebox_override("disabled")
-		hausse.add_theme_color_override("font_disabled_color", Style.CONTOUR.lightened(0.2))
+		# L'objectif venu de l'Expédition garde un cerne vert, payable ou non.
+		var bord := Style.REUSSITE if objectif == id else Color.TRANSPARENT
+		for etat: String in ["normal", "disabled"]:
+			var cadre := hausse.get_theme_stylebox(etat) as StyleBoxFlat
+			cadre.set_border_width_all(3)
+			cadre.border_color = bord
 		Style.desactiver(hausse, offre.is_empty() or not partie.peut_payer(offre.cout))
 		if offre.is_empty():
 			hausse.text = Langues.texte("VILLAGE_MAX")

@@ -76,12 +76,14 @@ func test_clic_sur_les_facades_depot_sur_les_ouvriers_et_previsions() -> void:
 		cas._bouger(cas.souris + Vector2(26, 0), true)
 		cas._bouger(ouvrier.global_position - Vector2(0, 15), true)
 		verifier_egal(cas.vue.gui_get_drag_data(), 4, "glisser le bon Mon")
+		verifier(v.paysage.depot and v.paysage._destination == id and not v.paysage._refusee, "destination marquée " + id)
 		for poste: String in [depart, id]:
 			var gain := "%s → %s" % [Langues.taux(p.revenus()[poste]), Langues.taux(projet.revenus[poste])]
 			verifier_egal(v.lignes[poste].taux.text, Langues.texte("VILLAGE_TAUX", [gain]), "avant dépôt " + poste)
 		verifier_egal(p.vers_dict(), avant, "le survol laisse la partie intacte")
 		cas._appuyer(false)
 		cas._bouger(Vector2.ZERO)
+		verifier(not v.paysage.depot and v.paysage._destination.is_empty(), "marques effacées après le dépôt")
 		verifier_egal(p.trouver(4).poste, id, "dépôt sur l’ouvrier " + id)
 		verifier_egal(p.revenus(), projet.revenus, "prévision réalisée")
 		_verifier_effectifs()
@@ -115,6 +117,7 @@ func test_focus_refus_reserve_tout_auto_et_pause() -> void:
 	vue.rafraichir()
 	cas._cliquer(mine)
 	verifier_egal(v.aide.text, Langues.texte("VILLAGE_PLEIN"), "mine complète")
+	verifier(v.paysage._destination == "mine" and v.paysage._refusee, "la mine complète porte la marque du refus")
 	verifier_egal(p.trouver(4).consigne, "reserve", "refus sans éviction")
 	cas._cliquer(v.tout_auto)
 	for c: Dictionary in p.creatures:

@@ -5,12 +5,11 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Village := preload("res://scripts/interface/village.gd")
-const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 ## Même grille que les quatre postes de Ressources.
-const MARGE := 27
-const LARGEUR := 273
-const ECART := 10
+const MARGE := 112
+const LARGEUR := 258
+const ECART := 14
 const PAS := LARGEUR + ECART
 
 var poste := ""
@@ -24,45 +23,45 @@ var _ressources := {}
 var _variations := {}
 var _legende: Label
 var _conseil: Label
+var _cases: Array = []
 
 
 func _init(partie: Partie, bilan: Dictionary) -> void:
 	_partie = partie
 	_bilan = bilan
-	position = Vector2(MARGE, 337)
+	position = Vector2(MARGE, 402)
 	size = Vector2(PAS * partie.postes().size() - ECART, 188)
-	add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.CONTOUR, 3, 14, 0, 0))
-	_titre = _texte(Rect2(24, 7, 345, 43), 25, HORIZONTAL_ALIGNMENT_LEFT)
-	_duree = _texte(Rect2(369, 7, 456, 43), 19)
-	_naissances = _texte(Rect2(825, 7, 273, 43), 19, HORIZONTAL_ALIGNMENT_RIGHT)
+	add_theme_stylebox_override("panel", Style.carte())
+	_titre = _texte(Rect2(20, 8, 330, 38), 20, HORIZONTAL_ALIGNMENT_LEFT)
+	_duree = _texte(Rect2(350, 8, 440, 38), 15)
+	_naissances = _texte(Rect2(794, 8, 260, 38), 15, HORIZONTAL_ALIGNMENT_RIGHT)
 
-	# Sous chaque stock, sa variation nette sur le papier.
-	var chiffres := Style.police("Segoe UI")
-	var x := 0
+	# Sous chaque stock, sa variation nette sur la couleur pâle de son métier.
+	var x := 10
 	for lieu: Dictionary in partie.postes():
 		var id: String = lieu.ressource
-		_ressources[id] = _texte(Rect2(x, 56, LARGEUR, 27), 17)
-		var variation := _texte(Rect2(x, 78, LARGEUR, 41), 27)
-		variation.add_theme_font_override("font", chiffres)
+		var largeur := (size.x - 20 - 3 * 10) / 4
+		_cases.append([Rect2(x, 50, largeur, 72), Style.METIERS_PALES[lieu.id]])
+		_ressources[id] = _texte(Rect2(x, 54, largeur, 24), 14)
+		var variation := _texte(Rect2(x, 78, largeur, 38), 26)
+		variation.add_theme_font_override("font", Style.fonte(900))
 		var net: float = bilan.gains[id]
-		var couleur := Style.GRIS_DOUX
+		var couleur := Style.SECONDAIRE
 		if net > 0:
-			couleur = Style.VERT.darkened(0.52)
+			couleur = Style.REUSSITE_TEXTE
 		elif net < 0:
-			couleur = Style.ROSE.darkened(0.28)
+			couleur = Style.DANGER_TEXTE
 		variation.text = _variation(net)
 		variation.add_theme_color_override("font_color", couleur)
 		_variations[id] = variation
-		x += PAS
+		x += int(largeur) + 10
 
-	_legende = _texte(Rect2(24, 130, 475, 44), 16, HORIZONTAL_ALIGNMENT_LEFT)
-	_legende.add_theme_color_override("font_color", Style.GRIS_DOUX)
-	_conseil = _texte(Rect2(500, 130, 410, 44), 17, HORIZONTAL_ALIGNMENT_RIGHT)
-	action.position = Vector2(926, 131)
-	action.size = Vector2(172, 42)
-	action.add_theme_font_size_override("font_size", 17)
-	action.add_theme_stylebox_override("normal", Style.dore())
-	action.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	_legende = _texte(Rect2(20, 132, 430, 44), 13, HORIZONTAL_ALIGNMENT_LEFT)
+	_legende.add_theme_color_override("font_color", Style.SECONDAIRE)
+	_conseil = _texte(Rect2(452, 132, 410, 44), 15, HORIZONTAL_ALIGNMENT_RIGHT)
+	action.position = Vector2(876, 132)
+	action.size = Vector2(184, 44)
+	Style.bouton_principal(action)
 	add_child(action)
 
 
@@ -70,7 +69,7 @@ func _texte(cadre: Rect2, taille: int, alignement := HORIZONTAL_ALIGNMENT_CENTER
 	var label := Label.new()
 	label.position = cadre.position
 	label.size = cadre.size
-	label.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	label.add_theme_font_override("font", Style.fonte(800))
 	label.add_theme_font_size_override("font_size", taille)
 	label.horizontal_alignment = alignement
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -79,11 +78,8 @@ func _texte(cadre: Rect2, taille: int, alignement := HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _draw() -> void:
-	for y: int in [51, 124]:
-		Lisse.ligne(self, Vector2(24, y), Vector2(size.x - 24, y), Style.ORANGE, 1.0)
-	for i: int in range(1, _ressources.size()):
-		var x := i * PAS - ECART * 0.5
-		Lisse.ligne(self, Vector2(x, 62), Vector2(x, 113), Style.OR, 2.0)
+	for case: Array in _cases:
+		draw_style_box(Style.boite(case[1], Color.TRANSPARENT, 0, 14, 0, 0), case[0])
 
 
 ## Même précision que le stock en haut de page, sans masquer les variations sous le centième.

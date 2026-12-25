@@ -41,7 +41,7 @@ func test_verger_et_illustrations_des_pages_metier() -> void:
 		for id: String in attendu[onglet]:
 			verifier(images.has("res://assets/caravane/%s.png" % id), "illustration visible " + id)
 	cas._cliquer(vue._boutons_onglets[Onglet.EXPEDITION])
-	verifier(vue._feuille.visible and vue.expedition.visible, "la préparation garde son cadre")
+	verifier(not vue._feuille.visible and vue.expedition.is_visible_in_tree(), "la préparation occupe le panneau entier")
 	cas._demonter()
 
 

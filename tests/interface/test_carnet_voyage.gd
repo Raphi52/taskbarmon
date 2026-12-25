@@ -132,7 +132,7 @@ func test_clavier_onglets_et_changement_de_langue_en_pleine_consultation() -> vo
 	_touche(KEY_BACKSPACE)
 	verifier(e._boutons.carnet.has_focus() and not livre.visible, "Retour arrière retrouve aussi la préparation")
 	verifier_egal(e._destination, 1, "boucle en attente conservée")
-	e._boutons.village.grab_focus()
+	e._boutons.carnet.grab_focus()
 	_touche(KEY_TAB)
 	verifier(e._boutons.suivante.has_focus(), "Tab saute la flèche indisponible de la première carte")
 	_fin()
@@ -270,7 +270,7 @@ func test_dix_destinations_en_trois_langues_et_ouverture_depuis_le_direct() -> v
 		for code: String in Langues.CODES:
 			Langues.choisir(code)
 			e.actualiser()
-			_mesurer(e._boutons.carnet, 150, 190)
+			_mesurer(e._boutons.carnet, 220, 120)
 			verifier(e._boutons.carnet.text.contains(Langues.texte("CARNET_CARTE", [n])), "prochain boss")
 		jusqu_au_boss(p, n)
 	verifier_egal(p.aventure.carnet.total(), 10, "le carnet n'interrompt pas la campagne")
@@ -336,7 +336,7 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
 		e.actualiser()
-		_mesurer(e._boutons.carnet, 150, 190)
+		_mesurer(e._boutons.carnet, 220, 120)
 		verifier(e._boutons.carnet.text.contains(Langues.texte("CARNET_TROPHEE")), "titre permanent")
 		_clic(e._boutons.carnet)
 		verifier(livre._textes.total.text.contains("30/30") and not livre._suite.visible, "collection terminée")

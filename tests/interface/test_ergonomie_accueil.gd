@@ -237,3 +237,55 @@ func test_sons_enrichis_et_volume_reglages() -> void:
 	verifier(AudioServer.is_bus_mute(bus), "son recoupé proprement")
 	_demonter()
 	Langues.choisir(langue_avant)
+
+
+## Expédition, Ressources et Réglages, dans chaque langue : rien ne sort de la page, aucun texte plus large que sa place,
+## un seul bouton jaune au plus.
+func test_trois_pages_tiennent_dans_chaque_langue() -> void:
+	var ui := _monter()
+	_jeu().partie.onglets.tout_ouvrir()
+	ui.ouvrir_panneau()
+	var zone := Panneau.ZONE_PAGE.grow(1)
+	for langue: String in Langues.CODES:
+		ui.panneau()._sur_langue(langue)
+		for onglet: int in [Panneau.Onglet.EXPEDITION, Panneau.Onglet.RESSOURCES, Panneau.Onglet.REGLAGES]:
+			ui.panneau().montrer_onglet(onglet)
+			var page: Control = ui.panneau()._pages[onglet]
+			verifier(page.is_visible_in_tree(), "page %d affichée" % onglet)
+			# Un test se joue sans image : chaque conteneur se range ici, le plus grand d'abord.
+			for passe: int in 2:
+				for c: Node in page.find_children("*", "Container", true, false):
+					c.notification(Container.NOTIFICATION_SORT_CHILDREN)
+			var jaunes := 0
+			for n: Node in page.find_children("*", "Control", true, false):
+				var c := n as Control
+				if not c.is_visible_in_tree() or not (c is Label or c is Button) or c.text == "":
+					continue
+				var ou := "%s · page %d · « %s »" % [langue, onglet, c.text]
+				var place := Rect2(ui.panneau().get_global_transform().affine_inverse() * c.global_position, c.size)
+				verifier(zone.encloses(place), "%s dans la page (%s)" % [ou, place])
+				if c is Label:
+					var texte := c as Label
+					var police := texte.get_theme_font("font")
+					var taille := texte.get_theme_font_size("font_size")
+					if texte.autowrap_mode == TextServer.AUTOWRAP_OFF:
+						for ligne: String in texte.text.split("\n"):
+							verifier(police.get_string_size(ligne, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x <= texte.size.x + 1, ou + " entier")
+				elif not (c as Button).disabled and c.has_theme_stylebox_override("normal"):
+					var fond := c.get_theme_stylebox("normal") as StyleBoxFlat
+					if fond != null and fond.bg_color == Panneau.Style.JAUNE:
+						jaunes += 1
+			verifier(jaunes <= 1, "%s · page %d : %d bouton(s) principal(aux)" % [langue, onglet, jaunes])
+	_demonter()
+
+
+func test_apercus_de_bande_suivent_le_reglage() -> void:
+	var ui := _monter()
+	ui.ouvrir_panneau()
+	var apercus: Array = ui.panneau()._page_des_reglages.apercus
+	verifier_egal(apercus.map(func(a: Control) -> String: return a.vue), Array(Reglages.VUES), "un aperçu par disposition, dans l'ordre")
+	for actif: bool in [true, false]:
+		ui.panneau()._case_dessus.button_pressed = actif
+		for apercu: Control in apercus:
+			verifier_egal(apercu.au_dessus, actif, "l'aperçu %s suit l'interrupteur" % apercu.vue)
+	_demonter()

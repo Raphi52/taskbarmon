@@ -747,6 +747,7 @@ func _actualiser_equipe() -> void:
 		var forces := partie.forces_aventure(c, role)
 		groupe.habiller(_portraits[id], c)
 		_textes["nom%d" % i].text = groupe.nom(c)
+		Pose.ajuster_nom(_textes["nom%d" % i], 15)
 		_textes["niveau%d" % i].text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 		_textes["forces%d" % i].text = "%s %s%s\n%s %s%s" % [
 			Village.nom("combat"), Langues.nombre(forces.combat, 1), Village.baisse_du_role(partie, role, "combat"),

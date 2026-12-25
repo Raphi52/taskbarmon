@@ -4,6 +4,8 @@ extends Control
 
 signal voir_inventaire(uid: int, place: String)
 signal voir_competences
+## Le Mon a reçu ou perdu un petit nom.
+signal modification
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
@@ -32,6 +34,7 @@ const MARGES_LIGNEE := 98.0
 const INTERLIGNE := 25.0
 const ECART_STADES := 84.0
 const LARGEUR_COMPTE := 142.0
+const LARGEUR_NOM := 174.0
 const VARIANTES := 3
 const NOMS_VARIANTES := ["I", "II", "III"]
 
@@ -41,6 +44,10 @@ var collection: Collection
 var competences := Button.new()
 var tenue: TenueMon
 var nom: Label
+## Le petit nom s'écrit à la place du nom. Entrée ou un clic ailleurs le garde, Échap l'abandonne.
+var renommer := Button.new()
+var surnom := LineEdit.new()
+var _nommee := 0
 var niveau: Label
 var etat: Label
 var xp := ProgressBar.new()
@@ -134,9 +141,10 @@ func _construire_identite() -> void:
 	add_child(_identite)
 	_puce.position = Vector2(12, 11)
 	_identite.add_child(_puce)
-	nom = Pose.texte(_identite, Rect2(48, 8, 206, 32), 20, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	nom = Pose.texte(_identite, Rect2(48, 8, LARGEUR_NOM, 32), 20, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	nom.add_theme_font_override("font", Style.fonte(900))
 	niveau = Pose.texte(_identite, Rect2(256, 8, 68, 32), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_construire_surnom()
 	etat = Pose.texte(_identite, Rect2(12, 40, 312, 20), 13, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_titre_xp = Pose.texte(_identite, Rect2(12, 62, 90, 20), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	_identite.add_child(xp)
@@ -163,6 +171,86 @@ func _construire_identite() -> void:
 	tenue.position = Vector2(12, 218)
 	tenue.inventaire.connect(voir_inventaire.emit)
 	_identite.add_child(tenue)
+
+
+func _construire_surnom() -> void:
+	renommer.name = "Renommer"
+	Style.bouton_secondaire(renommer)
+	renommer.icon = Style.icone("crayon")
+	renommer.expand_icon = true
+	renommer.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for etat_bouton: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		renommer.add_theme_color_override("icon_%s_color" % etat_bouton, Style.ENCRE)
+		renommer.add_theme_stylebox_override(etat_bouton, _marge(renommer.get_theme_stylebox(etat_bouton), 6, 6))
+	renommer.position = Vector2(226, 10)
+	renommer.size = Vector2(28, 28)
+	renommer.pressed.connect(_nommer)
+	_identite.add_child(renommer)
+	surnom.name = "Surnom"
+	surnom.max_length = Partie.SURNOM_MAX
+	surnom.add_theme_font_override("font", Style.fonte(800))
+	surnom.add_theme_font_size_override("font_size", 17)
+	for propriete: String in ["font_color", "caret_color"]:
+		surnom.add_theme_color_override(propriete, Style.ENCRE)
+	surnom.add_theme_color_override("font_placeholder_color", Style.SECONDAIRE)
+	surnom.add_theme_color_override("selection_color", Style.JAUNE)
+	surnom.add_theme_color_override("font_selected_color", Style.ENCRE)
+	surnom.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Style.JAUNE, 3, 12, 9, 0))
+	surnom.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	surnom.position = Vector2(46, 7)
+	surnom.size = Vector2(278, 33)
+	surnom.visible = false
+	surnom.text_submitted.connect(_garder_surnom.unbind(1))
+	surnom.focus_exited.connect(_garder_surnom)
+	surnom.gui_input.connect(_touche_surnom)
+	_identite.add_child(surnom)
+
+
+func _nommer() -> void:
+	var c := partie.trouver(_uid)
+	if c.is_empty():
+		return
+	_nommee = _uid
+	surnom.text = c.get("surnom", "")
+	surnom.placeholder_text = Langues.nom_espece(partie.especes[c.espece], c.stade)
+	_montrer_champ(true)
+	surnom.grab_focus()
+	surnom.edit()
+	surnom.select_all()
+
+
+func _montrer_champ(ouvert: bool) -> void:
+	surnom.visible = ouvert
+	nom.visible = not ouvert
+	renommer.visible = not ouvert and not _aspect
+	niveau.visible = renommer.visible
+
+
+func _touche_surnom(evt: InputEvent) -> void:
+	var touche := evt as InputEventKey
+	if touche != null and touche.pressed and touche.keycode == KEY_ESCAPE:
+		surnom.accept_event()
+		_nommee = 0
+		_fermer_champ()
+
+
+## Au clavier, on revient d'où l'on vient. Un clic ailleurs a déjà choisi où aller.
+func _fermer_champ() -> void:
+	var au_clavier := surnom.has_focus()
+	_montrer_champ(false)
+	if au_clavier and renommer.is_visible_in_tree():
+		renommer.grab_focus()
+
+
+## Cacher le champ lui retire aussi le clavier : `_nommee`, vidé d'abord, évite un second passage.
+func _garder_surnom() -> void:
+	if _nommee == 0:
+		return
+	var id := _nommee
+	_nommee = 0
+	_fermer_champ()
+	if partie.surnommer(id, surnom.text):
+		modification.emit()
 
 
 func _construire_lignee() -> void:
@@ -261,17 +349,22 @@ func _peindre_lignee() -> void:
 ## Relu chaque seconde : les images ne se rechargent que pour un autre Mon.
 func montrer(c: Dictionary, titre: String, role: String) -> void:
 	_uid = c.uid
+	if _nommee != _uid:
+		_garder_surnom()
 	var espece: Dictionary = partie.especes[c.espece]
 	var liee := partie.steam.liee(c.uid)
 	if _aspect != liee:
 		_aspect = liee
 		disposer()
 	_puce.metier = partie.metier(c) if not liee else str(espece.metier)
+	nom.size.x = _identite.size.x - nom.position.x - 12 if liee else LARGEUR_NOM
 	nom.text = titre
-	Pose.ajuster(nom, 20)
+	Pose.ajuster_nom(nom, 20)
+	_montrer_champ(_nommee == _uid)
+	renommer.tooltip_text = Langues.texte("SURNOM_AIDE")
+	renommer.accessibility_name = Langues.texte("SURNOM_CHANGER" if c.has("surnom") else "SURNOM_DONNER")
 	competences.text = Langues.texte("COMP_OUVRIR")
 	competences.visible = not liee
-	niveau.visible = not liee
 	etat.text = role
 	if not liee:
 		niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])

@@ -341,6 +341,8 @@ func reveler(decouverte: RevelationRare.Decouverte) -> void:
 	_marger(12, 10)
 	revelation = RevelationRare.new(partie, decouverte)
 	revelation.lue.connect(_revelation_lue)
+	# L'image s'ouvre dans une autre fenêtre, que ce panneau toujours au-dessus cacherait.
+	revelation.image_ouverte.connect(fermeture_demandee.emit)
 	add_child(revelation)
 
 
@@ -1209,6 +1211,9 @@ func _remplir_pile(exemplaires: Array) -> void:
 		var carte := _carte(collection.fiche_exemplaire(c), 1)
 		var aspect := partie.steam.liee(c.uid)
 		if not aspect:
+			if c.has("surnom"):
+				carte.titre = c.surnom
+				carte.nom.text = c.surnom
 			carte.titre += " #%d" % c.uid
 		carte.niveau = carte.etiqueter("", "Niveau")
 		if _machine != null:

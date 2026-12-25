@@ -37,6 +37,8 @@ const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
 ## 3 : places d'équipe à débloquer (talent Renfort). Une sauvegarde plus ancienne garde ses trois places.
 const VERSION_SAUVEGARDE := 3
+## Douze caractères tiennent dans la ligne d'un Mon au Village, même en chinois.
+const SURNOM_MAX := 12
 const ProprieteSteam := preload("res://scripts/jeu/propriete_steam.gd")
 const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Village := preload("res://scripts/jeu/village.gd")
@@ -1424,8 +1426,12 @@ func combiner(uids: Array[int]) -> Dictionary:
 		return {}
 	var meilleur := trouver(uids[0])
 	var boss := false
+	var herite := {}
 	for uid: int in uids:
 		var c := trouver(uid)
+		# Un petit nom donné ne se perd pas : celui du meilleur Mon, sinon le premier trouvé.
+		if c.has("surnom") and not herite.has("surnom"):
+			herite.surnom = c.surnom
 		boss = boss or c.boss
 		if c.niveau > meilleur.niveau or (c.niveau == meilleur.niveau and c.xp > meilleur.xp):
 			meilleur = c
@@ -1435,8 +1441,10 @@ func combiner(uids: Array[int]) -> Dictionary:
 	# La victoire se prouve par le boss capturé. Le Mon sorti en devient le porteur.
 	if boss:
 		aventure.boss_vaincus[meilleur.espece] = prochain_uid
-	return ajouter_creature(meilleur.espece, meilleur.niveau, 0, "combinaison", {},
-		{"boss": boss, "xp": meilleur.xp, "potentiel": Combinateur.tirer(hasard)})
+	if meilleur.has("surnom"):
+		herite.surnom = meilleur.surnom
+	herite.merge({"boss": boss, "xp": meilleur.xp, "potentiel": Combinateur.tirer(hasard)})
+	return ajouter_creature(meilleur.espece, meilleur.niveau, 0, "combinaison", {}, herite)
 
 
 func peut_payer(cout: Dictionary) -> bool:
@@ -2106,6 +2114,34 @@ func fiche(uid: int) -> Dictionary:
 	return steam.fiche(uid) if steam.liee(uid) else trouver(uid)
 
 
+## Un petit nom propre : sans caractère invisible ni espace en trop, au plus SURNOM_MAX caractères.
+static func surnom_propre(texte: Variant) -> String:
+	if not texte is String:
+		return ""
+	var propre := ""
+	for lettre: String in (texte as String):
+		# Marques invisibles et sens d'écriture inversé : le nom doit se lire comme il s'écrit.
+		var code := lettre.unicode_at(0)
+		if code < 0x20 or (code >= 0x7F and code < 0xA0) or (code >= 0x200B and code <= 0x200F) \
+				or (code >= 0x2028 and code <= 0x202E) or (code >= 0x2060 and code <= 0x206F) or code == 0xFEFF:
+			continue
+		propre += lettre
+	return " ".join(propre.split(" ", false)).left(SURNOM_MAX).strip_edges()
+
+
+## Le petit nom reste dans la partie : ni le résumé vu par les amis ni Steam ne le reçoivent. Vide = le nom de l'espèce.
+func surnommer(uid: int, texte: String) -> bool:
+	var creature := trouver(uid)
+	var propre := surnom_propre(texte)
+	if creature.is_empty() or creature.get("surnom", "") == propre:
+		return false
+	if propre.is_empty():
+		creature.erase("surnom")
+	else:
+		creature.surnom = propre
+	return true
+
+
 func trouver(uid: int) -> Dictionary:
 	for creature: Dictionary in creatures:
 		if int(creature["uid"]) == uid:
@@ -2188,6 +2224,8 @@ func vers_dict() -> Dictionary:
 			equipe[-1].ascendance = creature.ascendance.duplicate(true)
 		if creature.has("vigoureuse"):
 			equipe[-1].vigoureuse = true
+		if creature.has("surnom"):
+			equipe[-1].surnom = creature.surnom
 	return {"version": VERSION_SAUVEGARDE, "ressources": ressources.duplicate(), "creatures": equipe,
 		"bonus_historiques": _bonus_historiques.duplicate(true),
 		"talents_village": _talents_village.vers_dict(),
@@ -2280,6 +2318,9 @@ func depuis_dict(donnees: Dictionary) -> void:
 				creatures[-1].ascendance = parents
 		if is_same(f.get("vigoureuse"), true):
 			creatures[-1].vigoureuse = true
+		var surnom := surnom_propre(f.get("surnom"))
+		if not surnom.is_empty():
+			creatures[-1].surnom = surnom
 	# Vérifier chaque ancienne victoire dans la collection locale, avant de relire Steam.
 	var parcours: Dictionary = donnees.get("aventure", {})
 	aventure.relire_boss(parcours, trouver)

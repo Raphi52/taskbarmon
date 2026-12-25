@@ -64,6 +64,13 @@ static func ajuster(l: Label, taille: int) -> void:
 	l.add_theme_font_size_override("font_size", mini(taille, floori(taille * l.size.x / maxf(1.0, largeur))))
 
 
+## Un petit nom peut être plus large que tous ceux des espèces : à 11 px, il finit par « … ».
+static func ajuster_nom(l: Label, taille: int) -> void:
+	Style.couper(l)
+	ajuster(l, taille)
+	l.add_theme_font_size_override("font_size", maxi(11, l.get_theme_font_size("font_size")))
+
+
 static func ajuster_bouton(b: Button, taille: int) -> void:
 	var largeur := b.get_theme_font("font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 	var place := b.size.x - maxf(14.0, b.get_theme_stylebox("normal").get_minimum_size().x)

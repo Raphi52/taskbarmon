@@ -22,6 +22,9 @@
 ## Avec --png, « --onglet » et « --langue » acceptent une liste (« collection,village ») ou « tout » : une image par vue
 ## et par langue, en un lancement. <dossier>/page.png donne alors <dossier>/page-<onglet>-<langue>.png.
 ## Tous les écrans dans les trois langues : --onglet tout --langue tout --png <dossier>/page.png
+##
+## « --rare capioche:2 » ouvre la découverte d'une rare ; avec « --carte », la photo est l'image à partager.
+## « --surnom Rex » nomme tous les Mons ; avec « --nommer », le champ du petit nom est ouvert dans la fiche.
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -30,6 +33,7 @@ const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
+const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 ## Les écrans qui s'ouvrent d'un clic depuis un onglet.
 const ECRANS: Array[String] = ["fiche", "competences", "talents", "duels", "carnet", "succes", "guide", "licences"]
@@ -84,6 +88,19 @@ func _photographier(langue: String, onglet: String, debut: int, png: String) -> 
 	add_child(cadre)
 	cadre.add_child(panneau)
 	montrer_vue(panneau, onglet)
+	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	if arguments.has("--nommer"):
+		panneau.fiche_mon.detaillee.renommer.pressed.emit()
+	var rare := _option(arguments, "--rare", "")
+	if not rare.is_empty():
+		var decouverte := RevelationRare.Decouverte.new()
+		decouverte.espece = rare.get_slice(":", 0)
+		decouverte.variante = int(rare.get_slice(":", 1))
+		panneau.reveler(decouverte)
+		if arguments.has("--carte"):
+			cadre.queue_free()
+			cadre = panneau.revelation.composer_carte()
+			add_child(cadre)
 	_annoncer(onglet)
 	# Assez d'images pour que la pancarte soit descendue.
 	await get_tree().create_timer(1.5).timeout
@@ -99,6 +116,9 @@ func _panneau(langue: String, debut: int) -> Panneau:
 	reglages.langue = langue
 	Langues.choisir(langue)
 	var partie: Partie = _partie_de_demo() if debut < 0 else _partie_neuve(debut)
+	var petit_nom := _option(OS.get_cmdline_user_args(), "--surnom", "")
+	for c: Dictionary in partie.creatures:
+		partie.surnommer(c.uid, petit_nom)
 	var collection: Collection = Collection.new()
 	collection.suivre(partie)
 	if debut < 0:

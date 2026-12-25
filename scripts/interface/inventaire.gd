@@ -607,7 +607,7 @@ func _basculer_cadenas() -> void:
 # --- Relire -------------------------------------------------------------------------------------------------------
 
 func _nom_de(c: Dictionary) -> String:
-	return Langues.nom_espece(partie.especes[c.espece], c.stade)
+	return Langues.nom_mon(partie.especes[c.espece], c)
 
 
 ## Les exemplaires d'un même rang d'affûtage s'empilent. Une pièce portée reste seule.

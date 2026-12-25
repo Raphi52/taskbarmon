@@ -474,7 +474,7 @@ func _montrer_role(id: String, role: String) -> void:
 
 
 func nom(c: Dictionary) -> String:
-	return Langues.nom_espece(partie.especes[c.espece], c.stade)
+	return Langues.nom_mon(partie.especes[c.espece], c)
 
 
 func resume() -> String:
@@ -516,6 +516,7 @@ func _actualiser_places() -> void:
 			_montrer_role(id, role_de(c))
 			_etiquettes[id].position = Vector2(VEDETTE.x - _etiquettes[id].size.x - 8, 9)
 			l.text = nom(c)
+			Pose.ajuster_nom(l, 16)
 			niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 			puce.metier = partie.metier(c)
 			var largeur := niveau.get_theme_font("font").get_string_size(niveau.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
@@ -594,8 +595,9 @@ func _actualiser_liste(specialite: String) -> void:
 		_textes[id + "_metier"].text = Langues.nombre(stats[specialite], 1)
 		_puces[id + "_metier"].metier = specialite
 		_montrer_role(id, c.priorite)
-		for cle: String in ["_nom", "_lieu", "_combat", "_metier"]:
-			Pose.ajuster(_textes[id + cle], {"_nom": 15, "_lieu": 12}.get(cle, 13))
+		Pose.ajuster_nom(_textes[id + "_nom"], 15)
+		for cle: String in ["_lieu", "_combat", "_metier"]:
+			Pose.ajuster(_textes[id + cle], 12 if cle == "_lieu" else 13)
 		# La carte est trop étroite pour la baisse due au rôle : elle se lit au survol.
 		b.tooltip_text = Langues.texte(ROLES[role_de(c)]) + " · " + _forces(c, specialite)
 		b.accessibility_name = "%s · %s → %s · %s" % [_textes[id + "_nom"].text, _textes[id + "_lieu"].text,
@@ -652,7 +654,7 @@ func _actualiser_detail(specialite: String) -> String:
 	_cadrer(_portraits.detail, Vector2(300, 186))
 	_puces.detail.metier = partie.metier(c)
 	_textes.identite.text = "%s #%d" % [nom(c), uid]
-	Pose.ajuster(_textes.identite, 19)
+	Pose.ajuster_nom(_textes.identite, 19)
 	_textes.niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 	_textes.poste.text = _lieu(c) + " · " + Langues.texte(ROLES[role_de(c)])
 	if membre:

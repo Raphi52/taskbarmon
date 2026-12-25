@@ -296,7 +296,7 @@ func actualiser(reprise := false) -> void:
 		_socles[i].visible = mon.visible
 		if mon.visible:
 			_habiller(mon, c.espece, c)
-			_nom_equipe = Langues.nom_espece(partie.especes[c.espece], c.stade)
+			_nom_equipe = Langues.nom_mon(partie.especes[c.espece], c)
 			nombre += 1
 	if nombre != 1:
 		_nom_equipe = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), nombre, equipe.size()]

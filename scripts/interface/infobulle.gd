@@ -44,9 +44,9 @@ func _init() -> void:
 
 ## `fiche` : espèce de donnees/especes.json. `variante` > 0 : rare. `sauvage` : elle traverse la bande.
 func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage: bool,
-		vigoureuse := false) -> void:
+		vigoureuse := false, surnom := "") -> void:
 	_puce.metier = str(fiche.get("metier", ""))
-	_nom.text = Langues.nom_espece(fiche, stade)
+	_nom.text = Langues.nom_espece(fiche, stade) if surnom.is_empty() else surnom
 	_details.text = "%s · %s" % [Langues.texte("INFOBULLE_NIVEAU", [niveau]), Langues.metier(str(fiche.get("metier", "")))]
 	var marques := PackedStringArray()
 	if sauvage:

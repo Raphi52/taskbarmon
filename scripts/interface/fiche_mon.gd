@@ -164,6 +164,7 @@ func _init(p: Partie) -> void:
 	detaillee = FicheDetaillee.new(p, _apercu, informations)
 	detaillee.voir_inventaire.connect(voir_inventaire.emit)
 	detaillee.voir_competences.connect(_ouvrir_competences)
+	detaillee.modification.connect(_apres_action)
 	_commerce.add_child(detaillee)
 	statut.add_theme_font_override("font", Style.fonte(800))
 	_usage.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 10, 5))
@@ -616,7 +617,7 @@ func _type(c: Dictionary) -> String:
 func _nom(c: Dictionary) -> String:
 	if partie.steam.liee(c.uid):
 		return "%s · %s" % [Langues.nom_espece(partie.especes[c.espece]), _type(c)]
-	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.stade), c.uid]
+	return "%s #%d" % [Langues.nom_mon(partie.especes[c.espece], c), c.uid]
 
 
 func _role(c: Dictionary) -> String:
@@ -670,9 +671,13 @@ func _relire_liste() -> void:
 		var portrait := bouton.get_node("Portrait") as Portrait
 		Village.portrait(partie, portrait, c, 46)
 		bouton.text = "%s\n%s" % [_nom(c), _role(c)]
+		# Un nom d'espèce tient toujours entier ; un petit nom peut finir par « … ».
+		bouton.clip_text = c.has("surnom")
+		bouton.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if bouton.clip_text else TextServer.OVERRUN_NO_TRIMMING
 		(bouton.get_node("Puce") as Style.Puce).metier = c.get("poste", "")
 		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else "%s · %s" % [
-			_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
+			_nom(c) if not c.has("surnom") else _nom(c) + " · " + Langues.nom_espece(partie.especes[c.espece], c.stade),
+			Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
 		bouton.set_pressed_no_signal(c.uid == uid)
 	for id: int in _boutons.keys():
 		if not presents.has(id):

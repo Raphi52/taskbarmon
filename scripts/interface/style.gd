@@ -345,6 +345,12 @@ static func interrupteur(b: CheckButton, taille := 15) -> void:
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
+## « … » plutôt que déborder du cadre.
+static func couper(texte: Control) -> void:
+	texte.set("clip_text", true)
+	texte.set("text_overrun_behavior", TextServer.OVERRUN_TRIM_ELLIPSIS)
+
+
 ## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut
 ## désactiver sa propre action sans perdre la position du clavier dans la page.
 static func desactiver(bouton: Button, inactif: bool) -> void:

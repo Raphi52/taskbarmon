@@ -200,4 +200,4 @@ func _noter_ligne(ligne: Array[Label], c: Dictionary, pale: bool) -> void:
 
 ## Un parent parti ne laisse que son espèce et son numéro : son premier nom.
 func _titre(c: Dictionary) -> String:
-	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.get("stade", 1)), c.uid]
+	return "%s #%d" % [Langues.nom_mon(partie.especes[c.espece], c), c.uid]

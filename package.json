@@ -1,6 +1,7 @@
 {
   "private": true,
   "scripts": {
-    "test": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./lancer-tests.ps1"
+    "test": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./lancer-tests.ps1",
+    "test:cibles": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./tests-cibles.ps1"
   }
 }

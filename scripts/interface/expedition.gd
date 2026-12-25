@@ -60,7 +60,7 @@ var _barre := ProgressBar.new()
 var _paysage := Panel.new()
 var _decor := Paysage.new()
 ## Sans équipe, aucune carte à montrer : l'icône de la page tient sa place.
-var _sans_carte := TextureRect.new()
+var _sans_carte: TextureRect
 var _emblemes: Array[TextureRect] = []
 var _ancien: Control
 var _trajet: Panel

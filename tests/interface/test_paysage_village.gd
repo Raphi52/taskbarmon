@@ -140,7 +140,7 @@ func _controler_textes(contexte: String) -> void:
 		var minimum := controle.get_combined_minimum_size()
 		var info := "%s %s · %s pour %s" % [contexte, texte, cadre, minimum]
 		verifier(panneau.encloses(cadre) and v.get_global_rect().encloses(cadre), "dans le panneau " + info)
-		verifier(not controle.clip_text and cadre.size.x >= minimum.x and cadre.size.y >= minimum.y, "texte entier " + info)
+		verifier(not controle.clip_text and controle.size.x >= minimum.x and controle.size.y >= minimum.y, "texte entier " + info)
 	for id: String in p.village.niveaux:
 		var cible: Button = v.cibles[id]
 		var plaque := cible.get_node("Enseigne") as Panel

@@ -27,33 +27,37 @@ func _init(p: Partie) -> void:
 	super(p)
 	choix = [0, 0]
 	_ajouter_place(0)
-	_ajouter_place(228)
-	_oeuf = Pose.image(self, Rect2(107, 2, 115, 108), Style.illustration("oeuf"))
-	_dessin(self, Vector2(164.5, 92), _portrait)
-	_ajouter_entetes(116)
+	_ajouter_place(TAILLE.x - PLACE.x)
+	_oeuf = Pose.image(self, Rect2(118, 20, 114, 110), Style.illustration("oeuf"))
+	_dessin(self, Vector2(175, 128), _portrait)
+	_socle.echelle = 0.34
+	_ajouter_entetes(178)
 	for i: int in 2:
-		_lignes.append(_rangee(133 + 19 * i, 19, 14))
-	_ajouter_filet(173)
-	resultat = _rangee(175, 27, 18)
+		_lignes.append(_rangee(200 + 26 * i, 25, 15))
+	_ajouter_filet(256)
+	resultat = _rangee(262, 34, 19)
 	resultat[0].text = "="
 	for note: Label in resultat.slice(1):
 		# « 61/44 » et « 21/20 » se liraient comme un seul nombre.
 		note.position.x += 5
 		note.size.x -= 10
-	chance = Pose.texte(self, Rect2(2, 203, 325, 18), 14, Style.OR)
-	cout = Pose.texte(self, Rect2(2, 221, 325, 18), 14, Style.OR)
-	regle = Pose.texte(self, Rect2(2, 239, 325, 36), 13, Style.CREME, false)
-	aide = Pose.texte(self, Rect2(2, 275, 325, 34), 12, Style.CREME)
+	chance = Pose.texte(self, Rect2(BORD, 300, 322, 22), 14, Style.REUSSITE_TEXTE)
+	cout = Pose.texte(self, Rect2(BORD, 322, 322, 22), 14, Style.ENCRE)
+	regle = Pose.texte(self, Rect2(BORD, 346, 322, 58), 13, Style.SECONDAIRE, false)
+	aide = Pose.texte(self, Rect2(BORD, 406, 322, 48), 13, Style.ENCRE)
 	for label: Label in [regle, aide]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	Village.jauge(progression)
-	progression.position = Vector2(4, 322)
-	progression.size = Vector2(321, 16)
+	Style.barre(progression, Style.REUSSITE)
+	progression.position = Vector2(BORD, 480)
+	progression.size = Vector2(322, 8)
 	add_child(progression)
-	lancer = Pose.bouton(self, Rect2(0, 311, 329, 38), _lancer, 18, Style.OR)
+	lancer = Pose.bouton(self, Rect2(BORD, 466, 322, 44), _lancer, 18)
+	Style.bouton_principal(lancer, 18)
 	lancer.name = "Incuber"
-	fiche = Pose.bouton(self, Rect2(0, 311, 160, 38), func() -> void: ouvrir_fiche.emit(_bebe.uid), 16)
-	nouveau = Pose.bouton(self, Rect2(169, 311, 160, 38), _nouveau, 16, Style.OR)
+	fiche = Pose.bouton(self, Rect2(BORD, 466, 156, 44), func() -> void: ouvrir_fiche.emit(_bebe.uid), 16)
+	Style.bouton_secondaire(fiche, 16)
+	nouveau = Pose.bouton(self, Rect2(180, 466, 156, 44), _nouveau, 16)
+	Style.bouton_principal(nouveau, 16)
 	actualiser()
 
 
@@ -143,7 +147,7 @@ func actualiser() -> void:
 		if not libre:
 			Style.desactiver(places[i], true)
 	_oeuf.visible = _bebe.is_empty()
-	Village.portrait(partie, _portrait, _bebe, 88)
+	_montrer_sorti(_bebe, 110)
 	_traduire_entetes()
 	_actualiser_notes()
 	lancer.visible = libre
@@ -157,7 +161,6 @@ func actualiser() -> void:
 	else:
 		_afficher_naissance(dossier)
 	Pose.ajuster(cout, 14)
-	queue_redraw()
 
 
 ## Les parents en haut, ce que le bébé peut recevoir en bas. Un Mon survolé s'essaie dans la première place vide.
@@ -180,7 +183,7 @@ func _actualiser_notes() -> void:
 	var gain := int(dossier.get("gain", partie.reglages.nurserie.gain_potentiel))
 	for i: int in CLES.size():
 		var note := resultat[i + 1]
-		note.add_theme_color_override("font_color", Style.OR)
+		note.add_theme_color_override("font_color", Style.ENCRE)
 		note.modulate.a = PALE if essai >= 0 else 1.0
 		if not _bebe.is_empty():
 			_noter(note, _bebe.potentiel[CLES[i]])
@@ -191,7 +194,7 @@ func _actualiser_notes() -> void:
 			note.text = str(a) if a == b else "%d/%d" % [a, b]
 		else:
 			note.text = "?"
-	_egaliser(resultat.slice(1), 18)
+	_egaliser(resultat.slice(1), 19)
 	chance.visible = complet
 	if complet:
 		var buts := Partie.Reproduction.objectifs(duo[0], duo[1], gain)
@@ -215,7 +218,7 @@ func _afficher_offre(offre: Dictionary) -> void:
 		var espece: Dictionary = partie.especes[partie.trouver(choix[0]).espece]
 		regle.text = Langues.texte("NUR_ESPECE", [Langues.nom_espece(espece)]) + "\n" + regle.text
 	_expliquer(Langues.texte(REFUS.get(offre.refus, "NUR_OCCUPE")),
-		Style.CREME if offre.refus in ["", "choix"] else Style.ROSE.lightened(0.55))
+		Style.ENCRE if offre.refus in ["", "choix"] else Style.DANGER_TEXTE)
 
 
 func _afficher_incubation(oeuf: Dictionary) -> void:
@@ -224,7 +227,7 @@ func _afficher_incubation(oeuf: Dictionary) -> void:
 	regle.text = Langues.texte("NUR_ESPECE", [Langues.nom_espece(partie.especes[oeuf.a.espece])]) + "\n" \
 		+ Langues.texte("NUR_REGLE", [oeuf.gain])
 	var absent := partie.trouver(oeuf.a.uid).is_empty() or partie.trouver(oeuf.b.uid).is_empty()
-	_expliquer(Langues.texte("NUR_DEPART" if absent else "NUR_OCCUPE"), Style.CREME)
+	_expliquer(Langues.texte("NUR_DEPART" if absent else "NUR_OCCUPE"), Style.ENCRE)
 
 
 func _afficher_naissance(dossier: Dictionary) -> void:
@@ -236,7 +239,7 @@ func _afficher_naissance(dossier: Dictionary) -> void:
 	cout.text = Langues.texte("NUR_NAISSANCE", [_titre(_bebe)])
 	regle.text = Langues.texte("NUR_LETTRES")
 	_expliquer(Langues.texte("NUR_SUCCES") if reussis == 2 else Langues.texte("NUR_ECART", [reussis]),
-		Style.VERT.lightened(0.4) if reussis == 2 else Style.CREME)
+		Style.REUSSITE_TEXTE if reussis == 2 else Style.ENCRE)
 	fiche.text = Langues.texte("NUR_FICHE", [_bebe.uid])
 	nouveau.text = Langues.texte("NUR_NOUVEAU")
 	for bouton: Button in [fiche, nouveau]:

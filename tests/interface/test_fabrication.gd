@@ -513,7 +513,8 @@ func _verifier_chance(rang: int, part: int, contexte: String) -> void:
 	var boite := valeur.get_theme_stylebox("normal") as StyleBoxFlat
 	verifier_egal(boite.border_color, Objets.couleur(rang), "bord " + contexte)
 	var fond := boite.bg_color * valeur.modulate * valeur.self_modulate
-	verifier(valeur.get_global_rect().grow(-3).encloses(nom.get_global_rect()), "nom dans le cadre " + contexte)
+	var marge := 3 * valeur.get_global_transform().get_scale().x
+	verifier(valeur.get_global_rect().grow(-marge).encloses(nom.get_global_rect()), "nom dans le cadre " + contexte)
 	if not is_equal_approx(fond.a, 1.0):
 		verifier(false, "fond translucide sous le pourcentage et le nom " + contexte)
 		return

@@ -25,22 +25,26 @@ func _init(p: Partie) -> void:
 	super(p)
 	minimum = MONS
 	for i: int in MONS:
-		_ajouter_place(114 * i)
-	_dessin(self, Vector2(70, 100), _portrait)
-	nom = Pose.texte(self, Rect2(130, 22, 197, 34), 22, Style.OR)
-	niveau = Pose.texte(self, Rect2(130, 56, 197, 24), 16, Style.CREME)
-	_ajouter_entetes(120)
+		_ajouter_place((PLACE.x + 13) * i)
+	_dessin(self, Vector2(110, 134), _portrait)
+	nom = Pose.texte(self, Rect2(200, 40, 150, 34), 22, Style.BLANC)
+	Style.texte_clair(nom, 22, 800)
+	niveau = Pose.texte(self, Rect2(200, 74, 150, 26), 16, Style.BLANC)
+	Style.texte_clair(niveau, 16)
+	_ajouter_entetes(182)
 	for i: int in MONS:
-		_lignes.append(_rangee(137 + 20 * i, 20, 14))
-	_ajouter_filet(200)
-	resultat = _rangee(203, 30, 21)
+		_lignes.append(_rangee(206 + 27 * i, 26, 15))
+	_ajouter_filet(294)
+	resultat = _rangee(301, 42, 24)
 	resultat[0].text = "="
-	regle = Pose.texte(self, Rect2(4, 237, 321, 58), 13, Style.CREME, false)
+	regle = Pose.texte(self, Rect2(BORD, 352, 322, 92), 14, Style.SECONDAIRE, false)
 	regle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	faibles = Pose.bouton(self, Rect2(0, 301, 122, 46), _placer_faibles, 14)
+	faibles = Pose.bouton(self, Rect2(BORD, 458, 122, 52), _placer_faibles, 14)
+	Style.bouton_secondaire(faibles, 14)
 	faibles.name = "PlusFaibles"
 	faibles.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lancer = Pose.bouton(self, Rect2(130, 301, 199, 46), _lancer, 19, Style.OR)
+	lancer = Pose.bouton(self, Rect2(146, 458, 190, 52), _lancer, 18)
+	Style.bouton_principal(lancer, 18)
 	lancer.name = "Combiner"
 	actualiser()
 
@@ -122,7 +126,7 @@ func actualiser() -> void:
 		var c: Dictionary = partie.trouver(choix[i]) if i < choix.size() else {}
 		places[i].visible = not fini
 		_remplir_place(i, c, "+", "#%d" % c.get("uid", 0))
-	Village.portrait(partie, _portrait, sorti, 92)
+	_montrer_sorti(sorti, 130)
 	nom.visible = fini
 	niveau.visible = fini
 	if fini:
@@ -133,14 +137,13 @@ func actualiser() -> void:
 	_actualiser_notes()
 	var pret := choix.size() == MONS
 	regle.text = Langues.texte("COMBI_SUITE" if fini else ("COMBI_PRET" if pret else "COMBI_REGLE"))
-	regle.add_theme_color_override("font_color", Style.ORANGE if pret else Style.CREME)
+	regle.add_theme_color_override("font_color", Style.DANGER_TEXTE if pret else Style.SECONDAIRE)
 	lancer.text = Langues.texte("COMBI_ENCORE") if fini else Langues.texte("COMBI_LANCER")
 	if not fini and not pret:
 		lancer.text += "  %d/%d" % [choix.size(), MONS]
-	Pose.ajuster_bouton(lancer, 19)
+	Pose.ajuster_bouton(lancer, 18)
 	Style.desactiver(lancer, not fini and not pret)
 	_actualiser_faibles()
-	queue_redraw()
 
 
 func _actualiser_faibles() -> void:
@@ -164,7 +167,7 @@ func _actualiser_notes() -> void:
 	for j: int in CLES.size():
 		if sorti.is_empty():
 			resultat[j + 1].text = "?"
-			resultat[j + 1].add_theme_color_override("font_color", Style.OR)
+			resultat[j + 1].add_theme_color_override("font_color", Style.SECONDAIRE)
 			resultat[j + 1].modulate.a = 1.0
 		else:
 			_noter(resultat[j + 1], sorti.potentiel[CLES[j]])

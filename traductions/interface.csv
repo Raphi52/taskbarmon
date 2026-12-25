@@ -123,7 +123,7 @@ ONGLET_RESSOURCES,Resources,Ressources,资源
 ONGLET_REGLAGES,Settings,Réglages,设置
 PANNEAU_FERMER,Close,Fermer,关闭
 COLLECTION_VUES,Seen: %d/%d,Vues : %d/%d,已发现：%d/%d
-COLLECTION_OBTENUES,Caught: %d/%d,Obtenues : %d/%d,曾获得：%d/%d
+COLLECTION_OBTENUES,Caught,Obtenues,曾获得
 COLLECTION_RARES,Rare: %d/%d,Rares : %d/%d,稀有：%d/%d
 COLLECTION_INCONNUE,???,???,？？？
 COLLECTION_ETAT_VUE,Seen in the wild,Vue en liberté,在野外见过

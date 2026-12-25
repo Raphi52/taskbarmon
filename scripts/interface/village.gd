@@ -265,16 +265,33 @@ static func etat_accessoire(possede: bool, porte: bool, essai: bool) -> String:
 	return Langues.texte("COSM_APERCU" if essai else "COSM_ESSAYER")
 
 
+## Une ligne par place, dans l'ordre des socles, comme la page Ressources.
+static func etat_oeufs(avancements: Array[float]) -> PackedStringArray:
+	var textes := PackedStringArray()
+	for place: int in avancements.size():
+		var avance := avancements[place]
+		var etat := Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avance < 0.0 \
+			else Langues.texte("RESSOURCES_OEUF", [int(avance * 100)])
+		textes.append(etat if avancements.size() < 2 else Langues.texte("COUVEUSE_PLACE", [place + 1, etat]))
+	return textes
+
+
+## L'étiquette dit l'œuf. La couveuse dorée ne s'y nomme que pendant l'aperçu, demandé d'un clic ;
+## l'infobulle porte son nom, son état et l'essai.
 func _actualiser_couveuse() -> void:
 	var nom_doree := Cosmetiques.de_place(Cosmetiques.COUVEUSE)
 	var possedee := partie.steam.cosmetiques.possede(nom_doree)
 	if possedee:
 		essai_couveuse = false
 	var posee := partie.steam.cosmetiques.couveuse_posee()
-	var legende := "%s\n%s" % [Langues.texte(Cosmetiques.NOMS[nom_doree]), etat_accessoire(possedee, posee, essai_couveuse)]
-	paysage.montrer_couveuse(partie.avancement_oeufs(), posee or essai_couveuse, legende)
-	paysage.couveuse.tooltip_text = Langues.texte("COSM_COUVEUSE_AIDE") + "\n" + Langues.texte("COSM_AIDE")
-	paysage.couveuse.accessibility_name = legende.replace("\n", " · ")
+	var oeufs := partie.avancement_oeufs()
+	var legende := etat_oeufs(oeufs)
+	var doree := "%s · %s" % [Langues.texte(Cosmetiques.NOMS[nom_doree]), etat_accessoire(possedee, posee, essai_couveuse)]
+	paysage.couveuse.accessibility_name = " · ".join(legende) + " · " + doree
+	if essai_couveuse:
+		legende.append(Langues.texte("COSM_APERCU"))
+	paysage.montrer_couveuse(oeufs, posee or essai_couveuse, "\n".join(legende))
+	paysage.couveuse.tooltip_text = "\n".join([doree, Langues.texte("COSM_COUVEUSE_AIDE"), Langues.texte("COSM_AIDE")])
 	paysage.marche.text = Langues.texte("STEAM_MARCHE")
 
 

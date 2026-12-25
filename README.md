@@ -270,6 +270,8 @@ met ou retire le casque et l’écharpe d’un Mon. Dans le paysage du **Village
 dorée, qui décore les deux places et le socle de la bande. Un exemplaire habille un seul Mon à la fois et les amis
 le voient passer. Sans confirmation de Steam ou après une vente, l’accessoire n’est plus porté. Tant qu’il n’est pas
 à toi, le clic l’essaie sur cet écran, avec la mention **Aperçu**, sans rien enregistrer.
+L’étiquette de la couveuse dit l’avancement de chaque œuf ; le nom de l’objet doré, son état et l’essai sont dans
+son infobulle.
 Sur le corps, une seule coiffe se voit : le casque décoratif. La coiffe d’équipement garde sa case et son bonus.
 Le catalogue préparé pour Steam garde ces trois objets
 [masqués et invendables](steam/CATALOGUE.md) : ouvrir leur vente reste une décision à prendre.

@@ -183,12 +183,18 @@ func test_essai_sans_steam_jamais_possede_ni_sauvegarde_ni_publie() -> void:
 	ecran._monter()
 	var p := ecran.p
 	var fiche := ecran.panneau.fiche_mon
+	p.oeufs.assign([{"espece": "tricopaga", "avancement": 90.0, "duree": 100.0}])
 	ecran.panneau.ouvrir_fiche(1)
 	var avant := JSON.stringify(p.vers_dict())
 	var couveuse: Button = fiche.village.paysage.couveuse
+	var oeuf := Souris.Langues.texte("RESSOURCES_OEUF", [90])
 	verifier(couveuse.is_visible_in_tree() and not fiche.village.paysage.marche.visible, "couveuse au Village, sans marché hors Steam")
+	# L'étiquette suit l'œuf : l'objet doré qu'on n'a pas ne s'y annonce pas, l'essai reste au clic.
+	verifier_egal(couveuse.text, oeuf, "l'étiquette dit l'œuf, sans publicité")
+	verifier(couveuse.tooltip_text.contains(Souris.Langues.texte("COSM_ESSAYER")), "l'essai proposé par l'infobulle")
 	couveuse.pressed.emit()
 	verifier(fiche.village.paysage._doree and couveuse.text.contains(Souris.Langues.texte("COSM_APERCU")), "couveuse essayée et marquée")
+	verifier(couveuse.text.begins_with(oeuf), "l'œuf reste écrit pendant l'essai")
 	fiche.montrer_propriete()
 	for place: String in fiche.accessoires:
 		var b: Button = fiche.accessoires[place]
@@ -215,7 +221,9 @@ func test_fiche_et_village_avec_les_objets_possedes() -> void:
 	fiche.service = cas.service
 	fiche.montrer()
 	var paysage := fiche.village.paysage
-	verifier(paysage._doree and paysage.couveuse.text.contains(Souris.Langues.texte("COSM_PORTE")), "dorée au Village")
+	verifier(paysage._doree and paysage.couveuse.tooltip_text.contains(Souris.Langues.texte("COSM_PORTE")), "dorée au Village")
+	verifier_egal(paysage.couveuse.text, "%s\n%s" % [Souris.Langues.texte("COUVEUSE_PLACE", [1, Souris.Langues.texte("RESSOURCES_OEUF", [10])]),
+		Souris.Langues.texte("COUVEUSE_PLACE", [2, Souris.Langues.texte("RESSOURCES_COUVEUSE_VIDE")])], "une ligne par place, dans l'ordre des socles")
 	verifier_egal(paysage._oeufs, [0.1, -1.0] as Array[float], "les deux places partagent le décor")
 	verifier(not paysage.marche.visible, "pas de marché pour ce qu'on a déjà")
 	paysage.couveuse.pressed.emit()

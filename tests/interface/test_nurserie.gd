@@ -1,6 +1,7 @@
 ## Même souris de test et même partie jouée jusqu'au premier boss que le village.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Bande := preload("res://tests/interface/test_interface.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
@@ -276,7 +277,7 @@ func test_paiement_immediat_dans_la_fenetre_et_reprise_sur_la_vraie_bande() -> v
 func test_la_naissance_hors_ligne_est_ecrite_des_la_reouverture() -> void:
 	var chemin: String = ProjectSettings.get_setting(Bande.Jeu.REGLAGE_SAUVEGARDE)
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier(p.choisir_aventuriers([3]), "parents disponibles à la fermeture")
 	p.ajouter_creature("baobo", 1, 0, "capture")
 	p.ressources.plats = 5.0
@@ -284,6 +285,7 @@ func test_la_naissance_hors_ligne_est_ecrite_des_la_reouverture() -> void:
 	verifier(p.sauvegarder(chemin, Time.get_unix_time_from_system() - p.reproduction.oeuf.duree - 1), "jeu fermé")
 	var bande := (load("res://scenes/bande.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	var jeu := bande.get_node("Jeu") as Bande.Jeu
 	var relue := Partie.new()
 	relue.depuis_dict(Partie.lire_json(chemin))

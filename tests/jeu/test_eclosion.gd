@@ -2,13 +2,14 @@
 ## ouvert. Seule la vraie naissance en jeu ouvert permet une demande d'apparence.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func _partie_riche() -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 11
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.ressources.merge({"minerai": 100.0, "recolte": 100.0, "outils": 100.0, "plats": 0.0}, true)
 	return partie
 
@@ -49,7 +50,7 @@ func test_les_40_especes_naissent_travaillent_evoluent_et_se_capturent() -> void
 		if captures.size() == 40 and oeufs.size() == 40:
 			break
 		p.hasard.seed = graine
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 		p.ressources.merge(p.reglages.couveuse.cout, true)
 		p.prochain_sauvage = 1.0
 		p.avancer(1.0, true)
@@ -103,7 +104,7 @@ func test_une_variante_hors_aventure_ne_devient_pas_un_boss() -> void:
 
 func test_sans_ressources_la_couveuse_attend() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.ressources = {"minerai": 0.0, "recolte": 0.0, "outils": 0.0, "plats": 0.0}
 	partie.creatures.clear()
 	partie.avancer(60.0, true)
@@ -256,7 +257,7 @@ func test_jeu_ouvert_l_oeuf_eclot_plus_vite_sans_tirage_local() -> void:
 
 func test_ancienne_rare_locale_conserve_son_travail_sans_objet_steam() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	# Équipe pleine à la mine : 3 créatures de niveau 5, la rare de niveau 1 passe quand même devant.
 	for i: int in 3:
 		partie.ajouter_creature("escarwagon", 5, 0, "capture")

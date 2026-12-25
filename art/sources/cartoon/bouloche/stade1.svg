@@ -25,7 +25,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <path d="M70 288C80 246 108 218 148 208" fill="none" stroke="var(--reflet)" stroke-width="13"/>
 </g><use href="#queue" fill="none"/>
 <g fill="#b44df0" stroke-width="7"><path d="M80 350L66 308L82 280L108 290L118 350Z"/><path d="M82 280L92 306L108 290ZM92 306L100 350" fill="#eba6ff" stroke-width="4"/><path d="M104 366L100 278L128 244L156 272L156 366Z"/><path d="M100 278L128 294L156 272L128 244Z" fill="#eba6ff" stroke-width="4"/><path d="M128 294L129 350" fill="none" stroke-width="4"/></g>
-<path d="M66 344C76 352 86 350 92 342C98 356 112 358 120 346C130 360 144 358 150 348C158 356 166 358 172 352C176 384 160 410 128 408C94 406 68 380 66 344Z" fill="var(--corps)" stroke="none"/><path d="M66 344C76 352 86 350 92 342C98 356 112 358 120 346C130 360 144 358 150 348C158 356 166 358 172 352" fill="none" stroke-width="6.5"/>
+<g clip-path="url(#queue-c)"><path d="M10 346C40 356 58 350 66 332C78 356 104 360 118 338C132 362 160 360 172 336C190 348 216 342 244 316L300 510L10 510Z" fill="var(--corps)" stroke-width="7.5"/><path d="M20 404C96 468 200 444 232 352L300 350L290 510L20 510Z" fill="var(--ombre)" stroke="none"/></g><use href="#queue" fill="none"/>
 <!-- corps -->
 <use href="#corps" fill="var(--corps)"/>
 <g clip-path="url(#corps-c)" stroke="none"><path d="M220 350L300 350C264 400 260 450 280 500L210 500Z" fill="var(--ombre)"/><path d="M286 372C266 420 276 500 332 500C386 500 394 420 372 372Z" fill="#fff0dc"/></g><use href="#corps" fill="none"/>
@@ -57,8 +57,10 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <circle cx="376" cy="156" r="27" fill="#d7deee" stroke-width="7.5"/><circle cx="378" cy="156" r="16" fill="#fff4a8" stroke-width="4.5"/><path d="M370 156A8 8 0 0 1 378 148" fill="none" stroke="#fff" stroke-width="4"/>
 </g>
 <!-- foulard -->
+<g transform="translate(0 -7)">
 <path d="M250 392C226 398 208 414 200 440C224 442 252 434 274 408Z" fill="#c9303f" stroke-width="7.5"/>
 <path d="M254 352C292 378 366 382 408 350C418 362 416 380 404 388C362 412 296 410 258 386C246 376 244 362 254 352Z" fill="#f0484e" stroke-width="7.5"/><path d="M272 374C304 388 346 390 384 378" fill="none" stroke="#ff938d" stroke-width="6"/>
+</g>
 <!-- pieds -->
 <g fill="var(--corps)"><path d="M200 474C198 442 226 426 254 432C284 438 298 464 290 488C284 502 218 504 206 494C202 490 200 484 200 474Z"/><path d="M352 488C344 464 358 438 386 432C414 426 442 442 440 474C440 484 438 490 434 494C422 504 358 502 352 488Z"/></g>
 <g stroke="none" fill="#ffb3c6"><ellipse cx="246" cy="476" rx="18" ry="14"/><circle cx="224" cy="456" r="6.5"/><circle cx="245" cy="450" r="6.5"/><circle cx="266" cy="457" r="6.5"/><ellipse cx="395" cy="476" rx="18" ry="14"/><circle cx="374" cy="457" r="6.5"/><circle cx="395" cy="450" r="6.5"/><circle cx="416" cy="456" r="6.5"/></g>

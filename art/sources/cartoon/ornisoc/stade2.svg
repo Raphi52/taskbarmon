@@ -7,8 +7,8 @@ svg.v2{--corps:#ffcf3a;--ombre:#eda11f;--reflet:#ffe98a}
 svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 </style>
 <defs>
-<path id="bec" d="M322 282C330 254 368 244 400 250C440 256 486 252 494 276C498 300 466 312 430 314C392 318 326 318 322 282Z"/><clipPath id="bec-c"><use href="#bec"/></clipPath>
-<path id="tete" d="M158 252C158 180 210 136 284 136C360 136 408 182 408 250C408 320 360 358 282 358C206 358 158 320 158 252Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
+<path id="bec" d="M314 298C314 276 340 270 366 275C396 268 442 270 458 290C468 308 452 323 428 326C396 334 350 336 326 324C317 318 313 308 314 298Z"/><clipPath id="bec-c"><use href="#bec"/></clipPath>
+<path id="tete" d="M158 250C158 180 210 136 284 136C360 136 408 182 408 250C408 320 360 358 282 358C240 358 206 346 186 326C174 331 158 329 144 319C156 315 162 309 164 301C152 301 140 294 133 283C148 281 157 272 158 250Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
 <path id="bord" d="M88 216C74 198 86 180 112 168C170 142 224 130 284 130C346 130 412 146 446 176C458 200 442 214 414 204C330 176 214 184 126 224C110 230 96 226 88 216Z"/><clipPath id="bord-c"><use href="#bord"/></clipPath>
 <path id="calotte" d="M184 164C180 104 222 62 282 62C340 62 378 96 380 150C326 130 240 134 184 164Z"/><clipPath id="calotte-c"><use href="#calotte"/></clipPath>
 <path id="queue" d="M236 420C190 440 120 420 84 380C56 346 66 306 100 300C150 294 214 326 250 370Z"/><clipPath id="queue-c"><use href="#queue"/></clipPath>
@@ -45,15 +45,15 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <g transform="rotate(-4 284 350)">
 <!-- tête -->
 <use href="#tete" fill="var(--corps)"/>
-<g clip-path="url(#tete-c)" stroke="none"><path d="M150 262C176 322 220 338 290 338C350 338 390 316 412 276L420 380L150 380Z" fill="var(--ombre)"/><path d="M240 306C232 286 262 292 290 294C318 296 330 274 350 262L430 250L420 330C396 356 330 364 290 354C262 346 246 330 240 306Z" fill="#fff0dc"/><path d="M150 210C230 174 330 168 420 196L420 224C330 198 236 206 150 244Z" fill="var(--ombre)"/></g><use href="#tete" fill="none"/>
+<g clip-path="url(#tete-c)" stroke="none"><path d="M150 262C176 322 220 338 290 338C350 338 390 316 412 276L420 380L150 380Z" fill="var(--ombre)"/><path d="M210 322C176 282 196 206 254 202C292 200 312 214 326 234C338 212 372 196 412 214L430 300L390 370L250 370Z" fill="#fff0dc"/><path d="M150 210C230 174 330 168 420 196L420 224C330 198 236 206 150 244Z" fill="var(--ombre)"/></g><use href="#tete" fill="none"/>
 <!-- yeux -->
 <ellipse cx="266" cy="252" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="272" cy="252" rx="27" ry="36" fill="#2b2033"/><path d="M249 268C260 260 284 260 295 268C292 282 283 288 272 288C261 288 252 282 249 268Z" fill="#7d451c"/><circle cx="278" cy="235" r="12" fill="#fff"/></g>
 <ellipse cx="376" cy="238" rx="19" ry="31" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="374" cy="238" rx="16" ry="29" fill="#2b2033"/><circle cx="377" cy="225" r="9" fill="#fff"/><ellipse cx="222" cy="302" rx="21" ry="13" fill="#ff9db4"/></g>
 <!-- bec -->
-<path d="M334 304C344 332 370 344 398 340C426 336 444 322 452 306Z" fill="#7a2440" stroke-width="7.5"/><path d="M350 322C366 312 400 312 424 324C408 338 372 342 350 322Z" fill="#ff8398" stroke="none"/>
+<path d="M334 314C342 342 368 354 392 349C416 344 430 334 434 314Z" fill="#7a2440" stroke-width="7.5"/><path d="M350 338C364 328 396 326 416 334C404 350 368 352 350 338Z" fill="#ff8398" stroke="none"/>
 <use href="#bec" fill="#ff9a2e"/>
-<g clip-path="url(#bec-c)" stroke="none"><path d="M316 290C360 306 440 304 500 280L500 330L316 330Z" fill="#e0701c"/><path d="M356 266C372 260 390 260 408 264" fill="none" stroke="#ffd08a" stroke-width="10"/></g><use href="#bec" fill="none"/>
-<path d="M448 270L452 277M466 268L470 275" fill="none" stroke-width="6"/><g fill="#d9641a" stroke="none"><circle cx="352" cy="284" r="5"/><circle cx="370" cy="292" r="5"/><circle cx="372" cy="277" r="4"/></g>
+<g clip-path="url(#bec-c)" stroke="none"><path d="M306 304C350 320 420 318 470 298L470 345L306 345Z" fill="#e0701c"/><path d="M340 289C352 285 366 286 380 288" fill="none" stroke="#ffd08a" stroke-width="10"/></g><use href="#bec" fill="none"/>
+<path d="M414 287L416 293M431 287L434 293" fill="none" stroke-width="6"/><g fill="#d9641a" stroke="none"><circle cx="338" cy="306" r="4.5"/><circle cx="354" cy="312" r="4.5"/><circle cx="357" cy="300" r="4"/></g>
 <!-- chapeau -->
 <use href="#bord" fill="#ffd45e"/>
 <g clip-path="url(#bord-c)" stroke="none"><path d="M60 238C150 184 220 164 300 162C370 162 420 174 460 200L450 260L60 260Z" fill="#e9a531"/><path d="M114 186C130 178 146 172 162 167" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
@@ -61,6 +61,8 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <g clip-path="url(#calotte-c)" stroke="none"><path d="M176 170C176 112 200 78 240 62C218 90 214 120 218 150Z" fill="#e9a531"/><path d="M246 82C258 77 270 76 284 76" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#calotte" fill="none"/>
 <g clip-path="url(#calotte-c)"><path d="M170 130C230 96 330 92 400 120L400 180L170 180Z" fill="#4470e8" stroke-width="6.5"/><path d="M170 158C230 124 330 122 400 146L400 180L170 180Z" fill="#2c4bb8" stroke="none"/></g>
 <path d="M184 164C180 104 222 62 282 62C340 62 378 96 380 150C326 130 240 134 184 164Z" fill="none"/>
+<!-- marguerite au ruban -->
+<g fill="#fff" stroke-width="6"><path d="M224 122C212 108 226 96 238 104C244 90 262 92 262 106C276 104 282 120 270 128C278 140 264 152 252 144C244 156 228 150 230 138C216 138 212 126 224 122Z"/><circle cx="247" cy="124" r="9" fill="#ffc933" stroke-width="5"/></g>
 </g>
 </g>
 <!-- bras et attelage -->

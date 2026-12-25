@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Place := preload("res://tests/interface/test_fabrication.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
@@ -151,7 +152,7 @@ func test_retirer_ajouter_et_respecter_le_dernier_membre() -> void:
 	Langues.choisir("fr")
 	var cas := Souris.new()
 	cas._monter()
-	cas.p.nouvelle()
+	DepartTrio.nouvelle(cas.p)
 	cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.EQUIPE])
 	var t := cas.panneau.mon_equipe
 	verifier(t._textes.vide.visible and not t._boutons.candidat0.visible, "pas de faux renfort")

@@ -1,8 +1,9 @@
-## Talents achetés pour tout le village. Les bonus sont en points de pourcentage.
+## Talents achetés pour tout le village. Les bonus sont en points de pourcentage, sauf les places d'équipe de Renfort.
 extends RefCounted
 
-# À 90 s, le trio de départ a déjà rapporté de quoi prendre une branche et sa spécialité.
-# Les plats n'interviennent qu'aux rangs suivants, sous les plafonds du village niveau 1.
+# Le Mon seul du départ, sans clic (graine 13, mesuré le 2026-12-25) : une branche à 3 min, sa spécialité à 9 min 30,
+# Renfort rang 1 à 25 min, rang 2 à 2 h 09. Les plats n'interviennent qu'aux rangs suivants, sous les plafonds du
+# village niveau 1.
 const PRIX_BASE := [
 	{"minerai": 6, "recolte": 5, "outils": 4},
 	{"minerai": 75, "recolte": 60, "outils": 45, "plats": 20},
@@ -13,6 +14,13 @@ const PRIX_SPECIALITE := [
 	{"minerai": 150, "recolte": 120, "outils": 90, "plats": 40},
 	{"minerai": 800, "recolte": 640, "outils": 480, "plats": 240},
 ]
+## Places de l'équipe d'aventure, comme dans Task Bar Hero : la 2e tôt et pour peu, la 3e comme grand objectif.
+## Un rang = une place de plus que la place de départ.
+const PRIX_RENFORT := [
+	{"minerai": 40, "recolte": 15, "outils": 30},
+	{"minerai": 1200, "recolte": 1000, "outils": 800, "plats": 400},
+]
+const PLACES := "places_equipe"
 
 # Les identifiants sont aussi les clés de sauvegarde. Le centre Village n'est pas achetable.
 var _catalogue := {
@@ -25,15 +33,20 @@ var _catalogue := {
 	"couveuse": _fiche("Nid douillet", "", ["jeu_ouvert", "hors_ligne"]),
 	"jeu_ouvert": _fiche("Veille attentive", "couveuse", ["jeu_ouvert"]),
 	"hors_ligne": _fiche("Douce nuit", "couveuse", ["hors_ligne"]),
+	# Tout près du centre, comme la 2e place de Task Bar Hero. Bonus en places, pas en pourcentage.
+	"renfort": _fiche("Renfort", "", [PLACES], PRIX_RENFORT, 1),
 }
 var _rangs := {}
 var _bonus := {}
 
 
-static func _fiche(nom: String, parent: String, effets: Array) -> Dictionary:
-	var prix := PRIX_BASE if parent == "" else PRIX_SPECIALITE
+static func _fiche(nom: String, parent: String, effets: Array, prix: Array = [], points := 0) -> Dictionary:
+	if prix.is_empty():
+		prix = PRIX_BASE if parent == "" else PRIX_SPECIALITE
+	if points == 0:
+		points = 2 if parent == "" else 4
 	return {"nom": nom, "parent": parent, "effets": effets, "prix": prix,
-		"maximum": prix.size(), "bonus_par_rang": 2 if parent == "" else 4}
+		"maximum": prix.size(), "bonus_par_rang": points}
 
 
 func catalogue() -> Dictionary:
@@ -77,6 +90,12 @@ func bonus(cible: String) -> int:
 
 func facteur(cible: String) -> float:
 	return 1.0 + bonus(cible) / 100.0
+
+
+## Parties d'avant les places à débloquer : leur équipe de trois reste entière, Renfort déjà au rang max.
+func offrir_places() -> void:
+	_rangs.renfort = _catalogue.renfort.maximum
+	_recalculer_bonus()
 
 
 func _recalculer_bonus() -> void:

@@ -1,6 +1,7 @@
 ## Sauvegarde locale (user://) puis rechargement, avec le temps passé jeu fermé rattrapé (scripts/jeu/partie.gd).
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CHEMIN := "user://tests/partie_essai.json"
 const MAINTENANT := 1_800_000_000.0
@@ -11,7 +12,7 @@ const ESSENCES_A_ZERO := {"essence_souterrains": 0.0, "essence_rivages": 0.0, "e
 func _partie_avancee() -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 21
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.ressources.merge({"minerai": 80.0, "recolte": 80.0, "outils": 80.0, "plats": 0.0}, true)
 	partie.prochain_sauvage = 1.0e9
 	partie.avancer(5.0 * 3600.0, false)
@@ -61,7 +62,7 @@ func test_une_sauvegarde_illisible_ne_casse_rien() -> void:
 	fichier.store_string("{ pas du json")
 	fichier.close()
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var avant: Dictionary = partie.vers_dict()
 	verifier(partie.charger(chemin, MAINTENANT).is_empty(), "illisible : rien chargé")
 	verifier_egal(partie.vers_dict(), avant, "la partie reste telle quelle")
@@ -70,7 +71,7 @@ func test_une_sauvegarde_illisible_ne_casse_rien() -> void:
 
 func test_reprise_sans_equipe_valide_ne_vide_pas_la_partie() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var chemin := "user://tests/incomplete_sans_secours.json"
 	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
 	for contenu: String in ['{"version":2}', '{"creatures":[]}', '{"creatures":[{"espece":"inconnue"}]}',
@@ -90,7 +91,7 @@ func _preparer_secours(chemin: String, p: Partie) -> void:
 func test_une_version_plus_recente_ne_peut_pas_etre_retrogradee() -> void:
 	var chemin := "user://tests/version_future.json"
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var futur := p.vers_dict()
 	futur.version = Partie.VERSION_SAUVEGARDE + 1
 	futur.nouveaute = "à conserver"
@@ -109,7 +110,7 @@ func test_une_version_plus_recente_ne_peut_pas_etre_retrogradee() -> void:
 func test_deux_fenetres_preservent_la_progression_plus_recente() -> void:
 	var chemin := "user://tests/deux_parties.json"
 	var a := Partie.new()
-	a.nouvelle()
+	DepartTrio.nouvelle(a)
 	verifier(a.sauvegarder(chemin, MAINTENANT), "départ commun")
 	var b := Partie.new()
 	b.charger(chemin, MAINTENANT)
@@ -136,7 +137,7 @@ func test_reprise_si_seul_le_secours_subsiste() -> void:
 func test_relecture_partielle_ne_perd_pas_les_mons_du_secours() -> void:
 	var chemin := "user://tests/equipe_incomplete.json"
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.avancer(75.0, true)
 	_preparer_secours(chemin, p)
 	for defaut: Dictionary in [{"espece": null}, {"espece": ""}, {"boss": null}]:
@@ -157,7 +158,7 @@ func test_sans_secours_les_fiches_lisibles_et_le_stock_restent_jouables() -> voi
 	var chemin := "user://tests/equipe_partielle.json"
 	DirAccess.make_dir_recursive_absolute(chemin.get_base_dir())
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.crediter("outils", 7)
 	var etat := p.vers_dict()
 	etat.creatures[1].espece = null
@@ -176,7 +177,7 @@ func test_sans_secours_les_fiches_lisibles_et_le_stock_restent_jouables() -> voi
 func test_reprise_sans_recu_affichable_conserve_le_combat_et_le_stock() -> void:
 	var chemin := "user://tests/recu_incomplet.json"
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.avancer(75.0, true)
 	var donnees := p.vers_dict()
 	donnees.aventure.repos = 3
@@ -219,7 +220,7 @@ func test_reprise_si_un_champ_est_inexploitable() -> void:
 func test_reprise_du_dernier_enregistrement_intact_apres_coupure() -> void:
 	var chemin := "user://tests/reprise_coupure.json"
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.avancer(75.25, true)
 	var avant := p.vers_dict()
 	verifier(p.sauvegarder(chemin, MAINTENANT), "premier enregistrement")
@@ -260,7 +261,7 @@ func test_migration_v1_sans_perdre_uid_rare_oeuf_ni_stocks() -> void:
 	fichier.close()
 	var p := Partie.new()
 	p.charger(CHEMIN, MAINTENANT)
-	verifier_egal(p.vers_dict().version, 2, "version migrée")
+	verifier_egal(p.vers_dict().version, Partie.VERSION_SAUVEGARDE, "version migrée")
 	verifier_egal(p.creatures.size(), 3, "même trio")
 	for fiche: Dictionary in ancienne.creatures:
 		var c: Dictionary = p.trouver(fiche.uid)
@@ -279,7 +280,7 @@ func test_migration_v1_sans_perdre_uid_rare_oeuf_ni_stocks() -> void:
 func test_reprendre_un_boss_en_cours_sans_double_victoire_ni_rattrapage() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for i: int in 120:
 		if p.aventure.etape == 4 and p.aventure.restant < int(p.aventure.cible.total):
 			break
@@ -310,7 +311,7 @@ func test_reprendre_un_boss_en_cours_sans_double_victoire_ni_rattrapage() -> voi
 
 func test_priorites_et_choix_explicites_des_anciennes_parties() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier(p.deplacer(2, "cuisine") and p.choisir_aventuriers([3, 1]), "équipe incomplète et poste choisi")
 	verifier(p.choisir_priorite(3, "recolte") and p.choisir_priorite(1, "combat"), "priorités inversées")
 	var etat := p.vers_dict()
@@ -322,6 +323,8 @@ func test_priorites_et_choix_explicites_des_anciennes_parties() -> void:
 	verifier_egal(suite.vers_dict(), etat, "priorités, équipe et village relus")
 	for fiche: Dictionary in etat.creatures:
 		fiche.erase("priorite")
+	# Une priorité absente reprend celle que les réglages donnent à l'espèce : ceux du décor.
+	suite.reglages.depart = DepartTrio.DEPART.duplicate(true)
 	for version: int in [1, 2]:
 		etat.version = version
 		suite.depuis_dict(etat)
@@ -335,7 +338,7 @@ func test_priorites_et_choix_explicites_des_anciennes_parties() -> void:
 func test_ancienne_aventure_puis_boucle_hors_ligne_sans_aucune_prise() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for seconde: int in 120:
 		if p.aventure.niveau == 2 and p.aventure.vie < p.aventure.vie_max:
 			break
@@ -428,7 +431,7 @@ func test_reprendre_le_solo_de_la_version_precedente_et_le_completer() -> void:
 func test_reprise_conserve_le_prochain_tirage_local() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.avancer(6.375, true)
 	verifier(p.sauvegarder(CHEMIN, MAINTENANT), "sauvegarde en cours de combat")
 	var relue := Partie.new()
@@ -439,7 +442,7 @@ func test_reprise_conserve_le_prochain_tirage_local() -> void:
 func test_les_fractions_de_travail_et_de_temps_survivent_au_json() -> void:
 	var p := Partie.new()
 	p.hasard.seed = 89
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var relue := Partie.new()
 	for i: int in 360:
 		p.avancer(7.25, true)

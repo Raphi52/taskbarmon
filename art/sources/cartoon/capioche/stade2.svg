@@ -59,6 +59,6 @@ svg.v3{--corps:#ffcb38;--ombre:#eb9a1e;--reflet:#ffeb94}
 <rect x="314" y="131" width="60" height="48" rx="21" transform="rotate(-2 344 155)" fill="#d7deee" stroke-width="8"/><rect x="327" y="142" width="34" height="25" rx="11" transform="rotate(-2 344 155)" fill="#6cb8f5" stroke-width="5"/><path d="M254 164L264 155M334 156L344 147" fill="none" stroke="#fff" stroke-width="5"/>
 </g></g>
 <!-- pattes sur la poignée -->
-<path d="M188 318C226 304 300 300 344 292C362 290 370 302 366 316C362 330 348 334 332 334C290 344 240 366 206 372" fill="var(--corps)"/><path d="M326 294C338 304 340 322 332 334C348 334 362 332 368 316C372 300 360 288 344 291Z" fill="#7a4632"/>
+<path d="M186 358C170 342 172 322 194 314C232 302 300 300 344 292C362 290 370 302 366 316C362 330 348 334 332 334C290 344 244 366 208 372" fill="var(--corps)"/><path d="M326 294C338 304 340 322 332 334C348 334 362 332 368 316C372 300 360 288 344 291Z" fill="#7a4632"/>
 <path d="M448 300C448 288 462 284 474 288C488 292 492 306 486 318C478 328 458 328 452 318Z" fill="#7a4632"/>
 </g></svg>

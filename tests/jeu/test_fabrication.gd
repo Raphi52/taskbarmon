@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
@@ -10,7 +11,7 @@ func _neuve() -> Partie:
 	var p := Partie.new()
 	sans_chance(p)
 	p.hasard.seed = 35
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for id: String in p.ressources:
 		p.ressources[id] = 100.0
 	return p

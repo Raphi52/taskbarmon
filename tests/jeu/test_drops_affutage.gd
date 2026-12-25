@@ -2,6 +2,7 @@
 ## Tout reste lié au compte : rien ne passe par ProprieteSteam ni par steam/itemdefs.json.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CHEMIN := "user://tests/drops-affutage.json"
 
@@ -12,7 +13,7 @@ func _neuve() -> Partie:
 	p.hasard.seed = 21
 	p.hasard_butin.seed = 21
 	p.butin_actif = true
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 

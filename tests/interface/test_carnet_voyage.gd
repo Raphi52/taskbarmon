@@ -1,6 +1,7 @@
 ## Cliquer dans le vrai panneau, y compris le marque-page en marge de la préparation.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Langues := Panneau.Langues
@@ -15,7 +16,7 @@ var langue := TranslationServer.get_locale()
 func _debut() -> void:
 	Langues.choisir("fr")
 	cas._monter()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
 	e = vue.expedition
 
@@ -201,7 +202,7 @@ func test_carte_choisie_record_obtenu_et_reouverture_depuis_la_sauvegarde() -> v
 	_clic(livre._retour)
 	var fichier := "user://tests/voyage-%d.json" % Time.get_ticks_usec()
 	verifier(p.sauvegarder(fichier, 1000), "sauvegarde locale de test")
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier(not p.charger(fichier, 1000).is_empty(), "rechargement de la partie")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
 	_clic(e._boutons.carnet)
@@ -330,7 +331,7 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 					"priorité et gain du stade 2 vérifiés · " + livre._textes.astuce.text)
 				_clic(livre._retour)
 	var sauvegarde := p.vers_dict()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.depuis_dict(sauvegarde)
 	for code: String in Langues.CODES:
 		Langues.choisir(code)

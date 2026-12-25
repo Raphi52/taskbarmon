@@ -17,7 +17,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <!-- patate -->
 <use href="#patate" fill="var(--corps)"/>
 <g clip-path="url(#patate-c)" stroke="none"><path d="M110 330C150 420 220 456 300 456C370 456 410 420 440 340L440 500L110 500Z" fill="var(--ombre)"/><path d="M100 200C200 176 380 176 450 220L440 262C340 222 210 226 110 268Z" fill="var(--ombre)"/>
-<path d="M148 330C142 352 142 372 150 392" fill="none" stroke="var(--reflet)" stroke-width="12"/><g fill="var(--ombre)"><ellipse cx="196" cy="290" rx="9" ry="6"/><ellipse cx="150" cy="430" rx="10" ry="7"/><ellipse cx="222" cy="446" rx="8" ry="6"/><ellipse cx="404" cy="372" rx="7" ry="9"/></g></g><use href="#patate" fill="none"/>
+<path d="M146 322C141 332 138 340 137 350" fill="none" stroke="var(--reflet)" stroke-width="12"/><g fill="var(--ombre)"><ellipse cx="196" cy="290" rx="9" ry="6"/><ellipse cx="150" cy="430" rx="10" ry="7"/><ellipse cx="222" cy="446" rx="8" ry="6"/></g></g><use href="#patate" fill="none"/>
 <!-- visage -->
 <ellipse cx="282" cy="298" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="288" cy="298" rx="27" ry="36" fill="#2b2033"/><path d="M265 314C276 306 300 306 311 314C308 328 299 334 288 334C277 334 268 328 265 314Z" fill="#4a6b26"/><circle cx="294" cy="281" r="12" fill="#fff"/></g>
 <ellipse cx="394" cy="294" rx="20" ry="34" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="392" cy="294" rx="17" ry="32" fill="#2b2033"/><path d="M378 308C385 301 399 301 406 308C404 320 399 326 392 326C385 326 380 320 378 308Z" fill="#4a6b26"/><circle cx="395" cy="279" r="9.5" fill="#fff"/>
@@ -36,5 +36,6 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <!-- épi de maïs et bras -->
 <g transform="translate(28 62) rotate(14 306 430) scale(.9)"><path d="M272 440C264 392 280 352 306 350C332 352 348 392 340 440C332 462 280 462 272 440Z" fill="#ffd83d" stroke-width="7.5"/><path d="M294 356C288 384 288 410 292 440M318 356C324 384 324 410 320 440M278 378L334 378M273 402L339 402M272 426L340 426" fill="none" stroke="#e79a1c" stroke-width="4.5"/>
 <path d="M306 476C268 474 252 442 258 402C282 410 298 430 306 452C314 430 330 410 354 402C360 442 344 474 306 476Z" fill="#6cc24a" stroke-width="7.5"/><path d="M270 422C274 438 282 450 292 458" fill="none" stroke="#b9e56c" stroke-width="6"/></g>
-<path d="M168 380C206 384 246 402 254 424C258 442 242 454 224 450C200 446 180 436 166 420" fill="var(--corps)" stroke-width="8.5"/><path d="M412 386C390 380 356 392 348 410C344 428 358 440 376 436C396 430 410 416 414 402" fill="var(--corps)" stroke-width="8.5"/>
+<g clip-path="url(#patate-c)"><path d="M100 378C160 370 244 398 254 424C258 442 242 454 224 450C180 446 142 438 100 412" fill="var(--corps)" stroke-width="8.5"/><path d="M454 370C404 366 358 390 348 410C344 428 358 440 376 436C402 432 426 422 454 402" fill="var(--corps)" stroke-width="8.5"/></g>
+<clipPath id="bas"><rect y="345" width="512" height="167"/></clipPath><g clip-path="url(#bas)"><use href="#patate" fill="none"/></g>
 </g></svg>

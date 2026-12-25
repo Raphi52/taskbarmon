@@ -1,6 +1,7 @@
 ## Raphaël, 2026-12-16 : trois Mons d'une espèce entrent, un seul de la même espèce sort, ses stats tirées au hasard.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const APTITUDES := Partie.Caracteristiques.APTITUDES
 
@@ -9,7 +10,7 @@ const APTITUDES := Partie.Caracteristiques.APTITUDES
 func _partie(graine := 7) -> Partie:
 	var p := Partie.new()
 	sans_chance(p)
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for niveau: int in [4, 14, 9]:
 		p.ajouter_creature("bouloche", niveau, 0, "capture")
 	p.hasard.seed = graine

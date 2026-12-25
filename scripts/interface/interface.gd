@@ -16,8 +16,10 @@ const Reglages := preload("res://scripts/interface/reglages.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
+const Style := preload("res://scripts/interface/style.gd")
 const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const PageSucces := preload("res://scripts/interface/succes.gd")
+const Apparition := preload("res://scripts/interface/apparition.gd")
 const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Sons := preload("res://scripts/interface/sons.gd")
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -58,6 +60,9 @@ var _chemin_reglages: String = ""
 var _fenetre_panneau: Window = null
 var _panneau: Panneau = null
 var _decouvertes: Array[RevelationRare.Decouverte] = []
+## Les découvertes qui attendent leur scène au-dessus de la bande, et la fenêtre de celle en cours.
+var _a_montrer: Array[RevelationRare.Decouverte] = []
+var _fenetre_apparition: Window = null
 ## La fenêtre est détruite à chaque fermeture. Seule la destination non lancée
 ## attend dans la bande, le groupe est toujours relu depuis la partie.
 var _carte_en_attente := -1
@@ -132,7 +137,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if panneau_ouvert():
+	if panneau_ouvert() or _fenetre_apparition != null:
 		Engine.max_fps = FPS_REPOS
 
 
@@ -199,6 +204,7 @@ func _process(_delta: float) -> void:
 	# Bande sortie de l'écran (une application en plein écran) : panneau et infobulle s'en vont avec elle.
 	if get_parent()._masquee or get_window().position == Bande.POSITION_MASQUEE:
 		fermer_panneau()
+		_couper_apparitions()
 		survoler(Vector2(-1.0, -1.0))
 	elif _point_survol.x >= 0:
 		# La souris peut rester immobile pendant que les Mons se déplacent.
@@ -245,9 +251,57 @@ func _annoncer(espece: String, variante: int, demo: bool, uid: int, objet: Strin
 	nouvelle.objet = objet
 	nouvelle.compte = _jeu.partie.steam.compte
 	_decouvertes.append(nouvelle)
+	_a_montrer.append(nouvelle)
+	# Après l'image en cours : la bande a posé son portrait, et une rafale de découvertes n'ouvre qu'une fenêtre.
+	_montrer_apparition.call_deferred()
 	if variante > 0:
 		_sons.jouer("rare")
 	queue_redraw()
+
+
+## La découverte surgit en grand au-dessus de la bande, puis s'efface seule. Elle ne prend ni le focus ni les clics, et
+## reste ensuite à lire sous la patte. Panneau ouvert ou bande cachée : seulement sous la patte.
+func _montrer_apparition() -> void:
+	if panneau_ouvert() or reglages.bande_masquee or get_parent()._masquee:
+		_couper_apparitions()
+		return
+	if _fenetre_apparition != null or _a_montrer.is_empty():
+		return
+	var scene: Apparition = _a_montrer.pop_front().scene(_jeu.partie)
+	_fenetre_apparition = Window.new()
+	_fenetre_apparition.name = "FenetreApparition"
+	_regler_fenetre(_fenetre_apparition)
+	_fenetre_apparition.unfocusable = true
+	_fenetre_apparition.mouse_passthrough = true
+	# Même grossissement que la bande sur un écran agrandi par Windows.
+	_fenetre_apparition.size = Vector2i(Apparition.TAILLE * _pixels(100) / 100.0)
+	_fenetre_apparition.content_scale_size = Vector2i(Apparition.TAILLE)
+	_fenetre_apparition.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	_fenetre_apparition.add_child(scene)
+	add_child(_fenetre_apparition)
+	var portrait := _jeu.affichage.revelation
+	var x := portrait.global_position.x if portrait.is_visible_in_tree() else _largeur * 0.5
+	_fenetre_apparition.position = _hors_de_la_bande(_pixels(x) - floori(_fenetre_apparition.size.x / 2.0), _fenetre_apparition.size)
+	_fenetre_apparition.show()
+	Engine.max_fps = FPS_PANNEAU
+	scene.finie.connect(func() -> void:
+		_fermer_apparition()
+		_montrer_apparition())
+
+
+func _fermer_apparition() -> void:
+	if _fenetre_apparition == null:
+		return
+	_fenetre_apparition.hide()
+	_fenetre_apparition.queue_free()
+	_fenetre_apparition = null
+	if not panneau_ouvert():
+		Engine.max_fps = FPS_REPOS
+
+
+func _couper_apparitions() -> void:
+	_a_montrer.clear()
+	_fermer_apparition()
 
 
 func _verifier_compte() -> void:
@@ -256,6 +310,7 @@ func _verifier_compte() -> void:
 			if annonce == _decouvertes.front() and panneau_ouvert() and _panneau.revelation != null:
 				fermer_panneau()
 			_decouvertes.erase(annonce)
+			_a_montrer.erase(annonce)
 			queue_redraw()
 
 
@@ -418,46 +473,50 @@ func _draw() -> void:
 		for droite: bool in [false, true]:
 			var cadre := Bande.cadre_poignee(_largeur, droite, _y)
 			var centre := cadre.get_center()
-			Bande.cuir(self, cadre)
+			Bande.carte(self, cadre, Style.RAIL)
 			for i: int in [-1, 1]:
 				if droite:
-					Lisse.ligne(self, centre + Vector2(2 * i, -7), centre + Vector2(2 * i, 7), Bande.IVOIRE, 1.6)
+					Lisse.ligne(self, centre + Vector2(2 * i, -7), centre + Vector2(2 * i, 7), Style.BLANC, 1.6)
 				else:
 					for j: int in [-1, 0, 1]:
-						Lisse.cercle(self, centre + Vector2(i * 2, j * 5), 1.35, Bande.IVOIRE)
+						Lisse.cercle(self, centre + Vector2(i * 2, j * 5), 1.35, Style.BLANC)
+	# Le disque sombre du panneau (« ? », « × »). Il passe au jaune tant que le panneau est ouvert, comme un choix fait.
 	var c: Vector2 = centre_du_bouton()
-	Lisse.cercle(self, c, RAYON_BOUTON + 2.0, Bande.ENCRE)
-	Lisse.cercle(self, c, RAYON_BOUTON + 1.0, Bande.OR)
-	Lisse.cercle(self, c, RAYON_BOUTON, Bande.ENCRE if panneau_ouvert() else Bande.FAUVE)
-	# Reflet brillant en haut du bouton.
-	Lisse.ellipse(self, c + Vector2(0.0, -RAYON_BOUTON * 0.5), Vector2(RAYON_BOUTON * 0.68, RAYON_BOUTON * 0.34),
-		Color(Bande.OR, 0.22))
+	var ouvert := panneau_ouvert()
+	Lisse.cercle(self, c, RAYON_BOUTON + 2.0, Style.BLANC)
+	Lisse.cercle(self, c, RAYON_BOUTON + 0.5, Style.JAUNE if ouvert else Style.RAIL)
 	# La patte ouvre le direct, son libellé ouvre la composition du groupe.
+	var trait_patte := Style.ENCRE if ouvert else Style.BLANC
 	var p: Vector2 = c + Vector2(0.0, -1.0 if _compacte else 3.0)
-	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), Bande.IVOIRE)
+	Lisse.ellipse(self, p + Vector2(0.0, 1.5), Vector2(5.4, 4.4), trait_patte)
 	for doigt: Vector2 in [Vector2(-7.5, -3.2), Vector2(-2.8, -8.0), Vector2(2.8, -8.0), Vector2(7.5, -3.2)]:
-		Lisse.cercle(self, p + doigt, 2.3, Bande.IVOIRE)
+		Lisse.cercle(self, p + doigt, 2.3, trait_patte)
 	if _retour_a_lire:
-		var point := c + Vector2(9, -9)
-		Lisse.cercle(self, point, 4.5, Bande.ENCRE)
-		Lisse.cercle(self, point, 3.2, Panneau.Style.VERT)
+		_pastille(c + Vector2(9, -9), 4.5, Style.REUSSITE)
 	if not _decouvertes.is_empty():
 		# Dans le contour cliquable de la patte, à l'opposé du point de retour.
 		var badge := c + Vector2(-7, -7)
-		Lisse.cercle(self, badge, 7.5, Bande.ENCRE)
-		Lisse.cercle(self, badge, 6.3, Panneau.Style.ORANGE)
-		Lisse.polygone(self, Panneau.Etoiles.etoile(badge, 5), Bande.ENCRE)
+		_pastille(badge, 7.5, Style.JAUNE)
+		Lisse.polygone(self, Panneau.Etoiles.etoile(badge, 5), Style.ENCRE)
 	elif _jeu != null and _jeu.partie != null and not _jeu.partie.succes.a_lire.is_empty():
 		var badge := c + Vector2(-7, -7)
-		Lisse.cercle(self, badge, 7.5, Bande.ENCRE)
-		Lisse.cercle(self, badge, 6.3, Bande.OR)
-		PageSucces.coupe(self, badge, 0.5, Bande.FAUVE)
+		_pastille(badge, 7.5, Style.JAUNE)
+		PageSucces.coupe(self, badge, 0.5, Style.ENCRE)
 	if not reglages.bande_masquee:
 		var etiquette := Langues.texte("BANDE_EQUIPE")
 		var cadre := _cadre_equipe()
-		Bande.cuir(self, cadre)
+		Bande.carte(self, cadre, Style.BLANC, 7)
+		var taille := 11
+		while taille > 9 and Bande.police().get_string_size(etiquette, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > cadre.size.x - 4:
+			taille -= 1
 		draw_string(Bande.police(), cadre.position + Vector2(0, cadre.size.y - 4), etiquette,
-			HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, 9 if _compacte else 11, Bande.IVOIRE)
+			HORIZONTAL_ALIGNMENT_CENTER, cadre.size.x, taille, Style.ENCRE)
+
+
+## Un repère sur la patte : un disque de couleur cerclé de blanc, net sur le sombre comme sur le jaune.
+func _pastille(centre: Vector2, rayon: float, couleur: Color) -> void:
+	Lisse.cercle(self, centre, rayon, Style.BLANC)
+	Lisse.cercle(self, centre, rayon - 1.3, couleur)
 
 
 func _sur_place_changee(taille: Vector2i) -> void:
@@ -496,6 +555,7 @@ func ouvrir_panneau() -> void:
 	if panneau_ouvert() or _jeu == null or _jeu.partie == null:
 		return
 	annuler_geste()
+	_couper_apparitions()
 	_fenetre_panneau = Window.new()
 	_fenetre_panneau.name = "FenetrePanneau"
 	_regler_fenetre(_fenetre_panneau)
@@ -751,6 +811,7 @@ func _appliquer_bande_masquee() -> void:
 		_creatures.visible = visible_
 	if not visible_:
 		annuler_geste()
+		_couper_apparitions()
 	queue_redraw()
 	get_parent().queue_redraw()
 

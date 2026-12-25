@@ -6,35 +6,46 @@ extends PanelContainer
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 
-var _nom: Label = null
-var _details: Label = null
-var _marque: Label = null
+## Fonds des marques : rose pour une passante, jaune pour une rare de l'équipe.
+const SAUVAGE := Color("ffe3e6")
+
+var _puce := Style.Puce.new("", 30.0)
+var _nom := Label.new()
+var _details := Label.new()
+var _marque := Label.new()
 
 
 func _init() -> void:
 	theme = Style.theme()
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.CONTOUR, 2, 10, 10, 5))
+	# Le bord sombre détache la carte blanche d'une page blanche ouverte derrière elle.
+	add_theme_stylebox_override("panel", Style.boite(Style.BLANC, Style.RAIL, 2, 14, 11, 8))
+	var rangee := HBoxContainer.new()
+	rangee.add_theme_constant_override("separation", 9)
+	rangee.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(rangee)
+	_puce.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rangee.add_child(_puce)
 	var colonne := VBoxContainer.new()
 	colonne.add_theme_constant_override("separation", 0)
 	colonne.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(colonne)
-	_nom = Label.new()
-	_nom.add_theme_font_override("font", Style.gras(Style.theme().default_font))
-	_nom.add_theme_font_size_override("font_size", 14)
+	rangee.add_child(colonne)
+	_nom.add_theme_font_override("font", Style.fonte(800))
+	_nom.add_theme_font_size_override("font_size", 16)
 	colonne.add_child(_nom)
-	_details = Label.new()
-	_details.add_theme_font_size_override("font_size", Style.TAILLE_PETIT)
+	_details.add_theme_font_override("font", Style.fonte(700))
+	_details.add_theme_font_size_override("font_size", 13)
+	_details.add_theme_color_override("font_color", Style.SECONDAIRE)
 	colonne.add_child(_details)
-	_marque = Label.new()
-	_marque.add_theme_font_size_override("font_size", Style.TAILLE_PETIT)
+	_marque.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	colonne.add_child(_marque)
 
 
 ## `fiche` : espèce de donnees/especes.json. `variante` > 0 : rare. `sauvage` : elle traverse la bande.
 func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage: bool,
 		vigoureuse := false) -> void:
+	_puce.metier = str(fiche.get("metier", ""))
 	_nom.text = Langues.nom_espece(fiche, stade)
 	_details.text = "%s · %s" % [Langues.texte("INFOBULLE_NIVEAU", [niveau]), Langues.metier(str(fiche.get("metier", "")))]
 	var marques := PackedStringArray()
@@ -46,7 +57,7 @@ func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage:
 		marques.append(Langues.texte("SAUVAGE_VIGOUREUSE"))
 	_marque.visible = not marques.is_empty()
 	_marque.text = " · ".join(marques)
-	_marque.add_theme_color_override("font_color", Style.ROSE.darkened(0.2) if sauvage else Color("c98a00"))
+	Style.pastille(_marque, SAUVAGE if sauvage else Style.JAUNE, Style.DANGER_TEXTE if sauvage else Style.ENCRE, 12)
 	size = Vector2.ZERO
 	reset_size()
 

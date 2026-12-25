@@ -88,7 +88,7 @@ func _draw() -> void:
 
 ## Même précision que le stock en haut de page, sans masquer les variations sous le centième.
 static func _variation(net: float) -> String:
-	var montant := String.num(net, 9) if net != 0 and absf(net) < 0.01 else Village.stock(net)
+	var montant := Langues.nombre(net, 9) if net != 0 and absf(net) < 0.01 else Village.stock(net)
 	return ("+" if net > 0 else "") + montant
 
 
@@ -103,6 +103,8 @@ func traduire() -> void:
 	for id: String in _ressources:
 		var nom := Langues.ressource(id)
 		_ressources[id].text = Langues.texte("GAIN_PLEIN", [nom]) if id in _bilan.pleins else nom
+		# Les chiffres aussi suivent la langue (virgule en français).
+		_variations[id].text = _variation(_bilan.gains[id])
 	_legende.text = Langues.texte("RETOUR_NET")
 
 

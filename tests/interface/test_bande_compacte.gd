@@ -498,3 +498,96 @@ func test_stocks_alerte_classement_et_reprise() -> void:
 	relus.charger(chemin.path_join(Reglages.FICHIER))
 	verifier_egal([relus.vue, relus.largeur, relus.decalage, relus.au_dessus], ["deux", 320, 215, true], "relus ensemble")
 	_demonter()
+
+
+## Hauteur dessinée du plus petit membre du trio, en pixels de bande.
+func _plus_petit_heros() -> float:
+	var hauteur := INF
+	for v: Jeu.CreatureJeu in jeu.affichage.heros.values():
+		hauteur = minf(hauteur, v.scale.y * Jeu.CreatureJeu.HAUTEUR_IMAGE)
+	return hauteur
+
+
+func _survoler(point: Vector2) -> void:
+	var evt := InputEventMouseMotion.new()
+	evt.position = point
+	evt.global_position = point
+	bande.get_viewport().push_input(evt, true)
+
+
+## Bande par défaut (365 × 48) : la rangée du titre plafonnait les Mons à 21,4 px. Elle ne descend plus que sur un
+## événement ou sous le pointeur ; le reste du temps, les Mons prennent la hauteur de la bande.
+func test_hors_evenement_le_titre_se_range_et_les_mons_prennent_la_hauteur() -> void:
+	_monter()
+	var vue := jeu.affichage
+	var a := jeu.partie.aventure
+	verifier(a.rejouer(2), "carte 2, avec son rejeu")
+	_vue("aventure")
+	verifier(vue.titre_affiche(), "la carte qui change pose le titre")
+	var sous_le_titre := _plus_petit_heros()
+	verifier(sous_le_titre <= 21.5, "sous le titre : %.1f px" % sous_le_titre)
+	for i: int in 55:
+		vue.animer(0.1)
+	verifier(not vue.titre_affiche(), "titre rangé cinq secondes après la carte")
+	# À trois, la largeur borne la taille : le pas entre Mons et la zone de clic du dernier, gardée hors de la poignée.
+	var libre := _plus_petit_heros()
+	verifier(libre >= 27.0, "trio plus grand hors titre : %.1f px au lieu de %.1f" % [libre, sous_le_titre])
+	for v: Jeu.CreatureJeu in vue.heros.values():
+		var sommet := v.position.y - vue.position.y - v.scale.y * Jeu.CreatureJeu.HAUTEUR_IMAGE
+		verifier(sommet >= vue.PLAFOND_LIBRE - 0.01, "tête dans la bande : %.1f px" % sommet)
+		verifier(v.intervalle_clic().x >= vue.position.x, "clic du Mon hors de la poignée")
+	verifier(jeu.partie.choisir_aventuriers([1]), "un seul Mon en aventure")
+	for i: int in 3:
+		vue.animer(0.1)
+	verifier(not vue.titre_affiche() and _plus_petit_heros() >= 36.0,
+		"seul, le Mon prend la hauteur de la bande : %.1f px" % _plus_petit_heros())
+	verifier(jeu.partie.choisir_aventuriers([1, 2, 3]), "le trio revient")
+	for i: int in 3:
+		vue.animer(0.1)
+	var rejeu := vue.position + vue._bouton().get_center()
+	_clic(rejeu)
+	verifier_egal(a.niveau, 2, "aucun rejeu sous un titre rangé")
+	_survoler(rejeu)
+	verifier(vue.survol and vue.titre_affiche(), "le pointeur ramène le titre")
+	for i: int in 3:
+		vue.animer(0.1)
+	verifier(_plus_petit_heros() <= 21.5, "les Mons se baissent sous le titre revenu")
+	_clic(rejeu)
+	verifier_egal(a.niveau, 1, "le rejeu sous le pointeur")
+	_survoler(Vector2(vue.position.x + vue.largeur + 30, 20))
+	verifier(not vue.survol, "pointeur sorti de la vue")
+	_demonter()
+
+
+## Le titre « Mine → 2 · Prêt » restait affiché sans rien faire : il descend quand le bâtiment devient prêt,
+## et un clic dessus paie l'amélioration, comme le bouton du village.
+func test_un_clic_sur_le_titre_pret_paie_le_batiment_suivi() -> void:
+	_monter()
+	var vue := jeu.affichage
+	var p := jeu.partie
+	ui.reglages.objectif = "mine"
+	var cout: Dictionary = p.village.amelioration("mine").cout
+	for res: String in cout:
+		p.ressources[res] = float(cout[res]) - 1.0
+	ui._actualiser_objectif()
+	_vue("aventure")
+	verifier(not vue.objectif_pret and not p.peut_payer(cout), "la mine n'est pas encore payable")
+	var titre := vue.position + Vector2(24, 9)
+	_survoler(titre)
+	_clic(titre)
+	verifier_egal(p.village.niveaux.mine, 1, "un titre pas prêt ne paie rien")
+	_survoler(Vector2(-1, -1))
+	for i: int in 55:
+		vue.animer(0.1)
+	verifier(not vue.titre_affiche(), "titre rangé")
+	for res: String in cout:
+		p.ressources[res] = float(cout[res])
+	ui._process(0.1)
+	verifier(vue.objectif_pret and vue.objectif.ends_with(Reglages.Langues.texte("EXP_PRET")), "la mine devient prête")
+	vue.animer(0.1)
+	verifier(vue.titre_affiche(), "un bâtiment prêt pose le titre sans pointeur")
+	_clic(titre)
+	verifier_egal(p.village.niveaux.mine, 2, "un clic sur « Prêt » paie la mine")
+	verifier(not p.peut_payer(cout) and not vue.objectif_pret, "prix payé, palier suivant visé")
+	verifier(vue.objectif.contains("→ 3"), "le titre vise le niveau 3 : " + vue.objectif)
+	_demonter()

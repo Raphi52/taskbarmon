@@ -379,11 +379,12 @@ func _actualiser_ascension() -> void:
 	_textes.ascension.add_theme_color_override("font_color", Style.CREME if ouvert == 0 else Style.OR)
 	_ascension.tooltip_text = Langues.texte("ASCENSION_AIDE")
 	_textes.palier.text = Langues.texte("ASCENSION_PALIER", [ascension])
-	_textes.difficulte.text = "%s\n%s" % [Langues.texte("ASCENSION_VIE", [a.paliers.facteur("vie", ascension)]),
-		Langues.texte("ASCENSION_RIPOSTE", [a.paliers.facteur("riposte", ascension)])]
-	_textes.avantages.text = "%s\n%s\n%s" % [Langues.texte("ASCENSION_RECOLTE", [a.paliers.facteur("recolte", ascension)]),
-		Langues.texte("ASCENSION_XP", [a.paliers.facteur("xp", ascension)]),
-		Langues.texte("ASCENSION_QUALITE", [100.0 * a.chance_belle_piece(numero, ascension)])]
+	_textes.difficulte.text = "%s\n%s" % [Langues.texte("ASCENSION_VIE", [Langues.nombre(a.paliers.facteur("vie", ascension))]),
+		Langues.texte("ASCENSION_RIPOSTE", [Langues.nombre(a.paliers.facteur("riposte", ascension))])]
+	_textes.avantages.text = "%s\n%s\n%s" % [
+		Langues.texte("ASCENSION_RECOLTE", [Langues.nombre(a.paliers.facteur("recolte", ascension))]),
+		Langues.texte("ASCENSION_XP", [Langues.nombre(a.paliers.facteur("xp", ascension))]),
+		Langues.texte("ASCENSION_QUALITE", [Langues.nombre(100.0 * a.chance_belle_piece(numero, ascension), 1)])]
 	_textes.meilleur_palier.text = Langues.texte("ASCENSION_RECORD", [a.ascension_max])
 	for id: String in ["difficulte", "avantages", "ascension", "palier"]:
 		Pose.ajuster(_textes[id], {"palier": 17, "ascension": 15}.get(id, 13))
@@ -556,7 +557,7 @@ func _actualiser_carte(cible: int) -> void:
 	var richesses: PackedStringArray = []
 	for id: String in partie.aventure.niveaux[numero - 1].postes:
 		var res := partie.ressource_du_poste(id)
-		richesses.append("%s ×%.2f" % [Langues.ressource(res), carte.richesse.get(id, 1)])
+		richesses.append("%s ×%s" % [Langues.ressource(res), Langues.nombre(carte.richesse.get(id, 1))])
 	_textes.richesse.text = "  ·  ".join(richesses)
 	_boutons.rester.text = Langues.texte("EXP_RESTER" if carte.accessible else "EXP_VERROU")
 	Style.desactiver(_boutons.rester, not carte.accessible)
@@ -614,9 +615,9 @@ func _actualiser_equipe() -> void:
 		groupe.habiller(_portraits[id], c)
 		_textes["nom%d" % i].text = groupe.nom(c)
 		_textes["niveau%d" % i].text = Langues.texte("FICHE_NIVEAU", [c.niveau])
-		_textes["forces%d" % i].text = "%s %.1f%s\n%s %.1f%s" % [
-			Village.nom("combat"), forces.combat, Village.baisse_du_role(partie, role, "combat"),
-			Village.nom(specialite), forces[specialite], Village.baisse_du_role(partie, role, specialite)]
+		_textes["forces%d" % i].text = "%s %s%s\n%s %s%s" % [
+			Village.nom("combat"), Langues.nombre(forces.combat, 1), Village.baisse_du_role(partie, role, "combat"),
+			Village.nom(specialite), Langues.nombre(forces[specialite], 1), Village.baisse_du_role(partie, role, specialite)]
 		for choix: String in ROLES:
 			_boutons[choix + str(i)].set_pressed_no_signal(choix == role)
 	_textes.equipe.text = groupe.resume()

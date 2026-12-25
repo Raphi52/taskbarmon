@@ -286,7 +286,8 @@ func test_gain_reel_d_un_duel_quand_les_stocks_sont_presque_pleins() -> void:
 	c.avancer(0.0)
 	verifier_egal(c.recompense, {"minerai": 0.25, "recolte": 0.003, "outils": 1.5}, "gains plafonnés")
 	var gains := c.recompense.values().map(Croisement._gain_duel)
-	verifier_egal(gains, ["+0.25", "<0.01", "+1.50"], "même précision que dans le village")
+	verifier_egal(gains, ["+" + Croisement.Langues.nombre(0.25), "<" + Croisement.Langues.nombre(0.01),
+		"+" + Croisement.Langues.nombre(1.5)], "même précision que dans le village")
 	for gain: String in gains:
 		largeur += c._largeur_texte(gain, 10) + 16
 	verifier_egal(c.bandeau.passage.size.x, largeur, "la récompense réserve aussi la place des décimales")

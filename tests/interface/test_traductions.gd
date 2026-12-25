@@ -118,7 +118,7 @@ func test_prix_avec_essence_et_experience_fractionnaire() -> void:
 		Langues.choisir(cas[0])
 		verifier_egal(Langues.quantites(prix, 2), cas[1], "les trois ingrédients en " + cas[0])
 		verifier_egal(Langues.texte("INV_AFFUTER"), cas[2], "action en " + cas[0])
-		verifier(Langues.texte("AVENTURE_XP", [0.2]).contains("+0.2"), "XP en dixièmes " + cas[0])
+		verifier(Langues.texte("AVENTURE_XP", [0.2]).contains("+0,2" if cas[0] == "fr" else "+0.2"), "XP en dixièmes " + cas[0])
 	TranslationServer.set_locale(avant)
 
 
@@ -167,7 +167,7 @@ func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
 
 func test_recus_convertis_fractionnaires_et_anciens_dans_les_trois_langues() -> void:
 	var avant := TranslationServer.get_locale()
-	for cas: Array in [["fr", "Minerai", "Reçu +0.004 Minerai", "+0.996 Maîtrise", "Reçu +1 Outil", "+0.2 XP"],
+	for cas: Array in [["fr", "Minerai", "Reçu +0,004 Minerai", "+0,996 Maîtrise", "Reçu +1 Outil", "+0,2 XP"],
 			["en", "Ore", "Got +0.004 Ore", "+0.996 Mastery", "Got +1 Tool", "+0.2 XP"],
 			["zh_CN", "矿石", "已得 +0.004 矿石", "精通 +0.996", "已得 +1 工具", "+0.2经验"]]:
 		Langues.choisir(cas[0])
@@ -244,9 +244,31 @@ func test_la_police_a_chaque_caractere_affiche() -> void:
 
 ## Le panneau monté dans chaque langue : chaque texte montré est traduit (aucune clé brute), aucun n'est vide, et la
 ## police en a chaque caractère.
+## « 13.00 », « +271.02/h », « Stock 0.00 » : un seul format (Langues), sans zéros inutiles et à la virgule en
+## français. Le stock reste tronqué et le manque arrondi vers le haut : jamais « 12 » quand 11,996 ne paie pas 12.
+func test_les_nombres_sans_zeros_inutiles_et_avec_la_virgule_francaise() -> void:
+	var avant := TranslationServer.get_locale()
+	for cas: Array in [["fr", ","], ["en", "."], ["zh_CN", "."]]:
+		Langues.choisir(cas[0])
+		var v: String = cas[1]
+		var lus := [Langues.stock(13.0), Langues.stock(0.0), Langues.stock(11.996), Langues.stock(0.004, true),
+			Langues.stock(2.5), Langues.stock(11799.754), Langues.stock(11799.746, true), Langues.taux(271.02),
+			Langues.taux(71.76), Langues.taux(0.25), Langues.taux(-3.5), Langues.quantites({"minerai": 1.15}, 0, true)]
+		var attendus := ["13", "0", "11%s99" % v, "0%s01" % v, "2%s5" % v, "11799%s75" % v, "11799%s75" % v, "271",
+			"71%s8" % v, "0%s25" % v, "-3%s5" % v, "1%s15 %s" % [v, Langues.ressource("minerai")]]
+		verifier_egal(lus, attendus, "nombres en " + cas[0])
+		verifier(Langues.texte("AVENTURE_XP", [8.0]).contains("+8") and not Langues.texte("AVENTURE_XP", [8.0]).contains("8.0"),
+			"XP entière sans « .0 » en " + cas[0])
+		verifier(Langues.texte("AVENTURE_XP", [0.2]).contains("+0%s2" % v), "XP en dixièmes en " + cas[0])
+		verifier_egal(Langues.texte("RESSOURCES_OEUF", [90]), Langues.texte("RESSOURCES_OEUF", [90.0]), "entier et réel en " + cas[0])
+	TranslationServer.set_locale(avant)
+
+
 func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> void:
 	var police: Font = load(Langues.CHEMIN_POLICE) as Font
 	var motif := RegEx.create_from_string("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+")
+	var zeros := RegEx.create_from_string("[0-9][.,][0-9]*0(?![0-9])")
+	var point := RegEx.create_from_string("[0-9]\\.[0-9]")
 	var avant: String = TranslationServer.get_locale()
 	var partie: Partie = Partie.new()
 	partie.nouvelle()
@@ -275,6 +297,8 @@ func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> vo
 		infobulle.free()
 		for texte: String in textes:
 			verifier(motif.search(texte) == null, "%s : clé non traduite à l'écran : « %s »" % [code, texte])
+			verifier(zeros.search(texte) == null, "%s : zéros inutiles à l'écran : « %s »" % [code, texte])
+			verifier(code != "fr" or point.search(texte) == null, "fr : point décimal à l'écran : « %s »" % texte)
 			for i: int in texte.length():
 				if texte[i] != "\n" and not police.has_char(texte.unicode_at(i)):
 					verifier(false, "%s : « %s » sans glyphe dans « %s »" % [code, texte[i], texte])

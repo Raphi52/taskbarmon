@@ -40,7 +40,8 @@ func _bord_gauche(vue: Vue) -> float:
 
 
 func _geometrie(vue: Vue, cas: String) -> void:
-	var haut := 18 if vue.bandeau else 15
+	# Sous le titre posé, les Mons restent sous sa rangée ; titre rangé, ils montent jusqu'à PLAFOND_LIBRE.
+	var haut := 18.0 if vue.bandeau else lerpf(Vue.PLAFOND_LIBRE, 15.0, vue._part_titre)
 	var scene := Rect2(vue.position + Vector2(0, haut), Vector2(vue._terrain, 43 - haut))
 	var chiffre := vue._cadre_coup
 	chiffre.position += vue.position

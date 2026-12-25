@@ -99,11 +99,14 @@ La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le p
    puis **Repeat map → Apply changes**. Le rendement par minute inclut le repos et dépend des aptitudes
    de l’équipe et de la richesse de la carte. Pour repartir, choisir **Resume map** avec le numéro
    proposé, puis **Apply changes**.
-   **Replay** sur la bande ne rejoue la carte qu’une fois.
+   **Replay** sur la bande ne rejoue la carte qu’une fois. Sur la bande de 48 px, le titre et **Replay**
+   ne descendent que sous le pointeur, ou cinq secondes après un changement de carte, de palier ou de
+   bâtiment suivi : le reste du temps, les Mons prennent la hauteur de la bande.
 4. **Améliorer le village** — Dans **Expedition**, vérifier les deux lignes du coût pour atteindre le niveau 5
    ou un niveau supérieur. Avec 28 400 minerais et 6 265,75 outils, la mine de niveau 9 indique
    **934.25 to go** sur la ligne des outils, même sans équipe. Quand la mine affiche **Ready**, choisir
-   **Upgrade · Mine** dans **Expedition** puis payer le montant indiqué dans **Village**.
+   **Upgrade · Mine** dans **Expedition** puis payer le montant indiqué dans **Village**, ou cliquer sur
+   le titre **Mine → 2 · Ready** de la bande, qui paie la même amélioration.
    **Mine → 3** indique le prochain niveau visé. **Got** indique le dernier gain reçu, pas le stock.
 
 ### Les 30 tampons du carnet

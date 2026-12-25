@@ -397,10 +397,10 @@ func actualiser(id_mon: int) -> void:
 		cibles[id].text = nom(id)
 		cibles[id].tooltip_text = Langues.texte("VILLAGE_BOSS", [roundi(village.bonus_boss(id) * 100)])
 		var ressource := Langues.ressource(poste.ressource)
-		var gain := "%.2f" % float(taux[id])
+		var gain := Langues.taux(float(taux[id]))
 		var difference: float = apres[id] - taux[id]
 		if not is_zero_approx(difference):
-			gain += " → %.2f" % float(apres[id])
+			gain += " → " + Langues.taux(float(apres[id]))
 		var label: Label = lignes[id].taux
 		label.text = Langues.texte("VILLAGE_TAUX", [gain])
 		var actif := selection == id
@@ -416,8 +416,9 @@ func actualiser(id_mon: int) -> void:
 		lignes[id].titre.text = "%s  ·  %s" % [nom(id), niveau]
 		lignes[id].etat.text = "%d/" % affectes.size() + Langues.texte("EXP_MAX", [
 			village.places(id), roundi(village.bonus(id) * 100)])
-		lignes[id].production.text = "%s  ·  %s / %d\n%s" % [ressource, stock(partie.ressources[poste.ressource]),
-			roundi(partie.plafond_ressource(poste.ressource)), label.text]
+		# Le plafond porte son nom : « a / b » est réservé au stock face à un prix.
+		lignes[id].production.text = "%s  ·  %s  (%s)\n%s" % [ressource, stock(partie.ressources[poste.ressource]),
+			Langues.texte("RESSOURCES_PLAFOND", [roundi(partie.plafond_ressource(poste.ressource))]), label.text]
 		var offre := village.amelioration(id)
 		var hausse: Button = lignes[id].hausse
 		var suivi := objectif == id

@@ -573,6 +573,8 @@ func test_abandon_par_rejouer_puis_reprise_du_gisement_apres_fermeture() -> void
 	var temoin := continu.aventure.dernier_gain
 	verifier(temoin.recolte_parcours > avant.recolte_parcours, "second gisement payé en jeu continu")
 	var bande := essai.jeu.affichage
+	# Le titre et Rejouer ne descendent que sous le pointeur, ou juste après un changement de carte.
+	essai._survoler(bande.position + bande._bouton().get_center())
 	essai._clic(bande.position + bande._bouton().get_center())
 	verifier_egal([a.niveau, a.etape, a.carnet.total()], [1, 0, 1], "Rejouer au clic sans tampon offert")
 	_avancer(4)

@@ -203,7 +203,8 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	_appuyer(false)
 	_bouger(Vector2(5, 5))
 	verifier_egal(p.trouver(boss).poste, "mine", "dépôt dans la mine")
-	verifier(taux.text.contains("%.2f/h" % float(p.revenus().mine)) and p.revenus().mine > ancien, "revenu du panneau")
+	verifier(taux.text.contains(Langues.texte("VILLAGE_TAUX", [Langues.taux(p.revenus().mine)])) and p.revenus().mine > ancien,
+		"revenu du panneau")
 	var stock: float = p.ressources.minerai
 	p.avancer(5.0, true)
 	verifier(is_equal_approx(p.ressources.minerai - stock, p.revenus().mine * 5.0 / 3600.0), "revenu gagné")
@@ -269,12 +270,12 @@ func test_survol_du_meme_poste_compare_les_deux_debits_nets() -> void:
 			_disposer(panneau)
 			_bouger(village.cibles.mine.get_global_rect().get_center())
 			verifier_egal(village._survol, "mine", "survol du même poste")
-			verifier_egal(village.lignes.mine.taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % (brut - cout)]),
+			verifier_egal(village.lignes.mine.taux.text, Langues.texte("VILLAGE_TAUX", [Langues.taux(brut - cout)]),
 				"surchauffe sans faux écart en " + code)
-			verifier_egal(village.lignes.cuisine.taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % -festin]),
+			verifier_egal(village.lignes.cuisine.taux.text, Langues.texte("VILLAGE_TAUX", [Langues.taux(-festin)]),
 				"Festin sans faux écart en " + code)
 			_bouger(village.cibles.ferme.get_global_rect().get_center())
-			var gain := "%.2f → %.2f" % [brut - cout, 0.0 - cout]
+			var gain := "%s → %s" % [Langues.taux(brut - cout), Langues.taux(0.0 - cout)]
 			verifier_egal(village.lignes.mine.taux.text, Langues.texte("VILLAGE_TAUX", [gain]), "départ du mineur en " + code)
 			verifier_egal([p.trouver(uid).poste, p.ressources, p.revenus().mine], ["mine", stock, brut], "survol sans effet")
 	_demonter()
@@ -323,7 +324,9 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 	verifier(v.lignes.mine.titre.text.contains(Langues.texte("VILLAGE_NIVEAU", [1, 10])), "niveau sur 10")
 	var offre := p.village.amelioration("mine")
 	verifier(hausse.text.contains(str(roundi(offre.plafond_stock))), "plafond du palier suivant annoncé")
-	verifier(v.lignes.mine.production.text.contains("/ %d" % roundi(p.plafond_ressource("minerai"))), "stock sur plafond")
+	# Le plafond porte son nom (« max ») : « a / b » reste réservé au stock face à un prix.
+	verifier(v.lignes.mine.production.text.contains(Langues.texte("RESSOURCES_PLAFOND", [roundi(p.plafond_ressource("minerai"))]))
+		and not v.lignes.mine.production.text.contains(" / "), "stock et plafond nommé")
 	# Niveau 5 : la ressource secondaire s'ajoute au prix, en clair et en manque.
 	p.village.niveaux.mine = 5
 	offre = p.village.amelioration("mine")

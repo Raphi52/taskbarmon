@@ -269,7 +269,7 @@ func actualiser() -> void:
 	for poste: Dictionary in partie.postes():
 		var stock: Label = stocks[poste.ressource]
 		stock.text = "%d  %s" % [floori(partie.ressources[poste.ressource]),
-			Langues.texte("VILLAGE_TAUX", ["%.2f" % float(revenus[poste.id])])]
+			Langues.texte("VILLAGE_TAUX", [Langues.taux(float(revenus[poste.id]))])]
 		stock.tooltip_text = Langues.ressource(poste.ressource)
 		Pose.ajuster(stock, 16)
 	batiment.text = Langues.texte("ATELIER_NIVEAU", [Village.nom("atelier"), partie.village.niveaux.atelier,

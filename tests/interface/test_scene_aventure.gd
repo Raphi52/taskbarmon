@@ -29,7 +29,7 @@ func test_recu_du_premier_combat_en_aventure_et_expedition() -> void:
 	var langue := TranslationServer.get_locale()
 	Langues.choisir("fr")
 	for cas: Array in [[9200.0, true, 0.0, 1.0, "Minerai → +1 Maîtrise"],
-			[9199.75, true, 0.25, 0.75, "+0.25 Minerai · +0.75 Maîtrise"],
+			[9199.75, true, 0.25, 0.75, "+0,25 Minerai · +0,75 Maîtrise"],
 			[11500.0, false, 0.0, 0.0, "Minerai · Stock plein"]]:
 		var p := Vue.Partie.new()
 		p.hasard.seed = 7
@@ -50,7 +50,7 @@ func test_recu_du_premier_combat_en_aventure_et_expedition() -> void:
 		var panneau := Panneau.new()
 		panneau.preparer(p, collection, Panneau.Reglages.new(), null)
 		(Engine.get_main_loop() as SceneTree).root.add_child(panneau)
-		var xp := " · +%s XP" % g.xp
+		var xp := " · " + Langues.texte("AVENTURE_XP", [g.xp])
 		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
 		verifier_egal(panneau.aventure.gain, cas[4] + xp, "reçu Aventure")
 		var cadre := Vue.CADRE_GAIN

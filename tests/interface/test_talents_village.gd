@@ -147,7 +147,7 @@ func test_inspecter_debloquer_attendre_le_stock_et_atteindre_le_maximum() -> voi
 	p.crediter("outils", 0.001)
 	_actualiser(cas)
 	verifier_egal([arbre.selection, arbre._lignes.outils[1].text, arbre._lignes.outils[3].text],
-		["mine_atelier", "10.00", "0"], "seuil exact atteint sans nouveau clic")
+		["mine_atelier", "10", "0"], "seuil exact atteint sans nouveau clic")
 	_acheter(cas)
 	verifier(is_equal_approx(p.revenus().mine, avant.mine * 1.06), "les deux effets se cumulent")
 	for i: int in 2:

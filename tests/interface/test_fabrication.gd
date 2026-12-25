@@ -65,7 +65,7 @@ func _verifier_soldes(etat: String, oeufs_chauffes: int, festin: bool) -> void:
 			var contexte := "%s %s %s" % [etat, code, res]
 			var taux: Label = village.lignes[poste.id].taux
 			var stock: Label = a.stocks[res]
-			verifier_egal(taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % net]), "Village " + contexte)
+			verifier_egal(taux.text, Langues.texte("VILLAGE_TAUX", [Langues.taux(net)]), "Village " + contexte)
 			verifier(stock.is_visible_in_tree(), "stock visible " + contexte)
 			verifier_egal(stock.text, "%d  %s" % [floori(p.ressources[res]), taux.text], "Fabrication " + contexte)
 		verifier_egal(debordements(a), [] as Array[String], "place des soldes " + etat + " " + code)
@@ -210,7 +210,7 @@ func test_essence_seule_manquante_puis_prix_de_trois_arrosoirs() -> void:
 		cas.panneau.rafraichir()
 		cas._cliquer(a.boutons.arrosoir)
 		var essence := Langues.ressource("essence_rivages")
-		verifier_egal([a.fabriquer.disabled, a.fabriquer.text], [true, Langues.texte("ATELIER_MANQUE", ["0.25 " + essence])],
+		verifier_egal([a.fabriquer.disabled, a.fabriquer.text], [true, Langues.texte("ATELIER_MANQUE", [Langues.nombre(0.25) + " " + essence])],
 			"seule l'Essence manque, au centième près " + code)
 		var manquants := {}
 		for vue: Dictionary in a.ingredients:
@@ -423,12 +423,12 @@ func test_manques_au_centieme_jusqu_au_seuil_payable() -> void:
 		var minerai := Langues.ressource("minerai")
 		var recolte := Langues.ressource("recolte")
 		for etape: Array in [
-				[1.15, 0.5, "1/4", "2.85 %s + 2.50 %s" % [minerai, recolte]],
-				[1.4, 0.5, "1/4", "2.60 %s + 2.50 %s" % [minerai, recolte]],
-				[1.15, 3.0, "1/4", "2.85 " + minerai],
+				[1.15, 0.5, "1/4", "%s %s + %s %s" % [Langues.nombre(2.85), minerai, Langues.nombre(2.5), recolte]],
+				[1.4, 0.5, "1/4", "%s %s + %s %s" % [Langues.nombre(2.6), minerai, Langues.nombre(2.5), recolte]],
+				[1.15, 3.0, "1/4", Langues.nombre(2.85) + " " + minerai],
 				[0.0, 2.0, "0/4", "4 %s + 1 %s" % [minerai, recolte]],
-				[4.0 - 1.0 / Panneau.Partie.PRECISION, 3.0, "3/4", "0.01 " + minerai],
-				[4.0, 3.0 - 1.0 / Panneau.Partie.PRECISION, "4/4", "0.01 " + recolte]]:
+				[4.0 - 1.0 / Panneau.Partie.PRECISION, 3.0, "3/4", Langues.nombre(0.01) + " " + minerai],
+				[4.0, 3.0 - 1.0 / Panneau.Partie.PRECISION, "4/4", Langues.nombre(0.01) + " " + recolte]]:
 			p.ressources.minerai = etape[0]
 			p.ressources.recolte = etape[1]
 			cas.panneau._process(1)

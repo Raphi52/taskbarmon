@@ -4,19 +4,19 @@
 # le contrôle d'envoi d'Autowin, qui coupe à 10 min, refusait un travail dont tous les tests étaient verts.
 # Code de sortie : 0 = vert ; 1 = un test raté ou une erreur de script ; 2 = Godot introuvable.
 # Usage : powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1 [-Godot <Godot_..._console.exe>]
-#         [-Cible tests/jeu/test_sauvegarde.gd] [-Processus <nombre de Godot à la fois>] [-- --sans-steam]
+#         [-Cible tests/jeu/test_sauvegarde.gd, répétable] [-Processus <nombre de Godot à la fois>] [-- --sans-steam]
 # « -- --sans-steam » est accepté et sans effet : le banc joue toujours sans le vrai Steam, de lui-même
 # (tests\lanceur_tests.gd ; tests\steam\test_service_steam.gd le vérifie, d'où l'argument non transmis au jeu).
 # Arguments lus à la main : avec un param() « --sans-steam » devenait le chemin de Godot (code 2), et un script
 # avancé refuse « -- » sous powershell -File (mesuré le 2026-12-14).
 $Godot = $null
-$cible = $null
+$cibles = @()
 $processus = [Math]::Max(1, [Math]::Min(8, [Math]::Floor([Environment]::ProcessorCount / 2)))
 for ($i = 0; $i -lt $args.Count; $i++) {
   if ($args[$i] -eq '-Godot' -and $i + 1 -lt $args.Count) { $i++; $Godot = [string]$args[$i] }
-  elseif ($args[$i] -eq '-Cible' -and $i + 1 -lt $args.Count -and !$cible) {
+  elseif ($args[$i] -eq '-Cible' -and $i + 1 -lt $args.Count) {
     $i++
-    $cible = ([string]$args[$i]).Replace('\','/') -replace '^\./',''
+    $cibles += ([string]$args[$i]).Replace('\','/') -replace '^\./',''
   }
   elseif ($args[$i] -eq '-Processus' -and $i + 1 -lt $args.Count -and [string]$args[$i + 1] -match '^[1-9][0-9]?$') {
     $i++
@@ -58,7 +58,7 @@ if ($LASTEXITCODE -ne 0 -or $import -match '^\s*(SCRIPT ERROR|ERROR):') {
 # Les plus gros fichiers d'abord : un long parti en dernier ferait attendre tout le banc.
 # test_ascension_24h.gd passe devant : petit fichier, mais le plus long du banc (24 h de partie d'un seul tenant).
 $attente = [Collections.Generic.Queue[string]]::new()
-if ($cible) { $attente.Enqueue($cible) }
+if ($cibles.Count) { $cibles | Select-Object -Unique | ForEach-Object { $attente.Enqueue($_) } }
 else {
   Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -Recurse -File -Filter 'test_*.gd' |
     Where-Object { $_.Extension -eq '.gd' } | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension_24h.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |

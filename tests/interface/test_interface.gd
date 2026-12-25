@@ -97,14 +97,19 @@ func test_la_bande_etroite_garde_la_ressource_et_le_titre_du_butin() -> void:
 				var largeur := vue._mesure(titre, vue.TAILLE_MIN)
 				var cas := "%s %s %s → %s" % [code, res, valeur, titre]
 				verifier(largeur <= zone.size.x, "%s : %d px pour %d disponibles" % [cas, largeur, zone.size.x])
-				if valeur == stock:
-					verifier(titre.begins_with("−1 "), "il manque exactement une unité : " + titre)
-					verifier(titre.contains(unite), "ressource lisible : " + titre)
-				else:
-					var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
-					verifier(titre.begins_with(manque), cas + " attendu " + manque)
-					verifier(titre.contains(unite.left(3)), cas + " unité identifiable")
+				# La forme la plus complète qui tient : le rapport « 7199/7200 », sinon ce qui manque.
+				var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
+				var rapport := "%d/%d" % [offre.stock, offre.cout[res]]
+				verifier(titre.begins_with(manque) or titre.begins_with(rapport), "%s attendu %s ou %s" % [cas, manque, rapport])
+				if titre.begins_with(manque):
+					for plus_complete: String in vue.besoin_objectif:
+						if plus_complete.begins_with(rapport):
+							verifier(vue._mesure(plus_complete, vue.TAILLE_MIN) > place, cas + " alors que tient " + plus_complete)
+				verifier(titre.contains(unite if valeur == stock else unite.left(3)), cas + " unité identifiable")
 				verifier_egal(titre.ends_with("…"), res == "minerai", "signal du second manque : " + cas)
+				if valeur == stock:
+					verifier(vue.besoin_objectif[2].begins_with("−1 " + unite), "il manque exactement une unité : " + vue.besoin_objectif[2])
+				verifier(vue._objectif_compact(1.0).begins_with(manque), cas + " à l'étroit, attendu " + manque)
 				var rejeu := Langues.texte("AVENTURE_REJOUER", [p.aventure.niveau - 1])
 				verifier(vue._mesure(rejeu, vue.TAILLE_MIN) <= bouton.size.x - 4, cas + " rejeu entier")
 				verifier(bouton.end.x + 16 <= vue._terrain, "Rejouer et l'alerte laissent le titre du butin lisible : " + cas)

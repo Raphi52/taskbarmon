@@ -7,13 +7,13 @@ signal place_changee(taille: Vector2i)
 
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
-const VERGER := preload("res://assets/caravane/verger.png")
-const ENCRE := Color("39221c")
-const FAUVE := Color("8a4224")
-const OR := Color("ffdc89")
-const IVOIRE := Color("fff5d4")
-static var _cuir: GradientTexture2D
-static var _police: SystemFont
+const Style := preload("res://scripts/interface/style.gd")
+## Dessiné pour 48 px de haut : seules ses grandes formes se lisent (art/sources/cartoon/objets/paysage-bande.svg).
+const PAYSAGE := preload("res://assets/caravane/paysage-bande.png")
+const ENCRE := Style.ENCRE
+## Les deux teintes vives des petits décors posés sur la bande.
+const OR := Style.JAUNE
+const IVOIRE := Style.BLANC
 static var _encrage: ShaderMaterial
 const LIGNE := 48
 const POIGNEE := 14
@@ -245,15 +245,10 @@ static func cadre_poignee(largeur: float, droite: bool, y: float) -> Rect2:
 
 
 static func police() -> Font:
-	if _police == null:
-		_police = SystemFont.new()
-		_police.font_names = PackedStringArray(["Georgia"])
-		_police.font_weight = 700
-		_police.fallbacks = [preload(Reglages.Langues.CHEMIN_POLICE)]
-	return _police
+	return Style.fonte(800)
 
 
-## À vingt pixels, le trait original du portrait se fond dans le verger.
+## À vingt pixels, le trait original du portrait se fond dans le pré.
 ## Reprendre l'alpha filtré à un pixel de la silhouette, sans toucher aux
 ## étoiles, à la teinte des rares ou aux portraits des autres fenêtres.
 static func encrage() -> ShaderMaterial:
@@ -262,10 +257,10 @@ static func encrage() -> ShaderMaterial:
 	return _encrage
 
 
-## Le cadrage du verger suit le format de la rangée. Les coins restent réellement
+## Le cadrage du paysage suit le format de la rangée. Les coins restent réellement
 ## transparents, y compris dans le masque de clics que Windows déduit des pixels.
 static func placer_verger(fond: Polygon2D, cadre: Rect2, parcours := 0.0) -> void:
-	fond.texture = VERGER
+	fond.texture = PAYSAGE
 	fond.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# Au-delà du tableau, la prairie se poursuit en miroir, sans coupure.
 	fond.texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
@@ -279,7 +274,7 @@ static func placer_verger(fond: Polygon2D, cadre: Rect2, parcours := 0.0) -> voi
 ## Le paysage glisse vers la gauche quand l'équipe avance : `parcours` en pixels
 ## de bande. Seuls les UV changent, ni la forme ni la texture.
 static func defiler_verger(fond: Polygon2D, cadre: Rect2, parcours: float) -> void:
-	var taille := VERGER.get_size()
+	var taille := PAYSAGE.get_size()
 	# Cadrer la clairière sous les pieds même à 320 px : en réduisant tout
 	# le paysage à cette largeur, les feuillages recouvrent les silhouettes.
 	var zoom := maxf(cadre.size.x / taille.x, 0.66)
@@ -291,16 +286,11 @@ static func defiler_verger(fond: Polygon2D, cadre: Rect2, parcours: float) -> vo
 	fond.uv = uv
 
 
-static func cuir(cible: CanvasItem, cadre: Rect2, bord := OR) -> void:
-	if _cuir == null:
-		_cuir = GradientTexture2D.new()
-		_cuir.gradient = Gradient.new()
-		_cuir.gradient.colors = PackedColorArray([FAUVE, ENCRE])
-		_cuir.fill_to = Vector2.DOWN
-	Lisse.rect(cible, cadre, ENCRE, 5)
-	Lisse.rect(cible, cadre.grow(-1), bord, 4)
-	Lisse.rect(cible, cadre.grow(-2), FAUVE, 3)
-	cible.draw_texture_rect(_cuir, cadre.grow(-2.5), false)
+## La carte claire de la bande : blanche, coins ronds, posée sur le paysage par un seul filet d'ombre.
+## `fond` la teinte pour une action (jaune) ou une commande (sombre).
+static func carte(cible: CanvasItem, cadre: Rect2, fond := Style.BLANC, rayon := 6.0) -> void:
+	Lisse.rect(cible, cadre, Color(Style.ENCRE, 0.32), rayon)
+	Lisse.rect(cible, cadre.grow_side(SIDE_BOTTOM, -1), fond, rayon)
 
 
 func _ready() -> void:

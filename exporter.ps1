@@ -112,6 +112,7 @@ try {
     # Lire les contenus actuels, y compris les changements locaux des fichiers suivis.
     $entrees = git -C $PSScriptRoot -c core.quotepath=false ls-files -- project.godot export_presets.cfg addons/godotsteam assets/polices donnees scenes scripts traductions `
         'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' `
+        'assets/interface/*.png' 'assets/interface/*.png.import' `
         'assets/cosmetiques/*.png' 'assets/cosmetiques/*.png.import' `
         'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
         'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import'
@@ -120,8 +121,8 @@ try {
     # Vérifier les paires dans la sélection Git avant le premier import.
     $selection = [Collections.Generic.HashSet[string]]::new([string[]]$entrees, [StringComparer]::Ordinal)
     foreach ($entree in $entrees) {
-        if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt') -and
-            ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv)$|^assets/.+\.png$')) { continue }
+        if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt', 'assets/polices/OFL-nunito.txt') -and
+            ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|ttf|import|json|tscn|gd|csv)$|^assets/.+\.png$')) { continue }
         $associe = switch -Regex -CaseSensitive ($entree) {
             '\.gd$' { "$entree.uid" }
             '\.png$' { "$entree.import" }

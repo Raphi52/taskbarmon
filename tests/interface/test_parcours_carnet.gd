@@ -547,7 +547,7 @@ func test_la_prevision_suit_la_carte_et_les_priorites_avant_de_lancer() -> void:
 		verifier(entree.text.ends_with(Langues.texte("EXP_ECHEC", [recolte.etape_echec + 1])),
 			"étape du repli au lieu d'un chrono · " + code)
 		var taille := entree.get_minimum_size()
-		verifier(taille.x <= 150 and taille.y <= 190, "marque-page entier · " + code)
+		verifier(taille.x <= 220 and taille.y <= 120, "marque-page entier · " + code)
 		verifier_egal([a.carte_ciblee, a.carnet.total()], [0, 9], "aucune récompense à la préparation")
 		if code != Langues.CODES[-1]:
 			_clic(boutons.combat1)
@@ -641,7 +641,7 @@ func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> voi
 					_clic(boutons["recolte%d" % i])
 			var annonce: String = boutons.carnet.text
 			var taille: Vector2 = boutons.carnet.get_minimum_size()
-			verifier(taille.x <= 150 and taille.y <= 190, "marque-page entier au-dessus du reçu")
+			verifier(taille.x <= 220 and taille.y <= 120, "marque-page entier au-dessus du reçu")
 			_clic(boutons.lancer)
 			verifier_egal([a.carte_ciblee, p.aventuriers], [n, trio], "même trio, boucle choisie")
 			_clic(vue._direct)

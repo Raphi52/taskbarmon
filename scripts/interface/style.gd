@@ -5,6 +5,7 @@
 ##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
 ##   icone(nom)                   icône blanche au trait, à teinter : aventure, equipe, inventaire, expedition, collection,
 ##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine.
+##                                carnet, trophee.
 ##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
 ##   carte(rayon)                 carte blanche sans bordure (StyleBox).
 ##   rail()                       fond du rail d'onglets sombre (StyleBox).
@@ -21,7 +22,12 @@
 ##   Socle.new()                  halo de cercles fins sous un Mon : le centre de l'ovale est le milieu du nœud.
 ##   titre_page(parent)           titre blanc en haut à gauche et son filet ; rend le Label.
 ##   texte_clair(label, taille)   texte blanc posé sur le fond coloré, avec le liseré qui le garde lisible.
+##   texte_carte(label, taille)   texte sombre sur une carte blanche : poids et couleur en option.
 ##   defilement(barre, clair)     habille une VScrollBar : pouce fin, clair sur le fond, bleuté sur une carte.
+##   bouton_capsule(b)            un bouton de Capsule posé à la main sur un fond RAIL : pilule blanche quand il est choisi.
+##   bouton_choix(b, taille)      un choix parmi plusieurs sur une carte : clair, puis sombre quand il est choisi.
+##   interrupteur(b, taille)      CheckButton à texte sombre, pour une carte blanche.
+##   curseur(slider)              habille un HSlider : rail clair, part remplie bleue, poignée blanche.
 ##   L'infobulle, l'interrupteur (CheckButton), le bouton et la barre de défilement de base sont dans theme().
 ##
 ## TRANSITION : CONTOUR, FAUVE, CREME, ORANGE, PECHE, ROSE, OR, VERT, GRIS_DOUX, NUIT, cuir(), dore(), capsule(), bois(),
@@ -245,6 +251,33 @@ static func onglet_rail(b: Button) -> void:
 			b.add_theme_color_override("%s_%s_color" % [propriete, etat], ENCRE)
 
 
+static func bouton_capsule(b: Button, taille := 13) -> void:
+	b.toggle_mode = true
+	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), BLANC, Color.TRANSPARENT, 15, 8)
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, JAUNE, 2, 15, 0, 0))
+	_encre(b, BLANC, Color("b9bdd3"))
+	for etat: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(etat, ENCRE)
+	b.add_theme_font_override("font", fonte(700))
+	b.add_theme_font_size_override("font_size", taille)
+
+
+static func bouton_choix(b: Button, taille := 13) -> void:
+	bouton_secondaire(b, taille)
+	b.toggle_mode = true
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, boite(RAIL, Color.TRANSPARENT, 0, 14, 8, 2))
+		b.add_theme_color_override("font_%s_color" % etat, BLANC)
+
+
+static func interrupteur(b: CheckButton, taille := 15) -> void:
+	_encre(b, ENCRE, SECONDAIRE)
+	b.add_theme_font_override("font", fonte(700))
+	b.add_theme_font_size_override("font_size", taille)
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, INFO, 3, 10, 0, 0))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
 ## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut
 ## désactiver sa propre action sans perdre la position du clavier dans la page.
 static func desactiver(bouton: Button, inactif: bool) -> void:
@@ -253,6 +286,14 @@ static func desactiver(bouton: Button, inactif: bool) -> void:
 
 
 # --- Textes et étiquettes -----------------------------------------------------------------------------------------
+
+## Texte posé sur une carte blanche.
+static func texte_carte(label: Label, taille: int, poids := 700, couleur := ENCRE) -> void:
+	label.add_theme_font_override("font", fonte(poids))
+	label.add_theme_font_size_override("font_size", taille)
+	label.add_theme_color_override("font_color", couleur)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
 
 static func texte_clair(label: Label, taille: int, poids := 700) -> void:
 	label.add_theme_font_override("font", fonte(poids))
@@ -299,6 +340,26 @@ static func titre_page(parent: Control) -> Label:
 
 
 # --- Barres --------------------------------------------------------------------------------------------------------
+
+static func curseur(c: HSlider) -> void:
+	c.add_theme_stylebox_override("slider", boite(RAIL_BARRE, Color.TRANSPARENT, 0, 4, 0, 4))
+	for etat: String in ["grabber_area", "grabber_area_highlight"]:
+		c.add_theme_stylebox_override(etat, boite(INFO, Color.TRANSPARENT, 0, 4, 0, 4))
+	for etat: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		c.add_theme_icon_override(etat, _poignee(INFO.darkened(0.25) if etat.ends_with("highlight") else INFO))
+	c.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, INFO, 3, 8, 0, 0))
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+## Disque blanc cerné de 22 px, bord lissé.
+static func _poignee(bord: Color) -> ImageTexture:
+	var image := Image.create_empty(22, 22, false, Image.FORMAT_RGBA8)
+	for y: int in 22:
+		for x: int in 22:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(Vector2(11, 11))
+			image.set_pixel(x, y, Color(BLANC.lerp(bord, clampf(d - 6.5, 0.0, 1.0)), clampf(11.0 - d, 0.0, 1.0)))
+	return ImageTexture.create_from_image(image)
+
 
 static func barre(b: ProgressBar, couleur: Color, fond := RAIL_BARRE) -> void:
 	b.show_percentage = false
@@ -357,17 +418,10 @@ class Capsule:
 
 	func ajouter(libelle: String, rappel: Callable) -> Button:
 		var b := Button.new()
-		b.toggle_mode = true
+		Style.bouton_capsule(b)
 		b.button_group = _groupe
 		b.button_pressed = boutons.is_empty()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		Style._etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), BLANC, Color.TRANSPARENT, 15, 8)
-		b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, JAUNE, 2, 15, 0, 0))
-		Style._encre(b, BLANC, Color("b9bdd3"))
-		for etat: String in ["font_pressed_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(etat, ENCRE)
-		b.add_theme_font_override("font", Style.fonte(700))
-		b.add_theme_font_size_override("font_size", 13)
 		b.pressed.connect(rappel)
 		_rangee.add_child(b)
 		boutons.append(b)

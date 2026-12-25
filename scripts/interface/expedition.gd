@@ -1,5 +1,7 @@
 ## La destination et le carnet restent ici. La composition et les priorités sont
 ## celles de Mon équipe, y compris pendant la comparaison des parcours.
+## Ordre de lecture : la carte visée à gauche, puis l'équipe, sa prévision et le bouton jaune ; en bas, plus discrets,
+## le bâtiment à améliorer et le carnet.
 extends Control
 
 signal modification
@@ -18,16 +20,18 @@ const Village := preload("res://scripts/interface/village.gd")
 const CarnetVoyage := preload("res://scripts/interface/carnet_voyage.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
-const Lisse := preload("res://scripts/dessin_lisse.gd")
-const ENCRE := Style.CONTOUR
-const VERT := Color("20634f")
-const ROUGE := Color("9b3341")
-const MENTHE := Color("a6edd0")
-const PAPIER := Color("fffefd")
-const BORD := Color("e6d3c3")
+const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
+## Les pages du carnet pas encore refaites gardent leur ancien repère, où l'expédition commençait à 168 px.
+const ANCIENNE_ORIGINE := Vector2(168, 0)
+## Le paysage prend la place du palier tant que le palier 2 est fermé.
+const PAYSAGE := Rect2(120, 70, 356, 316)
+const HAUTEUR_AVEC_PALIER := 206.0
+## Largeur du décor pour une hauteur de 1 : celle du panneau entier.
+const PANORAMA := 1200.0 / 602.0
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const ROLES := MonEquipe.ROLES
 
+var page_refaite := true
 var partie: Partie
 var reglages: Reglages
 var groupe: MonEquipe
@@ -49,9 +53,17 @@ var _conseil := 0
 var _poste_manquant := ""
 var _boutons := {}
 var _textes := {}
+## La largeur de chaque texte et bouton, telle que posée.
+var _largeurs := {}
 var _portraits := {}
 var _barre := ProgressBar.new()
-var _paysage := Control.new()
+var _paysage := Panel.new()
+var _decor := Paysage.new()
+## Sans équipe, aucune carte à montrer : l'icône de la page tient sa place.
+var _sans_carte := TextureRect.new()
+var _emblemes: Array[TextureRect] = []
+var _ancien: Control
+var _trajet: Panel
 var _boss := Portrait.new()
 var _preparation := Control.new()
 var _ascension := Panel.new()
@@ -78,6 +90,16 @@ func _sur_butin(details: Dictionary) -> void:
 	dernier_butin = details
 	if is_visible_in_tree():
 		_actualiser_butin()
+		_ranger_recus()
+
+
+## Collés à droite du titre, avant les boutons du panneau ; l'un sous l'autre s'ils arrivent ensemble.
+func _ranger_recus() -> void:
+	var deux: bool = _textes.butin.visible and _textes.tampons.visible
+	for id: String in ["butin", "tampons"]:
+		var l: Label = _textes[id]
+		l.size = Vector2(l.get_minimum_size().x + 10, 20)
+		l.position = Vector2(1084 - l.size.x, (7 if id == "butin" else 29) if deux else 18)
 
 
 func _actualiser_butin() -> void:
@@ -143,12 +165,29 @@ func ouvrir_carnet(n: int = 0) -> void:
 	if carnet == null:
 		carnet = CarnetVoyage.new(partie)
 		carnet.retour.connect(_retour_carnet)
-		add_child(carnet)
+		_loger(carnet)
 		carnet.voir_succes.connect(ouvrir_succes)
 	_fermer_succes()
 	_preparation.hide()
 	carnet.ouvrir(n)
 	actualiser()
+
+
+## Le carnet et ses succès couvrent la préparation. Refaits, ils prennent le panneau entier, comme cette page.
+func _loger(page: Control) -> void:
+	if "page_refaite" in page:
+		page.position = Vector2.ZERO
+		page.size = size
+		add_child(page)
+		return
+	if _ancien == null:
+		_ancien = Control.new()
+		_ancien.position = Vector2(110, 64)
+		_ancien.scale = Vector2.ONE * floorf(minf(1078.0 / 1176.0, 496.0 / 541.0) * 128) / 128
+		_ancien.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(_ancien)
+	page.position += ANCIENNE_ORIGINE
+	_ancien.add_child(page)
 
 
 ## La page couvre le carnet. En sortir y revient, sur la même carte.
@@ -159,7 +198,7 @@ func ouvrir_succes() -> void:
 		succes.retour.connect(func() -> void:
 			_fermer_succes()
 			carnet.succes.grab_focus())
-		add_child(succes)
+		_loger(succes)
 	carnet.hide()
 	succes.show()
 
@@ -228,137 +267,212 @@ func _lancer() -> void:
 	_annuler()
 
 
-func _bouton(id: String, cadre: Rect2, action: Callable, taille := 14, fond := PAPIER) -> Button:
+func _bouton(id: String, cadre: Rect2, action: Callable, taille := 14) -> Button:
 	var b := Button.new()
 	b.name = id
 	b.position = cadre.position
 	b.size = cadre.size
-	CarnetVoyage.rendre_accessible(b)
-	b.add_theme_font_size_override("font_size", taille)
-	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var actif := etat.contains("pressed")
-		var couleur := Style.ORANGE if actif else fond
-		if etat.contains("hover"):
-			couleur = couleur.lerp(Style.OR, 0.26)
-		if etat == "disabled":
-			couleur = fond.lerp(Style.GRIS_DOUX, 0.17)
-		b.add_theme_stylebox_override(etat, Style.boite(couleur, ENCRE if actif else BORD, 2, 10, 4, 1))
-		if etat != "normal":
-			b.add_theme_color_override("font_" + etat + "_color", ENCRE if etat != "disabled" else Color("715f72"))
+	Style.bouton_secondaire(b, taille)
 	b.pressed.connect(action)
 	_preparation.add_child(b)
 	_boutons[id] = b
+	_largeurs[id] = cadre.size.x
 	return b
 
 
-func _texte(id: String, cadre: Rect2, taille := 14, gras := false, couleur := ENCRE) -> void:
-	var l := Label.new()
-	l.mouse_filter = MOUSE_FILTER_IGNORE
+func _texte(id: String, cadre: Rect2, taille := 14, poids := 700, couleur := Style.ENCRE,
+		alignement := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Pose.texte(_preparation, cadre, taille, couleur, false, alignement)
 	l.name = id
-	l.position = cadre.position
-	l.size = cadre.size
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", taille)
-	l.add_theme_color_override("font_color", couleur)
-	l.add_theme_constant_override("line_spacing", 0)
-	if gras:
-		l.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_preparation.add_child(l)
+	l.add_theme_font_override("font", Style.fonte(poids))
 	_textes[id] = l
+	_largeurs[id] = cadre.size.x
+	return l
 
 
+## Le texte le plus long garde sa place en réduisant la police. Le moteur élargit un nœud dès que son texte déborde :
+## il est remis à sa place une fois la police réduite.
+func _ajuster(id: String, taille: int) -> void:
+	var n: Control = _textes[id] if _textes.has(id) else _boutons[id]
+	var largeur := n.get_theme_font("font").get_multiline_string_size(n.get("text"), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	var place: float = _largeurs[id] - n.get_theme_stylebox("normal").get_minimum_size().x
+	n.add_theme_font_size_override("font_size", mini(taille, floori(taille * place / maxf(1.0, largeur))))
+	n.size.x = _largeurs[id]
+
+
+func _fond(cadre: Rect2, forme: StyleBox) -> Panel:
+	var fond := Panel.new()
+	fond.position = cadre.position
+	fond.size = cadre.size
+	fond.add_theme_stylebox_override("panel", forme)
+	fond.mouse_filter = MOUSE_FILTER_IGNORE
+	_preparation.add_child(fond)
+	return fond
+
+
+## Deux choix côte à côte sur un même fond sombre : le choisi est une pilule blanche.
+func _capsule(cadre: Rect2, gauche: float, ids: Array[String], actions: Array[Callable]) -> Panel:
+	var fond := _fond(cadre, Style.boite(Style.RAIL, Color.TRANSPARENT, 0, 18, 0, 0))
+	var x := cadre.position.x + 3
+	for i: int in 2:
+		var largeur := gauche if i == 0 else cadre.size.x - gauche - 6
+		Style.bouton_capsule(_bouton(ids[i], Rect2(x, cadre.position.y + 3, largeur, cadre.size.y - 6), actions[i]))
+		x += largeur
+	return fond
 
 
 func _construire() -> void:
-	_preparation.size = Vector2(840, 540)
+	size = Vector2(1200, 602)
+	_preparation.size = size
 	add_child(_preparation)
-	var onglet := _bouton("carnet", Rect2(-164, 12, 150, 190),
-		func() -> void: ouvrir_carnet(_marque_page().get("numero", 0)), 13, Style.CREME)
-	CarnetVoyage.habiller_onglet(onglet, partie)
-	_texte("tampons", Rect2(-164, 210, 150, 94), 15, true, Style.CREME)
-	_textes.tampons.add_theme_stylebox_override("normal", Style.cuir())
-	var x := 10
-	for site: Dictionary in partie.postes():
-		var largeur := 96 if site.id == "atelier" else 80
-		_bouton(site.id, Rect2(x, 10, largeur, 32), _suivre.bind(site.id)).toggle_mode = true
-		x += largeur + 4
-	_texte("benefice", Rect2(6, 43, 354, 31), 14, true, Color.WHITE)
-	_texte("stock", Rect2(364, 2, 290, 53), 15, true, Style.CREME)
-	_barre.show_percentage = false
-	_barre.position = Vector2(376, 58)
-	_barre.size = Vector2(268, 12)
-	_barre.add_theme_stylebox_override("background", Style.boite(Color("6f576a"), ENCRE, 0, 6, 0, 0))
-	_barre.add_theme_stylebox_override("fill", Style.boite(MENTHE, ENCRE, 0, 6, 0, 0))
-	_preparation.add_child(_barre)
-	_bouton("village", Rect2(656, 14, 170, 51), func() -> void: voir_batiment.emit(poste), 15, Style.OR)
+	_textes["titre"] = Style.titre_page(_preparation)
+	# Le premier Tab ouvre le carnet ; le reste suit l'ordre de lecture.
+	_construire_carnet()
+	_construire_carte()
+	_construire_equipe()
+	_construire_prevision()
+	_construire_batiment()
+	# Deux reçus discrets, à droite du titre : le butin du boss et les tampons gagnés.
+	for id: String in ["butin", "tampons"]:
+		Style.pastille_sombre(_texte(id, Rect2(600, 18, 484, 21)))
+	_textes.butin.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 
-	_paysage.position = Vector2(2, 94)
-	_paysage.size = Vector2(311, 120)
+
+func _construire_carte() -> void:
+	_fond(Rect2(112, 62, 372, 528), Style.carte())
+	_sans_carte = Pose.image(_preparation, Rect2(238, 200, 120, 120), Style.icone("expedition"))
+	_sans_carte.modulate = Style.ETOILE_VIDE
+	_paysage.position = PAYSAGE.position
+	_paysage.size = PAYSAGE.size
 	_paysage.mouse_filter = MOUSE_FILTER_IGNORE
-	_paysage.draw.connect(_dessiner_paysage)
+	_paysage.add_theme_stylebox_override("panel", Style.boite(Style.FOND_MILIEU, Color.TRANSPARENT, 0, 14, 0, 0))
+	_paysage.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	_preparation.add_child(_paysage)
+	_paysage.add_child(_decor)
 	_boss.process_mode = PROCESS_MODE_DISABLED
-	_boss.position = Vector2(221, 110)
 	_boss.sauvage = true
 	_paysage.add_child(_boss)
-	_bouton("precedente", Rect2(8, 99, 34, 33), func() -> void: _choisir_carte(numero - 1), 18).text = "←"
-	_bouton("suivante", Rect2(273, 99, 34, 33), func() -> void: _choisir_carte(numero + 1), 18).text = "→"
-	_texte("carte", Rect2(42, 97, 231, 35), 16, true)
-	_texte("boss", Rect2(7, 139, 177, 46), 14, true, Color.WHITE)
+	for fleche: Array in [["precedente", 128, "←", -1], ["suivante", 432, "→", 1]]:
+		var b := _bouton(fleche[0], Rect2(fleche[1], 78, 36, 36), func() -> void: _choisir_carte(numero + fleche[3]))
+		Style.bouton_rond(b)
+		b.add_theme_color_override("font_disabled_color", Color(Style.BLANC, 0.35))
+		b.text = fleche[2]
+	Style.pastille(_texte("carte", Rect2(172, 79, 252, 34)), Style.BLANC, Style.ENCRE, 16)
+	Style.pastille_sombre(_texte("boss", Rect2(128, 300, 176, 44)), 13)
 	_construire_biome()
+	_texte("richesse", Rect2(128, 392, 340, 24), 15, 800, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
 	_construire_ascension()
-	_texte("richesse", Rect2(2, 215, 311, 29), 15, true)
-	_bouton("conseil", Rect2(9, 248, 297, 32), func() -> void: _choisir_carte(_conseil), 14, Style.PECHE)
-	_bouton("rester", Rect2(9, 287, 146, 36), func() -> void: _choisir_carte(numero)).toggle_mode = true
-	_bouton("avancer", Rect2(160, 287, 146, 36), func() -> void: _choisir_carte(0)).toggle_mode = true
-	_texte("actuel", Rect2(3, 330, 309, 28), 14, true)
-	_texte("gain", Rect2(3, 356, 309, 27), 14, false, VERT)
+	_bouton("conseil", Rect2(124, 422, 348, 34), func() -> void: _choisir_carte(_conseil), 13)
+	_trajet = _capsule(Rect2(124, 464, 348, 40), 196, ["rester", "avancer"],
+		[func() -> void: _choisir_carte(numero), func() -> void: _choisir_carte(0)])
+	_texte("actuel", Rect2(124, 516, 348, 26), 14, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
+	_texte("gain", Rect2(144, 542, 308, 26), 14, 700, Style.REUSSITE_TEXTE, HORIZONTAL_ALIGNMENT_CENTER)
 
-	_texte("equipe", Rect2(330, 93, 390, 34), 16, true)
-	_bouton("annuler", Rect2(726, 94, 110, 31), _annuler)
+
+func _construire_equipe() -> void:
+	_fond(Rect2(498, 62, 688, 262), Style.carte())
+	_texte("equipe", Rect2(514, 71, 330, 30), 17, 800)
+	_texte("etat", Rect2(848, 71, 214, 30), 13, 700, Style.REUSSITE_TEXTE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_bouton("annuler", Rect2(1072, 71, 102, 30), _annuler, 13)
 	for i: int in 3:
-		x = 326 + 173 * i
+		var x := 510 + 224 * i
 		var id := "place%d" % i
-		var b := _bouton(id, Rect2(x, 131, 167, 107), _choisir_place.bind(i))
+		var b := _bouton(id, Rect2(x, 108, 216, 122), _choisir_place.bind(i))
 		b.toggle_mode = true
-		_portraits[id] = MonEquipe.portrait(b, Vector2(32, 58), 1.12)
-		_texte("nom%d" % i, Rect2(x + 54, 134, 111, 22), 14, true)
-		_texte("niveau%d" % i, Rect2(x + 76, 158, 84, 23))
-		_texte("forces%d" % i, Rect2(x, 187, 167, 48), 14)
-		var rang := 0
+		for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var cadre := Style.boite(Color("e6ebfd") if etat.contains("hover") else Color("f1f3fd"), Style.JAUNE,
+				4 if etat.contains("pressed") else 0, 18, 8, 2)
+			b.add_theme_stylebox_override(etat, cadre)
+		_portraits[id] = MonEquipe.portrait(b, Vector2(48, 76), 1.7)
+		_texte("nom%d" % i, Rect2(x + 90, 118, 120, 24), 15, 800)
+		_texte("niveau%d" % i, Rect2(x + 90, 142, 120, 22), 13, 700, Style.SECONDAIRE)
+		_texte("forces%d" % i, Rect2(x + 24, 186, 168, 40), 13, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
+		var roles: Array[String] = []
+		var actions: Array[Callable] = []
 		for role: String in ROLES:
-			_bouton(role + str(i), Rect2(x + rang * 85, 242, 82, 34), _priorite.bind(i, role)).toggle_mode = true
-			rang += 1
-	_texte("etat", Rect2(326, 284, 513, 33), 16, true, VERT)
-	_bouton("modifier", Rect2(348, 323, 468, 55), voir_equipe.emit, 18, Style.OR)
-	_texte("butin", Rect2(330, 381, 506, 20), 13, true, VERT)
-	_textes.butin.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	_texte("prevision", Rect2(6, 403, 605, 30), 14, true)
-	_texte("debit", Rect2(6, 431, 605, 32), 17, true, VERT)
-	_texte("issue", Rect2(6, 464, 605, 29), 15, true)
-	_texte("residents", Rect2(6, 493, 605, 42), 14)
-	_bouton("lancer", Rect2(621, 414, 207, 72), _lancer, 16, MENTHE)
-	_bouton("fiche", Rect2(621, 493, 207, 36), func() -> void: voir_fiche.emit(equipe[place]))
+			roles.append(role + str(i))
+			actions.append(_priorite.bind(i, role))
+		_portraits["roles%d" % i] = _capsule(Rect2(x, 236, 216, 34), 105, roles, actions)
+	_bouton("fiche", Rect2(510, 280, 216, 34), func() -> void: voir_fiche.emit(equipe[place]))
+	_bouton("modifier", Rect2(734, 280, 440, 34), voir_equipe.emit)
 
 
-## Sous le carnet : le palier, ce qu'il coûte et ce qu'il rapporte. Absent tant que le palier 2 est fermé.
+func _construire_prevision() -> void:
+	_fond(Rect2(498, 334, 688, 126), Style.carte())
+	_texte("prevision", Rect2(514, 341, 436, 20), 13, 700, Style.SECONDAIRE)
+	_texte("debit", Rect2(514, 362, 436, 29), 20, 800, Style.REUSSITE_TEXTE)
+	_texte("issue", Rect2(514, 391, 436, 22), 14, 800)
+	_texte("residents", Rect2(514, 414, 436, 40), 13, 600, Style.SECONDAIRE)
+	_textes.residents.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	Style.bouton_principal(_bouton("lancer", Rect2(962, 352, 212, 90), _lancer), 17)
+
+
+func _construire_batiment() -> void:
+	_fond(Rect2(498, 470, 458, 120), Style.carte())
+	var x := 510
+	for site: Dictionary in partie.postes():
+		var b := _bouton(site.id, Rect2(x, 478, 105, 28), _suivre.bind(site.id))
+		Style.bouton_choix(b, 13)
+		for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+			var forme := b.get_theme_stylebox(etat) as StyleBoxFlat
+			forme.content_margin_left = 25
+			forme.content_margin_right = 3
+		var puce := Style.Puce.new(site.id, 18)
+		puce.position = Vector2(5, 5)
+		b.add_child(puce)
+		x += 109
+	_texte("benefice", Rect2(514, 507, 430, 20), 12, 700, Style.SECONDAIRE)
+	_texte("stock", Rect2(514, 526, 292, 38), 14, 800)
+	# Habillée avant d'être posée : le pourcentage qu'elle perd lui donnait 27 px de haut.
+	Style.barre(_barre, Style.REUSSITE)
+	_barre.position = Vector2(514, 574)
+	_barre.size = Vector2(292, 7)
+	_preparation.add_child(_barre)
+	_bouton("village", Rect2(814, 532, 130, 46), func() -> void: voir_batiment.emit(poste))
+
+
+func _construire_carnet() -> void:
+	var b := _bouton("carnet", Rect2(966, 470, 220, 120),
+		func() -> void: ouvrir_carnet(_marque_page().get("numero", 0)), 12)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("line_spacing", -1)
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var forme := Style.boite(Style.BLANC if etat == "normal" else Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 20, 8, 6)
+		forme.content_margin_left = 62
+		forme.content_margin_bottom = 22
+		b.add_theme_stylebox_override(etat, forme)
+	var pastille := Panel.new()
+	pastille.position = Vector2(12, 12)
+	pastille.size = Vector2(40, 40)
+	pastille.mouse_filter = MOUSE_FILTER_IGNORE
+	pastille.add_theme_stylebox_override("panel", Style.boite(Style.INFO, Color.TRANSPARENT, 0, 13, 0, 0))
+	b.add_child(pastille)
+	for icone: String in ["carnet", "trophee"]:
+		_emblemes.append(Pose.image(pastille, Rect2(8, 8, 24, 24), Style.icone(icone)))
+	var ouvrir := Pose.texte(b, Rect2(62, 97, 146, 18), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_textes["ouvrir"] = ouvrir
+
+
+## Sous le paysage : le palier, ce qu'il coûte et ce qu'il rapporte. Absent tant que le palier 2 est fermé.
 func _construire_ascension() -> void:
-	_ascension.position = Vector2(-164, 352)
-	_ascension.size = Vector2(150, 188)
-	_ascension.add_theme_stylebox_override("panel", Style.cuir())
+	_ascension.position = Vector2(124, 310)
+	_ascension.size = Vector2(348, 104)
+	_ascension.add_theme_stylebox_override("panel", Style.boite(Style.METIERS_PALES.mine, Color.TRANSPARENT, 0, 16, 0, 0))
 	_ascension.mouse_filter = MOUSE_FILTER_PASS
 	_preparation.add_child(_ascension)
-	_texte("ascension", Rect2(-160, 357, 142, 21), 15, true, Style.CREME)
-	_bouton("palier_moins", Rect2(-156, 379, 30, 32), func() -> void: _changer_palier(-1), 17).text = "←"
-	_bouton("palier_plus", Rect2(-52, 379, 30, 32), func() -> void: _changer_palier(1), 17).text = "→"
-	_texte("palier", Rect2(-126, 379, 74, 32), 17, true, Style.OR)
-	_texte("difficulte", Rect2(-158, 413, 138, 38), 14, true, Style.PECHE)
-	_texte("avantages", Rect2(-158, 450, 138, 57), 14, true, MENTHE)
-	_texte("meilleur_palier", Rect2(-158, 509, 138, 24), 13, true, Style.CREME)
+	_texte("ascension", Rect2(138, 315, 152, 28), 15, 800)
+	for fleche: Array in [["palier_moins", 296, "←", -1], ["palier_plus", 438, "→", 1]]:
+		var b := _bouton(fleche[0], Rect2(fleche[1], 315, 28, 28), func() -> void: _changer_palier(fleche[3]))
+		Style.bouton_rond(b)
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_color_override("font_disabled_color", Color(Style.BLANC, 0.35))
+		b.text = fleche[2]
+	_texte("palier", Rect2(326, 315, 110, 28), 16, 800, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
+	_texte("difficulte", Rect2(138, 347, 160, 38), 13, 700, Style.DANGER_TEXTE)
+	_texte("meilleur_palier", Rect2(138, 387, 160, 22), 12, 700, Style.SECONDAIRE)
+	_texte("avantages", Rect2(304, 347, 160, 62), 13, 700, Style.REUSSITE_TEXTE)
 	for id: String in ["ascension", "palier", "difficulte", "avantages", "meilleur_palier"]:
-		_textes[id].add_theme_constant_override("line_spacing", -4)
-		# Sinon un texte long élargit le libellé avant que Pose.ajuster ne le réduise.
+		# Sinon un texte long élargit le libellé avant que _ajuster ne le réduise.
 		_textes[id].clip_text = true
 
 
@@ -366,6 +480,7 @@ func _actualiser_ascension() -> void:
 	var a := partie.aventure
 	var ouverte: bool = a.ascension_max > 1 and _projet.refus == ""
 	_ascension.visible = ouverte
+	_cadrer_paysage(HAUTEUR_AVEC_PALIER if ouverte else PAYSAGE.size.y)
 	for id: String in ["palier_moins", "palier_plus"]:
 		_boutons[id].visible = ouverte
 	for id: String in ["ascension", "palier", "difficulte", "avantages", "meilleur_palier"]:
@@ -376,7 +491,7 @@ func _actualiser_ascension() -> void:
 	Style.desactiver(_boutons.palier_plus, ascension >= a.ascension_max)
 	var ouvert := Affichage.palier_du_repos(a)
 	_textes.ascension.text = Langues.texte("ASCENSION_TITRE") if ouvert == 0 else Langues.texte("ASCENSION_DEBLOQUE", [ouvert])
-	_textes.ascension.add_theme_color_override("font_color", Style.CREME if ouvert == 0 else Style.OR)
+	_textes.ascension.add_theme_color_override("font_color", Style.ENCRE if ouvert == 0 else Style.REUSSITE_TEXTE)
 	_ascension.tooltip_text = Langues.texte("ASCENSION_AIDE")
 	_textes.palier.text = Langues.texte("ASCENSION_PALIER", [ascension])
 	_textes.difficulte.text = "%s\n%s" % [Langues.texte("ASCENSION_VIE", [Langues.nombre(a.paliers.facteur("vie", ascension))]),
@@ -386,15 +501,34 @@ func _actualiser_ascension() -> void:
 		Langues.texte("ASCENSION_XP", [Langues.nombre(a.paliers.facteur("xp", ascension))]),
 		Langues.texte("ASCENSION_QUALITE", [Langues.nombre(100.0 * a.chance_belle_piece(numero, ascension), 1)])]
 	_textes.meilleur_palier.text = Langues.texte("ASCENSION_RECORD", [a.ascension_max])
-	for id: String in ["difficulte", "avantages", "ascension", "palier"]:
-		Pose.ajuster(_textes[id], {"palier": 17, "ascension": 15}.get(id, 13))
+	for id: String in ["difficulte", "avantages", "ascension", "palier", "meilleur_palier"]:
+		_ajuster(id, {"palier": 16, "ascension": 15, "meilleur_palier": 12}.get(id, 13))
+
+
+## Le décor se coupe au cadre, sans se déformer ; ce qui est posé dessus suit son bord bas.
+func _cadrer_paysage(hauteur: float) -> void:
+	_paysage.size = Vector2(PAYSAGE.size.x, hauteur)
+	_decor.size = Vector2(hauteur * PANORAMA, hauteur)
+	# Le bâtiment de chaque lieu est un peu à droite du milieu : le cadre se centre sur lui.
+	_decor.position.x = clampf(PAYSAGE.size.x * 0.5 - _decor.size.x * 0.6, PAYSAGE.size.x - _decor.size.x, 0.0)
+	_cadrer_boss()
+	var bas := PAYSAGE.position.y + hauteur
+	_textes.boss.position.y = bas - 80
+	biome.position.y = bas - 32
+	_textes.richesse.position.y = bas + 6
+
+
+func _cadrer_boss() -> void:
+	var grand := _paysage.size.y > HAUTEUR_AVEC_PALIER
+	_boss.position = Vector2(270 if grand else 276, _paysage.size.y - (20 if grand else 14))
+	_boss.scale = Vector2.ONE * (3.3 if grand else 2.7)
 
 
 func _construire_biome() -> void:
 	biome.name = "Biome"
-	biome.position = Vector2(8, 189)
-	biome.custom_minimum_size = Vector2(176, 22)
-	biome.add_theme_stylebox_override("panel", Style.boite(Color(ENCRE, 0.88), Style.OR, 1, 11, 8, 0))
+	biome.position = Vector2(128, 350)
+	biome.custom_minimum_size = Vector2(120, 24)
+	biome.add_theme_stylebox_override("panel", Style.boite(Color(Style.RAIL, 0.92), Color.TRANSPARENT, 0, 12, 10, 0))
 	biome.mouse_filter = MOUSE_FILTER_PASS
 	_preparation.add_child(biome)
 	var ligne := HBoxContainer.new()
@@ -407,18 +541,11 @@ func _construire_biome() -> void:
 	_essence.custom_minimum_size = Vector2(20, 20)
 	_essence.mouse_filter = MOUSE_FILTER_IGNORE
 	ligne.add_child(_essence)
-	_nom_biome.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+	_nom_biome.add_theme_font_override("font", Style.fonte(800))
 	_nom_biome.add_theme_font_size_override("font_size", 13)
-	_nom_biome.add_theme_color_override("font_color", Style.CREME)
+	_nom_biome.add_theme_color_override("font_color", Style.BLANC)
 	_nom_biome.mouse_filter = MOUSE_FILTER_IGNORE
 	ligne.add_child(_nom_biome)
-
-
-func _draw() -> void:
-	Lisse.rect(self, Rect2(0, 0, 840, 80), ENCRE, 14)
-	Lisse.rect(self, Rect2(0, 92, 315, 298), BORD, 14)
-	Lisse.rect(self, Rect2(2, 94, 311, 294), PAPIER, 12)
-	Lisse.rect(self, Rect2(0, 400, 840, 140), Color("fae9ce"), 14)
 
 
 func actualiser() -> void:
@@ -437,14 +564,19 @@ func actualiser() -> void:
 	if carnet != null and carnet.visible:
 		carnet.actualiser(_projet, priorites, _destination)
 		return
+	_textes.titre.text = Langues.texte("ONGLET_EXPEDITION")
+	_textes.ouvrir.text = Langues.texte("CARNET_OUVRIR")
 	_boutons.carnet.text = _resume_carnet()
+	_ajuster("carnet", 12)
+	var complet: bool = partie.aventure.carnet.total() == 30
+	_emblemes[0].visible = not complet
+	_emblemes[1].visible = complet
 	var a := partie.aventure
 	var nouveaux := Affichage.details_tampons(a)
 	_textes.tampons.visible = not nouveaux.is_empty()
 	if not nouveaux.is_empty():
-		_textes.tampons.text = "%s\n%s\n%s" % [Langues.texte("CARNET_CARTE", [a.dernier_gain.niveau]),
-			Affichage.gain_tampons(nouveaux.size()), "\n".join(nouveaux)]
-		_textes.tampons.size.y = _textes.tampons.get_minimum_size().y + 24
+		_textes.tampons.text = "%s · %s · %s" % [Langues.texte("CARNET_CARTE", [a.dernier_gain.niveau]),
+			Affichage.gain_tampons(nouveaux.size()), " · ".join(nouveaux)]
 	_actualiser_besoin()
 	_actualiser_equipe()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
@@ -455,9 +587,12 @@ func actualiser() -> void:
 	for id: String in ["carte", "boss", "richesse", "actuel", "gain", "debit", "issue", "residents"]:
 		_textes[id].visible = disponible
 	_paysage.visible = disponible
+	_sans_carte.visible = not disponible
+	_trajet.visible = disponible
 	biome.visible = disponible
 	_actualiser_ascension()
 	_actualiser_butin()
+	_ranger_recus()
 	if _projet.refus != "":
 		_textes.prevision.text = Langues.texte("NUR_TRAVAIL" if _projet.refus == "travail" else "EXP_AJOUTER")
 		Style.desactiver(_boutons.lancer, true)
@@ -472,6 +607,7 @@ func _actualiser_besoin() -> void:
 	for id: String in v.niveaux:
 		_boutons[id].text = "%s %d" % [Village.nom(id), v.niveaux[id]]
 		_boutons[id].set_pressed_no_signal(id == poste)
+		_ajuster(id, 13)
 	var offre := partie.besoin_amelioration(poste)
 	var res := partie.ressource_du_poste(poste)
 	var max_atteint := offre.is_empty()
@@ -502,7 +638,8 @@ func _actualiser_besoin() -> void:
 		_textes.stock.text = "\n".join(lignes)
 		_textes.benefice.text = Village.benefice(v.places(poste), offre.places,
 			roundi(v.bonus(poste) * 100), roundi(offre.bonus * 100))
-	Pose.ajuster(_textes.stock, 15)
+	_ajuster("stock", 14)
+	_ajuster("benefice", 12)
 	_boutons.village.text = Langues.texte("EXP_AMELIORER" if pret else "EXP_VOIR", [Village.nom(poste)])
 	if _conseil > 0:
 		_boutons.conseil.text = Langues.texte("EXP_CONSEIL", [Langues.texte(_projet.cartes[_conseil].nom)])
@@ -511,6 +648,8 @@ func _actualiser_besoin() -> void:
 		if not max_atteint and not pret:
 			_indiquer_source()
 	Style.desactiver(_boutons.conseil, _conseil == 0)
+	_ajuster("conseil", 13)
+	_ajuster("village", 14)
 
 
 ## Une carte verrouillée peut être consultée. Sans équipe, indiquer son nom sans proposer un départ.
@@ -552,8 +691,11 @@ func _actualiser_carte(cible: int) -> void:
 		biome.tooltip_text = Langues.texte("BIOME_AIDE", [Langues.ressource(essence)])
 	if _boss.espece_id != carte.boss:
 		_boss.configurer(partie.especes[carte.boss], {"uid": 0, "stade": 1}, 0.0)
-		_boss.scale = Vector2.ONE * 1.65
-		_paysage.queue_redraw()
+		_cadrer_boss()
+	var lieu: String = a.niveaux[numero - 1].nom
+	if _decor.lieu != lieu:
+		_decor.ouvrir(lieu)
+	_ajuster("carte", 16)
 	var richesses: PackedStringArray = []
 	for id: String in partie.aventure.niveaux[numero - 1].postes:
 		var res := partie.ressource_du_poste(id)
@@ -564,7 +706,7 @@ func _actualiser_carte(cible: int) -> void:
 	_boutons.avancer.text = Langues.texte("EXP_AVANCER" if a.carte_ciblee == 0 else "EXP_REPRENDRE", [a.niveau_progression])
 	if a.ascension_progression > 1:
 		_boutons.avancer.text += " · " + Affichage.sigle(a.ascension_progression)
-	Pose.ajuster_bouton(_boutons.avancer, 14)
+	_ajuster("avancer", 13)
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
 	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
@@ -589,6 +731,9 @@ func _actualiser_carte(cible: int) -> void:
 		else:
 			_textes.gain.text = Langues.texte("ASCENSION_ENTRAINEMENT") if a.en_entrainement() and a.ascension_ciblee > 1 \
 				else Langues.recu(partie.ressource_du_poste(g.poste), g) + " · " + Langues.texte("AVENTURE_XP", [g.xp])
+	for id: String in ["actuel", "gain"]:
+		_ajuster(id, 14)
+	_ajuster("lancer", 17)
 
 
 func _actualiser_equipe() -> void:
@@ -606,6 +751,7 @@ func _actualiser_equipe() -> void:
 		for role: String in ROLES:
 			var choix: Button = _boutons[role + str(i)]
 			choix.visible = not libre
+			_portraits["roles%d" % i].visible = not libre
 			choix.text = Langues.texte(ROLES[role])
 		if libre:
 			continue
@@ -621,11 +767,14 @@ func _actualiser_equipe() -> void:
 		for choix: String in ROLES:
 			_boutons[choix + str(i)].set_pressed_no_signal(choix == role)
 	_textes.equipe.text = groupe.resume()
+	_ajuster("equipe", 17)
 	groupe.afficher_etat(_textes.etat)
+	_ajuster("etat", 13)
 	_boutons.modifier.text = Langues.texte("EQUIPE_MODIFIER") + " →"
 	_boutons.fiche.visible = place < equipe.size()
 	if place < equipe.size():
 		_boutons.fiche.text = Langues.texte("EXP_FICHE", [groupe.nom(partie.trouver(equipe[place]))])
+		_ajuster("fiche", 14)
 
 
 func _comparer(reel: Dictionary) -> void:
@@ -639,71 +788,7 @@ func _comparer(reel: Dictionary) -> void:
 			Langues.ressource(partie.ressource_du_poste(_poste_manquant)), _boutons.conseil.text])
 	_textes.debit.text = bilan.debit
 	_textes.issue.text = bilan.issue
-	_textes.issue.add_theme_color_override("font_color", ROUGE if carte.defaite else ENCRE)
+	_textes.issue.add_theme_color_override("font_color", Style.DANGER_TEXTE if carte.defaite else Style.ENCRE)
 	_textes.residents.text = bilan.residents
-
-
-## Petit paysage de la destination. Le boss garde son portrait du jeu.
-func _dessiner_paysage() -> void:
-	var ciel: Color = [Color("ffcc72"), Color("a99ee9"), Color("86d9ec"), Color("bde29f"),
-		Color("ecc4ea"), Color("95ddd0"), Color("b9ccff"), Color("f5bf8b"),
-		Color("ff997a"), Color("909be3")][numero - 1]
-	var ombre := ciel.lerp(ENCRE, 0.53)
-	var dessin := _paysage
-	Lisse.rect(dessin, Rect2(0, 0, 311, 120), ciel, 12)
-	Lisse.cercle(dessin, Vector2(231, 74), 40, Color(1, 1, 0.86, 0.8))
-	for i: int in 6:
-		var x := 28.0 + i * 51
-		var hauteur := 22.0 + 8 * sin(i * 2.3 + numero)
-		Lisse.ellipse(dessin, Vector2(x, 87), Vector2(26, hauteur), ombre.lightened(0.25))
-	Lisse.rect(dessin, Rect2(0, 99, 311, 21), ombre, 10)
-	match numero:
-		1, 5:
-			# La voûte de la mine encadre le boss, avec rayons de miel ou cristaux.
-			Lisse.arc(dessin, Vector2(222, 90), 46, PI, TAU, ombre, 10)
-			for x: int in [176, 268]:
-				Lisse.ligne(dessin, Vector2(x, 88), Vector2(x, 106), ombre, 10)
-			for i: int in 9:
-				var points := PackedVector2Array()
-				var faces := 6 if numero == 1 else 4
-				var p := Vector2(283 + (i % 2) * 13, 43 + i * 8)
-				for k: int in faces:
-					points.append(p + Vector2.from_angle(k * TAU / faces) * 8)
-				var couleur := Style.OR if numero == 1 else Color("c2fbfa")
-				Lisse.polygone(dessin, points, couleur.lightened((i % 3) * 0.18))
-				Lisse.polyligne(dessin, points, ombre, 1.5, true)
-				Lisse.cercle(dessin, p - Vector2(2, 3), 1.6, Color.WHITE)
-		2, 9:
-			Lisse.polygone(dessin, PackedVector2Array([Vector2(244, 98), Vector2(271, 65),
-				Vector2(291, 65), Vector2(308, 98)]), ombre)
-			Lisse.ellipse(dessin, Vector2(281, 65), Vector2(12, 4), Style.ORANGE)
-			for i: int in 10:
-				var p := Vector2(279 + 21 * sin(i * 2.7), 43 + 6 * i)
-				Lisse.cercle(dessin, p, 5, Color(Style.OR, 0.5))
-				Lisse.cercle(dessin, p, 2.5, Color.WHITE)
-		3, 4, 7:
-			for i: int in 3:
-				var p := Vector2(268 + i * 10, 61 + i * 20)
-				var teinte := Style.PECHE if numero == 3 else (Style.ROSE.lightened(0.6) if numero == 4 else Color.WHITE)
-				Lisse.ellipse(dessin, p, Vector2(15, 11), teinte)
-				Lisse.ellipse(dessin, p - Vector2(4, 5), Vector2(5, 2), Color.WHITE)
-				Lisse.ellipse(dessin, p + Vector2(12, 1), Vector2(7, 5), teinte)
-		6:
-			for i: int in 4:
-				var p := Vector2(254 + i * 14, 53 + i * 8)
-				Lisse.ligne(dessin, Vector2(p.x, 33), p, VERT, 2)
-				Lisse.cercle(dessin, p, 10, Style.ROSE)
-				Lisse.ellipse(dessin, p + Vector2(4, -10), Vector2(6, 3), VERT)
-		8:
-			Lisse.rect(dessin, Rect2(271, 60, 16, 45), ombre, 4)
-			for i: int in 4:
-				Lisse.ligne(dessin, Vector2(279, 65), Vector2(279, 65) + Vector2.from_angle(PI / 4 + i * PI / 2) * 26, PAPIER, 7)
-			Lisse.cercle(dessin, Vector2(279, 65), 7, ombre)
-		10:
-			for i: int in 5:
-				var p := Vector2(281 + 12 * sin(i * 2), 46 + 13 * i)
-				Lisse.ligne(dessin, p - Vector2(0, 6), p + Vector2(0, 6), Style.OR, 3)
-				Lisse.ligne(dessin, p - Vector2(4, 0), p + Vector2(4, 0), Style.OR, 3)
-	Lisse.ellipse(dessin, Vector2(224, 107), Vector2(48, 9), Color(ENCRE, 0.4))
-	Lisse.rect(dessin, Rect2(6, 44, 176, 48), ENCRE, 13)
-	Lisse.rect(dessin, Rect2(36, 5, 239, 33), Color(Style.CREME, 0.95), 10)
+	for id: String in ["prevision", "debit", "issue"]:
+		_ajuster(id, {"prevision": 13, "debit": 20}.get(id, 14))

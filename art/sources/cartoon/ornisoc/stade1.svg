@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Ornisoc, stade 1 : bébé ornithorynque turquoise, grand bec orange, queue-pelle, chapeau de paille à ruban bleu, motte de terre. -->
+<style>
+svg{--corps:#3dc1c0;--ombre:#1f8f9b;--reflet:#8fe6dd}
+svg.v1{--corps:#ff8fc0;--ombre:#e05f9d;--reflet:#ffc6e0}
+svg.v2{--corps:#ffcf3a;--ombre:#eda11f;--reflet:#ffe98a}
+svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
+</style>
+<defs>
+<path id="queue" d="M214 470C150 494 72 482 38 436C14 398 32 352 74 346C130 342 186 378 226 420Z"/><clipPath id="queue-c"><use href="#queue"/></clipPath>
+<path id="corps" d="M214 330C176 372 164 430 180 474C200 500 380 500 396 474C410 420 398 368 364 330Z"/><clipPath id="corps-c"><use href="#corps"/></clipPath>
+<path id="tete" d="M158 252C158 180 210 136 284 136C360 136 408 182 408 250C408 320 360 358 282 358C206 358 158 320 158 252Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
+<path id="bord" d="M88 216C74 198 86 180 112 168C170 142 224 130 284 130C346 130 412 146 446 176C458 200 442 214 414 204C330 176 214 184 126 224C110 230 96 226 88 216Z"/><clipPath id="bord-c"><use href="#bord"/></clipPath>
+<path id="calotte" d="M184 164C180 104 222 62 282 62C340 62 378 96 380 150C326 130 240 134 184 164Z"/><clipPath id="calotte-c"><use href="#calotte"/></clipPath>
+<path id="bec" d="M322 282C330 254 368 244 400 250C440 256 486 252 494 276C498 300 466 312 430 314C392 318 326 318 322 282Z"/><clipPath id="bec-c"><use href="#bec"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- queue-pelle -->
+<use href="#queue" fill="#a9643a"/>
+<g clip-path="url(#queue-c)" stroke="none"><path d="M20 420C80 466 160 466 230 440L230 510L20 510Z" fill="#7f4529"/><path d="M88 372C76 396 78 424 92 448M130 376C118 400 120 430 134 456M172 392C162 414 164 438 176 460" fill="none" stroke="#7f4529" stroke-width="8"/><path d="M48 398C48 382 58 370 74 368" fill="none" stroke="#d99767" stroke-width="10"/></g><use href="#queue" fill="none"/>
+<!-- corps -->
+<use href="#corps" fill="var(--corps)"/>
+<g clip-path="url(#corps-c)" stroke="none"><path d="M160 330L250 340C214 390 206 450 226 510L150 510Z" fill="var(--ombre)"/><path d="M196 336C250 380 330 380 390 336L396 366C340 398 250 398 200 372Z" fill="var(--ombre)"/><path d="M262 376C226 420 236 500 306 502C374 502 384 420 350 376Z" fill="#fff0dc"/></g><use href="#corps" fill="none"/>
+<!-- pieds palmés -->
+<g fill="#ff9a2e"><path d="M158 488C160 462 192 440 226 446C252 452 264 474 258 490C250 498 242 498 234 492C224 502 212 502 204 494C190 502 162 502 158 488Z"/><path d="M322 490C316 470 330 450 358 446C392 442 420 462 422 486C416 502 392 500 380 494C370 502 358 502 350 492C340 500 328 498 322 490Z"/></g>
+<path d="M202 468L204 480M230 466L234 478M350 466L348 478M378 468L380 480" fill="none" stroke="#d9641a" stroke-width="7"/>
+<g transform="rotate(-4 284 350)">
+<!-- tête -->
+<use href="#tete" fill="var(--corps)"/>
+<g clip-path="url(#tete-c)" stroke="none"><path d="M150 262C176 322 220 338 290 338C350 338 390 316 412 276L420 380L150 380Z" fill="var(--ombre)"/><path d="M240 306C232 286 262 292 290 294C318 296 330 274 350 262L430 250L420 330C396 356 330 364 290 354C262 346 246 330 240 306Z" fill="#fff0dc"/><path d="M150 210C230 174 330 168 420 196L420 224C330 198 236 206 150 244Z" fill="var(--ombre)"/></g><use href="#tete" fill="none"/>
+<!-- yeux -->
+<ellipse cx="266" cy="252" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="272" cy="252" rx="27" ry="36" fill="#2b2033"/><path d="M249 268C260 260 284 260 295 268C292 282 283 288 272 288C261 288 252 282 249 268Z" fill="#7d451c"/><circle cx="278" cy="235" r="12" fill="#fff"/></g>
+<ellipse cx="376" cy="238" rx="19" ry="31" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="374" cy="238" rx="16" ry="29" fill="#2b2033"/><circle cx="377" cy="225" r="9" fill="#fff"/><ellipse cx="222" cy="302" rx="21" ry="13" fill="#ff9db4"/></g>
+<!-- bec -->
+<path d="M334 304C344 332 370 344 398 340C426 336 444 322 452 306Z" fill="#7a2440" stroke-width="7.5"/><path d="M350 322C366 312 400 312 424 324C408 338 372 342 350 322Z" fill="#ff8398" stroke="none"/>
+<use href="#bec" fill="#ff9a2e"/>
+<g clip-path="url(#bec-c)" stroke="none"><path d="M316 290C360 306 440 304 500 280L500 330L316 330Z" fill="#e0701c"/><path d="M356 266C372 260 390 260 408 264" fill="none" stroke="#ffd08a" stroke-width="10"/></g><use href="#bec" fill="none"/>
+<path d="M448 270L452 277M466 268L470 275" fill="none" stroke-width="6"/><g fill="#d9641a" stroke="none"><circle cx="352" cy="284" r="5"/><circle cx="370" cy="292" r="5"/><circle cx="372" cy="277" r="4"/></g>
+<!-- chapeau -->
+<use href="#bord" fill="#ffd45e"/>
+<g clip-path="url(#bord-c)" stroke="none"><path d="M60 238C150 184 220 164 300 162C370 162 420 174 460 200L450 260L60 260Z" fill="#e9a531"/><path d="M114 186C130 178 146 172 162 167" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
+<use href="#calotte" fill="#ffd45e"/>
+<g clip-path="url(#calotte-c)" stroke="none"><path d="M176 170C176 112 200 78 240 62C218 90 214 120 218 150Z" fill="#e9a531"/><path d="M246 82C258 77 270 76 284 76" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#calotte" fill="none"/>
+<g clip-path="url(#calotte-c)"><path d="M170 130C230 96 330 92 400 120L400 180L170 180Z" fill="#4470e8" stroke-width="6.5"/><path d="M170 158C230 124 330 122 400 146L400 180L170 180Z" fill="#2c4bb8" stroke="none"/></g>
+<path d="M184 164C180 104 222 62 282 62C340 62 378 96 380 150C326 130 240 134 184 164Z" fill="none"/>
+</g>
+<!-- carotte et bras -->
+<path d="M336 404C344 380 362 372 362 350C376 334 394 344 394 360C412 352 426 366 418 382C430 390 424 408 408 408C392 416 372 418 352 422Z" fill="#6cc24a" stroke-width="7.5"/><path d="M352 404C366 392 376 382 384 370M364 408C380 404 392 400 402 394" fill="none" stroke="#b9e56c" stroke-width="6"/>
+<path d="M346 392C364 404 362 426 344 438C312 458 276 470 232 474C244 440 268 412 300 392C316 384 334 384 346 392Z" fill="#ff7f32" stroke-width="7.5"/><path d="M250 464C290 458 330 440 350 416" fill="none" stroke="#d9561c" stroke-width="9"/><path d="M300 392L312 408M330 442L322 430M284 424L294 434" fill="none" stroke-width="5"/>
+<path d="M204 366C234 370 262 390 268 412C270 428 256 440 240 436C218 430 196 420 186 404" fill="var(--corps)" stroke-width="8.5"/><path d="M384 392C366 396 344 414 340 430C342 446 358 450 372 442C388 434 398 422 400 408" fill="var(--corps)" stroke-width="8.5"/>
+</g></svg>

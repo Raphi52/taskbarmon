@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Capioche, stade 1 : bébé capybara paisible, casque jaune où pousse un germe, dos moussu, ambre entre les pattes. -->
+<style>
+svg{--corps:#d98a4e;--ombre:#b2622f;--reflet:#f3b47c}
+svg.v1{--corps:#62d047;--ombre:#36a136;--reflet:#a8f284}
+svg.v2{--corps:#a070fa;--ombre:#7646dc;--reflet:#ccaeff}
+svg.v3{--corps:#ffcb38;--ombre:#eb9a1e;--reflet:#ffeb94}
+</style>
+<defs>
+<path id="corps" d="M214 322C150 350 112 410 122 470C132 500 180 502 260 500L400 498C436 490 440 440 424 396C414 366 400 344 380 332Z"/><clipPath id="corps-c"><use href="#corps"/></clipPath>
+<path id="tete" d="M160 236C158 172 206 128 290 128C356 128 398 150 420 196C458 202 484 226 486 268C488 322 452 356 384 358L276 358C204 358 162 310 160 236Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
+<path id="casque" d="M182 178C180 122 222 82 284 80C344 80 386 112 392 158C406 160 418 168 422 178C424 188 416 194 404 192C336 174 246 178 172 208C160 211 154 203 158 194C164 185 172 180 182 178Z"/><clipPath id="casque-c"><use href="#casque"/></clipPath>
+<path id="roche" d="M118 470C88 456 74 424 86 398C74 372 88 338 118 334C130 306 172 300 196 322L262 400L190 480Z"/><clipPath id="roche-c"><use href="#roche"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- dos de roche moussue et ambre -->
+<path d="M92 376L52 340L64 296L104 288L136 338Z" fill="#ff9d2e"/><path d="M64 296L88 322L104 288ZM88 322L108 352" fill="#ffd97a" stroke-width="4.5"/>
+<use href="#roche" fill="#8d8a9e"/>
+<g clip-path="url(#roche-c)" stroke="none"><path d="M60 420C100 450 150 440 190 400L220 500L60 500Z" fill="#6b677f"/><path d="M70 372C90 392 104 368 118 378C134 390 146 362 164 370C180 376 190 356 206 360L220 290L90 290Z" fill="#7fbf3f"/><path d="M104 350C112 336 128 326 144 324" fill="none" stroke="#b9e56c" stroke-width="10"/></g><use href="#roche" fill="none"/>
+<!-- corps assis -->
+<use href="#corps" fill="var(--corps)"/>
+<g clip-path="url(#corps-c)" stroke="none"><path d="M200 340C250 376 340 380 400 340L420 372C350 408 260 400 206 372C180 400 170 450 190 510L100 510L110 380Z" fill="var(--ombre)"/></g><use href="#corps" fill="none"/>
+<g transform="rotate(-5 300 350)">
+<!-- oreille du fond -->
+<path d="M372 142C370 114 386 98 406 102C424 108 426 134 412 158Z" fill="var(--corps)"/>
+<!-- tête -->
+<use href="#tete" fill="var(--corps)"/>
+<g clip-path="url(#tete-c)" stroke="none"><path d="M150 252C178 318 226 338 296 340L396 338C446 336 476 308 490 280L500 380L150 380Z" fill="var(--ombre)"/><path d="M150 194C240 156 340 150 430 172L424 200C340 184 240 190 154 228Z" fill="var(--ombre)"/>
+<path d="M352 326C330 312 328 282 350 268C382 248 430 240 490 250L494 326C470 340 396 344 352 326Z" fill="var(--reflet)"/></g><use href="#tete" fill="none"/>
+<ellipse cx="282" cy="240" rx="32" ry="38" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="288" cy="240" rx="27" ry="36" fill="#2b2033"/><path d="M265 256C276 248 300 248 311 256C308 270 299 276 288 276C277 276 268 270 265 256Z" fill="#6b3823"/><circle cx="294" cy="223" r="12" fill="#fff"/></g>
+<ellipse cx="391" cy="220" rx="18" ry="30" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="389" cy="220" rx="15" ry="28" fill="#2b2033"/><path d="M377 232C383 226 395 226 401 232C399 243 395 248 389 248C383 248 379 243 377 232Z" fill="#6b3823"/><circle cx="392" cy="207" r="8.5" fill="#fff"/></g>
+<path d="M392 272C392 256 412 250 436 250C460 250 474 258 473 272C470 288 454 294 432 294C408 294 392 286 392 272Z" fill="#5b3030" stroke-width="6"/><path d="M410 264C418 260 428 259 438 260" fill="none" stroke="#a8685c" stroke-width="6"/>
+<path d="M432 296L432 306M382 304C390 322 416 324 432 306C444 320 460 318 466 304" fill="none" stroke-width="6.5"/>
+<ellipse cx="244" cy="292" rx="22" ry="14" fill="#ff8f8a" stroke="none"/>
+<path d="M170 192C146 188 134 166 144 148C156 132 182 134 194 154C200 170 192 190 170 192Z" fill="var(--corps)"/><path d="M172 176C160 174 156 164 160 156C166 150 176 154 180 162C182 170 178 176 172 176Z" fill="#7f4529" stroke="none"/>
+<!-- casque et germe -->
+<path d="M280 84C278 70 280 58 288 46" fill="none" stroke-width="20"/><path d="M280 90C278 70 280 58 288 46" fill="none" stroke="#6cc24a" stroke-width="7"/>
+<path d="M286 50C258 60 230 48 222 20C254 8 284 22 286 50Z" fill="#7bd052" stroke-width="7.5"/><path d="M288 50C292 22 318 6 350 14C346 44 318 60 288 50Z" fill="#7bd052" stroke-width="7.5"/><path d="M240 26C252 30 262 36 270 43M332 24C320 27 308 35 300 43" fill="none" stroke="#c0f08e" stroke-width="6"/>
+<use href="#casque" fill="#ffc933"/>
+<g clip-path="url(#casque-c)" stroke="none"><path d="M146 222C156 162 176 118 220 98C202 126 196 152 200 170C262 146 330 140 392 158L436 176L424 206C336 176 240 180 146 222Z" fill="#ee9f1d"/><path d="M244 106C256 99 270 96 286 96" fill="none" stroke="#fff3b8" stroke-width="12"/></g><use href="#casque" fill="none"/>
+<path d="M184 176C246 152 328 146 391 160" fill="none" stroke-width="6.5"/>
+</g>
+<!-- pieds et pattes -->
+<path d="M196 476C196 448 222 436 250 440C278 446 290 464 284 486C278 502 214 504 202 494C198 490 196 484 196 476Z" fill="#7a4632"/><path d="M356 484C354 462 372 446 396 446C424 446 440 462 438 482C436 502 362 504 356 484Z" fill="#7a4632"/>
+<path d="M224 470C234 462 246 462 256 466M382 468C392 462 402 462 412 466" fill="none" stroke="#a8685c" stroke-width="7"/>
+<path d="M296 426L308 394L344 382L372 406L366 446L322 456Z" fill="#ff9d2e" stroke-width="7.5"/><path d="M308 394L334 412L372 406L344 382Z" fill="#ffd97a" stroke-width="4.5"/><path d="M334 412L330 452" fill="none" stroke-width="4.5"/>
+<path d="M226 372C262 374 304 392 316 416C320 432 306 446 288 442C262 438 240 428 226 412" fill="var(--corps)" stroke-width="8"/><path d="M300 402C312 408 320 420 314 434C306 446 292 444 284 440C296 430 302 416 300 402Z" fill="#7a4632" stroke="none"/><path d="M300 402C316 408 320 432 306 440C298 446 290 442 284 440" fill="none" stroke-width="8"/>
+<path d="M414 384C396 380 366 394 358 412C354 428 366 440 382 436C402 432 418 418 422 404" fill="#7a4632" stroke-width="8"/>
+</g></svg>

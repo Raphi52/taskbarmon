@@ -245,7 +245,9 @@ func _verifier_stats_collection(cas: Souris, c: Dictionary) -> void:
 			verifier_egal(valeur.text, Panneau.Langues.nombre(valeurs[cle], 1), "%s du Mon #%d" % [cle, c.uid])
 			verifier(nom.is_visible_in_tree() and valeur.is_visible_in_tree()
 				and zone.encloses(nom.get_global_rect()) and zone.encloses(valeur.get_global_rect())
-				and nom.get_global_rect().end.y <= valeur.get_global_rect().position.y, cle + " lisible")
+				and nom.get_global_rect().end.x <= valeur.get_global_rect().position.x
+				and nom.get_minimum_size().x <= nom.size.x and valeur.get_minimum_size().x <= valeur.size.x, cle + " lisible : %s puis %s dans %s, il faut %s et %s" % [nom.get_global_rect(),
+					valeur.get_global_rect(), zone, nom.get_minimum_size().x, valeur.get_minimum_size().x])
 
 
 func test_collection_stats_en_vitrine_puis_espece_sans_exemplaire() -> void:
@@ -280,9 +282,9 @@ func test_collection_clic_montre_les_stats_et_garde_le_choix() -> void:
 	cas._cliquer(vue._grille.get_node("Carte_ratelou"))
 	verifier_egal(vue.onglet, Panneau.Onglet.COLLECTION, "le clic reste dans la collection")
 	_verifier_stats_collection(cas, mon)
-	verifier(vue._variantes.text.begins_with(Panneau.Langues.texte("FICHE_NIVEAU", [mon.niveau])), "niveau du Mon choisi")
+	verifier(vue._niveau_fiche.text == Panneau.Langues.texte("FICHE_NIVEAU", [mon.niveau]), "niveau du Mon choisi")
 	cas.p.gagner_xp(mon, cas.p.xp_pour_niveau(mon.niveau))
-	verifier(vue._variantes.text.begins_with(Panneau.Langues.texte("FICHE_NIVEAU", [5])), "niveau gagné sous les yeux du joueur")
+	verifier(vue._niveau_fiche.text == Panneau.Langues.texte("FICHE_NIVEAU", [5]), "niveau gagné sous les yeux du joueur")
 	var voisine := vue._grille.get_node("Carte_bouloche") as Control
 	cas._bouger(voisine.get_global_rect().get_center())
 	verifier_egal(vue._active.fiche.id, "bouloche", "le survol montre un autre Mon")
@@ -323,7 +325,7 @@ func test_collection_ouvrir_une_pile_choisir_un_mon_et_revenir() -> void:
 		p.gagner_xp(rare, p.xp_pour_niveau(rare.niveau))
 		_verifier_stats_collection(cas, autre)
 		p.gagner_xp(autre, p.xp_pour_niveau(autre.niveau))
-		verifier_egal(vue._variantes.text, Panneau.Langues.texte("FICHE_NIVEAU", [4]), "niveau actualisé dans la pile")
+		verifier_egal(vue._niveau_fiche.text, Panneau.Langues.texte("FICHE_NIVEAU", [4]), "niveau actualisé dans la pile")
 		_verifier_stats_collection(cas, autre)
 		cas._cliquer(vue._grille.get_node("Carte_%d" % autre.uid))
 		verifier_egal([vue.onglet, vue._pile], [Panneau.Onglet.COLLECTION, "tricopaga"], "choisir un Mon garde la pile ouverte")
@@ -458,3 +460,29 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 		verifier_egal(vue.reglages.son, not son, "interrupteur cliquable")
 	cas._demonter()
 	TranslationServer.set_locale(langue)
+
+
+## Quarante cartes à deux dessins de 512 px pèsent plus de 100 Mo : seules celles de l'écran et ses voisines en gardent.
+func test_collection_ne_garde_que_les_images_proches_de_l_ecran() -> void:
+	var cas := Souris.new()
+	cas._monter()
+	var vue := cas.panneau
+	var defilement := vue._grille.get_parent() as ScrollContainer
+	var chargees := func() -> Array: return vue._grille.get_children().map(func(c: Panneau.Carte) -> bool: return c.vignette.chargee())
+	for position: int in [0, 900, 0]:
+		defilement.scroll_vertical = position
+		cas._disposer(vue)
+		var visible := Rect2(0, defilement.scroll_vertical, 711, defilement.size.y)
+		for i: int in 20:
+			vue._process(0.1)
+		var etats: Array = chargees.call()
+		for i: int in etats.size():
+			var carte := vue._grille.get_child(i) as Control
+			if visible.intersects(Rect2(carte.position, carte.size)):
+				verifier(etats[i], "%s à l'écran au défilement %d" % [carte.name, position])
+		verifier(etats.count(true) <= 35, "cartes chargées : %d" % etats.count(true))
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.VILLAGE])
+	verifier_egal(chargees.call().count(true), 0, "page fermée : aucune image gardée")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.COLLECTION])
+	verifier(chargees.call()[0], "page rouverte : images de retour")
+	cas._demonter()

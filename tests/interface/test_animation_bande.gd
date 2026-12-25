@@ -1,6 +1,7 @@
 ## Vraie bande et clics du banc compact, deux parties locales à l'horloge identique.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Essai := preload("res://tests/interface/test_bande_compacte.gd")
 const Vue := preload("res://scripts/jeu/affichage_aventure.gd")
 const Mon := Vue.CreatureJeu
@@ -241,6 +242,7 @@ func test_recharger_la_sauvegarde_du_boss_pendant_le_repos() -> void:
 		essai.bande.free()
 		essai.bande = load("res://scenes/bande.tscn").instantiate()
 		(Engine.get_main_loop() as SceneTree).root.add_child(essai.bande)
+		DepartTrio.completer(essai.bande.get_node("Jeu").partie)
 		essai.jeu = essai.bande.get_node("Jeu")
 		essai.ui = essai.bande.get_node("Interface")
 		essai._vue("aventure", w)

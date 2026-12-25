@@ -35,7 +35,8 @@ signal succes_gagnes
 const JournalDuels := preload("res://scripts/croisement/journal_duels.gd")
 const CHEMIN_ESPECES := "res://donnees/especes.json"
 const CHEMIN_EQUILIBRAGE := "res://donnees/equilibrage.json"
-const VERSION_SAUVEGARDE := 2
+## 3 : places d'équipe à débloquer (talent Renfort). Une sauvegarde plus ancienne garde ses trois places.
+const VERSION_SAUVEGARDE := 3
 const ProprieteSteam := preload("res://scripts/jeu/propriete_steam.gd")
 const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Village := preload("res://scripts/jeu/village.gd")
@@ -177,6 +178,9 @@ func nouvelle() -> void:
 	creatures.clear()
 	carburant.depuis_dict({})
 	_talents_village.depuis_dict({})
+	# La démo montre l'équipe complète qu'elle a toujours montrée.
+	if demonstration:
+		_talents_village.offrir_places()
 	oeufs.assign([{}])
 	reproduction.depuis_dict({}, especes)
 	combinateur.depuis_dict({}, especes, _niveau_max())
@@ -862,26 +866,20 @@ func duree_parcours(equipe: Array = aventuriers) -> int:
 	return prevoir_aventure(equipe).get("duree", -1)
 
 
-## En progression libre, le trio aux réglages de départ peut jouer le défi de
-## récolte une fois le chrono acquis. Ni équipement ni préférences ne changent.
+## En progression libre, l'équipe que le jeu a formée seul (départ, Tout auto, places de Renfort remplies) peut
+## jouer le défi de récolte une fois le chrono acquis. Ni équipement ni préférences ne changent.
 func _priorites_du_tour() -> Dictionary:
 	if aventure.ascension != 1 or aventure.carte_ciblee != 0 or aventure.boss_vaincus.size() != aventure.niveaux.size() \
 			or aventure.carnet.carte(aventure.niveau).objectif != Aventure.RECOLTE:
 		return {}
-	# La démo choisit trois aventuriers parmi sept Mons. Même une autre
-	# capture de la même espèce est un choix du joueur à respecter.
-	if demonstration:
-		if aventuriers != _trio_demo:
-			return {}
-	elif aventuriers.size() != reglages.depart.especes.size():
+	# La démo choisit trois aventuriers parmi sept Mons. Comme en partie, un autre Mon, même
+	# de la même espèce, est un choix du joueur à respecter.
+	if aventuriers != (_trio_demo if demonstration else _equipe_automatique()):
 		return {}
 	var choix := {}
-	for i: int in aventuriers.size():
-		var uid := aventuriers[i]
+	for uid: int in aventuriers:
 		var membre := trouver(uid)
 		if membre.is_empty() or membre.priorite != _priorite(membre.espece):
-			return {}
-		if not demonstration and membre.espece != reglages.depart.especes[i]:
 			return {}
 		choix[uid] = Aventure.RECOLTE
 	return choix
@@ -1472,7 +1470,41 @@ func consulter_talent_village(id: String) -> Dictionary:
 
 
 func acheter_talent_village(id: String) -> bool:
-	return _talents_village.acheter(id, peut_payer, payer)
+	var places := places_equipe()
+	if not _talents_village.acheter(id, peut_payer, payer):
+		return false
+	if places_equipe() > places:
+		_completer_equipe()
+	return true
+
+
+## Places de l'équipe d'aventure : une au départ, Renfort ouvre les suivantes (Task Bar Hero).
+func places_equipe() -> int:
+	return mini(Aventure.MAX_AVENTURIERS, 1 + _talents_village.bonus(TalentsVillage.PLACES))
+
+
+## L'équipe que le jeu forme seul : les premiers Mons en consigne automatique, hors nurserie, autant que de places.
+func _equipe_automatique() -> Array[int]:
+	var choix: Array[int] = []
+	for membre: Dictionary in creatures:
+		if choix.size() == places_equipe():
+			break
+		if not reproduction.reserve(membre.uid) and membre.consigne == Village.AUTO:
+			choix.append(membre.uid)
+	return choix
+
+
+## Une place achetée se remplit sans clic, du premier Mon libre en consigne automatique, comme l'équipe de départ.
+## Un Mon placé ailleurs par le joueur reste à son poste.
+func _completer_equipe() -> void:
+	for membre: Dictionary in creatures:
+		if aventuriers.size() >= places_equipe():
+			return
+		if aventuriers.has(membre.uid) or reproduction.reserve(membre.uid) or membre.consigne != Village.AUTO:
+			continue
+		var choix := aventuriers.duplicate()
+		choix.append(membre.uid)
+		choisir_aventuriers(choix, true)
 
 
 ## Pourcentage cumulé de la branche et de sa spécialité sur cette cible.
@@ -1917,7 +1949,10 @@ func ajouter_rare(espece: String, variante: int) -> Dictionary:
 func _priorite(espece: String, valeur: Variant = null) -> String:
 	if valeur in [Aventure.COMBAT, Aventure.RECOLTE]:
 		return valeur
-	return reglages.get("depart", {}).get("priorites", {}).get(espece, Aventure.COMBAT)
+	var priorites: Dictionary = reglages.get("depart", {}).get("priorites", {})
+	if demonstration:
+		priorites = reglages.get("demo", {}).get("priorites", priorites)
+	return priorites.get(espece, Aventure.COMBAT)
 
 
 func choisir_priorite(uid: int, priorite: String) -> bool:
@@ -1935,13 +1970,7 @@ func preparer_aventure_demo(facteur_temps: float) -> void:
 
 
 func _equipe_initiale() -> void:
-	var choix: Array[int] = []
-	for membre: Dictionary in creatures:
-		if reproduction.reserve(membre.uid) or membre.consigne != Village.AUTO:
-			continue
-		choix.append(membre.uid)
-		if choix.size() == Aventure.MAX_AVENTURIERS:
-			break
+	var choix := _equipe_automatique()
 	while not choix.is_empty():
 		if choisir_aventuriers(choix):
 			return
@@ -1960,7 +1989,7 @@ func _disponibles(uids: Array) -> Array[int]:
 		if choix.has(uid) or trouver(uid).is_empty() or reproduction.reserve(uid):
 			continue
 		choix.append(uid)
-		if choix.size() == Aventure.MAX_AVENTURIERS:
+		if choix.size() == places_equipe():
 			break
 	return choix
 
@@ -2000,7 +2029,7 @@ func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
 		equipe[equipe.find(sortant)] = uid
 	elif role == Village.AVENTURE:
 		if not equipe.has(uid):
-			if equipe.size() >= Aventure.MAX_AVENTURIERS:
+			if equipe.size() >= places_equipe():
 				return {"refus": "trio"}
 			equipe.append(uid)
 	else:
@@ -2199,6 +2228,10 @@ func depuis_dict(donnees: Dictionary) -> void:
 	# Avant le Carnet, qui borne ses records avec le Festin déjà joué. Anciennes sauvegardes : tout éteint.
 	carburant.depuis_dict(donnees.get("carburant", {}))
 	_talents_village.depuis_dict(donnees.get("talents_village"))
+	# Avant la lecture de l'équipe, que places_equipe() borne.
+	# Sauvegarde d'avant la version 3 : ses trois places restent ouvertes.
+	if int(donnees.get("version", 1)) < 3:
+		_talents_village.offrir_places()
 	atelier.depuis_dict(donnees.get("atelier", {}))
 	_relire_bonus_historiques(donnees)
 	reproduction.depuis_dict(donnees.get("reproduction", {}), especes)

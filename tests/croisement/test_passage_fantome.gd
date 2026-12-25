@@ -3,6 +3,7 @@
 ## amis s'affiche, puis elles traversent jusqu'au bord gauche et l'équipe retourne au travail.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
@@ -21,6 +22,7 @@ func _monter() -> Jeu:
 	effacer_partie_de_test()
 	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	DepartTrio.completer(_bande.get_node("Jeu").partie)
 	var jeu: Jeu = _bande.get_node("Jeu") as Jeu
 	jeu._sur_place_changee(Vector2i(LARGEUR, Bande.HAUTEUR))  # sans écran, la zone utile n'a pas de taille
 	return jeu

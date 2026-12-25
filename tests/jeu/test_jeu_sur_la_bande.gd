@@ -2,6 +2,7 @@
 ## révélation de démo sur le boss, sauvage qui traverse et se fait attraper, caresse, zones visibles.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -16,6 +17,7 @@ func _monter() -> Jeu:
 	effacer_partie_de_test()
 	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	DepartTrio.completer(_bande.get_node("Jeu").partie)
 	var jeu: Jeu = _bande.get_node("Jeu") as Jeu
 	jeu._sur_place_changee(Vector2i(1920, Bande.HAUTEUR))  # sans écran, la zone utile n'a pas de taille
 	return jeu
@@ -123,6 +125,7 @@ func test_la_demo_revele_le_boss_sans_objet_ni_sauvegarde() -> void:
 	var jeu := _bande.get_node("Jeu") as Jeu
 	jeu.demo = true
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	DepartTrio.completer(_bande.get_node("Jeu").partie)
 	jeu._sur_place_changee(Vector2i(1280, Bande.HAUTEUR))
 	for i: int in 1200:
 		jeu._process(IMAGE)
@@ -300,6 +303,7 @@ func test_demo_sur_la_vraie_bande_etroite_et_rejeu() -> void:
 	var jeu := _bande.get_node("Jeu") as Jeu
 	jeu.demo = true
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	DepartTrio.completer(_bande.get_node("Jeu").partie)
 	_bande._rect_bande = Rect2i(0, 0, 640, Bande.HAUTEUR)
 	_bande.place_changee.emit(_bande._rect_bande.size)
 	var vue := jeu.affichage

@@ -2,6 +2,7 @@
 ## position du curseur système peut être hors fenêtre, même après push_input.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -28,11 +29,15 @@ class Inventaire extends Panneau.FicheMon.Service:
 		return not indisponible
 
 
-func _monter() -> void:
+## `depart_reel` : le vrai départ, un seul Mon, au lieu du décor à trois (tests/depart_trio.gd).
+func _monter(depart_reel := false) -> void:
 	Langues.charger_traductions()
 	sans_chance(p)
 	p.hasard.seed = 35
-	p.nouvelle()
+	if depart_reel:
+		p.nouvelle()
+	else:
+		DepartTrio.nouvelle(p)
 	for i: int in 150:
 		if p.aventure.boss_vaincus.has("tricopaga"):
 			break

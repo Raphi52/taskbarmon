@@ -1,6 +1,7 @@
 ## Temps injecté à la vraie scène. Parties normales et démo séparées, sans compte Steam.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Partie := Jeu.Partie
 const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
@@ -60,6 +61,7 @@ func _monter(demo: bool = false) -> void:
 	jeu = bande.get_node("Jeu")
 	jeu.demo = demo
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, reglage)
 	bande.place_changee.emit(Vector2i(1064, Jeu.Bande.HAUTEUR))
 	verifier(jeu.partie.butin_actif, "butin actif par défaut dans la scène")
@@ -378,7 +380,7 @@ func _priorites(trio: Array) -> Array:
 
 func test_retour_du_carnet_respecte_la_carte_et_les_roles_choisis() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for seconde: int in HUIT_HEURES:
 		p.avancer(1, true)
 		if p.aventure.carnet.carte(10).vitesse and p.aventure.carnet.carte(p.aventure.niveau).objectif == "recolte":

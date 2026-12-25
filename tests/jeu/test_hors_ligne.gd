@@ -1,6 +1,7 @@
 ## Progression hors ligne (scripts/jeu/partie.gd, simuler_hors_ligne) : plafonnée à 8 h, sans rare ni sauvage.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const HUIT_HEURES := 8.0 * 3600.0
 
@@ -9,7 +10,7 @@ func _partie(graine: int) -> Partie:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = graine
 	partie.hasard_butin.seed = graine
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	return partie
 
 

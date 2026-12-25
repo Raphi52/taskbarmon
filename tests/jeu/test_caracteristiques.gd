@@ -1,12 +1,13 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Caracteristiques := preload("res://scripts/jeu/caracteristiques.gd")
 
 
 func test_potentiel_individuel_stable_borne_hors_niveau_et_variante() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var c: Dictionary = p.trouver(3)
 	var inne: Dictionary = c.potentiel.duplicate()
 	verifier_egal(inne.size(), 5, "combat et quatre métiers")
@@ -28,7 +29,7 @@ func test_potentiel_individuel_stable_borne_hors_niveau_et_variante() -> void:
 
 func _premier_coup(combat: int, mine: int, etape: int) -> int:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var membre: Dictionary = p.trouver(3)
 	membre.potentiel.combat = combat
 	membre.potentiel.mine = mine
@@ -50,7 +51,7 @@ func test_le_combat_et_la_recolte_sont_independants_dans_la_partie() -> void:
 
 func test_la_progression_change_le_vrai_gain_sans_modifier_les_duels_par_la_priorite() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var base: int = p.prevoir_aventure().gains[1].obtenu
 	var mineur := p.trouver(1)
 	p.gagner_xp(mineur, p.xp_pour_niveau(1) + p.xp_pour_niveau(2))

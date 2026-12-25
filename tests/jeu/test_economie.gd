@@ -1,6 +1,7 @@
 ## Huit heures de jeu ouvert, sans achat, clic ni matériel ajouté ou retiré par le test.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const HEURE := 3600
 
@@ -18,7 +19,7 @@ func _equipee() -> int:
 	var p := Partie.new()
 	p.hasard.seed = 13
 	p.hasard_butin.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.sauvage_apparue.connect(p.tenter_capture)
 	sans_chance(p)
 	var debut := p.duree_parcours()
@@ -49,7 +50,7 @@ func test_xp_par_heure_a_bonus_egaux() -> void:
 		var p := Partie.new()
 		p.hasard.seed = 13
 		p.hasard_butin.seed = 13
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 		for mon: Dictionary in p.creatures:
 			for n: int in range(1, niveau):
 				p.gagner_xp(mon, p.xp_pour_niveau(n))
@@ -69,7 +70,7 @@ func test_xp_par_heure_a_bonus_egaux() -> void:
 
 func test_cadence_limite_et_qualites_sur_les_dix_cartes() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var a := p.aventure
 	var regles := a.regles_butin
 	# Borne du meilleur trio possible, un seul coup par étape puis le repos réel.
@@ -98,7 +99,7 @@ func test_huit_heures_en_jeu_ouvert() -> void:
 	p.hasard.seed = 13
 	p.hasard_butin.seed = 13
 	verifier(p.butin_actif, "le butin est actif sur une partie neuve")
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.sauvage_apparue.connect(p.tenter_capture)
 	p.creature_ajoutee.connect(_arrivee)
 	var bouloche := p.trouver(p.aventuriers[0])
@@ -152,7 +153,7 @@ func test_huit_heures_en_jeu_ouvert() -> void:
 
 func test_festin_sans_avance_gratuite_et_derniere_seconde_payee() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.activer_festin(true)
 	var cout := Partie._quantite(p.carburant.plats_par_heure(1) / 3600.0)
 	p.ressources.plats = cout - 1.0 / Partie.PRECISION
@@ -171,7 +172,7 @@ func test_festin_sans_avance_gratuite_et_derniere_seconde_payee() -> void:
 func test_surchauffe_suspendue_et_reprise_sur_toutes_les_places() -> void:
 	for places: int in [1, 2]:
 		var p := Partie.new()
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 		if places == 2:
 			for nom: String in p.cout_couveuse_2():
 				p.ressources[nom] = p.cout_couveuse_2()[nom]

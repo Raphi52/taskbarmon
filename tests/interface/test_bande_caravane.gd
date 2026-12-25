@@ -1,6 +1,7 @@
 ## Même scène et réglages isolés que les tests de gestes de la bande.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Essai := preload("res://tests/interface/test_bande_compacte.gd")
 const Creature := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -91,7 +92,7 @@ func test_recu_du_stock_presque_plein_identique_au_direct() -> void:
 	essai._monter()
 	var langue := TranslationServer.get_locale()
 	var p := essai.jeu.partie
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.ressources.minerai = p.reglages.plafond_stock - 1.25
 	p.avancer(12.0, true)
 	var gain := p.aventure.dernier_gain

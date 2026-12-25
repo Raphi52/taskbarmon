@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CHEMIN := "user://tests/tenue-six-pieces.json"
 const EMPLACEMENTS := {"panier": "main", "gants": "main", "brassard": "corps",
@@ -9,8 +10,9 @@ const EMPLACEMENTS := {"panier": "main", "gants": "main", "brassard": "corps",
 func _neuve() -> Partie:
 	var p := Partie.new()
 	sans_chance(p)
+	p.butin_actif = false # Une pièce trouvée en combat remplacerait une pièce comptée (1 essai sur 1 700).
 	p.hasard.seed = 35
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.aventure.niveau_debloque = 10
 	for id: String in p.ressources:
 		p.ressources[id] = 1000.0
@@ -91,6 +93,7 @@ func test_six_pieces_fabriquees_portees_et_relues_sur_le_meme_mon() -> void:
 	verifier(is_equal_approx(forces.combat, base.combat * (1.0 + p.atelier.bonus_piece(2))), "seul le brassard renforce le combat")
 	verifier(p.sauvegarder(CHEMIN, 1000), "tenue complète sur disque")
 	var suite := Partie.new()
+	suite.butin_actif = false
 	suite.charger(CHEMIN, 1000)
 	verifier_egal(suite.equipements(1), tenue, "les six numéros restent à leur place")
 	verifier_egal(suite.forces_aventure(suite.trouver(1)), forces, "mêmes bonus après relecture")

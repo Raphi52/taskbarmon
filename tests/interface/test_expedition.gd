@@ -1,6 +1,7 @@
 ## Même souris locale que les tests de dépôt : aucun appel direct aux actions des boutons.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -17,7 +18,7 @@ func _debut(neuve := true) -> void:
 	Langues.choisir("fr")
 	cas._monter()
 	if neuve:
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
 	e = vue.expedition
 	verifier(e.is_visible_in_tree(), "page principale visible")

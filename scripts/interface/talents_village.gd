@@ -20,11 +20,15 @@ const DESSIN := {
 	"couveuse": ["TALENT_COUVEUSE", "TALENT_EFFET_COUVEUSE", "oeuf", Vector2(0.815, 0.565)],
 	"jeu_ouvert": ["TALENT_OUVERT", "TALENT_EFFET_OUVERT", "arrosoir", Vector2(0.625, 0.86)],
 	"hors_ligne": ["TALENT_ABSENT", "TALENT_EFFET_ABSENT", "champignon", Vector2(0.87, 0.86)],
+	"renfort": ["TALENT_RENFORT", "TALENT_EFFET_RENFORT", "socle", Vector2(0.5, 0.12)],
 }
+## Le Mon debout sur le socle de Renfort : celui de l'équipe de départ.
+const FIGURANT := "res://assets/creatures/bouloche/stade1.png"
 const BRANCHES := {
 	"production": ["TALENT_RENDEMENT", Style.ORANGE],
 	"apprentissage": ["TALENT_XP", Color("76d9bd")],
 	"couveuse": ["TALENT_ECLOSION", Color("c6afff")],
+	"renfort": ["TALENT_PLACES_ACTIF", Style.OR],
 }
 
 var partie: Partie
@@ -51,6 +55,8 @@ class Noeud extends Button:
 	var branche: String
 	var couleur: Color
 	var icone: Texture2D
+	## Une place d'équipe s'illustre par un Mon sur son socle. null pour un bonus en pourcentage.
+	var figurant: Texture2D
 	var famille := Label.new()
 	var nom := Label.new()
 	var etat := Label.new()
@@ -66,12 +72,15 @@ class Noeud extends Button:
 		branche = id if parent.is_empty() else parent
 		couleur = BRANCHES[branche][1]
 		icone = Style.illustration(DESSIN[id][2])
+		if Partie.TalentsVillage.PLACES in effets:
+			figurant = load(FIGURANT)
 		maximum = fiche.maximum
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		var vide := StyleBoxEmpty.new()
 		for cle: String in ["normal", "hover", "pressed", "focus"]:
 			add_theme_stylebox_override(cle, vide)
-		var base := parent.is_empty()
+		# Renfort part aussi du centre, mais sans spécialités : il garde la petite taille.
+		var base := tete_de_branche()
 		size = Vector2(192, 80) if base else Vector2(134, 92)
 		var gauche := 53 if base else 0
 		for texte: Label in [famille, nom, etat]:
@@ -90,6 +99,9 @@ class Noeud extends Button:
 		nom.size = Vector2(size.x - gauche, 22)
 		etat.position = Vector2(gauche, 49 if base else 65)
 		etat.size = Vector2(size.x - gauche - 48, 20)
+
+	func tete_de_branche() -> bool:
+		return parent.is_empty() and figurant == null
 
 	func actualiser(offre: Dictionary, actif: bool) -> void:
 		var libelle := Langues.texte(DESSIN[offre.id][0])
@@ -123,11 +135,19 @@ class Noeud extends Button:
 		Lisse.rect(self, cadre.grow(-4), Style.PECHE_SURVOL if is_hovered() or choisi else fond, 14)
 		if has_focus():
 			Lisse.cadre(self, cadre.grow(-5), Style.FAUVE, 2, 13)
-		var base := parent.is_empty()
+		var base := tete_de_branche()
 		var cote := 50 if base else 37
 		var origine := Vector2(7, 15) if base else Vector2((size.x - cote) * 0.5, 5)
-		draw_texture_rect(icone, Rect2(origine, Vector2.ONE * cote), false,
-			Color(Color.WHITE, 0.65) if verrou else Color.WHITE)
+		var teinte := Color(Color.WHITE, 0.65) if verrou else Color.WHITE
+		if figurant == null:
+			draw_texture_rect(icone, Rect2(origine, Vector2.ONE * cote), false, teinte)
+		else:
+			# Le socle garde ses proportions ; le Mon reste une ombre tant qu'aucune place n'est achetée.
+			var large := Vector2(cote * 1.6, cote * 1.6 * icone.get_height() / icone.get_width())
+			draw_texture_rect(icone, Rect2(Vector2((size.x - large.x) * 0.5, origine.y + cote - large.y), large), false, teinte)
+			var mon := Vector2.ONE * cote * 0.86
+			draw_texture_rect(figurant, Rect2(Vector2((size.x - mon.x) * 0.5, origine.y + cote - large.y * 0.55 - mon.y), mon),
+				false, teinte if rang > 0 else Color(Style.CONTOUR, 0.55))
 		for i: int in maximum:
 			var point := Vector2(size.x - 17 - 12 * (maximum - i - 1), etat.position.y + 11)
 			Lisse.cercle(self, point, 5.2, Style.CONTOUR)
@@ -174,7 +194,10 @@ func _coeur() -> Vector2:
 
 
 func _dessiner() -> void:
-	for bouton: Noeud in boutons.values():
+	# Le lien de Renfort monte du centre derrière celui de la Production : le dessiner d'abord.
+	var ordre: Array = boutons.values()
+	ordre.sort_custom(func(a: Noeud, b: Noeud) -> bool: return a.figurant != null and b.figurant == null)
+	for bouton: Noeud in ordre:
 		var a := _coeur() if bouton.parent.is_empty() else boutons[bouton.parent].get_rect().get_center()
 		var b := bouton.get_rect().get_center()
 		var courbe := PackedVector2Array()
@@ -285,14 +308,22 @@ func _detail(offre: Dictionary) -> void:
 	_titre.text = boutons[selection].nom.text
 	_rang.text = Langues.texte("TALENT_RANG", [offre.rang, offre.maximum])
 	_effet.text = Langues.texte(DESSIN[selection][1])
-	_legende.text = Langues.texte("TALENT_ACTIF" if maximum else "TALENT_BONUS")
-	_valeur.text = "+%d %%" % offre.bonus_actuel
+	var places := Partie.TalentsVillage.PLACES in boutons[selection].effets
+	if places:
+		# Places comptées avec celle du départ, comme les cases de Mon équipe.
+		_legende.text = Langues.texte("TALENT_PLACES_ACTIF" if maximum else "TALENT_PLACES_BONUS")
+		_valeur.text = str(partie.places_equipe())
+	else:
+		_legende.text = Langues.texte("TALENT_ACTIF" if maximum else "TALENT_BONUS")
+		_valeur.text = "+%d %%" % offre.bonus_actuel
 	_totaux.visible = maximum
 	_prix.visible = not maximum
 	if maximum:
-		_totaux.text = _bonus_branche(boutons[selection].branche)
+		_totaux.text = Langues.texte("TALENT_PLACES_TOTAL", [partie.places_equipe()]) if places \
+			else _bonus_branche(boutons[selection].branche)
 	else:
-		_valeur.text += "   →   +%d %%" % offre.bonus_suivant
+		var suivantes := mini(Partie.Aventure.MAX_AVENTURIERS, partie.places_equipe() + offre.bonus_suivant - offre.bonus_actuel)
+		_valeur.text += "   →   %d" % suivantes if places else "   →   +%d %%" % offre.bonus_suivant
 		_remplir_prix(offre.prix)
 	match offre.refus:
 		"parent":

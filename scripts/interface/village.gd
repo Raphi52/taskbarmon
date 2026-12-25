@@ -376,7 +376,7 @@ func actualiser(id_mon: int) -> void:
 	uid = id_mon
 	if partie.trouver(uid).is_empty():
 		return
-	cibles.aventure.text = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), partie.aventuriers.size(), Partie.Aventure.MAX_AVENTURIERS]
+	cibles.aventure.text = "%s %d/%d" % [Langues.texte("ROLE_AVENTURE"), partie.aventuriers.size(), partie.places_equipe()]
 	cibles.reserve.text = Langues.texte("ROLE_RESERVE")
 	cibles.auto.text = Langues.texte("ROLE_AUTO")
 	tout_auto.text = Langues.texte("VILLAGE_AUTO")

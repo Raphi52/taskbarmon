@@ -20,6 +20,7 @@ signal tirage_boss_termine(espece: String, succes: bool, objet: Dictionary)
 signal tirage_confirme(espece: String, succes: bool, objet: Dictionary)
 ## Réponse à demander_fantomes : les équipes-fantômes, amis d'abord, [{nom, score, equipe: [{espece, variante, niveau}]}],
 ## plus rival = true pour un voisin de classement inconnu. Nom vide : Steam ne le connaît pas encore.
+## Une équipe qui porte sa part du boss de la semaine ajoute boss = {d, s} (scripts/croisement/boss_semaine.gd).
 signal fantomes_recus(fantomes: Array[Dictionary])
 ## Réponse à demander_fantomes : le classement des amis, joueur compris, [{rang, nom, score, moi}] (nom vide pour moi).
 ## Complété par des rivaux, chaque ligne porte aussi rival et mondial = true : `rang` est alors le rang mondial.
@@ -161,6 +162,10 @@ func _init(schema_test: Dictionary = {}) -> void:
 			if not equipe.is_empty():
 				_exemples.append({"nom": str((exemple as Dictionary).get("nom", "")).left(NOM_MAX), "equipe": equipe,
 					"score": int((exemple as Dictionary).get("score", score_equipe(equipe)))})
+				# Sa part du boss de la semaine : datée à chaque demande (demander_fantomes), bornée comme un fichier d'ami.
+				var degats: Variant = (exemple as Dictionary).get("boss_degats")
+				if (degats is float or degats is int) and is_finite(float(degats)) and float(degats) >= 1.0:
+					_exemples[-1]["boss_degats"] = int(minf(float(degats), EquipeFantome.BOSS_MAX))
 	var schema: Variant = _lire_json(CHEMIN_ITEMDEFS) if schema_test.is_empty() else schema_test
 	_inventaire = InventaireSteam.new(schema if schema is Dictionary else {})
 	if schema is Dictionary:
@@ -537,10 +542,11 @@ func _sur_succes_enregistres(_jeu: int, resultat: int) -> void:
 ## Mode Steam : écrit le fichier dans Steam Cloud, le partage, puis l'attache à l'entrée du joueur sur « team_score »
 ## (il faut donc un score déjà envoyé : envoyer_score_equipe ; sinon Steam refuse et l'essai suivant repart).
 ## Rien ne part si l'équipe résumée n'a pas changé depuis la dernière publication. Mode local : ne fait rien.
-func publier_equipe_fantome(creatures: Array) -> void:
+## `boss` : la part du joueur au boss de la semaine {d, s} (BossSemaine.publication), {} s'il n'a pas frappé.
+func publier_equipe_fantome(creatures: Array, boss: Dictionary = {}) -> void:
 	if not _session_jeu() or _classement == 0 or _rappels.has(_sur_fichier_partage) or _rappels.has(_sur_fichier_attache):
 		return
-	var octets: PackedByteArray = EquipeFantome.vers_octets(EquipeFantome.resumer(creatures))
+	var octets: PackedByteArray = EquipeFantome.vers_octets(EquipeFantome.resumer(creatures), boss)
 	if octets == _octets_publies:
 		return
 	if not bool(_steam.call("fileWrite", FICHIER_FANTOME, octets, 0)):
@@ -554,8 +560,9 @@ func publier_equipe_fantome(creatures: Array) -> void:
 ## Demande les équipes-fantômes et le classement des amis ; réponses : fantomes_recus et classement_amis_recu.
 ## `creatures` : l'équipe du joueur (son score, en mode local). Mode Steam : les entrées des amis sur « team_score »,
 ## complétées par les voisins de classement s'il y a moins de AMIS_SUFFISANTS amis,
-## puis le fichier attaché à chacune, un à la fois. Mode local : les exemples de donnees/croisement.json.
-func demander_fantomes(creatures: Array) -> void:
+## puis le fichier attaché à chacune, un à la fois. Mode local : les exemples de donnees/croisement.json ; avec
+## `semaine` (BossSemaine.semaine_courante), leur part du boss (boss_degats) est comptée pour cette semaine.
+func demander_fantomes(creatures: Array, semaine: int = -1) -> void:
 	# Le croisement se branche pendant l'ouverture du profil. Ne pas initialiser
 	# son classement avec les exemples locaux avant l'acceptation du compte.
 	if _profil_en_attente:
@@ -565,7 +572,15 @@ func demander_fantomes(creatures: Array) -> void:
 		for exemple: Dictionary in _exemples:
 			lignes.append({"nom": exemple["nom"], "score": exemple["score"], "moi": false})
 		classement_amis_recu.emit(_classer(lignes))
-		fantomes_recus.emit(_exemples.duplicate(true))
+		var recus: Array[Dictionary] = []
+		for exemple: Dictionary in _exemples:
+			var fantome: Dictionary = exemple.duplicate(true)
+			var degats: int = int(fantome.get("boss_degats", 0))
+			fantome.erase("boss_degats")
+			if semaine >= 0 and degats > 0:
+				fantome["boss"] = {"d": degats, "s": semaine}
+			recus.append(fantome)
+		fantomes_recus.emit(recus)
 		return
 	if not _session_valide() or _classement == 0 or _rappels.has(_sur_classement_amis) \
 			or _rappels.has(_sur_fichier_telecharge):
@@ -934,6 +949,8 @@ func _publier_fantomes() -> void:
 		var fantome := {"nom": joueur["nom"], "score": joueur["score"], "equipe": (lu["equipe"] as Array).duplicate(true)}
 		if joueur["rival"]:
 			fantome["rival"] = true
+		if not (lu["boss"] as Dictionary).is_empty():
+			fantome["boss"] = (lu["boss"] as Dictionary).duplicate()
 		fantomes.append(fantome)
 	fantomes_recus.emit(fantomes)
 
@@ -958,9 +975,9 @@ func _sur_fichier_telecharge(resultat: int, donnees: Dictionary) -> void:
 	var taille: int = int(donnees.get("size", 0))
 	if resultat == RESULTAT_OK and taille > 0 and taille <= EquipeFantome.OCTETS_MAX:
 		var octets: PackedByteArray = _steam.call("ugcRead", _telechargement["fichier"], taille, 0, LECTURE_PUIS_FERMETURE)
-		var equipe: Array[Dictionary] = EquipeFantome.depuis_octets(octets, _especes, _niveau_max)
-		if not equipe.is_empty():
-			_fantomes_lus.append({"joueur": _telechargement, "equipe": equipe})
+		var lu: Dictionary = EquipeFantome.lire(octets, _especes, _niveau_max)
+		if not (lu["equipe"] as Array).is_empty():
+			_fantomes_lus.append({"joueur": _telechargement, "equipe": lu["equipe"], "boss": lu["boss"]})
 	_telecharger_suivant()
 
 

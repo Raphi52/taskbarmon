@@ -6,6 +6,8 @@
 ##
 ## Tout ce qui vient d'ailleurs passe par ServiceEnLigne : demander_fantomes (équipes des amis et classement des amis,
 ## ou les exemples de donnees/croisement.json sans Steam et en démo) et publier_equipe_fantome (l'équipe du joueur).
+## Chaque passage frappe aussi le boss de la semaine (scripts/croisement/boss_semaine.gd, Partie.boss_semaine) : la part
+## du joueur part avec son équipe, celle des amis revient avec la leur, et les paliers atteints se créditent tout seuls.
 ## Le classement est aussi accessible par un clic droit sur la patte.
 ## Monté par scripts/jeu/jeu.gd (brancher, placer) ; le temps avance par avancer(), que les tests appellent eux-mêmes.
 ## Hors de la région de la fenêtre rien n'est dessiné : intervalles_clic() donne tout ce qui est visible.
@@ -87,6 +89,8 @@ var ami: Dictionary = {}
 var resultat: Dictionary = {}
 var _equipe_du_duel: Array[Dictionary] = []
 var recompense: Dictionary = {}
+## Dégâts faits au boss de la semaine par le dernier passage (les deux équipes ensemble).
+var coup_boss: int = 0
 var demo: bool = false
 ## Les fantômes sur la bande, dans l'ordre de leur équipe.
 var visuels: Array[CreatureJeu] = []
@@ -414,7 +418,16 @@ func _conclure() -> void:
 	print("Croisement : duel contre %s — %s, récompense %s." % [_nom_montre(ami), resultat["vainqueur"], recompense])
 	_partie.duels.enregistrer(_nom_montre(ami), _equipe_du_duel, ami.get("equipe", []), _niveau_evolution(),
 		resultat, recompense)
+	coup_boss = _partie.boss_semaine.frapper(_equipe_du_duel, ami.get("equipe", []), reglages.get("duel", {}),
+		_niveau_evolution())
+	_donner_paliers()
 	duel_joue.emit(resultat, recompense)
+
+
+## Les paliers du boss de la semaine que le total vient d'atteindre tombent dans la caisse, sans clic.
+func _donner_paliers() -> void:
+	for palier: Dictionary in _partie.boss_semaine.donner_paliers(_partie.crediter):
+		print("Boss de la semaine : palier %d %% atteint, %s." % [palier["pourcent"], palier["gains"]])
 
 
 ## Les fantômes repartent par la gauche ; l'équipe retourne à ses postes.
@@ -479,17 +492,20 @@ func _stade(niveau: int) -> int:
 func _rafraichir_amis() -> void:
 	_attente_amis = float((reglages.get("passage", {}) as Dictionary).get("rafraichir_amis_minutes", 15)) * 60.0
 	if _service != null and _partie != null:
-		_service.call("demander_fantomes", _partie.creatures)
+		_service.call("demander_fantomes", _partie.creatures, _partie.boss_semaine.semaine_courante())
 
 
 func _publier() -> void:
 	_attente_publication = float((reglages.get("passage", {}) as Dictionary).get("publier_minutes", 10)) * 60.0
 	if _service != null and _partie != null and not demo:
-		_service.call("publier_equipe_fantome", _partie.steam.parees(_partie.creatures))
+		_service.call("publier_equipe_fantome", _partie.steam.parees(_partie.creatures),
+			_partie.boss_semaine.publication())
 
 
 func _sur_fantomes_recus(recus: Array[Dictionary]) -> void:
 	fantomes = recus
+	if _partie != null and _partie.boss_semaine.recevoir(recus):
+		_donner_paliers()
 
 
 func _sur_classement_recu(lignes: Array[Dictionary]) -> void:

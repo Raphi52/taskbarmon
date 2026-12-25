@@ -207,6 +207,15 @@ CROISEMENT_RIVAL,Rival,Rival,对手
 CROISEMENT_INCONNU,Player,Joueur,玩家
 CROISEMENT_MONDE,World,Monde,世界
 CROISEMENT_SANS_SCORE,No scores available,Aucun score disponible,暂无排名
+BOSS_SEMAINE_TITRE,Boss of the week,Boss de la semaine,本周首领
+BOSS_SEMAINE_LIGNE,%d%% defeated,Vaincu à %d %%,已击败 %d%%
+BOSS_SEMAINE_PV,HP: %d / %d,PV : %d / %d,生命：%d / %d
+BOSS_SEMAINE_PARTS,Damage this week,Dégâts de la semaine,本周伤害
+BOSS_SEMAINE_AIDE,Every team that crosses your bar strikes with yours. Your friends' damage adds up and each tier pays out by itself.,Chaque équipe qui croise ta barre frappe avec la tienne. Les dégâts de tes amis s'additionnent et chaque palier se paie tout seul.,每支经过你任务栏的队伍都会和你的队伍一起出手。好友的伤害会累加，每个阶段的奖励自动发放。
+BOSS_SEMAINE_FIN,New boss in %s,Nouveau boss dans %s,%s后换新首领
+BOSS_SEMAINE_JOURS,%dd %dh,%d j %d h,%d天%d小时
+BOSS_SEMAINE_AUTRES,+ %d more,+ %d autres,另有 %d 人
+BOSS_SEMAINE_PALIER,%d%%,%d %%,%d%%
 ASCENSION_TITRE,Ascension,Ascension,进阶
 ASCENSION_PALIER,Tier %d,Palier %d,第 %d 阶
 ASCENSION_SIGLE,T%d,P%d,%d阶

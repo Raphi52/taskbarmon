@@ -78,3 +78,33 @@ func test_le_fichier_d_un_ami_au_bord_des_bornes_passe() -> void:
 		{"espece": "poelpe", "niveau": 2, "variante": 1}, {"espece": "ornisoc", "niveau": 3, "variante": 2},
 		{"espece": "patatou", "niveau": 4, "variante": 0}]
 	verifier_egal(EquipeFantome.depuis_octets(EquipeFantome.vers_octets(cinq), _ids(), 30), cinq, "5 créatures aux bornes : relues telles quelles")
+
+
+## Boss de la semaine (scripts/croisement/boss_semaine.gd) : la part du joueur voyage dans le même petit fichier.
+func test_la_part_du_boss_de_la_semaine_voyage_dans_le_fichier() -> void:
+	var cinq: Array = []
+	for espece: String in ["bouloche", "patatou", "bricolin", "ornisoc", "baobo"]:
+		cinq.append({"espece": espece, "niveau": 30, "variante": 3, "accessoires": {"tete": "casque_chantier",
+			"cou": "echarpe_arc_en_ciel"}})
+	var part := {"d": EquipeFantome.BOSS_MAX, "s": 10000000}
+	var octets := EquipeFantome.vers_octets(cinq, part)
+	verifier(octets.size() <= EquipeFantome.OCTETS_MAX, "cas 24 : 5 créatures, accessoires et part tiennent (%d octets)" % octets.size())
+	var lu := EquipeFantome.lire(octets, _ids(), 30)
+	verifier_egal(lu.boss, part, "la part revient telle quelle")
+	verifier_egal(EquipeFantome.depuis_octets(octets, _ids(), 30), EquipeFantome.depuis_octets(EquipeFantome.vers_octets(cinq),
+		_ids(), 30), "cas 24 : un ancien lecteur relit la même équipe, champ ignoré")
+	verifier_egal(EquipeFantome.vers_octets(cinq, {}), EquipeFantome.vers_octets(cinq), "sans part : les octets d'avant")
+	verifier_egal(EquipeFantome.lire(EquipeFantome.vers_octets(cinq), _ids(), 30).boss, {}, "fichier d'avant : aucune part")
+
+
+func test_une_part_mal_formee_est_ignoree_sans_refuser_l_equipe() -> void:
+	var ids := _ids()
+	var equipe := "[{\"espece\":\"bouloche\",\"niveau\":3,\"variante\":0}]"
+	for champ: String in ["\"texte\"", "12", "[1,2]", "{\"d\":\"5\",\"s\":2973}", "{\"d\":-5,\"s\":2973}",
+			"{\"d\":5.5,\"s\":2973}", "{\"d\":5}", "{\"s\":2973}"]:
+		var lu := EquipeFantome.lire(("{\"v\":1,\"equipe\":%s,\"boss\":%s}" % [equipe, champ]).to_utf8_buffer(), ids, 30)
+		verifier(lu.boss.is_empty() and (lu.equipe as Array).size() == 1, "part %s ignorée, équipe gardée" % champ)
+	var enorme := EquipeFantome.lire(("{\"v\":1,\"equipe\":%s,\"boss\":{\"d\":1e300,\"s\":2973}}" % equipe).to_utf8_buffer(), ids, 30)
+	verifier_egal(enorme.boss, {"d": EquipeFantome.BOSS_MAX, "s": 2973}, "part énorme bornée")
+	var refusee := EquipeFantome.lire("{\"v\":2,\"equipe\":[],\"boss\":{\"d\":5,\"s\":2973}}".to_utf8_buffer(), ids, 30)
+	verifier(refusee.boss.is_empty() and (refusee.equipe as Array).is_empty(), "fichier refusé : sa part aussi")

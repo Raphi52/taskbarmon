@@ -2,6 +2,8 @@
 ## Sous %TEMP%/Mon-bande-essai1 : écrire dans ordre.txt « identifiant état », attendre identifiant.json.
 ## États : combat, recolte, boss, capture, sauvage, amis, photo, figer, animer, fin. Un même nom retrouve la partie.
 ## Panneau déjà ouvert : reglages, aventure, village, deux, grand, masquer, fr, en, zh_CN, fermer.
+## duels : un passage joué d'un coup (il frappe le boss de la semaine), puis Mon équipe → Duels sur le boss ; duel : le
+## dernier duel de la même page.
 ## Ces boutons sont activés par leur signal : le bureau caché n'a pas de curseur dans la sous-fenêtre.
 ## La fenêtre et ses contrôles reçoivent les messages Windows normalement. Seule l'horloge de
 ## la partie est manuelle pour pouvoir photographier une rencontre au même instant.
@@ -82,6 +84,25 @@ func _demarrer() -> void:
 				jeu.partie.sauvage_apparue.emit({"espece": "ornisoc", "niveau": 3})
 			"amis":
 				jeu.croisement.commencer_passage()
+			"duels":
+				var c = jeu.croisement
+				if c.phase == c.Phase.ATTENTE and c.commencer_passage():
+					c._commencer_duel()
+					while c.phase == c.Phase.DUEL:
+						c.avancer(1.0)
+				if not interface.panneau_ouvert():
+					interface.ouvrir_panneau()
+					await process_frame
+				var p = interface.panneau()
+				p.montrer_onglet(p.Onglet.EQUIPE, true)
+				p._ouvrir_duels()
+				p.duels._choisir_boss()
+			"duel":
+				var p = interface.panneau()
+				if p == null or p.duels == null or not p.duels.visible or p.duels.partie.duels.entrees.is_empty():
+					quit(6)
+					return
+				p.duels._choisir(0)
 			"figer", "animer":
 				# Comparer la région Win32 et le PNG de la même image, même en grand format.
 				paused = ordre[1] == "figer"

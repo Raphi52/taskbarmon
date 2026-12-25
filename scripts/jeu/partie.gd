@@ -94,6 +94,9 @@ var reproduction := Reproduction.new()
 var combinateur := Combinateur.new()
 var en_duel: Callable
 var duels := JournalDuels.new()
+## Boss de la semaine entre amis (scripts/croisement/boss_semaine.gd) : frappé à chaque passage du croisement.
+const BossSemaine := preload("res://scripts/croisement/boss_semaine.gd")
+var boss_semaine := BossSemaine.new()
 ## Secondes de jeu ouvert avant la prochaine sauvage.
 var prochain_sauvage: float = 0.0
 var prochain_uid: int = 1
@@ -136,6 +139,7 @@ func _init(p_reglages: Dictionary = {}, p_especes: Dictionary = {}) -> void:
 	atelier = Atelier.new(lire_json("res://donnees/recettes.json"))
 	atelier.niveau = _niveau_atelier
 	atelier.carte_debloquee = _niveau_debloque
+	boss_semaine.configurer(lire_json(BossSemaine.CHEMIN_REGLAGES).get("boss_semaine"), _regles_aventure.get("niveaux"))
 
 
 func _niveau_atelier() -> int:
@@ -167,6 +171,7 @@ func nouvelle() -> void:
 	atelier.depuis_dict({})
 	_bonus_historiques.clear()
 	duels.entrees.clear()
+	boss_semaine.depuis_dict(null)
 	aventuriers.clear()
 	fraction_seconde = 0.0
 	creatures.clear()
@@ -2158,6 +2163,7 @@ func vers_dict() -> Dictionary:
 		"talents_village": _talents_village.vers_dict(),
 		"reproduction": reproduction.oeuf.duplicate(true), "fondus": combinateur.vers_dict(), "steam": steam.vers_dict(),
 		"village": village.niveaux.duplicate(), "atelier": atelier.vers_dict(), "duels": duels.entrees.duplicate(true),
+		"boss_semaine": boss_semaine.vers_dict(),
 		"aventure": aventure.vers_dict(), "aventuriers": aventuriers.duplicate(), "fraction_seconde": fraction_seconde,
 		"oeuf": oeuf.duplicate(), "oeufs": oeufs.duplicate(true), "carburant": carburant.vers_dict(),
 		"prochain_sauvage": prochain_sauvage, "sauvage_deja_venue": sauvage_deja_venue,
@@ -2201,6 +2207,7 @@ func depuis_dict(donnees: Dictionary) -> void:
 	# Les sauvegardes d'avant les biomes relisent leurs Essences à 0.
 	ressources = _ressources_vides()
 	duels.restaurer(donnees.get("duels"), especes, ressources)
+	boss_semaine.depuis_dict(donnees.get("boss_semaine"))
 	for nom: Variant in (donnees.get("ressources", {}) as Dictionary):
 		ressources[str(nom)] = maxf(0.0, float(donnees["ressources"][nom]))
 	creatures.clear()

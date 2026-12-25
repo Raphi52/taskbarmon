@@ -9,8 +9,6 @@ const Village := preload("res://scripts/interface/village.gd")
 const PLACES := {"tete": "casque", "corps": "plastron", "main": "maillet",
 	"cou": "grelot", "dos": "sacoche", "pieds": "bottes"}
 
-## Les couleurs que les joueurs connaissent : beige, vert, bleu, violet, orange.
-const COULEURS := [Color("b8906a"), Color("4fb85c"), Color("3592ec"), Color("a957e6"), Color("ff9a1c")]
 const DESSINS_EFFETS := {"mine": "minerai", "ferme": "recolte", "atelier": "outils", "cuisine": "plats",
 	"recolte": "panier", "combat": "combat"}
 
@@ -35,7 +33,7 @@ static func emplacement(place: String) -> String:
 
 
 static func couleur(rang: int) -> Color:
-	return COULEURS[rang]
+	return Style.QUALITES[rang]
 
 
 static func qualite(rang: int, qualites: Array) -> String:

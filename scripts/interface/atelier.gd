@@ -11,18 +11,20 @@ const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const CaseObjet := preload("res://scripts/interface/case_objet.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
-const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
-const BANDEAU := Rect2(12, 8, 1152, 48)
-const RECETTES := Rect2(12, 62, 494, 471)
-const FICHE := Rect2(514, 62, 366, 471)
-const COMMANDES := Rect2(888, 62, 276, 471)
+## La page occupe tout le panneau (scripts/interface/panneau.gd, ZONE_PAGE).
+var page_refaite := true
+
+const STOCKS := Rect2(112, 62, 470, 36)
+const RECETTES := Rect2(112, 106, 470, 484)
+const FICHE := Rect2(592, 206, 336, 384)
+const COMMANDES := Rect2(938, 62, 248, 528)
 const DERNIERES := 8
 const PLACES_PAR_PAGE := 3
-const MANQUE := Color("ffb0a6")
-const ASSEZ := Color("8fe6b4")
+const MANQUE := Style.DANGER_TEXTE
+const ASSEZ := Style.REUSSITE_TEXTE
 
 var partie: Partie
 var recette := ""
@@ -31,6 +33,7 @@ var boutons := {}
 ## Une page montre trois emplacements ; son onglet les nomme.
 var pages: Array[Control] = []
 var onglets: Array[Button] = []
+var _pages_choix := Style.Capsule.new()
 var fabriquer: Button
 var moins: Button
 var plus: Button
@@ -48,6 +51,7 @@ var effet: Label
 var detail: Label
 var file: Label
 var illustration: TextureRect
+var _titre: Label
 var _titres := {}
 var _titre_chances: Label
 var _titre_dernieres: Label
@@ -59,7 +63,8 @@ var _commande_appuyee := 0
 func _init(p: Partie) -> void:
 	partie = p
 	recette = partie.atelier.recettes.keys()[0]
-	size = Vector2(1176, 541)
+	size = Vector2(1200, 602)
+	_titre = Style.titre_page(self)
 	_construire_bandeau()
 	_construire_recettes()
 	_construire_fiche()
@@ -67,135 +72,176 @@ func _init(p: Partie) -> void:
 
 
 func _draw() -> void:
-	draw_style_box(Style.capsule(), BANDEAU)
+	draw_style_box(Style.carte(18), STOCKS)
 	for cadre: Rect2 in [RECETTES, FICHE, COMMANDES]:
-		draw_style_box(Style.cuir(), cadre)
-	draw_style_box(Style.boite(Style.CREME, Style.OR, 2, 16, 0, 0), Rect2(528, 76, 338, 128))
-	Lisse.ellipse(self, Vector2(598, 180), Vector2(52, 12), Color(Style.FAUVE, 0.22))
+		draw_style_box(Style.carte(), cadre)
 
 
 func _construire_bandeau() -> void:
-	var x := BANDEAU.position.x + 22
+	var x := STOCKS.position.x + 10
 	for poste: Dictionary in partie.postes():
 		var ressource: String = poste.ressource
-		Pose.image(self, Rect2(x, 15, 34, 34), Objets.illustration(ressource))
-		stocks[ressource] = Pose.texte(self, Rect2(x + 40, 12, 144, 40), 16, Style.CREME, true, HORIZONTAL_ALIGNMENT_LEFT)
-		x += 190
-	batiment = Pose.bouton(self, Rect2(798, 15, 352, 34), voir_village.emit, 14, Style.OR)
+		Pose.image(self, Rect2(x, 67, 26, 26), Objets.illustration(ressource))
+		stocks[ressource] = Pose.texte(self, Rect2(x + 29, 64, 84, 32), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+		x += 114
+	batiment = Pose.bouton(self, Rect2(806, 14, 284, 36), voir_village.emit)
+	Style.bouton_secondaire(batiment, 13)
 
 
 func _construire_recettes() -> void:
 	var places: Array = Partie.Atelier.TENUE_VIDE.keys()
-	var nombre_pages := ceili(float(places.size()) / PLACES_PAR_PAGE)
-	var largeur := (470.0 - 6.0 * (nombre_pages - 1)) / nombre_pages
-	for i: int in nombre_pages:
-		var onglet := Pose.bouton(self, Rect2(RECETTES.position.x + 12 + i * (largeur + 6), 69, largeur, 32), montrer_page.bind(i), 13)
-		onglet.toggle_mode = true
-		_surligner(onglet)
+	_pages_choix.position = RECETTES.position + Vector2(10, 10)
+	_pages_choix.size = Vector2(RECETTES.size.x - 20, 34)
+	add_child(_pages_choix)
+	for i: int in ceili(float(places.size()) / PLACES_PAR_PAGE):
+		var onglet := _pages_choix.ajouter("", montrer_page.bind(i))
+		onglet.focus_mode = FOCUS_ALL
 		onglets.append(onglet)
-	for i: int in nombre_pages:
+	for i: int in onglets.size():
 		var page := Control.new()
 		page.mouse_filter = MOUSE_FILTER_IGNORE
 		page.size = size
 		add_child(page)
 		pages.append(page)
-		var y := 105.0
+		var y := RECETTES.position.y + 48
 		for place: String in places.slice(i * PLACES_PAR_PAGE, (i + 1) * PLACES_PAR_PAGE):
-			_titres[place] = Pose.texte(page, Rect2(26, y, 466, 20), 15, Style.OR, true, HORIZONTAL_ALIGNMENT_LEFT)
+			_titres[place] = Pose.texte(page, Rect2(126, y, 440, 20), 14, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 			var x := RECETTES.position.x + 12
 			for id: String in partie.atelier.recettes:
 				if partie.atelier.recettes[id].emplacement == place:
-					_ajouter_recette(page, id, Rect2(x, y + 21, 113, 116))
-					x += 119
-			y += 141
+					_ajouter_recette(page, id, Rect2(x, y + 21, 105, 116))
+					x += 113.5
+			y += 145
 	montrer_page(page_de(recette))
 
 
-func _surligner(b: Button) -> void:
-	for etat: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Color("fffbe6"), 4, 12, 4, 1))
-
-
+## Une carte de recette : fond pâle de ce qu'elle améliore, pied blanc avec son nom et son bonus.
 func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
-	var b := Pose.bouton(page, cadre, choisir.bind(id), 13)
+	const RAYON := 16
+	var b := Pose.bouton(page, cadre, choisir.bind(id))
 	b.toggle_mode = true
-	_surligner(b)
 	b.name = id
-	var image := Pose.image(b, Rect2(22, 4, 69, 69), Objets.illustration(id))
-	var titre := Pose.texte(b, Rect2(4, 72, 105, 20), 13, Style.CONTOUR)
-	Pose.image(b, Rect2(22, 92, 20, 20), Objets.icone_effet(partie.atelier.recettes[id].effet))
-	var bonus := Pose.texte(b, Rect2(45, 91, 60, 22), 13, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
+	var fond := Style.fond_effet(partie.atelier.recettes[id].effet)
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var teinte := fond.darkened(0.05) if etat == "hover" else fond
+		b.add_theme_stylebox_override(etat, Style.boite(teinte, Color.TRANSPARENT, 0, RAYON, 0, 0))
+	b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, RAYON, 0, 0))
+	var pied := Panel.new()
+	pied.mouse_filter = MOUSE_FILTER_IGNORE
+	pied.position = Vector2(0, cadre.size.y - 42)
+	pied.size = Vector2(cadre.size.x, 42)
+	pied.add_theme_stylebox_override("panel", Style.ouvert_en_bas(Style.boite(Style.BLANC, Color.TRANSPARENT, 0, RAYON, 0, 0)))
+	b.add_child(pied)
+	# Le pied est blanc sur la carte blanche : un filet pâle referme la carte.
+	var tour := Panel.new()
+	tour.mouse_filter = MOUSE_FILTER_IGNORE
+	tour.size = cadre.size
+	b.add_child(tour)
+	var image := Pose.image(b, Rect2(19, 4, 67, 67), Objets.illustration(id))
+	var titre := Pose.texte(b, Rect2(4, 75, 97, 20), 13, Style.ENCRE)
+	Pose.image(b, Rect2(22, 94, 18, 18), Objets.icone_effet(partie.atelier.recettes[id].effet))
+	var bonus := Pose.texte(b, Rect2(43, 93, 58, 20), 13, Style.REUSSITE_TEXTE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	boutons[id] = b
-	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus})
+	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus, "tour": tour, "fond": fond.darkened(0.06)})
 
 
+static func _cercler(b: Button, choisie: bool) -> void:
+	var vue: Dictionary = b.get_meta("vue")
+	b.set_pressed_no_signal(choisie)
+	if vue.get("choisie") == choisie:
+		return
+	vue.choisie = choisie
+	var forme := Style.anneau_selection(16) if choisie else Style.boite(Color.TRANSPARENT, vue.fond, 2, 16, 0, 0)
+	vue.tour.add_theme_stylebox_override("panel", forme)
+
+
+## L'objet choisi en grand sur son socle lumineux, sa carte dessous.
 func _construire_fiche() -> void:
-	illustration = Pose.image(self, Rect2(540, 80, 116, 116))
-	nom = Pose.texte(self, Rect2(668, 82, 190, 30), 21, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
-	effet = Pose.texte(self, Rect2(668, 111, 190, 24), 15, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
-	detail = Pose.texte(self, Rect2(668, 137, 190, 62), 13, Style.CONTOUR, false, HORIZONTAL_ALIGNMENT_LEFT)
+	var socle := Style.Socle.new(0.62)
+	socle.size = Vector2(230, 70)
+	socle.position = Vector2(FICHE.get_center().x - 115, 133)
+	add_child(socle)
+	illustration = Pose.image(self, Rect2(FICHE.get_center().x - 60, 60, 120, 120))
+	var x := FICHE.position.x + 14
+	nom = Pose.texte(self, Rect2(x, 214, 308, 28), 22, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	nom.clip_text = true
+	effet = Pose.texte(self, Rect2(x, 214, 308, 28), 16, Style.REUSSITE_TEXTE, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	detail = Pose.texte(self, Rect2(x, 243, 308, 38), 13, Style.SECONDAIRE, false, HORIZONTAL_ALIGNMENT_LEFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_titre_chances = Pose.texte(self, Rect2(534, 326, 326, 20), 13, Style.OR)
+	_titre_chances = Pose.texte(self, Rect2(x, 396, 308, 20), 13, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	for rang: int in partie.atelier.qualites.size():
-		var l := Pose.texte(self, Rect2(530 + rang * 67, 348, 64, 46), 16, Style.CONTOUR)
+		var l := Pose.texte(self, Rect2(x + rang * 62, 418, 60, 44), 15, Style.ENCRE)
 		l.mouse_filter = MOUSE_FILTER_PASS
 		l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		l.add_theme_stylebox_override("normal", Style.boite(Style.CREME, Objets.couleur(rang), 3, 10, 0, 4))
-		noms_qualites.append(Pose.texte(l, Rect2(3, 20, 58, 23), 11, Style.CONTOUR, false))
+		l.add_theme_stylebox_override("normal", Style.boite(Style.BLANC, Objets.couleur(rang), 2, 13, 0, 3))
+		noms_qualites.append(Pose.texte(l, Rect2(4, 21, 52, 18), 11, Style.ENCRE))
 		chances.append(l)
-	_possede = Pose.texte(self, Rect2(534, 395, 326, 22), 13, Style.CREME, false)
-	moins = Pose.bouton(self, Rect2(534, 420, 54, 42), _changer_quantite.bind(-1), 24)
+	_possede = Pose.texte(self, Rect2(x, 463, 308, 20), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	moins = Pose.bouton(self, Rect2(x, 484, 48, 40), _changer_quantite.bind(-1))
 	moins.text = "−"
-	nombre = Pose.texte(self, Rect2(592, 420, 112, 42), 26, Style.CREME)
-	nombre.add_theme_stylebox_override("normal", Style.boite(Color("1f110e8c"), Style.OR, 1, 12, 0, 0))
-	plus = Pose.bouton(self, Rect2(708, 420, 54, 42), _changer_quantite.bind(1), 24)
+	nombre = Pose.texte(self, Rect2(x + 54, 484, 112, 40), 24, Style.ENCRE)
+	nombre.add_theme_stylebox_override("normal", Style.boite(Style.BLANC, Style.RAIL_BARRE, 2, 14, 0, 0))
+	plus = Pose.bouton(self, Rect2(x + 172, 484, 48, 40), _changer_quantite.bind(1))
 	plus.text = "+"
-	maximum = Pose.bouton(self, Rect2(770, 420, 90, 42), func() -> void:
+	maximum = Pose.bouton(self, Rect2(x + 226, 484, 82, 40), func() -> void:
 		quantite = maxi(1, partie.fabricables(recette))
-		actualiser(), 15, Style.OR)
-	fabriquer = Pose.bouton(self, Rect2(534, 468, 326, 52), _commander, 18, Color("9ceac4"))
+		actualiser())
+	for b: Button in [moins, plus]:
+		Style.bouton_secondaire(b, 22)
+	Style.bouton_secondaire(maximum, 15)
+	fabriquer = Pose.bouton(self, Rect2(x, 530, 308, 50), _commander)
+	Style.bouton_principal(fabriquer, 18)
+	# La police s'ajuste à la place : sans cela, un manque trop long élargissait le bouton pour de bon.
+	for b: Button in [fabriquer, batiment]:
+		b.clip_text = true
 
 
 func _ajouter_ingredient() -> void:
-	var ligne := Control.new()
+	var ligne := Panel.new()
 	ligne.mouse_filter = MOUSE_FILTER_IGNORE
-	ligne.size = Vector2(326, 36)
+	ligne.size = Vector2(308, 34)
 	add_child(ligne)
-	var c := CaseObjet.new(36)
+	var c := CaseObjet.new(28)
+	c.position = Vector2(4, 3)
 	c.mouse_filter = MOUSE_FILTER_IGNORE
 	c.focus_mode = FOCUS_NONE
 	ligne.add_child(c)
-	var titre := Pose.texte(ligne, Rect2(46, 0, 171, 36), 14, Style.CREME, false, HORIZONTAL_ALIGNMENT_LEFT)
-	var compte := Pose.texte(ligne, Rect2(222, 0, 104, 36), 18, ASSEZ, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	var titre := Pose.texte(ligne, Rect2(40, 0, 160, 34), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	var compte := Pose.texte(ligne, Rect2(204, 0, 94, 34), 16, ASSEZ, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	ingredients.append({"ligne": ligne, "case": c, "titre": titre, "compte": compte})
 
 
 func _construire_commandes() -> void:
 	var x := COMMANDES.position.x + 12
-	file = Pose.texte(self, Rect2(x, 70, 252, 26), 17, Style.OR)
-	_vide = Pose.texte(self, Rect2(x + 10, 120, 232, 150), 15, Style.CREME, false)
+	file = Pose.texte(self, Rect2(x, 70, 224, 28), 16, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_vide = Pose.texte(self, Rect2(x + 6, 120, 212, 240), 14, Style.SECONDAIRE, true)
 	_vide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for i: int in partie.atelier.capacite:
-		var ligne := Control.new()
-		ligne.position = Vector2(x, 100 + i * 51)
-		ligne.size = Vector2(252, 48)
+		var ligne := Panel.new()
+		ligne.position = Vector2(x, 102 + i * 63)
+		ligne.size = Vector2(224, 58)
+		# La première avance, les autres attendent.
+		ligne.add_theme_stylebox_override("panel", Style.boite(Style.REUSSITE_PALE if i == 0 else Style.BOUTON_CLAIR,
+			Color.TRANSPARENT, 0, 14, 0, 0))
 		add_child(ligne)
-		var c := CaseObjet.new(48)
+		var c := CaseObjet.new(46)
+		c.position = Vector2(6, 6)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		c.focus_mode = FOCUS_NONE
 		ligne.add_child(c)
-		var titre := Pose.texte(ligne, Rect2(56, 0, 152, 20), 14, Style.CREME, true, HORIZONTAL_ALIGNMENT_LEFT)
-		var reste := Pose.texte(ligne, Rect2(56, 18, 152, 18), 13, Style.OR, false, HORIZONTAL_ALIGNMENT_LEFT)
+		var titre := Pose.texte(ligne, Rect2(60, 5 if i == 0 else 10, 124, 19), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+		var reste := Pose.texte(ligne, Rect2(60, 24 if i == 0 else 29, 122, 18), 12, Style.ENCRE, false, HORIZONTAL_ALIGNMENT_LEFT)
 		var jauge := ProgressBar.new()
-		Village.jauge(jauge)
-		jauge.mouse_filter = MOUSE_FILTER_IGNORE
-		jauge.position = Vector2(56, 38)
-		jauge.size = Vector2(152, 9)
-		jauge.custom_minimum_size.y = 9
+		Style.barre(jauge, Style.REUSSITE, Style.BLANC)
+		jauge.position = Vector2(60, 44)
+		jauge.size = Vector2(124, 8)
 		ligne.add_child(jauge)
 		var annuler := Pose.BoutonSuivi.new()
-		Pose.bouton(ligne, Rect2(214, 7, 36, 34), _annuler.bind(i), 18, Style.CREME, annuler)
+		Pose.bouton(ligne, Rect2(188, 14, 30, 30), _annuler.bind(i), 18, Style.BLANC, annuler)
+		Style.bouton_danger(annuler, 18)
+		for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			annuler.get_theme_stylebox(etat).set_content_margin_all(0)
 		annuler.text = "×"
 		annuler.button_down.connect(func() -> void: _commande_appuyee = commandes[i].id)
 		# Au deuxième appui, la croix peut déjà viser la commande suivante.
@@ -203,10 +249,10 @@ func _construire_commandes() -> void:
 			if e is InputEventMouseButton and e.double_click and e.button_index == MOUSE_BUTTON_LEFT:
 				annuler.accept_event())
 		commandes.append({"ligne": ligne, "case": c, "titre": titre, "reste": reste, "jauge": jauge, "annuler": annuler, "id": 0})
-	_titre_dernieres = Pose.texte(self, Rect2(x, 362, 252, 26), 15, Style.OR)
+	_titre_dernieres = Pose.texte(self, Rect2(x, 424, 224, 28), 16, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	for i: int in DERNIERES:
-		var c := CaseObjet.new(58)
-		c.position = Vector2(x + 1 + (i % 4) * 64, 394 + floori(i / 4.0) * 64)
+		var c := CaseObjet.new(50)
+		c.position = Vector2(x + (i % 4) * 58, 458 + floori(i / 4.0) * 60)
 		c.pressed.connect(_voir_derniere.bind(i))
 		add_child(c)
 		dernieres.append(c)
@@ -265,17 +311,23 @@ func _voir_derniere(i: int) -> void:
 
 func actualiser() -> void:
 	quantite = clampi(quantite, 1, maxi(1, partie.fabricables(recette)))
+	_titre.text = Langues.texte("ONGLET_ATELIER")
 	var revenus := partie.revenus_nets(partie.revenus())
+	var police := 13
 	for poste: Dictionary in partie.postes():
 		var stock: Label = stocks[poste.ressource]
 		stock.text = "%d  %s" % [floori(partie.ressources[poste.ressource]),
 			Langues.texte("VILLAGE_TAUX", [Langues.taux(float(revenus[poste.id]))])]
 		stock.tooltip_text = Langues.ressource(poste.ressource)
-		Pose.ajuster(stock, 16)
+		Pose.ajuster(stock, 13)
+		police = mini(police, stock.get_theme_font_size("font_size"))
+	# Quatre nombres, une seule taille : celle du plus long.
+	for stock: Label in stocks.values():
+		stock.add_theme_font_size_override("font_size", police)
 	batiment.text = Langues.texte("ATELIER_NIVEAU", [Village.nom("atelier"), partie.village.niveaux.atelier,
 		100 - partie.atelier.chances()[0]])
 	batiment.tooltip_text = Langues.texte("ATELIER_NIVEAU_AIDE")
-	Pose.ajuster_bouton(batiment, 14)
+	Pose.ajuster_bouton(batiment, 13)
 	_actualiser_recettes()
 	_actualiser_fiche()
 	_actualiser_commandes()
@@ -287,8 +339,7 @@ func _actualiser_recettes() -> void:
 		_titres[place].text = Objets.emplacement(place)
 	var places: Array = Partie.Atelier.TENUE_VIDE.keys()
 	for i: int in onglets.size():
-		onglets[i].text = " · ".join(places.slice(i * PLACES_PAR_PAGE, (i + 1) * PLACES_PAR_PAGE).map(Objets.emplacement))
-		Pose.ajuster_bouton(onglets[i], 13)
+		_pages_choix.ecrire(i, " · ".join(places.slice(i * PLACES_PAR_PAGE, (i + 1) * PLACES_PAR_PAGE).map(Objets.emplacement)))
 	for id: String in boutons:
 		var modele: Dictionary = partie.atelier.recettes[id]
 		var b: Button = boutons[id]
@@ -301,7 +352,7 @@ func _actualiser_recettes() -> void:
 		vue.bonus.text = "+" + Objets.pourcent(modele.bonus)
 		b.tooltip_text = Objets.nom(id) + "\n" + Objets.bonus(modele, modele.bonus)
 		b.accessibility_name = b.tooltip_text.replace("\n", " · ")
-		b.set_pressed_no_signal(id == recette)
+		_cercler(b, id == recette)
 
 
 ## Les lignes se partagent la même hauteur pour garder les boutons en place d'une recette à l'autre.
@@ -315,16 +366,21 @@ func _actualiser_ingredients(prix: Dictionary) -> void:
 		ligne.visible = i < ressources.size()
 		if not ligne.visible:
 			continue
-		var centre := 206 + (i + 0.5) * 120 / ressources.size()
-		ligne.position = Vector2(534, centre - ligne.size.y / 2)
+		var centre := 282 + (i + 0.5) * 112 / ressources.size()
+		ligne.position = Vector2(FICHE.position.x + 14, centre - ligne.size.y / 2)
 		var ressource: String = ressources[i]
 		var stock: float = partie.ressources[ressource]
 		vue.case.afficher(Objets.illustration(ressource), 0)
 		vue.titre.text = Langues.ressource(ressource)
 		Pose.ajuster(vue.titre, 14)
 		vue.compte.text = "%d/%d" % [floori(stock), prix[ressource]]
-		Pose.ajuster(vue.compte, 18)
-		vue.compte.add_theme_color_override("font_color", ASSEZ if stock >= prix[ressource] else MANQUE)
+		Pose.ajuster(vue.compte, 16)
+		var assez: bool = stock >= prix[ressource]
+		vue.compte.add_theme_color_override("font_color", ASSEZ if assez else MANQUE)
+		if vue.get("assez") != assez:
+			vue.assez = assez
+			ligne.add_theme_stylebox_override("panel", Style.boite(Style.BOUTON_CLAIR if assez else Style.DANGER_PALE,
+				Color.TRANSPARENT, 0, 12, 0, 0))
 
 
 func _actualiser_fiche() -> void:
@@ -332,10 +388,12 @@ func _actualiser_fiche() -> void:
 	var modele: Dictionary = a.recettes[recette]
 	illustration.texture = Objets.illustration(recette)
 	nom.text = Objets.nom(recette)
-	Pose.ajuster(nom, 21)
 	effet.text = Objets.bonus(modele, modele.bonus, true)
 	effet.tooltip_text = Objets.bonus(modele, modele.bonus)
 	Pose.ajuster(effet, 16)
+	# Le nom et le bonus se partagent la même ligne.
+	nom.size.x = 300 - effet.get_combined_minimum_size().x
+	Pose.ajuster(nom, 22)
 	detail.text = Objets.detail(recette)
 	var prix := a.prix(recette, quantite)
 	_actualiser_ingredients(prix)
@@ -346,15 +404,16 @@ func _actualiser_fiche() -> void:
 		var qualite := noms_qualites[rang]
 		chance.text = Objets.pourcent(parts[rang] / 100.0)
 		qualite.text = Objets.qualite(rang, a.qualites)
-		Pose.ajuster(qualite, 12)
-		# À 0 %, inverser le contraste sans atténuer le nom, enfant du pourcentage.
+		# À 0 %, l'étiquette s'éteint : fond gris, texte encore lisible.
 		var disponible := parts[rang] > 0
 		var boite := chance.get_theme_stylebox("normal") as StyleBoxFlat
-		boite.bg_color = Style.CREME.lerp(boite.border_color, 0.34) if disponible else Style.CONTOUR
-		var encre := Style.CONTOUR if disponible else Style.CREME
+		boite.bg_color = Style.QUALITES_PALES[rang] if disponible else Style.ETEINT
+		boite.border_color = Objets.couleur(rang) if disponible else Style.RAIL_BARRE
+		var encre: Color = Style.QUALITES_TEXTES[rang] if disponible else Style.SECONDAIRE
 		chance.add_theme_color_override("font_color", encre)
 		qualite.add_theme_color_override("font_color", encre)
 		chance.tooltip_text = "%s\n%s" % [qualite.text, Objets.bonus(modele, a.bonus(recette, rang))]
+	_repartir_chances()
 	var portes := partie.porteurs()
 	var total := 0
 	var sur_mons := 0
@@ -364,6 +423,25 @@ func _actualiser_fiche() -> void:
 			sur_mons += int(portes.has(id))
 	_possede.text = Langues.texte("ATELIER_STOCK", [total - sur_mons, sur_mons])
 	_actualiser_achat(modele, prix)
+
+
+## Chaque étiquette prend la place de son nom : « Légendaire » reste lisible à côté de « Rare ».
+func _repartir_chances() -> void:
+	const ECART := 2.0
+	var police := noms_qualites[0].get_theme_font("font")
+	var largeurs: Array[float] = []
+	var libre := FICHE.size.x - 28 - ECART * (chances.size() - 1)
+	for l: Label in noms_qualites:
+		largeurs.append(maxf(30.0, ceilf(police.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x)))
+		libre -= largeurs[-1]
+	var x := FICHE.position.x + 14
+	for rang: int in chances.size():
+		var largeur := largeurs[rang] + libre / chances.size()
+		chances[rang].position.x = x
+		chances[rang].size.x = largeur
+		noms_qualites[rang].size.x = largeur - 8
+		Pose.ajuster(noms_qualites[rang], 11)
+		x += largeur + ECART
 
 
 func _actualiser_achat(modele: Dictionary, prix: Dictionary) -> void:
@@ -385,11 +463,13 @@ func _actualiser_achat(modele: Dictionary, prix: Dictionary) -> void:
 	else:
 		fabriquer.text = "%s%s\n%s" % [Langues.texte("ATELIER_CREER"), "  ×%d" % quantite if quantite > 1 else "",
 			Langues.duree(float(modele.secondes) * quantite)]
-	Pose.ajuster_bouton(fabriquer, 18)
+	# Deux lignes tiennent dans la hauteur du bouton à 16.
+	Pose.ajuster_bouton(fabriquer, 16 if fabriquer.text.contains("\n") else 18)
 	# Si les manques tiennent mal sur une ligne, garder le nom et le nombre du dernier ingrédient ensemble.
 	if fabriquer.get_theme_font_size("font_size") < 14 and fabriquer.text.contains(" + "):
 		fabriquer.text = "\n+ ".join(fabriquer.text.rsplit(" + ", true, 1))
-		Pose.ajuster_bouton(fabriquer, 18)
+		Pose.ajuster_bouton(fabriquer, 16)
+	fabriquer.size.y = 50
 	Style.desactiver(fabriquer, pleine or possibles == 0)
 
 
@@ -421,8 +501,8 @@ func _actualiser_commandes() -> void:
 		else:
 			vue.reste.text += " · " + Langues.texte("ATELIER_PLACE")
 			vue.annuler.informer(Langues.texte("ATELIER_ANNULER_BLOQUE", [Langues.quantites(manque)]))
-		vue.reste.add_theme_color_override("font_color", Style.OR if manque.is_empty() else MANQUE)
-		Pose.ajuster(vue.reste, 13)
+		vue.reste.add_theme_color_override("font_color", Style.ENCRE if manque.is_empty() else MANQUE)
+		Pose.ajuster(vue.reste, 12)
 		vue.annuler.accessibility_name = vue.annuler.tooltip_text + " · " + vue.titre.text
 
 

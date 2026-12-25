@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<style>
+svg{--corps:#a9a2c4;--ombre:#837ba4;--reflet:#d3cee6}
+svg.v1{--corps:#ffc93a;--ombre:#eb9d1c;--reflet:#ffe88f}
+svg.v2{--corps:#3fd0c9;--ombre:#229fa6;--reflet:#9cf0e6}
+svg.v3{--corps:#dfe8f7;--ombre:#a9bbdb;--reflet:#ffffff}
+</style>
+<defs>
+<path id="tete" d="M190 256C184 176 238 126 306 118C300 104 306 90 322 84C324 96 334 102 348 104C362 108 368 116 368 126C412 138 444 178 450 232C466 242 474 258 472 276C466 318 420 352 346 354C270 356 204 340 186 304C180 288 182 270 190 256Z"/>
+<path id="corps" d="M252 330C224 366 212 430 230 472C262 492 384 492 412 472C428 428 414 366 388 330Z"/>
+<clipPath id="ct"><use href="#tete"/></clipPath>
+<clipPath id="cc"><use href="#corps"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+<!-- queue mécanique : ressort et engrenage -->
+<path d="M236 460C176 480 120 460 104 412C92 372 110 336 124 312" fill="none" stroke-width="33"/><path d="M236 460C176 480 120 460 104 412C92 372 110 336 124 312" fill="none" stroke="#f2b43a" stroke-width="16"/>
+<path d="M228 474C176 484 126 466 106 424" fill="none" stroke="#c98320" stroke-width="6"/>
+<path d="M236 460C176 480 120 460 104 412C92 372 110 336 124 312" fill="none" stroke-width="22" stroke-linecap="butt" stroke-dasharray="6 26" stroke-dashoffset="-14"/>
+<g transform="translate(128 266) scale(1.12)"><path d="M-10 -52H10L14 -38L26 -32L40 -40L52 -24L42 -12L44 2L58 10L52 28L36 28L26 38L28 54L8 58L0 44L-14 42L-26 52L-42 40L-36 24L-42 10L-58 6L-56 -14L-40 -18L-32 -30L-38 -44L-20 -52Z" fill="#f2b43a" stroke-width="8"/><path d="M44 2L58 10L52 28L36 28L26 38L28 54L8 58L0 44L-14 42L-26 52L-42 40L-36 24C-6 36 28 28 44 2Z" fill="#c98320" stroke="none"/><path d="M-10 -52H10L14 -38L26 -32L40 -40L52 -24L42 -12L44 2L58 10L52 28L36 28L26 38L28 54L8 58L0 44L-14 42L-26 52L-42 40L-36 24L-42 10L-58 6L-56 -14L-40 -18L-32 -30L-38 -44L-20 -52Z" fill="none" stroke-width="8"/><circle r="17" fill="#fff0dc" stroke-width="7"/><path d="M-24 -26C-18 -32 -10 -35 -2 -35" fill="none" stroke="#ffe08a" stroke-width="8"/></g>
+<!-- oreilles -->
+<path d="M206 226C150 214 128 150 152 106C184 62 262 82 280 156Z" fill="var(--corps)"/><path d="M212 200C174 190 158 146 176 118C198 92 244 108 258 158Z" fill="#ffb3a8" stroke="none"/><path d="M222 192C194 180 182 152 194 134C210 124 236 138 246 166Z" fill="#ee9188" stroke="none"/>
+<path d="M364 144C358 84 398 50 440 66C478 86 482 154 436 194Z" fill="var(--corps)"/><path d="M388 146C384 104 408 82 434 92C456 108 456 146 426 172Z" fill="#ffb3a8" stroke="none"/>
+<!-- corps -->
+<use href="#corps" fill="var(--corps)"/>
+<g clip-path="url(#cc)" stroke="none"><path d="M210 330C200 420 210 480 252 490C232 440 246 392 290 356Z" fill="var(--ombre)"/><path d="M230 326H410V370C364 388 290 388 236 364Z" fill="var(--ombre)"/><path d="M282 396C262 440 280 492 330 492C382 492 392 440 372 396Z" fill="#fff6ea"/></g>
+<!-- pieds -->
+<path d="M190 474C188 442 214 426 244 430C274 436 290 458 284 482C278 500 206 502 196 492C191 488 190 482 190 474Z" fill="#ffd0c4"/>
+<path d="M352 482C346 458 362 436 392 430C422 426 446 442 446 474C446 482 445 488 442 492C432 502 358 500 352 482Z" fill="#ffd0c4"/>
+<path d="M214 496V482M238 497V483M378 497V483M404 496V482" fill="none" stroke-width="5"/>
+<!-- tête -->
+<use href="#tete" fill="var(--corps)"/>
+<g clip-path="url(#ct)" stroke="none">
+<path d="M190 270C200 236 242 226 268 244C300 262 330 262 352 240C372 256 396 252 420 226C452 226 474 250 476 280C466 334 410 366 330 362C250 360 176 336 190 270Z" fill="#fff6ea"/>
+<path d="M176 290C222 334 290 340 346 336C404 332 446 314 480 276V380H176Z" fill="#e6d8d4"/>
+<ellipse cx="236" cy="298" rx="21" ry="13" fill="#ff9d94"/><ellipse cx="456" cy="284" rx="12" ry="11" fill="#ff9d94"/>
+</g>
+<!-- lunettes d'atelier : l'accessoire -->
+<path d="M190 226C206 166 256 136 326 134C388 134 430 160 446 208C450 194 444 178 436 166C408 126 366 112 322 112C256 114 204 150 190 206Z" fill="#8a4f3a" stroke-width="7"/>
+<circle cx="292" cy="156" r="40" fill="#ff9a2e" stroke-width="8"/><circle cx="386" cy="150" r="36" fill="#ff9a2e" stroke-width="8"/>
+<path d="M258 172C272 200 314 200 327 172C322 206 266 208 258 172ZM356 166C368 190 406 190 417 164C412 196 364 198 356 166Z" fill="#d96f14" stroke="none"/>
+<circle cx="293" cy="155" r="25" fill="#7fd4ff" stroke-width="7"/><circle cx="387" cy="149" r="22" fill="#7fd4ff" stroke-width="7"/>
+<path d="M280 160L298 140M374 153L390 136" stroke="#fff" stroke-width="8" fill="none"/>
+<!-- yeux -->
+<g stroke="none" transform="translate(6 0)">
+<ellipse cx="287" cy="246" rx="34" ry="40" fill="#2b2033"/><ellipse cx="284" cy="247" rx="28" ry="34" fill="#fff"/><ellipse cx="293" cy="247" rx="27" ry="35" fill="#2b2033"/><path d="M270 262C282 254 304 254 317 262C313 276 304 281 293 281C282 281 273 275 270 262Z" fill="#3a78d8"/><circle cx="286" cy="231" r="11.500" fill="#fff"/><circle cx="304" cy="262" r="5" fill="#fff"/>
+<ellipse cx="404" cy="238" rx="25" ry="37" fill="#2b2033"/><path d="M414 263C422 252 424 232 418 216C428 230 428 252 414 263Z" fill="#fff"/><path d="M386 254C394 246 408 246 419 252C416 266 410 271 402 271C394 271 388 265 386 254Z" fill="#3a78d8"/><circle cx="397" cy="223" r="9.500" fill="#fff"/><circle cx="409" cy="252" r="4" fill="#fff"/></g>
+<!-- museau -->
+<path d="M348 268Q361 262 374 267Q372 279 361 281Q351 279 348 268Z" fill="#f0797c" stroke-width="5"/>
+<path d="M334 291Q349 298 361 286Q375 297 390 288Q390 326 363 327Q336 325 334 291Z" fill="#7a2440" stroke-width="6"/><path d="M343 314Q361 301 380 311Q374 323 362 323Q349 322 343 314Z" fill="#ff8b94" stroke="none"/><path d="M352 294L361 288L371 294V303H352Z" fill="#fff" stroke-width="4"/>
+<!-- pattes avant -->
+<path d="M246 372C232 396 242 424 268 432C290 438 314 432 316 416C316 402 302 398 288 398C284 390 284 382 286 374" fill="var(--corps)" stroke-width="8"/>
+<path d="M398 368C412 390 404 418 382 426C362 432 340 428 338 412C338 400 350 394 364 394C368 386 368 378 366 370" fill="var(--corps)" stroke-width="8"/>
+<path d="M300 428V418M352 422V412" fill="none" stroke-width="5"/>
+</g></svg>

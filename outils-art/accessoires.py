@@ -2,8 +2,9 @@
 
 Commandes (depuis la racine du dépôt) :
   python outils-art/accessoires.py generer [id...]   demande les images à ChatGPT -> art/sources/cosmetiques/<id>.png
-  python outils-art/accessoires.py images            dessins vectoriels et couveuse redorée -> assets/cosmetiques/
+  python outils-art/accessoires.py images            dessins vectoriels de art/cosmetiques/ -> assets/cosmetiques/
                                                      (une image de art/sources/cosmetiques/ passe devant)
+  python outils-art/accessoires.py objets [nom...]   art/sources/cartoon/objets/<nom>.svg -> assets/caravane/<nom>.png
   python outils-art/accessoires.py ancrages          calcule tête et cou depuis les PNG, applique CORRECTIONS
   python outils-art/accessoires.py planche <dossier> [id...]  peint chaque accessoire sur les espèces, aux deux stades
 
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -31,6 +33,7 @@ DONNEES = RACINE / "donnees" / "cosmetiques.json"
 IMAGES = RACINE / "assets" / "cosmetiques"
 SOURCES = RACINE / "art" / "sources" / "cosmetiques"
 DESSINS = RACINE / "art" / "cosmetiques"
+OBJETS = RACINE / "art" / "sources" / "cartoon" / "objets"
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 COTE = 512
 
@@ -71,16 +74,16 @@ CORRECTIONS: dict[str, dict[str, list]] = {
         "cou": [[0.565, 0.832, 0.260, -2], [0.415, 0.612, 0.290, 0]]},
     "ornisoc": {"tete": [[0.550, 0.455, 0.385, -4], [0.637, 0.262, 0.400, -4]],
         "cou": [[0.565, 0.760, 0.290, 0], [0.625, 0.510, 0.290, 0]]},
-    "ratelou": {"tete": [[0.711, 0.644, 0.240, 8], [0.738, 0.400, 0.267, 8]],
-        "cou": [[0.622, 0.822, 0.231, -5], [0.702, 0.658, 0.249, 0]]},
-    "tricopaga": {"tete": [[0.747, 0.320, 0.222, 5], [0.782, 0.160, 0.231, 5]],
-        "cou": [[0.733, 0.578, 0.249, 5], [0.733, 0.418, 0.276, 10]]},
-    "bricolin": {"tete": [[0.702, 0.400, 0.249, 10], [0.720, 0.240, 0.293, 15]],
-        "cou": [[0.658, 0.604, 0.222, 8], [0.658, 0.484, 0.276, 10]]},
-    "baobo": {"tete": [[0.542, 0.476, 0.418, 0], [0.391, 0.342, 0.524, -3]],
-        "cou": [[0.622, 0.733, 0.240, 5], [0.511, 0.636, 0.356, 0]]},
-    "poelpe": {"tete": [[0.409, 0.413, 0.400, -5], [0.422, 0.262, 0.409, -3]],
-        "cou": [[0.569, 0.644, 0.276, 0], [0.600, 0.556, 0.276, 0]]},
+    "ratelou": {"tete": [[0.612, 0.425, 0.400, -3], [0.645, 0.345, 0.460, 0]],
+        "cou": [[0.625, 0.768, 0.290, -2], [0.645, 0.720, 0.290, -2]]},
+    "tricopaga": {"tete": [[0.575, 0.470, 0.400, -2], [0.615, 0.350, 0.440, -2]],
+        "cou": [[0.590, 0.765, 0.280, 0], [0.605, 0.635, 0.340, -2]]},
+    "bricolin": {"tete": [[0.590, 0.440, 0.440, -2], [0.665, 0.300, 0.460, 2]],
+        "cou": [[0.590, 0.750, 0.300, -2], [0.625, 0.680, 0.360, -2]]},
+    "baobo": {"tete": [[0.475, 0.430, 0.460, -2], [0.375, 0.430, 0.500, -2]],
+        "cou": [[0.460, 0.830, 0.310, -2], [0.375, 0.805, 0.320, -2]]},
+    "poelpe": {"tete": [[0.420, 0.480, 0.440, -3], [0.470, 0.360, 0.480, -2]],
+        "cou": [[0.420, 0.800, 0.360, -2], [0.475, 0.750, 0.340, -2]]},
     "mirelou": {"tete": [None, [0.378, 0.253, 0.258, 0]],
         "cou": [[0.600, 0.618, 0.249, -5], [0.400, 0.538, 0.276, 8]]},
     "geobon": {"cou": [None, [0.556, 0.529, 0.222, 0]]},
@@ -132,44 +135,31 @@ def generer(ids: list[str]) -> int:
     return code
 
 
-def rendre_svg(source: Path) -> Image.Image:
-    """Chrome sans fenêtre dessine le SVG en 1024 px, réduit ensuite à 512 avec lissage."""
+def rendre_svg(source: Path, taille: tuple[int, int] = (COTE, COTE)) -> Image.Image:
+    """Chrome sans fenêtre dessine le SVG en double taille, réduit ensuite avec lissage."""
+    large, haut = 2 * taille[0], 2 * taille[1]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
         page, sortie = Path(dossier) / "page.html", Path(dossier) / "rendu.png"
-        page.write_text("<style>*{margin:0}svg{display:block;width:1024px;height:1024px}</style>"
-                        + source.read_text("utf-8"), "utf-8")
+        page.write_text(f"<style>*{{margin:0}}svg{{display:block;width:{large}px;height:{haut}px}}</style>"
+                        + source.read_text("utf-8"), "utf-8", newline="")
         subprocess.run([str(CHROME), "--headless", "--disable-gpu", "--hide-scrollbars", f"--user-data-dir={dossier}/profil",
-                        "--default-background-color=00000000", "--window-size=1024,1024",
+                        "--default-background-color=00000000", f"--window-size={large},{haut}",
                         f"--screenshot={sortie}", page.as_uri()], check=True, capture_output=True, timeout=60)
         with Image.open(sortie) as image:
-            return image.convert("RGBA").resize((COTE, COTE), Image.LANCZOS)
+            return image.convert("RGBA").resize(taille, Image.LANCZOS)
 
 
-def degrade(t: np.ndarray, tons: list[tuple[float, str]]) -> np.ndarray:
-    teintes = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for _, c in tons], float)
-    return np.stack([np.interp(t, [p for p, _ in tons], teintes[:, i]) for i in range(3)], -1)
+def taille_svg(source: Path) -> tuple[int, int]:
+    """La taille de l'image du jeu, écrite dans les attributs width et height du dessin."""
+    racine = ElementTree.parse(source).getroot()
+    return int(racine.get("width")), int(racine.get("height"))
 
 
-def dorer(image: Image.Image) -> Image.Image:
-    """La couveuse actuelle en or : la roche et la mousse prennent un dégradé doré, l'herbe devient un coussin crème.
-    Le contour, les fleurs et les cristaux gardent leur couleur, la silhouette ne change pas."""
-    rgba = np.asarray(image.convert("RGBA")).astype(float)
-    h, s, _ = chaine.rgb_vers_hsv(rgba[..., :3])
-    haut, large = h.shape
-    y, x = np.mgrid[0:haut, 0:large]
-    # Le plateau est une ellipse : au-dedans l'herbe, au-dehors la roche.
-    plateau = np.hypot((x - large * 0.5) / (large * 0.485), (y - haut * 0.40) / (haut * 0.36))
-    dedans = chaine.rampe(plateau, 1.02, 0.96)
-    lum = rgba[..., :3] @ np.array([0.299, 0.587, 0.114]) / 255.0
-    vert = ndimage.gaussian_filter(((h > 55) & (h < 170) & (s > 0.25)).astype(float), 0.8)
-    bleu = ((h > 185) & (h < 290) & (s > 0.18)).astype(float)
-    coussin = degrade(lum, [(0.0, "5a2c14"), (0.25, "b86a1c"), (0.5, "f3bb45"), (0.72, "ffe596"), (1.0, "fffbe6")])
-    metal = degrade(lum, [(0.0, "3a1d22"), (0.16, "8a4a16"), (0.34, "e08f1c"), (0.52, "ffcf3f"), (0.72, "fff09a"),
-                          (1.0, "fffdf0")])
-    poids_coussin, poids_metal = (dedans * vert)[..., None], ((1 - dedans) * (1 - bleu))[..., None]
-    rgb = rgba[..., :3] * (1 - poids_coussin) + coussin * poids_coussin
-    rgb = rgb * (1 - poids_metal) + metal * poids_metal
-    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), rgba[..., 3]]).astype(np.uint8), "RGBA")
+def objets(noms: list[str]) -> int:
+    """Le cadrage est celui du viewBox : les écrans lisent ces images sans recadrage."""
+    for source in [OBJETS / f"{nom}.svg" for nom in noms] or sorted(OBJETS.glob("*.svg")):
+        rendre_svg(source, taille_svg(source)).save(RACINE / "assets" / "caravane" / f"{source.stem}.png", optimize=True)
+    return 0
 
 
 def au_ras(image: Image.Image, marge: int = 0) -> Image.Image:
@@ -188,10 +178,11 @@ def images() -> int:
             image = rendre_svg(DESSINS / f"{nom}.svg")
         # Presque au ras du dessin : l'ancrage donne la largeur visible. Sans ce filet vide, le bord se lisse mal en jeu.
         au_ras(image, 6).save(cible)
-    socle = Image.open(RACINE / "assets" / "caravane" / "socle.png").convert("RGBA")
+    dessin = DESSINS / "couveuse_doree.svg"
     source = SOURCES / "couveuse_doree.png"
-    doree = au_ras(Image.open(source).convert("RGBA")).resize(socle.size, Image.LANCZOS) if source.exists() else dorer(socle)
-    doree.save(IMAGES / "couveuse_doree.png")
+    doree = (au_ras(Image.open(source).convert("RGBA")).resize(taille_svg(dessin), Image.LANCZOS) if source.exists()
+             else rendre_svg(dessin, taille_svg(dessin)))
+    doree.save(IMAGES / "couveuse_doree.png", optimize=True)
     return 0
 
 
@@ -300,6 +291,8 @@ def planche(dossier: Path, cote: int = 225, choix: list[str] | None = None) -> i
 def principal(argv: list[str]) -> int:
     if argv[:1] == ["generer"]:
         return generer(argv[1:])
+    if argv[:1] == ["objets"]:
+        return objets(argv[1:])
     if argv == ["images"]:
         return images()
     if argv == ["ancrages"]:

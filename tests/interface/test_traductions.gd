@@ -138,7 +138,8 @@ func test_les_objets_ont_des_miniatures_et_des_textes_distincts() -> void:
 		verifier(texture != null, "illustration de " + id)
 		if texture == null:
 			continue
-		var image := texture.get_image()
+		# Une copie : sans écran, get_image() rend l'image gardée en mémoire par Objets, commune à tout le banc.
+		var image: Image = texture.get_image().duplicate()
 		image.convert(Image.FORMAT_RGBA8)
 		image.resize(34, 34, Image.INTERPOLATE_LANCZOS)
 		verifier(image.get_used_rect().has_area(), "miniature visible de " + id)

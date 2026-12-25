@@ -4,7 +4,14 @@ extends "res://tests/cas_de_test.gd"
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
-const COMMUNES := ["verger", "socle", "oeuf", "mine", "ferme", "atelier", "cuisine", "brassard", "casque"]
+const Objets := preload("res://scripts/interface/objets_equipement.gd")
+## Les écrans posent ces images telles quelles : leur taille fait partie du contrat.
+const TAILLES := {"verger": Vector2i(832, 309), "socle": Vector2i(610, 290), "oeuf": Vector2i(582, 577),
+	"mine": Vector2i(414, 409), "ferme": Vector2i(414, 409), "atelier": Vector2i(414, 409), "cuisine": Vector2i(414, 409),
+	"brassard": Vector2i(414, 409), "casque": Vector2i(414, 409)}
+const DESSINS := ["minerai", "recolte", "outils", "plats", "combat", "grelot", "foulard", "medaille", "collier",
+	"sacoche", "cape", "hotte", "ailes", "bottes", "sabots", "patins", "chaussons",
+	"essence_souterrains", "essence_rivages", "essence_hauteurs"]
 
 
 func _importee(chemin: String) -> Texture2D:
@@ -57,11 +64,34 @@ func test_quarante_especes_deux_stades_trois_rares_et_retour_a_la_commune() -> v
 	mon.free()
 
 
-func test_neuf_illustrations_communes() -> void:
-	for nom: String in COMMUNES:
+func test_illustrations_communes_et_leurs_sources() -> void:
+	for nom: String in TAILLES.keys() + Objets.PEINTURES:
 		var texture := _importee("res://assets/caravane/%s.png" % nom)
-		if texture != null and nom == "verger":
-			verifier_egal(texture.get_size(), Vector2(832, 309), "verger HD")
+		if texture == null:
+			continue
+		verifier_egal(Vector2i(texture.get_size()), TAILLES.get(nom, Vector2i(512, 512)), "taille gardée " + nom)
+		if nom != "verger":
+			_verifier_cartoon(FileAccess.get_file_as_string("res://art/sources/cartoon/objets/%s.svg" % nom), nom)
+
+
+func test_dessins_du_code_dans_le_meme_trait() -> void:
+	for id: String in DESSINS:
+		_verifier_cartoon(Objets.ENTETE + Objets._dessin(id), id)
+		var texture := Objets.illustration(id)
+		if texture == null:
+			verifier(false, "dessin illisible " + id)
+			continue
+		var image := texture.get_image()
+		var cadre := image.get_used_rect()
+		verifier(cadre.position.x > 0 and cadre.position.y > 0 and cadre.end.x < image.get_width()
+			and cadre.end.y < image.get_height(), "dessin non coupé " + id)
+		verifier(maxi(cadre.size.x, cadre.size.y) >= image.get_width() * 0.85, "dessin lisible en petit " + id)
+
+
+## art/direction-artistique.md : trait prune, aplats, jamais de dégradé.
+func _verifier_cartoon(svg: String, nom: String) -> void:
+	verifier(svg.contains('stroke="#2b2033"'), "trait prune " + nom)
+	verifier(not svg.contains("Gradient"), "sans dégradé " + nom)
 
 
 func test_dessin_dedie_prioritaire_sans_double_teinte() -> void:

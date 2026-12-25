@@ -1,6 +1,7 @@
 ## Qualités, fusion, recyclage, quantités et échange entre Mons : les règles du nouvel inventaire.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const CHEMIN := "user://tests/qualites.json"
 
@@ -8,7 +9,7 @@ const CHEMIN := "user://tests/qualites.json"
 func _neuve(stock := 1000.0) -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 35
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for id: String in p.ressources:
 		p.ressources[id] = stock
 	return p

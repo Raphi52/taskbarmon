@@ -2,6 +2,7 @@
 ## (scripts/interface/pancarte.gd). Une partie d'avant cette règle garde ses neuf onglets.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Partie := Panneau.Partie
@@ -19,7 +20,7 @@ func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = GRAINE
 	p.hasard_butin.seed = GRAINE
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.onglets.debuter()
 	return p
 
@@ -31,7 +32,7 @@ func _ouvrir() -> Souris:
 	cas.p.hasard.seed = GRAINE
 	cas.p.hasard_butin.seed = GRAINE
 	cas.p.butin_actif = false
-	cas.p.nouvelle()
+	DepartTrio.nouvelle(cas.p)
 	cas.p.onglets.debuter()
 	var collection := Panneau.Collection.new()
 	collection.suivre(cas.p)
@@ -319,6 +320,7 @@ func test_le_jeu_commence_court_et_reprend_ou_il_en_etait() -> void:
 		var jeu: Jeu = bande.get_node("Jeu")
 		jeu.demo = etape[1]
 		(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+		DepartTrio.completer(bande.get_node("Jeu").partie)
 		verifier_egal(jeu.partie.onglets.fermes.size(), etape[2], "onglets fermés : " + etape[0])
 		if etape[0] == "partie neuve":
 			# Une pièce tombée au hasard ouvrirait aussi l'Inventaire.

@@ -1,6 +1,7 @@
 ## Le direct se lit dans la partie du joueur dès le premier clic sur la patte.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 
@@ -11,7 +12,7 @@ func _init() -> void:
 
 func test_ouverture_sur_le_verger() -> void:
 	var p := Panneau.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var c := Panneau.Collection.new()
 	c.suivre(p)
 	var panneau := Panneau.new()
@@ -27,7 +28,7 @@ func test_credit_fractionnaire_et_stock_plein() -> void:
 	var langue := TranslationServer.get_locale()
 	Panneau.Langues.choisir("fr")
 	var p := Panneau.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var v := Panneau.Aventure.new(p)
 	p.ressources.minerai = p.reglages.plafond_stock - 1.25
 	p.avancer(12.0, true)
@@ -49,7 +50,7 @@ func test_capture_et_quantites_en_anglais() -> void:
 	Panneau.Langues.choisir("en")
 	var p := Panneau.Partie.new()
 	p.hasard.seed = 35
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var v := Panneau.Aventure.new(p)
 	v.actualiser(true)
 	verifier_egal(v.titre, "Enemy · Pandarine", "première cible")

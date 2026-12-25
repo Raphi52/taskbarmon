@@ -2,12 +2,13 @@
 ## L'équipe tente la capture seule avec une chance qui suit sa force, sans objet lancé.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func test_premiere_sauvage_a_90_secondes_de_jeu_ouvert_meme_apres_reprise() -> void:
 	var partie := Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var vues: Array[Dictionary] = []
 	partie.sauvage_apparue.connect(func(s: Dictionary) -> void: vues.append(s))
 	partie.avancer(45.0, true)
@@ -26,7 +27,7 @@ func test_premiere_sauvage_a_90_secondes_de_jeu_ouvert_meme_apres_reprise() -> v
 func test_une_sauvage_toutes_les_20_a_40_minutes_de_jeu_ouvert() -> void:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 2
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var regles: Dictionary = partie.reglages["sauvages"]
 	verifier_egal([float(regles["intervalle_min_minutes"]), float(regles["intervalle_max_minutes"])], [20.0, 40.0], "réglage par défaut")
 	for i: int in 200:
@@ -52,7 +53,7 @@ func test_une_sauvage_toutes_les_20_a_40_minutes_de_jeu_ouvert() -> void:
 
 func test_la_chance_suit_la_force_de_l_equipe_et_reste_bornee() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var regles: Dictionary = partie.reglages["capture"]
 	var faible: float = partie.chance_capture(5)
 	for creature: Dictionary in partie.creatures:
@@ -69,7 +70,7 @@ func test_la_chance_suit_la_force_de_l_equipe_et_reste_bornee() -> void:
 
 func test_l_equipe_attrape_seule_et_la_sauvage_la_rejoint() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.reglages["capture"]["chance_min"] = 1.0
 	var issues: Array[bool] = []
 	partie.sauvage_resolue.connect(func(_s: Dictionary, capturee: bool) -> void: issues.append(capturee))
@@ -86,7 +87,7 @@ func test_l_equipe_attrape_seule_et_la_sauvage_la_rejoint() -> void:
 
 func test_une_sauvage_ratee_repart() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.reglages["capture"]["chance_max"] = 0.0
 	partie.reglages["capture"]["chance_min"] = 0.0
 	verifier(not partie.tenter_capture({"espece": "ornisoc", "niveau": 4}), "ratée")
@@ -96,7 +97,7 @@ func test_une_sauvage_ratee_repart() -> void:
 func test_sur_beaucoup_de_tentatives_le_taux_suit_la_chance() -> void:
 	var partie: Partie = Partie.new()
 	partie.hasard.seed = 99
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var chance: float = partie.chance_capture(3)
 	var reussites: int = 0
 	for i: int in 2000:
@@ -117,7 +118,7 @@ func _passages(chance: float, graine_vigueur: int, nombre := 60) -> Array:
 	p.hasard_butin.seed = 13
 	p.hasard_vigueur.seed = graine_vigueur
 	p.reglages.sauvages.vigoureuse.chance = chance
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var vus := []
 	for i: int in nombre:
 		p.programmer_sauvage()
@@ -157,7 +158,7 @@ func test_potentiel_minimum_et_part_des_vigoureuses() -> void:
 
 func test_vigoureuse_attrapee_gardee_et_jamais_rare() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.reglages.capture.chance_min = 1.0
 	var anciens: Array = p.vers_dict().creatures
 	var potentiel := {"combat": 60, "mine": 71, "ferme": 82, "atelier": 93, "cuisine": 100}
@@ -177,7 +178,7 @@ func test_vigoureuse_attrapee_gardee_et_jamais_rare() -> void:
 func test_recharger_ne_retire_pas_le_trait_suivant() -> void:
 	var chemin := "user://tests/vigueur-%d.json" % Time.get_ticks_usec()
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p._nouvelle_sauvage()
 	p.sauvegarder(chemin, 0.0)
 	var suite := []
@@ -196,6 +197,7 @@ func test_la_vigoureuse_se_voit_sur_la_bande_et_dans_sa_fiche() -> void:
 	effacer_partie_de_test()
 	var bande: Node = (load("res://scenes/bande.tscn") as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	var jeu = bande.get_node("Jeu")
 	var ui = bande.get_node("Interface")
 	jeu.facteur_temps = 0.0

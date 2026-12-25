@@ -2,6 +2,7 @@
 ## recopier sur Steamworks (steam/A-FAIRE-PAR-RAPHAEL.md) identique à celle du jeu.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Succes := preload("res://scripts/jeu/succes.gd")
@@ -23,7 +24,7 @@ func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 13
 	p.hasard_butin.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 
@@ -169,7 +170,7 @@ func test_fusionner_tout_compte_aussi_et_un_etat_abime_est_ignore() -> void:
 func test_la_demo_ne_donne_rien() -> void:
 	var p := Partie.new()
 	p.demonstration = true
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	jusqu_au_boss(p, 1)
 	_fabriquer(p, "legendaire")
 	p.reglages.capture.chance_min = 1.0
@@ -188,6 +189,7 @@ func _monter(chemin: String) -> void:
 	jeu._service = service
 	jeu.facteur_temps = 0.0
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, ancien)
 
 

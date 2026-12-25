@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
@@ -8,7 +9,7 @@ func _neuve() -> Partie:
 	p.hasard.seed = 2989
 	p.hasard_butin.seed = 2989
 	p.atelier.hasard.seed = 2989
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 
@@ -50,7 +51,7 @@ func _mesurer_mine(p: Partie) -> float:
 func test_rythme_depart_achat_et_relecture() -> void:
 	var p := _neuve()
 	p.avancer(89.0, true)
-	verifier_egal(p.vers_dict().talents_village, {}, "aucun achat automatique")
+	verifier_egal(p.vers_dict().talents_village, DepartTrio.TALENTS, "aucun achat automatique")
 	var initial := _mesurer_mine(p)
 	verifier(initial > 0.0, "une mine active avant l'achat")
 	_refuser(p, "mine_atelier", "parent")
@@ -71,7 +72,8 @@ func test_rythme_depart_achat_et_relecture() -> void:
 	verifier(p.sauvegarder(chemin, 1000.0), "écriture du fichier isolé")
 	var relue := Partie.new()
 	verifier(not relue.charger(chemin, 1000.0).is_empty(), "relecture réelle")
-	verifier_egal(relue.vers_dict().talents_village, {"production": 1, "mine_atelier": 1}, "rangs relus")
+	verifier_egal(relue.vers_dict().talents_village, DepartTrio.TALENTS.merged({"production": 1, "mine_atelier": 1}),
+		"rangs relus")
 	verifier_egal(relue.ressources, p.ressources, "aucune nouvelle facturation")
 	verifier_egal(relue.revenus(), p.revenus(), "taux relus")
 	print("Relecture ", relue.vers_dict().talents_village, " stocks ", _stock(p), " → ", _stock(relue))
@@ -87,15 +89,17 @@ func test_prix_et_premieres_recoltes() -> void:
 	var p := _neuve()
 	p.avancer(60.0, true)
 	var catalogue := p.catalogue_talents_village()
-	verifier_egal(catalogue.size(), 9, "neuf talents")
+	verifier_egal(catalogue.size(), 10, "trois branches, six spécialités et Renfort")
 	var branches := {}
 	for id: String in catalogue:
 		var fiche: Dictionary = catalogue[id]
-		verifier_egal([fiche.maximum, fiche.prix.size()], [3, 3], "trois rangs " + id)
-		if fiche.parent == "":
-			verifier_egal(p.consulter_talent_village(id).refus, "", "accessible en une minute " + id)
-		else:
+		# Renfort : deux places à ouvrir, vérifiées par tests/jeu/test_places_equipe.gd. Le décor les possède déjà.
+		var rangs := 2 if id == "renfort" else 3
+		verifier_egal([fiche.maximum, fiche.prix.size()], [rangs, rangs], "rangs " + id)
+		if fiche.parent != "":
 			branches[fiche.parent] = branches.get(fiche.parent, 0) + 1
+		elif id != "renfort":
+			verifier_egal(p.consulter_talent_village(id).refus, "", "accessible en une minute " + id)
 		var precedent := 0
 		for i: int in fiche.maximum:
 			var prix: Dictionary = fiche.prix[i]
@@ -127,6 +131,9 @@ func test_tous_les_rangs_cumulables_et_actifs() -> void:
 		p.crediter(nom, p.plafond_ressource(nom) * p.carburant.seuil())
 	var catalogue := p.catalogue_talents_village()
 	for id: String in catalogue:
+		# Le décor possède déjà Renfort ; ses places n'ont pas de bonus en pourcentage.
+		if DepartTrio.TALENTS.has(id):
+			continue
 		for i: int in catalogue[id].maximum:
 			_acheter(p, id)
 	for cible: String in ["mine", "atelier", "ferme", "cuisine", "xp_travail", "xp_aventure", "jeu_ouvert", "hors_ligne"]:
@@ -173,11 +180,13 @@ func test_refus_et_prix_recalcule() -> void:
 func test_nouvelle_ancienne_et_rangs_invalides() -> void:
 	var p := _neuve()
 	var ancienne := p.vers_dict()
+	# Sans talents, c'est une partie d'avant la version 3 : elle garde ses trois places.
 	ancienne.erase("talents_village")
+	ancienne.version = 2
 	p.avancer(90.0, true)
 	_acheter(p, "production")
-	p.nouvelle()
-	verifier_egal(p.vers_dict().talents_village, {}, "nouvelle partie sans rang")
+	DepartTrio.nouvelle(p)
+	verifier_egal(p.vers_dict().talents_village, DepartTrio.TALENTS, "nouvelle partie sans rang acheté")
 	verifier_egal(p.bonus_talent_village("mine"), 0, "bonus réinitialisés")
 	p.avancer(90.0, true)
 	_acheter(p, "production")
@@ -187,9 +196,10 @@ func test_nouvelle_ancienne_et_rangs_invalides() -> void:
 			"ferme_cuisine": -1, "apprentissage": 1.5, "xp_aventure": true, "couveuse": "2", "hors_ligne": 3}]:
 		ancienne.talents_village = invalide
 		p.depuis_dict(ancienne)
-		verifier_egal(p.vers_dict().talents_village, {}, "rangs invalides ou orphelins ignorés")
+		verifier_egal(p.vers_dict().talents_village, DepartTrio.TALENTS, "rangs invalides ou orphelins ignorés")
 		verifier_egal(p.bonus_talent_village("mine"), 0, "aucun bonus indu")
 	ancienne.talents_village = {"xp_travail": 2.0, "apprentissage": 1.0, "xp_aventure": 99, "jeu_ouvert": 1}
 	p.depuis_dict(ancienne)
-	verifier_egal(p.vers_dict().talents_village, {"apprentissage": 1, "xp_travail": 2}, "rangs valides conservés")
+	verifier_egal(p.vers_dict().talents_village, DepartTrio.TALENTS.merged({"apprentissage": 1, "xp_travail": 2}),
+		"rangs valides conservés")
 	verifier_egal(p.bonus_talent_village("xp_travail"), 10, "les rangs relus s'additionnent")

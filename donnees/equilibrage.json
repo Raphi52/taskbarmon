@@ -103,8 +103,9 @@
     "teintes": [0.33, 0.55, 0.8]
   },
   "depart": {
-    "especes": ["bouloche", "patatou", "bricolin"],
-    "priorites": { "bouloche": "recolte", "patatou": "combat", "bricolin": "combat" },
+    "_lisez_moi": "Un seul Mon au départ (Raphaël, 2026-12-25) : une place d'équipe d'aventure, les places 2 et 3 dans l'arbre du village, talent Renfort (scripts/jeu/talents_village.gd), comme dans Task Bar Hero. Un Mon seul se bat : priorité combat.",
+    "especes": ["bouloche"],
+    "priorites": { "bouloche": "combat" },
     "ressources": { "minerai": 0, "recolte": 0, "outils": 0, "plats": 0 }
   },
   "demo": {
@@ -115,6 +116,8 @@
     "oeuf_avancement": 0.9,
     "especes": ["bouloche", "escarwagon", "patatou", "ratelou", "bricolin", "tricopaga", "baobo"],
     "niveau_presque_evolue": "bouloche",
+    "_priorites": "La démo garde les rôles d'avant le départ à un seul Mon : Bouloche récolte.",
+    "priorites": { "bouloche": "recolte", "patatou": "combat", "bricolin": "combat" },
     "ressources": { "minerai": 25, "recolte": 40, "outils": 18, "plats": 0 }
   }
 }

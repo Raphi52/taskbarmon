@@ -2,6 +2,7 @@
 ## doivent mener au même poste. Aucun appel direct à l'action de la page.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Souris := preload("res://tests/interface/test_village.gd")
 const Panneau := Souris.Panneau
 const Village := Panneau.FicheMon.Village
@@ -17,7 +18,7 @@ var locale := TranslationServer.get_locale()
 func _ouvrir() -> void:
 	Langues.choisir("fr")
 	cas._monter()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for id: String in ["patatou", "capioche", "bricolin", "poelpe", "patatou"]:
 		p.ajouter_creature(id, 1, 0, "capture")
 	for i: int in 5:

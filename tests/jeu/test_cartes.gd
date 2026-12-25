@@ -1,13 +1,14 @@
 ## Les chronos comptent les secondes de Partie, du premier ennemi à la fin du repos.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 43
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 

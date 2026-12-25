@@ -101,6 +101,7 @@ EQUIPE_BROUILLON,Team changes pending,Équipe en attente,队伍尚未应用
 EQUIPE_MINIMUM,Keep one Mon on the team.,Garde un Mon dans l'équipe.,队伍中至少需要一名伙伴。
 EQUIPE_CHANGE,Team changed. Review your selection.,Équipe modifiée. Vérifie ton choix.,队伍已变更，请重新选择。
 EQUIPE_CHOISIR,Choose a Mon on the left.,Choisis un Mon à gauche.,请在左侧选择伙伴。
+EQUIPE_PLACE_FERMEE,Locked slot,Place fermée,未解锁位置
 EQUIPE_MAIN,Main hand,Main principale,主手
 EQUIPE_CORPS,Armor,Armure,护甲
 EQUIPE_TETE,Head,Tête,头部
@@ -330,6 +331,11 @@ TALENT_STOCK,Stock,Stock,库存
 TALENT_PRIX,Cost,Prix,价格
 TALENT_MANQUE,Short,Manque,缺少
 TALENT_ACHETER,Buy rank %d,Acheter le rang %d,购买第%d级
+TALENT_RENFORT,Reinforcements,Renfort,援军
+TALENT_EFFET_RENFORT,One more Mon on the adventure team,Un Mon de plus dans l’équipe d’aventure,冒险队伍多一个伙伴位
+TALENT_PLACES_BONUS,Team slots · Now → Next,Places d’équipe · Actuel → Suivant,队伍位置 · 当前 → 下一级
+TALENT_PLACES_ACTIF,Team slots,Places d’équipe,队伍位置
+TALENT_PLACES_TOTAL,Adventure team: %d Mons,Équipe d’aventure : %d Mons,冒险队伍：%d名伙伴
 COMP_TITRE,Skills · Available points: %d,Compétences · Points libres : %d,技能 · 可用点数：%d
 COMP_DEBUT,Your Mon earns one skill point each time it levels up.,Ton Mon gagne un point de compétence à chaque niveau gagné.,伙伴每升一级就能获得1个技能点。
 COMP_STADE,at stage 2,au stade 2,第2阶段解锁

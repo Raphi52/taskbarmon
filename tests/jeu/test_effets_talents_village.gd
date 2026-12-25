@@ -2,6 +2,7 @@
 ## recevoir les rangs, pour garder les mêmes conditions de travail et d'incubation.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const POSTES := {"mine": "minerai", "atelier": "outils", "ferme": "recolte", "cuisine": "plats"}
 const BRANCHES := {
@@ -17,7 +18,7 @@ func _neuve() -> Partie:
 	p.hasard.seed = 2989
 	p.hasard_butin.seed = 2989
 	p.atelier.hasard.seed = 2989
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 

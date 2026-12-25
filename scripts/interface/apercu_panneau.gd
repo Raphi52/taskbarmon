@@ -93,10 +93,14 @@ static func _partie_neuve(secondes: int) -> Partie:
 	return partie
 
 
-## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection.
+## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection,
+## « talents » l'onglet Village, arbre commun ouvert.
 static func montrer_vue(panneau: Panneau, nom: String) -> bool:
 	if nom == "aventure":
 		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
+	elif nom == "talents":
+		panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
+		panneau.fiche_mon._basculer_arbre(true)
 	elif Panneau.Onglet.has(nom.to_upper()):
 		panneau.montrer_onglet(Panneau.Onglet[nom.to_upper()])
 	elif Panneau.Vue.has(nom.to_upper()):

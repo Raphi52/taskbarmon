@@ -1,13 +1,14 @@
 ## Temps injecté, aucune fenêtre et aucun appel au service en ligne.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 43
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 
@@ -229,7 +230,7 @@ func _mesurer_profil(recolteurs: int) -> void:
 	var p := Partie.new()
 	p.hasard.seed = 13
 	p.hasard_butin.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.sauvage_apparue.connect(p.tenter_capture)
 	var a := p.aventure
 	for i: int in range(1, recolteurs):

@@ -4,7 +4,7 @@ Commandes (depuis la racine du dépôt) :
   python outils-art/chaine.py generer [id...]    demande l'image de chaque espèce à ChatGPT -> art/sources/<id>.png
   python outils-art/chaine.py nettoyer [id...]   art/sources/<id>.png -> assets/creatures/<id>/*.png (512² RGBA),
                                                  chemins et teintes dans donnees/especes.json
-  python outils-art/chaine.py variantes [id...]  trois rares depuis chaque stade1.png, sans réécrire les originaux
+  python outils-art/chaine.py cartoon [id...]    art/sources/cartoon/<id>/stade{1,2}.svg -> les 8 PNG (voir cartoon.py)
   python outils-art/chaine.py planche            écrit art/planche.png (toutes les créatures et leurs variantes)
   python outils-art/chaine.py verifier           contrôle especes.json, ses images et art/ressemblance.md (0 = bon)
 
@@ -52,7 +52,6 @@ PALE_S, PALE_V = 0.18, 0.70  # saturation basse et clarté haute : un corps blan
 TEINTE_PROCHE = (20.0, 40.0)  # écart de teinte (°) au corps : changé en plein, puis de moins en moins, puis plus du tout
 OR, PLATINE, BRUN_CONTOUR = 45.0, 210.0, 28.0
 DORE = (30.0, 60.0)  # un corps déjà dans ces teintes fait une brillante platine plutôt qu'or
-ECLAT = (0.72, 0.78)  # saturation et clarté moyennes du corps d'une rare peinte : en dessous, elle paraît terne
 TEINTES_PALE = {1: 205.0, 2: 335.0}  # un corps blanc est teinté bleu puis rose
 ECART_MINIMAL = 1.0  # écart moyen (0-255) en dessous duquel deux images comptent comme identiques
 PLAGES_TEINTE = [(15, "rouge"), (40, "orange"), (65, "jaune"), (160, "vert"), (200, "turquoise"), (250, "bleu"),
@@ -252,62 +251,27 @@ def poids_corps(rgba: np.ndarray, corps: dict, h: np.ndarray, s: np.ndarray, v: 
     return grandes * (1 - rampe(s, 0.10, PALE_S + 0.04)) * rampe(v, PALE_V - 0.1, PALE_V + 0.05)
 
 
-def eclat(x: np.ndarray, poids: np.ndarray, cible: float) -> np.ndarray:
-    """Une saturation ou une clarté relevée pour que le corps atteigne `cible` en moyenne. La puissance garde 0 et 1 en
-    place, donc les ombres et les reflets. Un corps déjà assez vif ne bouge pas."""
-    moyenne = float(np.average(x, weights=poids)) if poids.any() else 1.0
-    return x if not 0 < moyenne < cible else np.clip(x, 0, 1) ** (np.log(cible) / np.log(moyenne))
-
-
-def variante(rgba: np.ndarray, corps: dict, rang: int, masque: np.ndarray | None = None) -> np.ndarray:
+def variante(rgba: np.ndarray, corps: dict, rang: int) -> np.ndarray:
     """La variante `rang` d'une image lisse : 1, 2 = teinte du corps tournée de 120° / 240° (corps blanc : teinté bleu
     / rose) ; 3 = brillante, corps or et contour brun (platine si le corps est déjà doré). Même silhouette."""
     rgb = rgba[..., :3].astype(np.float32) / 255.0
     h, s, v = rgb_vers_hsv(rgb)
-    if masque is None:
-        poids = poids_corps(rgba, corps, h, s, v)
-    else:
-        poids = masque * rampe(v, *SOMBRE) * (rgba[..., 3] > 0)
-        if corps["genre"] == "colore":
-            poids *= (1 - rampe(np.abs(ecart(h, corps["teinte"])), *corps["plage"])) * rampe(s, 0.03, 0.14)
-        else:
-            # Le crème seul : ni l'or et le rouge des habits (saturés), ni le rose des joues et de la bouche.
-            rose = (1 - rampe(np.abs(ecart(h, 0)), 14, 24)) * rampe(s, 0.20, 0.40)
-            poids *= (1 - rampe(s, 0.62, 0.80)) * (1 - rose)
+    poids = poids_corps(rgba, corps, h, s, v)
     nom = nom_variante(corps, rang)
     if rang in (1, 2):
         if corps["genre"] == "pale":
             neuf = hsv_vers_rgb(np.full_like(h, TEINTES_PALE[rang]), np.clip(s + 0.38, 0, 1), v)
         else:
-            teinte, saturation, clarte = h + 120 * rang, s, v
-            if masque is not None:
-                # Resserrer les teintes du pelage : relever la saturation ferait sinon ressortir leurs écarts.
-                teinte = corps["teinte"] + 0.4 * ecart(h, corps["teinte"]) + 120 * rang
-                saturation, clarte = eclat(s, poids, ECLAT[0]), eclat(v, poids, ECLAT[1])
-                if nom == "jaune":
-                    # Un jaune assombri vire à l'olive : plus clair que les autres, ses ombres passent par l'ambre.
-                    clarte = eclat(v, poids, 0.88)
-                    teinte = 28 + 24 * rampe(clarte, 0.35, 0.95)
-            neuf = hsv_vers_rgb(teinte, saturation, clarte)
-    elif nom == "platine" and masque is not None:
-        # Argent clair à ombres bleues : la clarté relevée le fait briller, un gris moyen resterait terne.
-        clarte = eclat(v, poids, 0.86)
-        neuf = hsv_vers_rgb(np.full_like(h, PLATINE), 0.06 + 0.42 * (1 - clarte), np.clip(0.10 + 0.93 * clarte, 0, 1))
+            neuf = hsv_vers_rgb(h + 120 * rang, s, v)
     elif nom == "platine":
         neuf = hsv_vers_rgb(np.full_like(h, PLATINE), 0.10 + 0.15 * s, np.clip(0.25 + 0.8 * v, 0, 1))
     else:
-        if masque is not None:
-            # Ombres ambrées et reflets jaune clair, sans tirer vers le vert dans les hautes lumières.
-            reflets = rampe(v, 0.86, 1.0)
-            neuf = hsv_vers_rgb(29 + 17 * rampe(v, 0.32, 1.0), 0.64 + 0.32 * s - 0.25 * reflets,
-                                np.minimum(0.13 + 0.96 * v, 1))
-        elif corps["genre"] == "pale":
+        if corps["genre"] == "pale":
             neuf = hsv_vers_rgb(np.full_like(h, OR), np.full_like(s, 0.6), v * 0.98)
         else:
             neuf = hsv_vers_rgb(OR + 0.35 * ecart(h, corps["teinte"]), np.clip(0.45 + 0.5 * s, 0, 0.95),
                                 np.clip(0.12 + 0.95 * v, 0, 1))
-    if nom == "or" and masque is None:
-        # Pour les dessins à contour simple de la chaîne de nettoyage.
+    if nom == "or":
         sombre = (1 - rampe(v, *SOMBRE)) * (rgba[..., 3] > 0)
         brun = hsv_vers_rgb(np.full_like(h, BRUN_CONTOUR), np.maximum(s, 0.6), v)
         neuf = neuf * poids[..., None] + brun * sombre[..., None]
@@ -337,259 +301,6 @@ def vers_fichier(racine: Path, res: str) -> Path:
     return racine / res.removeprefix("res://")
 
 
-# Repères en pixels sur les peintures 512 px. Le casque, le panier, les outils
-# ont parfois exactement la teinte du corps. Isoler d'abord les zones de pelage
-# puis filtrer par teinte (degrés, None = crème) et réserver les yeux. ENTIER : toute la
-# silhouette, accessoires réservés. Une réserve est une ellipse (4 nombres) ou un polygone.
-ENTIER = [0, 0, 511, 0, 511, 511, 0, 511]
-CORPS_STADE1 = {
-    "bouloche": (293, [
-        [0, 98, 210, 98, 220, 207, 240, 240, 276, 270, 286, 310, 208, 323, 134, 303, 188, 358,
-         235, 379, 315, 361, 395, 386, 435, 355, 490, 355, 490, 420, 190, 511, 55, 511, 0, 340],
-        [218, 90, 338, 90, 345, 189, 324, 239, 275, 254, 228, 230],
-        [348, 98, 426, 110, 447, 171, 341, 170],
-        [292, 282, 388, 252, 459, 255, 483, 345, 433, 355, 325, 337],
-    ], [(379, 265, 426, 300), (445, 270, 470, 304)]),
-    "escarwagon": (85, [
-        [18, 478, 45, 445, 91, 433, 144, 460, 209, 458, 257, 414, 290, 380, 320, 350, 351, 330, 370, 290, 372, 250,
-         385, 225, 410, 213, 400, 200, 365, 182, 354, 150, 368, 120, 410, 106, 412, 118, 382, 127, 368, 150, 375,
-         172, 414, 192, 427, 212, 405, 185, 408, 160, 435, 147, 466, 152, 465, 163, 435, 161, 419, 175, 430, 203,
-         448, 218, 472, 232, 494, 262, 490, 295, 425, 312, 408, 305, 405, 345, 398, 365, 372, 390, 340, 408, 325,
-         448, 290, 460, 262, 478, 235, 502, 210, 495, 170, 480, 130, 500, 100, 480, 60, 478],
-        [443, 320, 455, 350, 452, 385, 440, 402, 443, 370, 440, 340],
-    ], [
-        (402, 243, 446, 274),
-        (466, 234, 484, 263),
-    ]),
-    "capioche": (23, [ENTIER], [
-        [0, 60, 260, 60, 300, 100, 300, 120, 270, 160, 250, 198, 205, 200, 225, 212, 198, 232, 210, 240, 165, 270,
-         145, 285, 150, 310, 120, 325, 95, 350, 55, 375, 30, 370, 10, 350, 0, 340],
-        [265, 202, 250, 190, 250, 165, 290, 110, 340, 98, 370, 100, 360, 90, 300, 65, 305, 50, 345, 38, 380, 60, 400,
-         50, 430, 50, 445, 75, 410, 92, 405, 105, 425, 130, 455, 145, 455, 164, 440, 168, 400, 152, 370, 155, 335,
-         165, 318, 150, 300, 148, 283, 165, 280, 195],
-        [200, 320, 222, 270, 250, 262, 255, 275, 235, 300],
-        (354, 180, 393, 207),
-    ]),
-    "patatou": (37, [
-        [215, 287, 349, 183, 384, 204, 402, 301, 466, 261, 461, 329, 397, 348, 370, 323, 344, 316,
-         278, 282],
-        [252, 410, 343, 357, 376, 358, 426, 457, 186, 511, 164, 450, 241, 437],
-    ], [(308, 237, 349, 272), (377, 248, 397, 277),
-        [346, 270, 362, 276, 380, 274, 374, 295, 362, 300, 352, 290]]),
-    "ornisoc": (178, [
-        [112, 253, 246, 187, 348, 99, 421, 101, 421, 152, 389, 173, 347, 176, 295, 210,
-         323, 269, 308, 295, 254, 243, 220, 246, 139, 280],
-        [397, 249, 511, 239, 490, 312, 405, 313],
-        [310, 400, 352, 358, 405, 356, 358, 453],
-    ], [(322, 131, 385, 171)]),
-    "ratelou": (16, [ENTIER], [
-        [122, 262, 135, 270, 148, 262, 155, 243, 170, 250, 195, 262, 193, 280, 218, 288, 250, 297, 245, 312, 262,
-         328, 258, 340, 275, 370, 272, 388, 215, 425, 205, 440, 185, 440, 175, 430, 140, 425, 115, 405, 113, 385,
-         100, 392, 80, 382, 82, 370, 103, 365, 110, 340, 115, 320, 130, 312, 145, 302, 122, 290, 135, 283],
-        [365, 203, 395, 203, 420, 225, 445, 210, 460, 215, 455, 235, 425, 245, 423, 262, 440, 270, 470, 290, 500,
-         315, 502, 335, 480, 346, 468, 343, 462, 325, 440, 312, 400, 308, 350, 325, 320, 340, 305, 350, 285, 362,
-         268, 355, 270, 342, 290, 335, 305, 320, 305, 300, 320, 293, 345, 280, 360, 272, 372, 262, 405, 255, 410,
-         240, 385, 228],
-        [417, 375, 448, 380, 440, 398, 425, 400],
-        (392, 334, 428, 364),
-        (449, 346, 466, 366),
-    ]),
-    "tricopaga": (346, [ENTIER], [
-        [215, 90, 250, 40, 290, 8, 345, 8, 372, 35, 378, 62, 370, 75, 350, 80, 315, 72, 318, 95, 330, 112, 345, 122,
-         330, 138, 290, 140, 250, 138, 212, 130],
-        [368, 40, 368, 15, 405, 5, 440, 18, 450, 48, 430, 48, 415, 40, 398, 38, 380, 48],
-        [90, 480, 130, 478, 130, 505, 90, 505],
-        [213, 463, 245, 463, 245, 495, 213, 490],
-        [310, 476, 362, 476, 365, 505, 310, 505],
-        [418, 400, 455, 375, 462, 400, 445, 415, 425, 435, 415, 430],
-        (84, 252, 142, 306),
-        (188, 228, 238, 276),
-        (290, 253, 331, 279),
-        (370, 230, 416, 276),
-        (405, 104, 440, 124),
-    ]),
-    "bricolin": (285, [
-        [177, 14, 444, 14, 434, 102, 351, 108, 264, 198, 191, 179],
-        [281, 207, 335, 159, 445, 136, 478, 231, 397, 253],
-        [165, 259, 253, 222, 331, 275, 293, 295, 254, 305, 189, 395, 158, 361],
-        [201, 408, 297, 420, 329, 374, 416, 327, 491, 382, 427, 447, 190, 511, 113, 511],
-    ], [(358, 151, 425, 202), (439, 140, 470, 202), [170, 148, 205, 158, 240, 185, 258, 205, 191, 202]]),
-    "baobo": (None, [
-        [128, 150, 136, 90, 160, 72, 205, 64, 225, 68, 260, 50, 300, 62, 312, 78, 345, 68, 380, 85, 390, 115, 378, 140,
-         345, 152, 341, 168, 300, 160, 285, 150, 262, 148, 245, 152, 238, 162, 205, 185, 195, 200, 187, 188, 150, 194,
-         128, 178],
-        [196, 222, 240, 196, 262, 200, 278, 198, 295, 182, 340, 188, 355, 200, 368, 214, 385, 232, 405, 262, 411, 290,
-         404, 312, 392, 326, 370, 338, 330, 344, 295, 338, 278, 322, 262, 312, 235, 308, 190, 316, 170, 312, 150, 285,
-         149, 262, 160, 248, 175, 235],
-        [190, 340, 200, 325, 232, 318, 250, 311, 272, 318, 277, 332, 268, 345, 262, 360, 240, 372, 215, 381, 196, 372,
-         188, 352],
-        [374, 350, 380, 335, 412, 318, 414, 306, 428, 300, 440, 306, 452, 308, 458, 325, 448, 345, 430, 352, 415, 362,
-         400, 372, 380, 379, 373, 372],
-        [188, 400, 205, 392, 225, 388, 255, 392, 262, 405, 258, 418, 273, 424, 274, 438, 286, 452, 270, 468, 235, 466,
-         205, 474, 190, 480, 175, 487, 163, 478, 163, 455, 172, 440, 198, 432],
-        [312, 455, 335, 458, 352, 450, 372, 432, 378, 425, 395, 440, 401, 455, 430, 447, 436, 465, 425, 480, 408, 500,
-         385, 503, 372, 490, 368, 480, 340, 476, 320, 468],
-    ], [(280, 246, 331, 288), (374, 234, 394, 271)]),
-    "poelpe": (4, [ENTIER], [
-        [80, 165, 85, 90, 110, 40, 160, 20, 215, 5, 265, 20, 300, 40, 305, 70, 295, 100, 297, 130, 262, 127, 232,
-         133, 225, 150, 205, 158, 185, 155, 170, 178, 130, 198, 100, 205, 25, 208, 25, 160, 80, 155],
-        [58, 215, 80, 215, 92, 240, 82, 265, 82, 312, 70, 325, 38, 318, 36, 290, 44, 262, 38, 245],
-        [62, 408, 75, 398, 95, 380, 103, 365, 128, 365, 132, 378, 160, 385, 172, 395, 172, 412, 163, 425, 160, 445,
-         110, 450, 85, 442, 80, 430, 66, 428],
-        [165, 300, 195, 283, 215, 282, 240, 300, 262, 320, 287, 330, 288, 370, 255, 358, 207, 380, 203, 335, 190, 308],
-        [215, 278, 240, 262, 290, 265, 315, 272, 340, 252, 350, 265, 345, 285, 375, 295, 388, 322, 350, 315, 330,
-         300, 322, 330, 303, 357, 288, 330, 290, 300, 270, 293, 225, 285],
-        [355, 90, 395, 52, 500, 45, 505, 150, 430, 178, 412, 177, 398, 200, 385, 217, 374, 215, 372, 197, 395, 170,
-         380, 140, 360, 150],
-        [287, 210, 325, 203, 325, 235, 313, 243, 298, 235],
-        (308, 155, 344, 200),
-    ]),
-}
-
-
-# Limites alpha des peintures sur lesquelles CORPS_STADE1 a été tracé, avant cadrage à 80 %.
-# Comme Image.getbbox() : gauche, haut, droite et bas exclus. Les marges varient selon le dessin.
-CADRES_PELAGE_STADE1 = {
-    "baobo": (9, 53, 503, 504), "bouloche": (8, 63, 503, 504),
-    "bricolin": (8, 50, 503, 504), "capioche": (8, 40, 503, 504),
-    "escarwagon": (8, 30, 504, 504), "ornisoc": (9, 41, 503, 504),
-    "patatou": (9, 33, 503, 504), "poelpe": (15, 8, 497, 504),
-    "ratelou": (8, 54, 503, 504), "tricopaga": (17, 10, 494, 504),
-}
-
-# Écarts de teinte (°) où un pixel quitte le pelage. Les pelages violets ont des reflets roses : sans une plage plus
-# large, ils resteraient en taches.
-PLAGES_PELAGE = {"bouloche": (45, 62), "bricolin": (45, 75)}
-
-# Repères en pixels sur les peintures 512 px du stade 2 (même forme que CORPS_STADE1).
-CORPS_STADE2: dict[str, tuple[int | None, list, list]] = {
-    "bouloche": (293, [
-        [0, 45, 165, 45, 185, 175, 145, 270, 140, 340, 95, 390, 0, 390],
-        [145, 48, 225, 48, 245, 120, 200, 170, 145, 170],
-        [240, 50, 320, 50, 325, 105, 240, 105],
-        [130, 165, 340, 140, 340, 315, 285, 325, 205, 360, 125, 360],
-    ], [
-        (252, 166, 282, 189),
-        (308, 173, 325, 192),
-        (278, 194, 308, 224),
-        [65, 212, 195, 220, 310, 240, 285, 275, 200, 268, 145, 274, 65, 260],
-    ]),
-    "escarwagon": (85, [
-        [20, 445, 95, 425, 165, 458, 245, 445, 292, 385, 330, 310, 345, 250, 390, 222, 460, 225,
-         482, 268, 445, 320, 445, 395, 415, 438, 325, 462, 260, 502, 150, 498, 25, 485],
-        [335, 68, 445, 68, 472, 125, 465, 178, 370, 198, 335, 160],
-    ], [
-        (374, 236, 428, 276),
-        (442, 234, 468, 266),
-        [340, 172, 466, 172, 466, 232, 340, 232],
-    ]),
-    "capioche": (23, [ENTIER], [
-        [0, 0, 315, 0, 325, 65, 265, 140, 210, 215, 145, 290, 65, 365, 0, 370],
-        [250, 0, 455, 0, 455, 155, 375, 135, 295, 140, 250, 165],
-        [215, 295, 260, 295, 300, 275, 415, 285, 498, 330, 498, 375, 415, 390, 405, 505, 340, 505, 305, 400, 215, 375],
-        (335, 148, 382, 182),
-    ]),
-    "patatou": (37, [
-        [220, 130, 375, 135, 382, 245, 305, 255, 220, 230],
-        [218, 252, 392, 252, 395, 325, 325, 330, 295, 385, 225, 385],
-    ], [
-        (275, 168, 325, 208),
-        (344, 174, 375, 210),
-        (318, 206, 355, 236),
-        [304, 240, 342, 240, 342, 272, 304, 272],
-    ]),
-    "ornisoc": (178, [
-        [255, 110, 445, 110, 445, 195, 350, 210, 255, 210],
-        [210, 210, 340, 210, 340, 305, 210, 305],
-        [395, 225, 502, 225, 502, 330, 395, 330],
-        [315, 350, 415, 350, 415, 455, 315, 455],
-    ], [
-        (336, 138, 398, 178),
-    ]),
-    "ratelou": (16, [ENTIER], [
-        [65, 165, 250, 165, 255, 290, 220, 375, 115, 385, 65, 325],
-        [270, 105, 425, 105, 495, 185, 495, 235, 345, 215, 265, 285, 255, 200],
-        (350, 225, 396, 262),
-        (412, 232, 434, 256),
-        (386, 262, 418, 294),
-    ]),
-    "tricopaga": (346, [ENTIER], [
-        [190, 0, 435, 0, 435, 65, 370, 75, 330, 145, 190, 145],
-        (365, 92, 405, 122),
-        (422, 95, 438, 120),
-        [70, 455, 130, 455, 130, 505, 70, 505],
-        [195, 440, 245, 440, 245, 485, 195, 485],
-        [295, 460, 345, 460, 345, 505, 295, 505],
-        [375, 385, 430, 385, 430, 435, 375, 435],
-    ]),
-    "bricolin": (294, [
-        [175, 35, 315, 35, 315, 165, 210, 175, 175, 125],
-        [330, 35, 415, 35, 415, 78, 330, 78],
-        [270, 125, 445, 125, 448, 192, 330, 188, 285, 180],
-        [190, 215, 315, 225, 360, 260, 385, 310, 445, 290, 445, 345, 185, 375, 170, 320],
-        [130, 365, 415, 345, 415, 455, 220, 465, 200, 504, 130, 504],
-    ], [
-        (340, 148, 405, 198),
-        (424, 152, 448, 192),
-        [182, 44, 286, 44, 286, 162, 210, 162, 182, 118],
-        [280, 55, 470, 55, 470, 145, 280, 145],
-        [50, 90, 280, 175, 425, 240, 420, 295, 340, 295, 200, 225],
-        [180, 175, 255, 230, 275, 310, 390, 310, 390, 400, 205, 420, 175, 340],
-    ]),
-    "baobo": (None, [
-        [95, 175, 195, 140, 285, 140, 345, 190, 355, 275, 320, 325, 385, 345,
-         375, 385, 325, 395, 345, 495, 110, 495, 110, 325, 85, 240],
-    ], [
-        (175, 224, 236, 275),
-        (280, 205, 326, 255),
-        (242, 242, 290, 298),
-        (218, 174, 260, 222),
-    ]),
-    "poelpe": (4, [ENTIER], [
-        [80, 0, 330, 0, 330, 145, 240, 130, 185, 165, 85, 190],
-        [225, 235, 365, 235, 390, 325, 315, 355, 275, 340, 235, 285],
-        [175, 275, 250, 275, 290, 365, 210, 375, 180, 330],
-        [0, 115, 110, 115, 120, 265, 0, 265],
-        [365, 10, 495, 10, 495, 160, 365, 160],
-        [375, 215, 504, 215, 504, 360, 375, 360],
-        (228, 155, 290, 210),
-        (308, 145, 348, 195),
-        (282, 195, 330, 240),
-    ]),
-}
-PLAGES_PELAGE_STADE2: dict[str, tuple[int, int]] = {"bricolin": (48, 64)}
-
-
-def pelage(espece: str, rgba: np.ndarray, stade: int = 1) -> tuple[dict, np.ndarray | None]:
-    table = CORPS_STADE2 if stade == 2 else CORPS_STADE1
-    plages = PLAGES_PELAGE_STADE2 if stade == 2 else PLAGES_PELAGE
-    if espece not in table:
-        if stade == 2 and espece in CORPS_STADE1:
-            teinte = CORPS_STADE1[espece][0]
-            zones, reserves = [ENTIER], []
-        else:
-            return analyser_corps(rgba), None
-    else:
-        teinte, zones, reserves = table[espece]
-    masque = Image.new("L", (TAILLE, TAILLE))
-    dessin = ImageDraw.Draw(masque)
-    for zone in zones:
-        dessin.polygon(zone, fill=255)
-    for reserve in reserves:
-        (dessin.ellipse if len(reserve) == 4 else dessin.polygon)(reserve, fill=0)
-    corps = {"genre": "pale"} if teinte is None else {
-        "genre": "colore", "teinte": teinte, "plage": plages.get(espece, PLAGES_PELAGE.get(espece, (28, 55)))}
-    poids = ndimage.gaussian_filter(np.asarray(masque, np.float32) / 255, sigma=2)
-    if stade == 1 and espece in CADRES_PELAGE_STADE1:
-        # Recaler ensemble pelage, réserves et bords doux sur le dessin réellement chargé.
-        haut, bas, gauche, droite = boite(rgba[..., 3])
-        source = Image.fromarray(poids).crop(CADRES_PELAGE_STADE1[espece])
-        reduit = source.resize((droite - gauche, bas - haut), Image.LANCZOS)
-        poids = np.zeros_like(poids)
-        poids[haut:bas, gauche:droite] = np.clip(np.asarray(reduit), 0, 1)
-    return corps, poids
-
-
 def nettoyer_espece(source: Path, espece: str, racine: Path = RACINE) -> dict:
     """art/sources/<id>.png -> les 8 PNG 512² de l'espèce ; rend les champs images/variantes de especes.json."""
     with Image.open(source) as image:
@@ -613,76 +324,18 @@ def nettoyer_stade2_fichier(source: Path, espece: str, racine: Path = RACINE) ->
     return cible
 
 
-def ecrire_variantes(espece: str, stades: dict[int, np.ndarray], racine: Path, peint: bool = False) -> dict:
-    premier = min(stades)
-    pelages = {s: (pelage(espece, img, s) if peint else (analyser_corps(stades[premier]), None))
-               for s, img in stades.items()}
-    corps_ref = pelages[premier][0]
+def ecrire_variantes(espece: str, stades: dict[int, np.ndarray], racine: Path) -> dict:
+    corps = analyser_corps(stades[min(stades)])
     images = {f"stade{s}": chemin_res(espece, f"stade{s}") for s in stades}
     variantes = []
     for rang in (1, 2, 3):
-        fiche = {"indice": rang, "teinte": nom_variante(corps_ref, rang), "brillante": rang == 3}
+        fiche = {"indice": rang, "teinte": nom_variante(corps, rang), "brillante": rang == 3}
         for stade, image in stades.items():
             nom = f"stade{stade}-v{rang}"
-            corps_s, masque_s = pelages[stade]
-            rare = variante(image, corps_s, rang, masque_s)
-            Image.fromarray(rare).save(vers_fichier(racine, chemin_res(espece, nom)))
+            Image.fromarray(variante(image, corps, rang)).save(vers_fichier(racine, chemin_res(espece, nom)))
             fiche[f"stade{stade}"] = chemin_res(espece, nom)
         variantes.append(fiche)
     return {"images": images, "variantes": variantes}
-
-
-def variantes(ids: list[str], racine: Path = RACINE) -> int:
-    donnees = lire_especes(racine)
-    especes = {e["id"]: e for e in donnees["especes"]}
-    if set(ids) - especes.keys():
-        print("Espèces inconnues :", sorted(set(ids) - especes.keys()))
-        return 1
-    for nom in ids or especes:
-        espece = especes[nom]
-        try:
-            with Image.open(vers_fichier(racine, chemin_res(nom, "stade1"))) as source:
-                if source.mode != "RGBA" or source.size != (TAILLE, TAILLE):
-                    raise ValueError("stade1.png doit être en RGBA 512 × 512")
-                resultat = ecrire_variantes(nom, {1: np.asarray(source)}, racine, peint=True)
-        except (OSError, ValueError) as erreur:
-            print(f"{nom} : {erreur}")
-            return 1
-        # Conserver les références au stade 2 et les autres données de chaque rare.
-        espece.setdefault("images", {}).update(resultat["images"])
-        anciennes = {v["indice"]: v for v in espece.get("variantes", [])}
-        espece["variantes"] = [anciennes.get(v["indice"], {}) | v for v in resultat["variantes"]]
-        print(nom, *(v["teinte"] for v in espece["variantes"]))
-    ecrire_especes(donnees, racine)
-    return 0
-
-
-def variantes_stade2(ids: list[str], racine: Path = RACINE) -> int:
-    """Trois rares depuis chaque stade2.png, en conservant toutes les données du stade 1 dans especes.json."""
-    donnees = lire_especes(racine)
-    especes = {e["id"]: e for e in donnees["especes"]}
-    if set(ids) - especes.keys():
-        print("Espèces inconnues :", sorted(set(ids) - especes.keys()))
-        return 1
-    for nom in ids or especes:
-        espece = especes[nom]
-        try:
-            with Image.open(vers_fichier(racine, chemin_res(nom, "stade2"))) as source:
-                if source.mode != "RGBA" or source.size != (TAILLE, TAILLE):
-                    raise ValueError("stade2.png doit être en RGBA 512 × 512")
-                resultat = ecrire_variantes(nom, {2: np.asarray(source)}, racine, peint=True)
-        except (OSError, ValueError) as erreur:
-            print(f"{nom} : {erreur}")
-            return 1
-        # Conserver images.stade1 et variantes[].stade1, indice, teinte, brillante.
-        espece.setdefault("images", {})["stade2"] = resultat["images"]["stade2"]
-        nouvelles = {v["indice"]: v["stade2"] for v in resultat["variantes"]}
-        for v in espece.get("variantes", []):
-            if v["indice"] in nouvelles:
-                v["stade2"] = nouvelles[v["indice"]]
-        print(nom, "stade2:", *(v["teinte"] for v in espece["variantes"]))
-    ecrire_especes(donnees, racine)
-    return 0
 
 
 def verifier_eclat(racine: Path = RACINE, stades: tuple[int, ...] = (1, 2)) -> list[str]:
@@ -1212,10 +865,9 @@ def principal(argv: list[str]) -> int:
         return generer(ids)
     if commande == "nettoyer":
         return nettoyer(ids)
-    if commande == "variantes":
-        return variantes(ids)
-    if commande == "variantes-stade2":
-        return variantes_stade2(ids)
+    if commande == "cartoon":
+        import cartoon
+        return cartoon.cartoon(ids)
     if commande == "nettoyer-stade2" and ids:
         dossier = Path(ids[0])
         cibles = ids[1:] or [e["id"] for e in lire_especes()["especes"]]

@@ -121,7 +121,7 @@ try {
     $selection = [Collections.Generic.HashSet[string]]::new([string[]]$entrees, [StringComparer]::Ordinal)
     foreach ($entree in $entrees) {
         if ($entree -notin @('addons/godotsteam/license.md', 'assets/polices/OFL.txt') -and
-            ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv|translation)$|^assets/.+\.png$')) { continue }
+            ($entree -match '/apercu_panneau\.' -or $entree -notmatch '\.(godot|cfg|gdextension|dll|uid|otf|import|json|tscn|gd|csv)$|^assets/.+\.png$')) { continue }
         $associe = switch -Regex -CaseSensitive ($entree) {
             '\.gd$' { "$entree.uid" }
             '\.png$' { "$entree.import" }

@@ -8,3 +8,6 @@ build/
 # Fichiers de travail des agents
 .autowin-tmp/
 .autowin-data/
+# Traductions compilées par Godot à l’import, depuis traductions/interface.csv (seule source à éditer).
+# Binaires : git ne savait pas les fusionner.
+traductions/*.translation

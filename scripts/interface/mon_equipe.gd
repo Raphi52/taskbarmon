@@ -91,7 +91,7 @@ func synchroniser() -> bool:
 
 
 func choisir_place(i: int) -> void:
-	place = mini(i, equipe.size())
+	place = mini(i, mini(equipe.size(), partie.places_equipe() - 1))
 	_alerte = ""
 	_selectionner(equipe[place] if place < equipe.size() else 0)
 
@@ -384,7 +384,8 @@ func resume() -> String:
 
 
 func _actualiser_places() -> void:
-	_textes.titre.text = "%d/3  ·  %s" % [equipe.size(), resume()]
+	var places := partie.places_equipe()
+	_textes.titre.text = "%d/%d  ·  %s" % [equipe.size(), places, resume()]
 	_boutons.duels.text = Langues.texte("EQUIPE_DUELS")
 	_boutons.duels.tooltip_text = Langues.texte("DUELS_TITRE")
 	for i: int in 3:
@@ -392,13 +393,16 @@ func _actualiser_places() -> void:
 		var b: Button = _boutons[id]
 		var l: Label = _textes["nom%d" % i]
 		b.set_pressed_no_signal(i == place)
-		Style.desactiver(b, i > equipe.size())
+		Style.desactiver(b, i > equipe.size() or i >= places)
 		l.add_theme_stylebox_override("normal", Style.dore() if i == place else Style.cuir())
 		l.add_theme_color_override("font_color", Style.CONTOUR if i == place else Style.CREME)
 		_portraits[id].visible = i < equipe.size()
 		var c := partie.trouver(equipe[i]) if i < equipe.size() else {}
 		_actualiser_insigne(id, c)
-		if i >= equipe.size():
+		if i >= places:
+			# Renfort, dans l'arbre du village, ouvre la place et y met un Mon libre.
+			l.text = "%s\n%s" % [Langues.texte("EQUIPE_PLACE_FERMEE"), Langues.texte("TALENT_TITRE")]
+		elif i >= equipe.size():
 			l.text = Langues.texte("EXP_VIDE")
 		else:
 			habiller(_portraits[id], c)
@@ -542,6 +546,9 @@ func actualiser() -> void:
 	_boutons.expedition.text = Langues.texte("ONGLET_EXPEDITION") + " →"
 	if projet.refus == "travail":
 		motif = "NUR_TRAVAIL"
+	# Le Mon de départ seul : « Retirer » reste grisé, sans message rouge à chaque visite.
+	if motif == "EQUIPE_MINIMUM" and not en_attente():
+		motif = ""
 	afficher_etat(_textes.etat, motif)
 	for id: String in ["carte", "debit", "residents"]:
 		_textes[id].visible = possible

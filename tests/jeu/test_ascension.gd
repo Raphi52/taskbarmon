@@ -1,6 +1,7 @@
 ## Les paliers après les trente tampons : règles, choix du joueur, sauvegarde, Steam et mesure de 24 h sans clic.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Aventure := preload("res://scripts/jeu/aventure.gd")
 const Affichage := preload("res://scripts/jeu/affichage_aventure.gd")
@@ -16,7 +17,7 @@ func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 13
 	p.hasard_butin.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.sauvage_apparue.connect(p.tenter_capture)
 	return p
 

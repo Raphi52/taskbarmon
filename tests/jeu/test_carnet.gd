@@ -1,6 +1,7 @@
 ## Partie locale, secondes jouées et prises avant stockage. Aucun résultat injecté depuis l'aperçu.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
 
@@ -10,7 +11,7 @@ func _neuve() -> Partie:
 	p.hasard_butin.seed = 13
 	sans_chance(p)
 	p.hasard.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 
@@ -356,7 +357,7 @@ func test_migration_seules_les_prises_prouvees_puis_attente_d_un_tour_entier() -
 	var mesure := _tour(suite, 2)
 	verifier_egal([c.carte(2).record_secondes, c.carte(2).record_recolte], mesure, "premiers records valables")
 	verifier_egal(suite.creatures.size(), 5, "les deux captures restent uniques")
-	suite.nouvelle()
+	DepartTrio.nouvelle(suite)
 	verifier_egal([c.total(), c.carte(2).record_secondes, c.prochain().numero], [0, 0, 1], "nouvelle partie sans résidus")
 
 

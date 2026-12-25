@@ -1,6 +1,7 @@
 ## Une même installation de test, deux identités fictives et la vraie scène du jeu.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Faux := preload("res://tests/steam/faux_steam.gd")
@@ -35,6 +36,8 @@ func _monter(demo := false) -> void:
 	jeu._service = service
 	jeu.demo = demo
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
+	DepartTrio.suivre_les_comptes(bande.get_node("Jeu"))
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, ancien)
 
 
@@ -112,9 +115,9 @@ func test_absence_des_le_chargement_et_premiere_ecriture_concurrente() -> void:
 	var chemin := Session.chemin_profil(local, str(A))
 	var maintenant := Time.get_unix_time_from_system()
 	var premiere := Partie.new()
-	premiere.nouvelle()
+	DepartTrio.nouvelle(premiere)
 	var autre := Partie.new()
-	autre.nouvelle()
+	DepartTrio.nouvelle(autre)
 	verifier(premiere.charger(chemin, maintenant).is_empty() and autre.charger(chemin, maintenant).is_empty(),
 		"deux ouvertures du même profil neuf")
 	premiere.ressources.plats = 27.0
@@ -178,7 +181,7 @@ func _verifier_panne(scenario: String, fichier: String, refus: int) -> void:
 
 func test_ancien_fichier_et_secours_restent_locaux_meme_avec_une_trace_steam() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var donnees := p.vers_dict()
 	donnees.steam.victoires[str(A)] = []
 	donnees.ressources.plats = 91
@@ -321,7 +324,7 @@ func test_secours_rattrapage_et_naissance_une_seule_fois() -> void:
 	faux.automatique = false
 	var chemin := Session.chemin_profil(local, str(A))
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.oeuf = {"espece": BOSS, "duree": 30.0, "avancement": 0.0}
 	verifier(p.sauvegarder(chemin + ".bak", Time.get_unix_time_from_system() - 90), "secours ancien de A")
 	var secours := FileAccess.get_sha256(chemin + ".bak")

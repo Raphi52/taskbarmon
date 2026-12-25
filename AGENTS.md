@@ -28,8 +28,8 @@ jour ; on ne retarde pas le reste pour lui.
 | Économie | **Mix équilibré : Paliers + Drops de biome + Carburant auto + Maîtrise** (Raphaël, 2026-12-18, conv-2773) : (1) bâtiments niv 1→10 avec plafond de stock évolutif, 24 équipements en 3 paliers T1–T3 (cartes 1–3, 4–7, 8–10) et fusion 3→1 payante ; (2) 3 Essences de biome (Souterrains, Rivages, Hauteurs) + drops directs d'équipement sur les boss, **liés au compte** (jamais sur le marché Steam), + affûtage d'équipement (+1 à +15) ; (3) carburant auto ON/OFF : Festin (plats → XP/vitesse d'aventure) et Surchauffe Couveuse (éclosion ×3 + 2e œuf déblocable) ; (4) trop-plein auto (>80 % du stock) vers la **Maîtrise du Village** (rang infini, +1 % rendement/XP global) |
 | Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
 | Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
-| Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA |
-| Style | **Dessin lisse façon anime / cartoon, zéro pixel art** (Raphaël, 2026-12-02). Sur la barre (~48 px, la taille d'un emoji) : créatures simples, grandes formes, contour épais ; en grand (collection, éclosion, apparition d'une rare) : détaillées. Décors peints, menus brillants. Référence de rendu : les décors et menus d'Idle Pixel:Champion (on reprend la façon de dessiner, jamais ses personnages, qui copient Pokémon) |
+| Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA. Depuis le 2026-12-25 : **dessin vectoriel (SVG) écrit par Claude**, source gardée dans `art/sources/` |
+| Style | **Une seule direction, cartoon, partout** (Raphaël, 2026-12-25) : trait épais prune, aplats, une ombre, un reflet, grosses têtes, gros yeux brillants, comme les 30 Mons des Souterrains, Rivages et Hauteurs. Plus aucune image « peinture détaillée ». **Interface claire et moderne, dans l'esprit d'Aniimo** (cartes blanches, fond lavande, rail d'onglets sombre, police ronde), jamais ses logos, icônes ni personnages. Règles et images cibles : [art/direction-artistique.md](art/direction-artistique.md). Zéro pixel art. Remplace la référence Idle Pixel:Champion et l'habillage cuir et verger |
 | Marché | **Seules les créatures rares + quelques cosmétiques** s'échangent/se vendent ; communes et ressources restent sur le compte |
 | Public | Les gens qui passent leurs journées sur PC, monde entier |
 | Langues | Anglais, chinois simplifié, français dès la sortie |
@@ -45,7 +45,7 @@ jour ; on ne retarde pas le reste pour lui.
 - **Clics** : aucun clic obligatoire ; un clic donne un petit coup de pouce (récolter, caresser).
 - **Hors ligne** : le jeu avance hors ligne, plafonné à 8 h ; les créatures rares ne tombent que jeu ouvert.
 - **Sauvegarde** : locale (user://), puis Steam Cloud.
-- **Images** : générées par ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
+- **Images** : dessinées en SVG par Claude (voir `art/direction-artistique.md`). En appoint seulement, ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
   [--fond transparent] [--reference <png>]` (gratuit sur le compte ChatGPT ; `generer-image.mjs` est payant : interdit
   sans demande de Raphaël). Une **fiche de style** unique (dessin lisse anime / cartoon, formes rondes, gros yeux,
   contour épais, couleurs vives) dans chaque demande. Images sources en **haute définition** (512 px), puis **nettoyage

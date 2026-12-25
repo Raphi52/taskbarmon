@@ -99,7 +99,8 @@ func _acheter(cas: Souris) -> void:
 	verifier_egal(cas.p.ressources, attendu, "débit du seul prix affiché " + id)
 	verifier_egal(cas.p.vers_dict().talents_village, rangs, "un seul rang " + id)
 	verifier_egal(modifications, nombre + 1, "une seule demande de sauvegarde")
-	verifier_egal(arbre._rang.text, Langues.texte("TALENT_RANG", [rang, 3]), "rang affiché " + id)
+	var maximum: int = cas.p.consulter_talent_village(id).maximum
+	verifier_egal(arbre._rang.text, Langues.texte("TALENT_RANG", [rang, maximum]), "rang affiché " + id)
 
 
 func _actualiser(cas: Souris) -> void:
@@ -115,6 +116,9 @@ func _remplir(cas: Souris) -> void:
 
 
 func test_inspecter_debloquer_attendre_le_stock_et_atteindre_le_maximum() -> void:
+	# Le manque s'écrit « 0.01 » en anglais, « 0,01 » en français : sans choix, la langue de Windows décidait.
+	var langue := TranslationServer.get_locale()
+	Langues.choisir("en")
 	var cas := _village()
 	var p := cas.p
 	var fiche := cas.panneau.fiche_mon
@@ -159,6 +163,7 @@ func test_inspecter_debloquer_attendre_le_stock_et_atteindre_le_maximum() -> voi
 	verifier_egal(arbre.acheter.text, Langues.texte("TALENT_MAX"), "maximum explicite")
 	_refus(cas, Langues.texte("TALENT_PORTEE"))
 	cas._demonter()
+	TranslationServer.set_locale(langue)
 
 
 func _competences(p: Souris.Partie) -> Dictionary:
@@ -271,7 +276,7 @@ func _lisibilite(cas: Souris, code: String) -> void:
 	_libelle(f.talents, contexte)
 
 
-func test_neuf_talents_trois_rangs_cliquables_et_lisibles_dans_les_trois_langues() -> void:
+func test_tous_les_rangs_cliquables_et_lisibles_dans_les_trois_langues() -> void:
 	var locale := TranslationServer.get_locale()
 	var titres := {"fr": "Talents du village", "en": "Village talents", "zh_CN": "村庄天赋"}
 	for code: String in titres:
@@ -282,7 +287,7 @@ func test_neuf_talents_trois_rangs_cliquables_et_lisibles_dans_les_trois_langues
 		var arbre := _ouvrir(cas)
 		verifier_egal(f._page.text, titres[code], "langue du titre " + code)
 		verifier_egal(f._portee.text, Langues.texte("TALENT_PORTEE"), "portée commune " + code)
-		verifier_egal(arbre.boutons.size(), 9, "neuf talents " + code)
+		verifier_egal(arbre.boutons.size(), 10, "trois branches, six spécialités et Renfort " + code)
 		var catalogue := cas.p.catalogue_talents_village()
 		for id: String in catalogue:
 			_inspecter(cas, id)
@@ -293,9 +298,11 @@ func test_neuf_talents_trois_rangs_cliquables_et_lisibles_dans_les_trois_langues
 				if catalogue[id].parent.is_empty() != base:
 					continue
 				_inspecter(cas, id)
-				for rang: int in 3:
+				# Le décor possède déjà Renfort au maximum : seul son état final se lit ici.
+				var offre := cas.p.consulter_talent_village(id)
+				for rang: int in range(offre.rang, offre.maximum):
 					_remplir(cas)
-					verifier_egal(arbre._rang.text, Langues.texte("TALENT_RANG", [rang, 3]), code + " " + id)
+					verifier_egal(arbre._rang.text, Langues.texte("TALENT_RANG", [rang, offre.maximum]), code + " " + id)
 					_lisibilite(cas, code)
 					_acheter(cas)
 				_lisibilite(cas, code)
@@ -303,4 +310,47 @@ func test_neuf_talents_trois_rangs_cliquables_et_lisibles_dans_les_trois_langues
 		_clic(cas, f.talents)
 		verifier(f.village.is_visible_in_tree() and f.competences.is_visible_in_tree(), "retour " + code)
 		cas._demonter()
+	TranslationServer.set_locale(locale)
+
+
+## Vrai départ : un seul Mon. Renfort s'achète au clic dans l'arbre, et Mon équipe ouvre puis remplit la place.
+func test_renfort_ouvre_une_place_de_mon_equipe_au_clic() -> void:
+	var locale := TranslationServer.get_locale()
+	Langues.choisir("fr")
+	var cas := Souris.new()
+	cas._monter(true)
+	echecs.append_array(cas.echecs)
+	var p := cas.p
+	# De quoi remplir les trois places, captures du premier boss comprises.
+	for espece: String in ["patatou", "bricolin"]:
+		if p.creatures.size() < 3:
+			p.ajouter_creature(espece, 1, 0, "capture")
+	verifier_egal([p.places_equipe(), p.aventuriers.size()], [1, 1], "une seule place au départ")
+	cas._cliquer(cas.panneau._boutons_onglets[Panneau.Onglet.EQUIPE])
+	var equipe := cas.panneau.mon_equipe
+	verifier(equipe._textes.titre.text.begins_with("1/1"), "titre 1/1")
+	for i: int in [1, 2]:
+		verifier(equipe._boutons["place%d" % i].disabled, "place %d fermée" % (i + 1))
+		verifier_egal(equipe._textes["nom%d" % i].text, "%s\n%s" % [Langues.texte("EQUIPE_PLACE_FERMEE"),
+			Langues.texte("TALENT_TITRE")], "la place fermée dit où l'ouvrir")
+	verifier_egal(equipe._textes.etat.text, Langues.texte("EQUIPE_ACTUELLE"), "aucun message rouge pour le Mon seul")
+	_clic(cas, cas.panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
+	cas.panneau.fiche_mon.modification.connect(func() -> void: modifications += 1)
+	var arbre := _ouvrir(cas)
+	_inspecter(cas, "renfort")
+	verifier_egal(arbre.boutons.renfort.etat.text, Langues.texte("TALENT_STOCK_BAS"), "stock trop bas au départ")
+	verifier_egal(arbre._valeur.text, "1   →   2", "places annoncées")
+	_refus(cas, Langues.texte("TALENT_REFUS"))
+	_remplir(cas)
+	_acheter(cas)
+	verifier_egal(arbre._valeur.text, "2   →   3", "la 3e place vient ensuite")
+	verifier_egal([p.places_equipe(), p.aventuriers.size()], [2, 2], "place ouverte et remplie sans autre clic")
+	_remplir(cas)
+	_acheter(cas)
+	verifier_egal(arbre._totaux.text, Langues.texte("TALENT_PLACES_TOTAL", [3]), "équipe complète annoncée")
+	_clic(cas, cas.panneau._boutons_onglets[Panneau.Onglet.EQUIPE])
+	verifier_egal(p.aventuriers.size(), 3, "troisième place remplie")
+	verifier(equipe._textes.titre.text.begins_with("3/3"), "titre 3/3")
+	verifier(not equipe._boutons.place2.disabled, "troisième place ouverte")
+	cas._demonter()
 	TranslationServer.set_locale(locale)

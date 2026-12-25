@@ -165,10 +165,32 @@ func test_un_champ_boss_mal_forme_ou_d_une_autre_semaine_est_ignore() -> void:
 	verifier_egal(b.part_lue({"d": 400, "s": 2972}), -1, "cas 9 : semaine passée")
 	verifier_egal(b.part_lue({"d": 400, "s": 2974}), -1, "cas 9 : semaine à venir")
 	verifier_egal(b.part_lue({"d": -5, "s": 2973}), -1, "cas 10 : part négative refusée")
-	verifier_egal(b.part_lue({"d": 1e15, "s": 2973}), b.pv_max, "cas 10 : part énorme bornée aux points de vie")
+	verifier_egal(b.part_lue({"d": 1e15, "s": 2973}), 8000, "cas 10 : part énorme bornée à la part d'un ami")
 	verifier_egal(b.part_lue({"d": 400.0, "s": 2973.0}), 400, "jumeau : entiers relus en flottants par le JSON, acceptés")
-	b.recevoir([_ami("Lou", 1e15), _ami("Zoé", 1e15)])
+	b.recevoir([_ami("Lou", 1e15), _ami("Zoé", 1e15), _ami("Noa", 1e15)])
 	verifier_egal(b.total(), b.pv_max, "le total ne dépasse jamais les points de vie du boss")
+
+
+## Défense contre les robots (AGENTS.md) : sans serveur, le fichier d'un ami peut être forgé. Sa part compte au plus
+## pour part_ami_max_pourcent des points de vie : seul, il ne donne jamais tous les paliers.
+func test_un_fichier_d_ami_forge_ne_donne_pas_tous_les_paliers() -> void:
+	_heure = LUNDI
+	_credits.clear()
+	var b := _boss()
+	verifier(b.recevoir([_ami("Lou", 1e15)]), "la part forgée arrive")
+	verifier_egal(b.parts, {"Lou": 8000}, "ramenée à la part maximale d'un ami : 40 % des 20 000 points de vie")
+	var pourcents := []
+	for palier: Dictionary in b.donner_paliers(_crediter):
+		pourcents.append(palier.pourcent)
+	verifier_egal(pourcents, [10, 25], "un seul fichier forgé n'atteint ni 50 % ni 100 %")
+	var regle := _boss({"pv": 1000, "part_ami_max_pourcent": 500})
+	verifier_egal(regle.part_ami_max(), 1000, "réglage au-delà de 100 % : ramené à 100 %")
+	regle.configurer({"pv": 1000, "part_ami_max_pourcent": "x"}, null)
+	verifier_egal(regle.part_ami_max(), 400, "réglage qui n'est pas un nombre : 40 % par défaut")
+	regle.configurer({"pv": 1000, "part_ami_max_pourcent": 0}, null)
+	verifier_egal(regle.part_ami_max(), 10, "réglage nul : au moins 1 %")
+	regle.configurer({"pv": 1, "part_ami_max_pourcent": 1}, null)
+	verifier_egal(regle.part_ami_max(), 1, "un seul point de vie : un ami apporte au moins 1")
 
 
 func test_coup_borne_boss_vaincu_et_deux_paliers_d_un_coup() -> void:

@@ -1,5 +1,6 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
 
@@ -7,7 +8,7 @@ const Marche := preload("res://tests/steam/test_marche_en_jeu.gd")
 func _neuve() -> Partie:
 	var p := Partie.new()
 	p.hasard.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	return p
 
 

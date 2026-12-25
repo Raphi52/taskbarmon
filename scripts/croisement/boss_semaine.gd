@@ -6,6 +6,8 @@
 ## forment la part du joueur. Elle part avec son équipe-fantôme (champ « boss » de scripts/croisement/equipe_fantome.gd),
 ## et la part de chaque ami revient de la même façon. Le total vaut la part du joueur plus celle de chaque ami pour la
 ## même semaine. Un rival (inconnu du classement mondial) frappe quand il passe, mais sa propre part ne compte pas.
+## Sans serveur, rien ne prouve le fichier d'un ami : sa part compte au plus pour part_ami_max_pourcent des points de
+## vie, si bien qu'un fichier forgé ne donne jamais tous les paliers à lui seul (AGENTS.md, Robots).
 ##
 ## Les paliers atteints par le total se créditent tout seuls (donner_paliers, aucun clic), une seule fois, dans la caisse
 ## du compte (Partie.crediter) : jamais un objet Steam. Les dégâts suivent Duel.combattant, qui ne regarde que le niveau
@@ -32,7 +34,7 @@ const VALEUR_MAX := 1000000000
 ## Bornes du calcul d'un coup : un niveau ou un réglage absurde ne fait pas déborder un entier.
 const NIVEAU_MAX := 1000
 const COUPS_MAX := 1000
-const DEFAUTS := {"pv": 20000, "coups_par_passage": 2, "parts_max": 30}
+const DEFAUTS := {"pv": 20000, "coups_par_passage": 2, "parts_max": 30, "part_ami_max_pourcent": 40}
 const PALIERS_PAR_DEFAUT := [
 	{"pourcent": 10, "gains": {"minerai": 12, "recolte": 12}},
 	{"pourcent": 25, "gains": {"minerai": 18, "recolte": 18, "outils": 10}},
@@ -47,6 +49,8 @@ var horloge: Callable = Time.get_unix_time_from_system
 var pv_max: int = DEFAUTS.pv
 var coups_par_passage: int = DEFAUTS.coups_par_passage
 var parts_max: int = DEFAUTS.parts_max
+## Part d'un seul ami comptée au plus, en pour cent des points de vie (1 à 100).
+var part_ami_pourcent: int = DEFAUTS.part_ami_max_pourcent
 ## [{pourcent, gains: {ressource: quantité}}] triés par pourcentage, sans doublon.
 var paliers: Array[Dictionary] = []
 var boss_possibles: PackedStringArray = []
@@ -72,6 +76,7 @@ func configurer(regles: Variant, niveaux: Variant) -> void:
 	pv_max = _borne(r.get("pv"), DEFAUTS.pv, 1)
 	coups_par_passage = mini(_borne(r.get("coups_par_passage"), DEFAUTS.coups_par_passage, 1), COUPS_MAX)
 	parts_max = _borne(r.get("parts_max"), DEFAUTS.parts_max, 1)
+	part_ami_pourcent = mini(_borne(r.get("part_ami_max_pourcent"), DEFAUTS.part_ami_max_pourcent, 1), 100)
 	paliers = _relire_paliers(r.get("paliers", PALIERS_PAR_DEFAUT))
 	boss_possibles = PackedStringArray()
 	if niveaux is Array:
@@ -132,6 +137,11 @@ func restants() -> int:
 	return pv_max - total()
 
 
+## Le plus qu'un seul ami peut apporter : part_ami_pourcent des points de vie, au moins 1.
+func part_ami_max() -> int:
+	return maxi(1, floori(pv_max * part_ami_pourcent / 100.0))
+
+
 ## Une équipe passe : elle frappe le boss avec celle du joueur. Coup = (attaque de chaque créature des deux équipes,
 ## Duel.combattant) × coups_par_passage, borné aux points de vie restants, ajouté à la part du joueur. Rend le coup.
 ## Un membre mal formé compte au niveau 1, comme dans le duel ; une équipe vide ne frappe pas.
@@ -175,7 +185,7 @@ func recevoir(fantomes: Variant) -> bool:
 
 
 ## La part d'un ami, ou -1 si elle est refusée : {d: dégâts, s: semaine}, entiers positifs ou nuls, de cette semaine.
-## Une part énorme est bornée aux points de vie du boss.
+## Une part plus grande est ramenée à part_ami_max().
 func part_lue(champ: Variant) -> int:
 	if not champ is Dictionary:
 		return -1
@@ -183,7 +193,7 @@ func part_lue(champ: Variant) -> int:
 	var s: Variant = (champ as Dictionary).get("s")
 	if not _entier_positif(d) or not _entier_positif(s) or float(s) != float(semaine):
 		return -1
-	return int(minf(float(d), float(pv_max)))
+	return int(minf(float(d), float(part_ami_max())))
 
 
 ## Crédite les paliers que le total vient d'atteindre, dans l'ordre, une seule fois chacun. `crediter(ressource,

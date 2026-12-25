@@ -1,6 +1,7 @@
 ## Même souris que pour le glisser-déposer. Inclure les deux boutons sous la liste.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Village := preload("res://tests/interface/test_village.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Bande := preload("res://scripts/bande.gd")
@@ -299,7 +300,7 @@ func test_le_guide_suit_la_carte_le_stock_et_le_temps_reel_de_l_oeuf() -> void:
 	var avant := TranslationServer.get_locale()
 	Panneau.Langues.choisir("fr")
 	var p := Panneau.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var guide := Panneau.Guide.new()
 	p.ressources.minerai = 11.99
 	guide.actualiser(p, "mine")
@@ -328,7 +329,7 @@ func test_le_guide_suit_la_carte_le_stock_et_le_temps_reel_de_l_oeuf() -> void:
 
 func test_noms_des_langues_avec_le_theme_du_panneau_des_son_premier_affichage() -> void:
 	var partie := Panneau.Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var collection := Panneau.Collection.new()
 	collection.suivre(partie)
 	var panneau := Panneau.new()
@@ -349,7 +350,7 @@ func test_noms_des_langues_avec_le_theme_du_panneau_des_son_premier_affichage() 
 
 func test_le_carnet_prepare_les_lettres_avant_son_premier_dessin() -> void:
 	var partie := Panneau.Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var carnet := Panneau.Expedition.CarnetVoyage.new(partie)
 	var vue := SubViewport.new()
 	vue.size = Panneau.TAILLE
@@ -429,6 +430,7 @@ func test_douze_mons_la_naissance_et_les_clics_de_la_bande() -> void:
 	ProjectSettings.set_setting(Panneau.Jeu.REGLAGE_SAUVEGARDE, "user://tests/bande-%d/partie.json" % Time.get_ticks_usec())
 	var bande := (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Bande
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	ProjectSettings.set_setting(Panneau.Jeu.REGLAGE_SAUVEGARDE, ancien)
 	var jeu := bande.get_node("Jeu") as Panneau.Jeu
 	var ui := bande.get_node("Interface") as Interface
@@ -608,7 +610,7 @@ func test_ressources_avec_le_recu_du_retour_sans_chevauchement() -> void:
 	Panneau.Langues.charger_traductions()
 	var p := Panneau.Partie.new()
 	sans_chance(p)
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var bilan := p.simuler_hors_ligne(3600.0)
 	bilan["pleins"] = [] as Array[String]
 	var vue := SubViewport.new()

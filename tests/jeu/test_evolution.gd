@@ -1,12 +1,13 @@
 ## Niveaux gagnés en travaillant et évolution au stade 2 (scripts/jeu/partie.gd) ; coups de pouce jamais obligatoires.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func test_le_travail_fait_monter_de_niveau() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var montees: Array[int] = [0]
 	partie.niveau_gagne.connect(func(_c: Dictionary) -> void: montees[0] += 1)
 	partie.prochain_sauvage = 1.0e9
@@ -17,7 +18,7 @@ func test_le_travail_fait_monter_de_niveau() -> void:
 
 func test_au_niveau_d_evolution_la_creature_passe_au_stade_2() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var evolution_a: int = int(partie.reglages["niveaux"]["niveau_evolution"])
 	var evoluees: Array[String] = []
 	verifier(partie.deplacer(1, "mine"), "le métier se mesure au poste")
@@ -36,7 +37,7 @@ func test_au_niveau_d_evolution_la_creature_passe_au_stade_2() -> void:
 
 func test_l_evolution_vient_toute_seule_en_travaillant() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	partie.prochain_sauvage = 1.0e9
 	var evolution_a: int = int(partie.reglages["niveaux"]["niveau_evolution"])
 	var heures: int = 0
@@ -51,7 +52,7 @@ func test_l_evolution_vient_toute_seule_en_travaillant() -> void:
 
 func test_limite_du_travail_a_la_seconde() -> void:
 	var partie := Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var mon := partie.trouver(1)
 	var niveau := int(partie.reglages.niveaux.niveau_evolution)
 	var xp := 0.0
@@ -70,7 +71,7 @@ func test_limite_du_travail_a_la_seconde() -> void:
 
 func test_travail_en_jeu_ouvert_pendant_les_niveaux_precedant_l_evolution() -> void:
 	var partie := Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var mineurs: Array[Dictionary] = []
 	for niveau: int in [5, 7, 9]:
 		var mon := partie.ajouter_creature("bouloche", niveau, 0, "capture")
@@ -87,7 +88,7 @@ func test_travail_en_jeu_ouvert_pendant_les_niveaux_precedant_l_evolution() -> v
 
 func test_niveau_max() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	var creature: Dictionary = partie.creatures[0]
 	partie.gagner_xp(creature, 1.0e9)
 	verifier_egal(int(creature["niveau"]), int(partie.reglages["niveaux"]["niveau_max"]), "plafonné au niveau max")
@@ -96,7 +97,7 @@ func test_niveau_max() -> void:
 
 func test_un_coup_de_pouce_aide_sans_etre_obligatoire() -> void:
 	var partie: Partie = Partie.new()
-	partie.nouvelle()
+	DepartTrio.nouvelle(partie)
 	verifier(partie.deplacer(1, "mine"), "un mineur présent pour la récolte au clic")
 	var creature: Dictionary = partie.creatures[0]
 	var ressource: String = partie.ressource_du_poste(str(creature["poste"]))

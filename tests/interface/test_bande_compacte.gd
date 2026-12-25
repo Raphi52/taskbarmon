@@ -1,6 +1,7 @@
 ## Vraie scène, horloge manuelle et partie jetable. Les mesures Win32 se rejouent avec pilote_bande.gd.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Interface := preload("res://scripts/interface/interface.gd")
@@ -32,6 +33,7 @@ func _monter_neuve() -> void:
 func _charger_scene() -> void:
 	bande = load("res://scenes/bande.tscn").instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
 	jeu = bande.get_node("Jeu")
 	ui = bande.get_node("Interface")
 
@@ -189,7 +191,7 @@ func test_la_bande_distingue_le_palier_vise_du_niveau_paye() -> void:
 	_monter()
 	var langue := TranslationServer.get_locale()
 	var p := jeu.partie
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var vue := jeu.affichage
 	ui._actualiser_objectif()
 	for code: String in Reglages.Langues.CODES:
@@ -263,7 +265,7 @@ func test_etat_des_quatre_batiments_avec_butin_rejeu_et_alerte() -> void:
 	var langue := TranslationServer.get_locale()
 	var p := jeu.partie
 	p.hasard.seed = 35
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	# Le second gisement de la Baie paie les plats, après le premier
 	# combat de cuisine. S'arrêter au paiement, quel que soit le chrono.
 	jusqu_au_boss(p, 2)

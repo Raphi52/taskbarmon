@@ -1,6 +1,7 @@
 ## Partie jetable, horodatage réel et parcours depuis la patte de la bande.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Parcours := preload("res://tests/interface/test_parcours_carnet.gd")
 const Panneau := Parcours.Panneau
 const Partie := Panneau.Partie
@@ -15,7 +16,7 @@ var depart := Partie.new()
 
 func _init() -> void:
 	depart.hasard.seed = 7
-	depart.nouvelle()
+	DepartTrio.nouvelle(depart)
 
 
 func _charger(absence: float) -> void:
@@ -30,6 +31,7 @@ func _charger(absence: float) -> void:
 		verifier(depart.sauvegarder(chemin, Time.get_unix_time_from_system() - absence), "sauvegarde datée")
 	essai.bande = load("res://scenes/bande.tscn").instantiate()
 	racine.add_child(essai.bande)
+	DepartTrio.completer(essai.bande.get_node("Jeu").partie)
 	essai.jeu = essai.bande.get_node("Jeu")
 	essai.ui = essai.bande.get_node("Interface")
 	essai.ui.demarrage.executeur = func(_args: PackedStringArray) -> int: return 1

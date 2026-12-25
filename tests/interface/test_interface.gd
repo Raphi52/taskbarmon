@@ -3,6 +3,7 @@
 ## les réglages ont leurs valeurs par défaut et s'enregistrent, le démarrage avec Windows passe par reg.exe.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Bande := preload("res://scripts/bande.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
@@ -23,6 +24,7 @@ func _monter() -> Interface:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://tests/" + fichier))
 	_bande = (load("res://scenes/bande.tscn") as PackedScene).instantiate() as Node2D
 	(Engine.get_main_loop() as SceneTree).root.add_child(_bande)
+	DepartTrio.completer(_bande.get_node("Jeu").partie)
 	# Sans écran, la zone utile n'a pas de taille : la bande est posée à la main.
 	_bande._rect_bande = Rect2i(0, 0, LARGEUR, Bande.HAUTEUR)
 	_bande.place_changee.emit(Vector2i(LARGEUR, Bande.HAUTEUR))

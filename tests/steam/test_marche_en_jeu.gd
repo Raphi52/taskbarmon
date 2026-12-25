@@ -1,6 +1,7 @@
 ## Vraie bande, vraie sauvegarde de test et vraie frontière ServiceEnLigne. Seul Steam est simulé.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Jeu := preload("res://scripts/jeu/jeu.gd")
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Faux := preload("res://tests/steam/faux_steam.gd")
@@ -43,6 +44,8 @@ func _ouvrir(neuve: bool = true) -> void:
 	jeu._service = service
 	ui = bande.get_node("Interface")
 	(Engine.get_main_loop() as SceneTree).root.add_child(bande)
+	DepartTrio.completer(bande.get_node("Jeu").partie)
+	DepartTrio.suivre_les_comptes(bande.get_node("Jeu"))
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, ancien)
 	if not DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
 		bande.place_changee.emit(Vector2i(1280, 64))

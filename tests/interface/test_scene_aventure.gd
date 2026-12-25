@@ -1,6 +1,7 @@
 ## La scène suit la partie réelle. Elle n'accorde ni capture, ni XP, ni temps.
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Vue := preload("res://scripts/interface/aventure.gd")
 const Langues := Vue.Langues
 const Panneau := preload("res://scripts/interface/panneau.gd")
@@ -33,7 +34,7 @@ func test_recu_du_premier_combat_en_aventure_et_expedition() -> void:
 			[11500.0, false, 0.0, 0.0, "Minerai · Stock plein"]]:
 		var p := Vue.Partie.new()
 		p.hasard.seed = 7
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 		p.village.niveaux.mine = 2
 		p.ressources.minerai = cas[0]
 		p.activer_maitrise_auto(cas[1])
@@ -72,7 +73,7 @@ func test_compagnon_et_reprise() -> void:
 	Langues.choisir("en")
 	var p := Vue.Partie.new()
 	p.hasard.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var v := _ouvrir(p)
 	verifier_egal(v.nom_carte, "Honey Mine", "nom dès la première rencontre")
 	verifier_egal(v.etat, Vue.Etat.COMBAT, "première cible")
@@ -129,7 +130,7 @@ func test_compagnon_et_reprise() -> void:
 
 func test_cinq_etapes_et_dix_paysages() -> void:
 	var p := Vue.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var a := p.aventure
 	var v := _ouvrir(p)
 	var lieux := {}
@@ -159,7 +160,7 @@ func test_cinq_etapes_et_dix_paysages() -> void:
 
 func test_coup_final_hors_champ_et_repli() -> void:
 	var p := Vue.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var v := _ouvrir(p)
 	v.hide()
 	_jusqu_au_repos(v)
@@ -197,7 +198,7 @@ func _verifier_socles(v: Vue) -> void:
 func test_socles_et_langues() -> void:
 	var langue := TranslationServer.get_locale()
 	var p := Vue.Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var v := _ouvrir(p)
 	for largeur: int in [760, 960, 1176, 1440]:
 		v.size = Vector2(largeur, roundi(largeur * 0.46))

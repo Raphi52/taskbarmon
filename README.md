@@ -91,9 +91,10 @@ La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le p
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
    Si seule la patte reste visible, cliquer dessus puis décocher **Settings → Hide the game strip**.
 2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**, ou
-   **My Team → Expedition →** si l’onglet n’est pas encore là. Au départ, Amewthyst,
-   Spudbud et Gearbil partent ensemble. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
-   Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Les trois combattent et récoltent.
+   **My Team → Expedition →** si l’onglet n’est pas encore là. Au départ, Amewthyst part seul : une seule
+   place est ouverte. **Village → Talents → Reinforcements** ouvre la 2e place, puis la 3e ; la place achetée
+   se remplit seule avec un Mon libre. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
+   Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Chacun combat et récolte.
    Le village reçoit leur butin même sans résident.
 3. **Cibler une carte** — Dans **Expedition**, choisir le bâtiment, comparer les cartes avec les flèches,
    puis **Repeat map → Apply changes**. Le rendement par minute inclut le repos et dépend des aptitudes
@@ -124,7 +125,8 @@ La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le p
    confirmer avec **Switch to map 1**. Régler **Fight** ou **Gather** pour chaque Mon, puis cliquer sur
    **Apply changes** dans **Expedition**. Seules les cartes débloquées peuvent être lancées.
 
-**Vérifier en jeu.** Sur une partie neuve, laisser le trio de départ capturer Knitpaca sans intervenir.
+**Vérifier en jeu.** Mesures prises avec l’ancien départ à trois Mons, décor des tests (`tests/depart_trio.gd`) :
+sur une partie neuve, laisser le trio capturer Knitpaca sans intervenir.
 Le carnet passe à **1/30** et propose **Firefly Forge**. Sélectionner **Honey Mine** pour lire
 **Caught**, **36 s** et **26** dans la colonne **Best**. Les records restent visibles après avoir
 quitté puis relancé le jeu. Dès la dixième capture, le trio repart vers **Honey Mine**. Le premier
@@ -137,11 +139,16 @@ proposé, puis **Apply changes**.
 - **Aventure** — Chaque niveau alterne
   deux combats et deux récoltes avant le boss. La première victoire capture ce boss et améliore son métier.
   Après une défaite, l'équipe s'entraîne au niveau précédent puis revient. Rejouer rapporte de l'expérience et
-  des ressources, sans doubler le boss local ni son bonus. Dès la dixième capture, le trio parcourt
-  les cartes encore incomplètes à tour de rôle. Il revient sur une carte si son défi reste à gagner.
-  Avec les réglages de départ, il passe temporairement en récolte pour les défis de butin. Les priorités enregistrées
+  des ressources, sans doubler le boss local ni son bonus. Dès la dixième capture, l’équipe parcourt
+  les cartes encore incomplètes à tour de rôle. Elle revient sur une carte si son défi reste à gagner.
+  Formée par le jeu (départ, **Auto-assign all**, places de Renfort remplies) et avec ses priorités par défaut, elle passe
+  temporairement en récolte pour les défis de butin. Les priorités enregistrées
   restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, l’équipe
   commence l’Ascension.
+- **Équipe** — Un seul Mon au départ, comme dans Task Bar Hero. Le talent **Renfort** de l’arbre du village
+  ouvre la 2e place (40 minerai, 15 récolte, 30 outils) puis la 3e (1 200 minerai, 1 000 récolte, 800 outils,
+  400 plats). Sans clic ni autre achat, le stock du Mon seul les paie à **25 min** et **2 h 09** (graine 13).
+  Une partie commencée avant cette règle garde ses trois places.
 - **Ascension** — Vaincre le dixième boss ouvre le palier 2. Le dixième boss de chaque palier ouvre le suivant,
   sans fin. Un palier reprend les dix cartes avec plus de vie, de riposte, de récolte, d’XP et de meilleures
   chances de qualité. Les réglages sont dans le bloc `ascension` de [aventure.json](donnees/aventure.json).
@@ -258,6 +265,14 @@ Dans **Mon équipe → Duels**, retrouve les cinq derniers combats, du plus réc
 Les gains indiqués ont déjà été versés, même si tu regardes plusieurs fois le combat.
 Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le stade influencent sa force.
 
+**Boss de la semaine entre amis.** Du lundi 0 h (heure UTC) au lundi suivant, le même boss de l’aventure attend
+tous les joueurs avec 20 000 points de vie. À chaque passage, ton équipe et celle qui passe le frappent ensemble,
+sans clic. Ta part voyage avec ton équipe enregistrée sur Steam, celle de chaque ami revient de la même façon : leurs
+dégâts s’additionnent. Les paliers de 10, 25, 50 et 100 % versent seuls des ressources et des Essences, liées au
+compte, jamais un objet Steam. La part d’un seul ami compte au plus pour 40 % : un fichier truqué ne donne jamais
+tous les paliers. Suis-le en tête de **Mon équipe → Duels**. Sans Steam, les équipes d’exemple apportent leur part.
+Réglages : `donnees/croisement.json` (section `boss_semaine`) ; test : `tests/croisement/test_boss_semaine.gd`.
+
 **Les trois variantes rares de chaque espèce sont des apparences.** Une fois l’inventaire Steam confirmé,
 **Porter l’apparence** l’applique à un Mon de la même espèce obtenu en jeu. Acheter une apparence
 n’ajoute aucun Mon, aucune place en duel, aucune puissance ni production. Après une vente, le Mon
@@ -302,8 +317,9 @@ test neuve puis une v1. La ligne `AUTONOME` mesure les **30/30 sans clic**, sans
 sans changement d’équipe et sans Steam, avec une relance en cours de récolte puis une seconde
 lecture du carnet complet après un passage en démo.
 
-Sur une partie neuve, les temps ci-dessous sont cumulés en secondes de jeu ouvert, repos compris.
-Le trio garde ses priorités de départ et laisse les pièces gagnées dans le sac.
+Sur une partie neuve avec l’ancien départ à trois Mons (`tests/depart_trio.gd`), les temps ci-dessous sont
+cumulés en secondes de jeu ouvert, repos compris. Le trio garde ses priorités de départ et laisse les pièces
+gagnées dans le sac.
 
 | Étape sans intervention | Temps depuis le départ |
 |---|---:|

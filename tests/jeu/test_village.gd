@@ -1,12 +1,13 @@
 extends "res://tests/cas_de_test.gd"
 
+const DepartTrio := preload("res://tests/depart_trio.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
 
 
 func test_besoin_de_la_mine_et_paiement_du_dernier_outil() -> void:
 	var p := Partie.new()
 	sans_chance(p)
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	p.village.niveaux.mine = 4
 	p.aventure.niveau_debloque = 2
 	var cartes := {1: {"numero": 1, "accessible": true, "defaite": false,
@@ -42,7 +43,7 @@ func _heure_de_mine(poste: bool, caresse: bool) -> Dictionary:
 	var p := Partie.new()
 	sans_chance(p)
 	p.hasard.seed = 13
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var mineur := p.ajouter_creature("capioche", 5, 0, "capture")
 	var attente := int(p.reglages.coup_de_pouce.attente_secondes)
 	var xp := 0.0
@@ -77,7 +78,7 @@ func test_une_heure_de_clics_reste_un_appoint_meme_en_cumulant_les_caresses() ->
 func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 	var p := Partie.new()
 	sans_chance(p)
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	for i: int in 150:
 		if not p.aventure.boss_vaincus.is_empty():
 			break
@@ -101,7 +102,7 @@ func test_du_premier_boss_au_minerai_et_aux_outils() -> void:
 func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 	var p := Partie.new()
 	sans_chance(p)
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier(p.choisir_aventuriers([3]), "un seul aventurier par choix")
 	verifier_egal(p.prevoir(3, "mine").refus, "dernier", "garder un combattant")
 	verifier(not p.deplacer(3, "reserve"), "pas de dernier aventurier au repos")
@@ -140,7 +141,7 @@ func test_choix_repartis_une_seule_fois_et_conserves() -> void:
 
 func test_remplacement_direct_et_prevision_sans_eviction_implicite() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	var c := p.ajouter_creature("capioche", 3, 0, "capture")
 	verifier(p.deplacer(c.uid, "cuisine"), "poste explicite")
 	var etat := p.vers_dict()
@@ -162,7 +163,7 @@ func test_remplacement_direct_et_prevision_sans_eviction_implicite() -> void:
 func test_dix_niveaux_par_credits_avec_maitrise_et_voisins_au_niveau_un() -> void:
 	for poste: Dictionary in Partie.new().postes():
 		var p := Partie.new()
-		p.nouvelle()
+		DepartTrio.nouvelle(p)
 		p.activer_maitrise_auto(true)
 		verifier_egal(p.carburant.seuil(), 0.8, "seuil de Maîtrise inchangé")
 		var id: String = poste.id
@@ -194,7 +195,7 @@ func test_dix_niveaux_par_credits_avec_maitrise_et_voisins_au_niveau_un() -> voi
 
 func test_les_quatre_batiments_et_les_dix_boss() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier_egal(p.village.niveau_max(), 10, "dix niveaux de bâtiment")
 	for id: String in p.village.niveaux:
 		var ressource := p.ressource_du_poste(id)
@@ -240,7 +241,7 @@ func test_les_quatre_batiments_et_les_dix_boss() -> void:
 
 func test_plafond_stock_evolutif_par_ressource_et_excedent_ancien() -> void:
 	var p := Partie.new()
-	p.nouvelle()
+	DepartTrio.nouvelle(p)
 	verifier_egal(p.plafond_ressource("minerai"), 9999.0, "mine niv 1 à 9 999")
 	verifier_egal(p.plafond_ressource("recolte"), 9999.0, "ferme niv 1 à 9 999")
 	verifier_egal(p.crediter("minerai", 15000.0), 9999.0, "plafonné à 9 999 au niv 1")

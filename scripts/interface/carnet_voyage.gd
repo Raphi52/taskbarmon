@@ -14,10 +14,17 @@ const Style := preload("res://scripts/interface/style.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const PageSucces := preload("res://scripts/interface/succes.gd")
 const DEFIS := ["boss", "vitesse", "recolte"]
-const ENCRES := [Color("b53f38"), Color("295b9c"), Color("177357")]
-const PAPIER := Color("fff7dd")
-const FILET := Color("d9b786")
-const PETROLE := Color("154955")
+## L'encre de chaque tampon : boss, chrono, récolte. Celles des métiers et des états, sur leur pastille pâle.
+const ENCRES: Array[Color] = [Style.DANGER_TEXTE, Style.INFO, Style.REUSSITE_TEXTE]
+## Repère du panneau : la page se pose sur toute sa surface et range tout dans sa zone de contenu.
+const TAILLE := Vector2(1200, 602)
+const LARGE := 616.0
+const DETAIL := Rect2(570, 60, LARGE, 530)
+const COLONNES: Array[Vector2] = [Vector2(586, 190), Vector2(780, 140), Vector2(926, 114), Vector2(1046, 124)]
+const LIGNES := 302.0
+
+## Le panneau donne à cette page sa surface entière.
+var page_refaite := true
 
 var numero := 1
 var _partie: Partie
@@ -39,22 +46,23 @@ var _boss := Portrait.new()
 static func rendre_accessible(b: Button) -> void:
 	b.focus_mode = FOCUS_ALL
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Color("19768a"), 3, 10, 0, 0))
+	b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, 14, 0, 0))
 
 
 static func habiller_onglet(b: Button, p: Partie) -> void:
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var fond := Style.PECHE_SURVOL if etat != "normal" else PAPIER
-		var cadre := Style.boite(fond, Style.FAUVE, 3, 12, 3, 36)
+		var cadre := Style.boite(Style.BLANC if etat == "normal" else Style.PALE_SURVOL, Color.TRANSPARENT, 0, 16, 3, 36)
 		# Cinq lignes de 20 px en chinois entre le livre et le bouton d'ouverture.
 		cadre.content_margin_top = 52
 		b.add_theme_stylebox_override(etat, cadre)
 	b.add_theme_constant_override("line_spacing", 0)
 	b.draw.connect(func() -> void:
-		_embleme(b, Vector2(75, 27), p.aventure.carnet.total() == 30, 0.76)
-		Lisse.rect(b, Rect2(9, b.size.y - 35, 132, 27), PETROLE, 8)
-		b.draw_string(b.get_theme_font("font"), Vector2(9, b.size.y - 17), Langues.texte("CARNET_OUVRIR"),
-			HORIZONTAL_ALIGNMENT_CENTER, 132, 14, PAPIER))
+		b.draw_set_transform(Vector2(55, 8))
+		dessiner_tuile(b, Vector2(40, 40), p.aventure.carnet.total() == 30)
+		b.draw_set_transform(Vector2.ZERO)
+		b.draw_style_box(Style.boite(Style.JAUNE, Color.TRANSPARENT, 0, 10, 0, 0), Rect2(9, b.size.y - 35, 132, 27))
+		b.draw_string(Style.fonte(800), Vector2(9, b.size.y - 17), Langues.texte("CARNET_OUVRIR"),
+			HORIZONTAL_ALIGNMENT_CENTER, 132, 14, Style.ENCRE))
 
 
 static func _objectif(p: Partie, f: Dictionary) -> String:
@@ -78,46 +86,50 @@ static func resume(p: Partie, f: Dictionary) -> String:
 
 func _init(p: Partie) -> void:
 	_partie = p
-	position = Vector2(-160, 0)
-	size = Vector2(1160, 540)
-	_texte("titre", Rect2(93, 20, 154, 54), 17, Style.CONTOUR, true)
-	_texte("total", Rect2(411, 23, 130, 46), 16, PAPIER)
+	size = TAILLE
+	_textes["titre"] = Style.titre_page(self)
+	_textes.titre.size.x = 300
+	_texte("total", Rect2(570, 14, 220, 38), 15)
 	for n: int in range(1, p.aventure.niveaux.size() + 1):
 		_ajouter_carte(n)
-	_action(_preparer, Rect2(763, 463, 369, 51), _demander, 17)
-	_action(_retour, Rect2(582, 463, 167, 51), retour.emit.bind(0), 16)
-	_action(_suite, Rect2(27, 468, 510, 46), _prochain, 15)
+	_action(_preparer, Rect2(822, 540, 348, 40), _demander, 16)
+	Style.bouton_principal(_preparer, 16)
+	_action(_retour, Rect2(586, 540, 220, 40), retour.emit.bind(0), 14)
+	Style.bouton_secondaire(_retour, 14)
+	_action(_suite, Rect2(112, 546, 442, 44), _prochain, 13)
+	_suite.add_theme_stylebox_override("normal", Style.carte(16))
+	_suite.add_theme_stylebox_override("hover", Style.boite(Style.PALE_SURVOL, Color.TRANSPARENT, 0, 16, 4, 1))
 	_illustrer()
 	for i: int in 4:
-		var x: int = [582, 769, 890, 1000][i]
-		var w: int = [187, 121, 110, 132][i]
-		_texte("titre%d" % i, Rect2(x, 180, w, 29), 14, PAPIER)
+		var x := COLONNES[i].x
+		var w := COLONNES[i].y
+		_texte("titre%d" % i, Rect2(x + (12 if i == 0 else 0), 270, w - (12 if i == 0 else 0), 28), 13, Style.SECONDAIRE, i == 0)
 		for j: int in 3:
-			var marge := 58 if i == 0 else 0
-			_texte("case%d%d" % [j, i], Rect2(x + marge, 211 + j * 44, w - marge, 44),
-				16, Style.CONTOUR, i == 0)
-	_texte("regles", Rect2(577, 345, 560, 28), 13, Style.GRIS_DOUX, false, false)
-	_texte("forces", Rect2(582, 377, 550, 27), 15, PETROLE)
-	_texte("astuce", Rect2(582, 403, 550, 27), 15)
-	_texte("consigne", Rect2(580, 431, 554, 27), 14, Style.FAUVE, false, false)
+			var marge := 52 if i == 0 else 0
+			_texte("case%d%d" % [j, i], Rect2(x + marge, LIGNES + j * 40, w - marge, 38), 16, Style.ENCRE, i == 0)
+	_texte("forces", Rect2(594, 430, 568, 26), 15)
+	_texte("astuce", Rect2(594, 456, 568, 24), 14, Style.INFO_TEXTE)
+	_texte("consigne", Rect2(586, 512, 584, 24), 13, Style.SECONDAIRE, false, false)
+	_texte("regles", Rect2(586, 487, 584, 24), 12, Style.SECONDAIRE, false, false)
 	# En dernier : Tab passe toujours de la carte à sa préparation.
-	_action(succes, Rect2(252, 25, 152, 42), voir_succes.emit, 14)
-	for etat: String in ["normal", "hover"]:
-		var cadre := Style.boite(Style.OR if etat == "normal" else Style.PECHE_SURVOL, Style.FAUVE, 2, 14, 4, 1)
-		cadre.content_margin_left = 30
+	_action(succes, Rect2(802, 14, 284, 38), voir_succes.emit, 14)
+	for etat: String in ["normal", "hover", "pressed"]:
+		var cadre := Style.boite(Style.BLANC if etat == "normal" else Style.PALE_SURVOL, Color.TRANSPARENT, 0, 19, 12, 1)
+		cadre.content_margin_left = 40
 		succes.add_theme_stylebox_override(etat, cadre)
 	succes.draw.connect(func() -> void:
-		PageSucces.coupe(succes, Vector2(17, 21), 1.05, Style.FAUVE)
+		PageSucces.coupe(succes, Vector2(24, 19), 1.05, Style.ENCRE)
 		if not _partie.succes.a_lire.is_empty():
-			Lisse.cercle(succes, Vector2(146, 5), 7, PAPIER)
-			Lisse.cercle(succes, Vector2(146, 5), 5, ENCRES[0]))
+			Lisse.cercle(succes, Vector2(276, 5), 7, Style.BLANC)
+			Lisse.cercle(succes, Vector2(276, 5), 5, Style.DANGER))
 
 
 func _ready() -> void:
 	visibility_changed.connect(_rendre_focus)
+	PageSucces.occuper_panneau(self)
 
 
-func _texte(id: String, cadre: Rect2, taille: int, couleur := Style.CONTOUR, gauche := false, gras := true) -> void:
+func _texte(id: String, cadre: Rect2, taille: int, couleur := Style.ENCRE, gauche := false, gras := true) -> void:
 	var l := Label.new()
 	l.name = id
 	l.position = cadre.position
@@ -128,7 +140,7 @@ func _texte(id: String, cadre: Rect2, taille: int, couleur := Style.CONTOUR, gau
 	l.add_theme_font_size_override("font_size", taille)
 	l.add_theme_color_override("font_color", couleur)
 	if gras:
-		l.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+		l.add_theme_font_override("font", Style.fonte(800))
 	add_child(l)
 	_textes[id] = l
 
@@ -139,33 +151,30 @@ func _action(b: Button, cadre: Rect2, action: Callable, taille: int) -> void:
 	rendre_accessible(b)
 	b.pressed.connect(action)
 	b.add_theme_font_size_override("font_size", taille)
-	if b == _preparer:
-		b.add_theme_stylebox_override("normal", Style.dore())
-		b.add_theme_stylebox_override("hover", Style.boite(Style.OR, Style.FAUVE, 2, 14, 4, 1))
 	add_child(b)
 
 
 func _ajouter_carte(n: int) -> void:
 	var b := Button.new()
-	var x := 27 + ((n - 1) % 2) * 260
-	var y := 82 + ((n - 1) >> 1) * 77
-	_action(b, Rect2(x, y, 250, 70), _choisir.bind(n), 14)
+	var x := 112 + ((n - 1) % 2) * 226
+	var y := 60 + ((n - 1) >> 1) * 97
+	_action(b, Rect2(x, y, 216, 88), _choisir.bind(n), 14)
 	b.toggle_mode = true
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.gui_input.connect(_fleches.bind(n))
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var actif := etat.contains("pressed")
-		var papier := Color("ffe1a0") if actif else Color("fffdf2")
-		var fond := Style.PECHE if etat.contains("hover") else papier
-		var cadre := Style.boite(fond, Style.FAUVE if actif else FILET, 2, 10, 3, 2)
-		cadre.content_margin_left = 60
-		cadre.content_margin_bottom = 36
+		var cadre := Style.boite(Style.PALE_SURVOL if etat == "hover" else Style.BLANC,
+			Style.JAUNE if etat.contains("pressed") else Color.TRANSPARENT, 4 if etat.contains("pressed") else 0, 18, 5, 2)
+		cadre.content_margin_left = 68
+		cadre.content_margin_bottom = 44
+		cadre.content_margin_top = 6
 		b.add_theme_stylebox_override(etat, cadre)
 	var niveau: Dictionary = _partie.aventure.niveaux[n - 1]
 	var portrait := Portrait.new()
 	portrait.process_mode = PROCESS_MODE_DISABLED
 	portrait.configurer(_partie.especes[niveau.boss], {"stade": 1}, 0.0)
-	portrait.scale = Vector2.ONE * 1.35
-	portrait.position = Vector2(34, 62)
+	portrait.scale = Vector2.ONE * 1.45
+	portrait.position = Vector2(40, 72)
 	b.add_child(portrait)
 	b.draw.connect(_dessiner_carte.bind(b, n))
 	_cartes.append(b)
@@ -173,27 +182,24 @@ func _ajouter_carte(n: int) -> void:
 
 func _illustrer() -> void:
 	var vue := Control.new()
-	vue.position = Vector2(582, 25)
-	vue.size = Vector2(550, 147)
-	vue.clip_contents = true
+	vue.position = DETAIL.position + Vector2(12, 12)
+	vue.size = Vector2(LARGE - 24, 190)
 	vue.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(vue)
-	Style.verger(vue)
-	_paysage.size = Vector2(550, 253)
-	_paysage.position.y = -31
+	_paysage.rayon = 14
+	_paysage.size = vue.size
 	vue.add_child(_paysage)
-	var cadre := Control.new()
-	cadre.mouse_filter = MOUSE_FILTER_IGNORE
-	vue.add_child(cadre)
-	cadre.draw.connect(func() -> void:
-		Lisse.ellipse(cadre, Vector2(422, 135), Vector2(83, 10), Color(Style.CONTOUR, 0.53))
-		Lisse.rect(cadre, Rect2(16, 29, 312, 89), Color(Style.CONTOUR, 0.94), 12)
-		Lisse.cadre(cadre, Rect2(20, 33, 304, 81), Style.OR, 1.5, 9))
+	var ombre := Control.new()
+	ombre.mouse_filter = MOUSE_FILTER_IGNORE
+	vue.add_child(ombre)
+	ombre.draw.connect(func() -> void: Lisse.ellipse(ombre, Vector2(296, 172), Vector2(74, 10), Style.OMBRE_SOL))
 	_boss.process_mode = PROCESS_MODE_DISABLED
-	_boss.position = Vector2(422, 139)
+	_boss.position = Vector2(296, 174)
 	vue.add_child(_boss)
-	_texte("lieu", Rect2(604, 60, 300, 43), 23, Style.OR)
-	_texte("nom", Rect2(605, 99, 298, 32), 17, PAPIER)
+	_texte("lieu", Rect2(594, 80, 0, 32), 18, Style.ENCRE)
+	_texte("nom", Rect2(594, 116, 0, 26), 14, Style.BLANC)
+	_textes.lieu.add_theme_stylebox_override("normal", Style.boite(Style.BLANC, Color.TRANSPARENT, 0, 14, 12, 2))
+	Style.pastille_sombre(_textes.nom, 14)
 
 
 func ouvrir(n: int) -> void:
@@ -270,10 +276,8 @@ func _afficher() -> void:
 	if a.ascension_max > 1:
 		_textes.total.text += "\n" + Langues.texte("ASCENSION_RECORD", [a.ascension_max])
 	_textes.total.add_theme_constant_override("line_spacing", -3)
-	_textes.total.add_theme_font_size_override("font_size", 12 if a.ascension_max > 1 else 16)
+	_textes.total.add_theme_font_size_override("font_size", 12 if a.ascension_max > 1 else 15)
 	succes.text = Langues.texte("SUCCES_OUVRIR", PageSucces.resume(_partie))
-	var large := succes.get_theme_font("font").get_string_size(succes.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	succes.add_theme_font_size_override("font_size", mini(14, floori(14 * 116 / large)))
 	succes.queue_redraw()
 	_retour.text = Langues.texte("CARNET_RETOUR")
 	_suite.visible = not suite.is_empty()
@@ -283,6 +287,9 @@ func _afficher() -> void:
 	for i: int in _cartes.size():
 		var b := _cartes[i]
 		b.text = "%d · %s" % [i + 1, Langues.texte(a.niveaux[i].nom)]
+		# Le plus long nom de lieu garde sa place : 142 px à droite du boss.
+		var large := Style.fonte(800).get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		b.add_theme_font_size_override("font_size", mini(14, floori(14 * 142 / large)))
 		b.set_pressed_no_signal(i + 1 == numero)
 		b.focus_mode = FOCUS_ALL if i + 1 == numero else FOCUS_CLICK
 		b.queue_redraw()
@@ -290,9 +297,12 @@ func _afficher() -> void:
 	if _paysage.lieu != niveau.nom:
 		_paysage.ouvrir(niveau.nom)
 		_boss.configurer(_partie.especes[niveau.boss], {"stade": 1}, 0.0)
-		_boss.scale = Vector2.ONE * 3.25
+		_boss.scale = Vector2.ONE * 3.5
 	_textes.lieu.text = _cartes[numero - 1].text
 	_textes.nom.text = Langues.texte("AVENTURE_BOSS", [Langues.nom_espece(_partie.especes[niveau.boss])])
+	for id: String in ["lieu", "nom"]:
+		# L'étiquette suit la longueur du nom, à gauche du boss.
+		_textes[id].size.x = 0
 	var essai: Dictionary = _projet.get("cartes", {}).get(numero, {})
 	_tableau(f, essai)
 	_conseils(f, essai, niveau)
@@ -343,7 +353,7 @@ func _tableau(f: Dictionary, essai: Dictionary) -> void:
 		for j: int in 3:
 			var l := _textes["case%d%d" % [j, i]]
 			l.text = valeurs[j][i]
-			var couleur := PETROLE if i == 3 else Style.CONTOUR
+			var couleur := Style.INFO_TEXTE if i == 3 else Style.ENCRE
 			if i == 2 and f[DEFIS[j]]:
 				couleur = ENCRES[2]
 			l.add_theme_color_override("font_color", couleur)
@@ -433,67 +443,45 @@ func _suggestion(essai: Dictionary, recolte: bool, niveau: Dictionary) -> String
 
 
 func _draw() -> void:
-	draw_style_box(Style.cuir(), Rect2(Vector2.ZERO, size))
-	for page: Rect2 in [Rect2(11, 10, 549, 516), Rect2(560, 10, 589, 516)]:
-		Lisse.rect(self, page.grow_individual(0, 0, 0, 5), FILET, 13)
-		Lisse.rect(self, page, PAPIER, 13)
-		Lisse.cadre(self, page.grow(-6), FILET, 1, 10)
-	for i: int in 8:
-		var y := 44 + 64 * i
-		for x: int in [548, 572]:
-			Lisse.cercle(self, Vector2(x, y), 5, Style.CONTOUR)
-		Lisse.rect(self, Rect2(546, y - 3, 28, 8), Style.FAUVE, 4)
-		Lisse.rect(self, Rect2(546, y - 3, 28, 5), Style.OR, 2.5)
-	var fini := _partie.aventure.carnet.total() == 30
-	_embleme(self, Vector2(59, 46), fini)
-	Lisse.rect(self, Rect2(411, 26, 130, 40), PETROLE, 18)
-	if fini:
-		draw_style_box(Style.dore(), Rect2(27, 468, 510, 46))
-		for cote: int in [-1, 1]:
-			draw_set_transform(Vector2.ZERO)
-			var pied := Vector2(282 + cote * 193, 506)
-			Lisse.ligne(self, pied, pied + Vector2(cote * 32, -26), ENCRES[2], 2)
-			for i: int in 4:
-				var base := pied + Vector2(cote * (3 + 8 * i), -3 - 6 * i)
-				for angle: float in [0.0, -1.35]:
-					var feuille := Vector2(8 * cote, 0).rotated(angle * cote)
-					draw_set_transform(base + feuille, angle * cote)
-					Lisse.ellipse(self, Vector2.ZERO, Vector2(8, 3.2), ENCRES[2])
-		draw_set_transform(Vector2.ZERO)
-		var texte := Langues.texte("CARNET_TROPHEE") + "    ·    " + Langues.texte("CARNET_COMPLET")
-		draw_string(Style.theme().get_font("font", "Button"), Vector2(27, 498), texte,
-			HORIZONTAL_ALIGNMENT_CENTER, 510, 20, Style.CONTOUR)
-	Lisse.cadre(self, Rect2(580, 23, 554, 151), Style.FAUVE, 3, 3)
-	Lisse.rect(self, Rect2(582, 180, 550, 29), PETROLE, 9)
+	draw_style_box(Style.fond_panneau(), Rect2(Vector2.ZERO, size))
+	draw_style_box(Style.carte(19), Rect2(570, 14, 220, 38))
+	draw_style_box(Style.carte(22), DETAIL)
+	if _partie.aventure.carnet.total() == 30:
+		draw_style_box(Style.boite(Style.JAUNE, Color.TRANSPARENT, 0, 16, 0, 0), Rect2(112, 546, 442, 44))
+		var texte := Langues.texte("CARNET_TROPHEE") + "  ·  " + Langues.texte("CARNET_COMPLET")
+		draw_string(Style.fonte(800), Vector2(152, 574), texte, HORIZONTAL_ALIGNMENT_CENTER, 390, 17, Style.ENCRE)
+		PageSucces.coupe(self, Vector2(138, 568), 1.4, Style.ENCRE)
+	draw_style_box(Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 10, 0, 0), Rect2(586, 270, 584, 28))
 	var f := _partie.aventure.carnet.carte(numero)
 	for j: int in 3:
-		var y := 211 + j * 44
+		var y := LIGNES + j * 40
 		if f.objectif == DEFIS[j]:
-			Lisse.rect(self, Rect2(582, y, 550, 44), Color("ffe6ac"), 8)
-		_tampon(self, Vector2(611, y + 22), j, f[DEFIS[j]], 1.25)
-		Lisse.ligne(self, Vector2(590, y + 44), Vector2(1124, y + 44), FILET, 1)
-	Lisse.rect(self, Rect2(582, 375, 550, 55), Color("f5e6bf"), 10)
+			draw_style_box(Style.boite(Style.JAUNE_PALE, Color.TRANSPARENT, 0, 12, 0, 0), Rect2(586, y, 584, 38))
+		elif j > 0:
+			Lisse.ligne(self, Vector2(598, y - 1), Vector2(1158, y - 1), Style.RAIL_BARRE, 1)
+		_tampon(self, Vector2(612, y + 19), j, f[DEFIS[j]], 1.1)
+	draw_style_box(Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 14, 0, 0), Rect2(586, 427, 584, 56))
 
 
 func _dessiner_carte(b: Button, n: int) -> void:
 	var f := _partie.aventure.carnet.carte(n)
 	for j: int in 3:
-		_tampon(b, Vector2(87 + j * 39, 48), j, f[DEFIS[j]], 1.0)
+		_tampon(b, Vector2(86 + j * 32, 62), j, f[DEFIS[j]], 0.95)
 	if n > _partie.aventure.niveau_debloque:
-		Lisse.arc(b, Vector2(218, 45), 5, PI, TAU, Style.GRIS_DOUX, 3)
-		Lisse.rect(b, Rect2(210, 45, 16, 12), Style.GRIS_DOUX, 3)
-		Lisse.cercle(b, Vector2(218, 50), 2, PAPIER)
+		Lisse.arc(b, Vector2(188, 58), 5, PI, TAU, Style.SECONDAIRE, 3)
+		Lisse.rect(b, Rect2(180, 58, 16, 12), Style.SECONDAIRE, 3)
+		Lisse.cercle(b, Vector2(188, 63), 2, Style.BLANC)
 	else:
-		b.draw_string(Style.theme().get_font("font", "Button"), Vector2(197, 54),
-			"%d/3" % f.tampons, HORIZONTAL_ALIGNMENT_CENTER, 42, 15, ENCRES[2] if f.tampons == 3 else Style.CONTOUR)
+		b.draw_string(Style.fonte(800), Vector2(168, 67), "%d/3" % f.tampons, HORIZONTAL_ALIGNMENT_CENTER, 40, 14,
+			Style.REUSSITE_TEXTE if f.tampons == 3 else Style.ENCRE)
 
 
 ## Empreinte, cadran, panier. L'encre remplit le cercle seulement après la victoire.
 static func _tampon(c: Control, centre: Vector2, type: int, acquis: bool, taille: float) -> void:
 	c.draw_set_transform(centre, 0, Vector2.ONE * taille)
-	var encre: Color = ENCRES[type] if acquis else Color("968369")
-	var motif := PAPIER if acquis else encre
-	Lisse.cercle(c, Vector2.ZERO, 13, encre if acquis else PAPIER)
+	var encre: Color = ENCRES[type] if acquis else Style.TAMPON_VIDE
+	var motif := Style.BLANC if acquis else encre
+	Lisse.cercle(c, Vector2.ZERO, 13, encre if acquis else Style.BLANC)
 	Lisse.arc(c, Vector2.ZERO, 14, 0, TAU, encre, 1.3)
 	match type:
 		0:
@@ -506,7 +494,7 @@ static func _tampon(c: Control, centre: Vector2, type: int, acquis: bool, taille
 			Lisse.rect(c, Rect2(-8, -1, 16, 9), motif, 3)
 			Lisse.ligne(c, Vector2(-10, -1), Vector2(10, -1), motif, 2.5)
 			for x: int in [-3, 3]:
-				Lisse.ligne(c, Vector2(x, 1), Vector2(x, 6), encre if acquis else PAPIER, 1.5)
+				Lisse.ligne(c, Vector2(x, 1), Vector2(x, 6), encre if acquis else Style.BLANC, 1.5)
 	c.draw_set_transform(Vector2.ZERO)
 
 
@@ -516,30 +504,17 @@ static func _patte(c: Control, couleur: Color) -> void:
 		Lisse.ellipse(c, Vector2(-7.5 + 5 * i, -3 if i == 0 or i == 3 else -6), Vector2(2, 3), couleur)
 
 
-static func _embleme(c: Control, centre: Vector2, trophee: bool, echelle := 1.0) -> void:
-	c.draw_set_transform(centre, -0.10 if not trophee else 0, Vector2.ONE * echelle)
+## Le livre blanc sur sa tuile bleue ; une fois les trente tampons réunis, la coupe sur une tuile jaune.
+static func dessiner_tuile(c: Control, taille: Vector2, trophee: bool) -> void:
+	c.draw_style_box(Style.boite(Style.JAUNE if trophee else Style.INFO, Color.TRANSPARENT, 0, roundi(taille.x * 0.3), 0, 0),
+		Rect2(Vector2.ZERO, taille))
+	var u := taille.x / 44.0
 	if trophee:
+		# Même tracé que la coupe des succès, sans changer le repère de l'appelant.
 		for sens: int in [-1, 1]:
-			var bout := Vector2(26 * sens, 18)
-			Lisse.polygone(c, PackedVector2Array([Vector2(14 * sens, -10), Vector2(24 * sens, -8),
-				bout + Vector2(5 * sens, 0), bout + Vector2(-1 * sens, -4), bout + Vector2(-6 * sens, 1)]), Style.ROSE)
-			Lisse.arc(c, Vector2(15 * sens, -10), 10, 0, TAU, Style.FAUVE, 7)
-			Lisse.arc(c, Vector2(15 * sens, -10), 10, 0, TAU, Style.ORANGE, 4)
-		Lisse.rect(c, Rect2(-5, 1, 10, 17), Style.ORANGE, 3)
-		Lisse.rect(c, Rect2(-17, 15, 34, 10), Style.FAUVE, 3)
-		Lisse.rect(c, Rect2(-13, 17, 26, 4), Style.OR, 2)
-		Lisse.cercle(c, Vector2(0, -8), 18, Style.FAUVE)
-		Lisse.cercle(c, Vector2(0, -8), 16, Style.ORANGE)
-		Lisse.rect(c, Rect2(-19, -22, 38, 9), Style.ORANGE, 3)
-		Lisse.rect(c, Rect2(-20, -23, 40, 4), Style.OR, 2)
-		Lisse.arc(c, Vector2(0, -8), 13, PI * 0.75, PI * 1.21, PAPIER, 2.5)
-		c.draw_set_transform(centre + Vector2(0, -7 * echelle), 0, Vector2.ONE * echelle)
-		_patte(c, Style.FAUVE)
-	else:
-		Lisse.rect(c, Rect2(-20, -22, 40, 48), Style.CONTOUR, 6)
-		Lisse.rect(c, Rect2(-16, -14, 35, 38), Style.OR, 3)
-		Lisse.rect(c, Rect2(-19, -22, 39, 42), PETROLE, 5)
-		Lisse.cadre(c, Rect2(-16, -19, 33, 36), Style.OR, 1, 4)
-		Lisse.rect(c, Rect2(-11, 14, 7, 15), Style.ROSE, 1)
-		_patte(c, Style.OR)
-	c.draw_set_transform(Vector2.ZERO)
+			Lisse.arc(c, taille * 0.5 + Vector2(9 * sens, -7) * u, 5 * u, 0, TAU, Style.ENCRE, 2.4 * u)
+		Lisse.polygone(c, Transform2D(0, Vector2.ONE * 1.6 * u, 0, taille * 0.5) * PackedVector2Array(PageSucces.VASQUE), Style.ENCRE)
+		return
+	Lisse.cadre(c, Rect2(Vector2(14, 12) * u, Vector2(17, 20) * u), Style.BLANC, 2.2 * u, 3 * u)
+	Lisse.ligne(c, Vector2(14, 27) * u, Vector2(31, 27) * u, Style.BLANC, 2.2 * u)
+	Lisse.ligne(c, Vector2(19, 17) * u, Vector2(26, 17) * u, Style.BLANC, 2.2 * u)

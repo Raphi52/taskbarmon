@@ -175,7 +175,11 @@ func test_chaque_page_tient_a_droite_du_rail_sous_les_boutons() -> void:
 	var vue := cas.panneau
 	cas.p.onglets.tout_ouvrir()
 	var pages: Array = vue._pages.filter(func(p: Control) -> bool: return p.get_parent() == vue._hote)
-	pages.append(vue.aventure)
+	# Le paysage d'Aventure passe sous le rail : ce sont ses cartes qui restent dans la zone des pages.
+	var direct := vue.aventure
+	for carte: Rect2 in [direct.CADRE_NIVEAU, direct.CADRE_CIBLE, direct.CADRE_EQUIPE, direct.CADRE_CARNET, direct.CADRE_GAIN, Pancarte.CADRE]:
+		verifier(carte.position.x >= Panneau.ZONE_PAGE.position.x and carte.end.x <= Panneau.ZONE_PAGE.end.x
+			and carte.end.y <= Panneau.ZONE_PAGE.end.y and not carte.intersects(Panneau.ZONE_BOUTONS), "carte d'Aventure à sa place : %s" % carte)
 	for page: Control in pages:
 		var cadre := page.get_global_rect()
 		verifier(cadre.position.x >= Panneau.ZONE_RAIL.end.x and Rect2(Vector2.ZERO, Panneau.TAILLE).encloses(cadre)

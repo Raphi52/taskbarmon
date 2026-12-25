@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 602" width="1200" height="602">
+<!-- 4. Prés de mochi : collines en pâte de riz, mochis vivants, cerisiers en fleur, torii de bois. -->
+<defs><linearGradient id="c" x2="0" y2="1"><stop stop-color="#ff9fc8"/><stop offset="1" stop-color="#fff3dc"/></linearGradient><linearGradient id="h" x2="0" y2="1"><stop stop-color="#a9e87c"/><stop offset="1" stop-color="#68c96a"/></linearGradient></defs>
+<g id="ciel"><rect width="1200" height="602" fill="url(#c)"/><circle cx="660" cy="170" r="92" fill="#fff" opacity=".45"/><circle cx="660" cy="170" r="66" fill="#fff6e0"/></g><!-- /ciel -->
+<path d="M0 320C40 210 190 200 250 290C300 190 470 180 530 290C590 200 720 210 760 300C810 180 990 170 1040 290C1080 220 1160 210 1200 260V602H0Z" fill="#ffd0e0"/><path d="M250 290C300 190 470 180 530 290C470 230 330 230 250 330ZM760 300C810 180 990 170 1040 290C980 220 840 220 760 340Z" fill="#ffe4ec"/>
+<g class="loin"><use href="#mochi" class="creme" transform="translate(410 344) scale(1.5)"/><use href="#mochi" class="rose" transform="translate(530 350) scale(1.05)"/><use href="#mochi" style="--a:#cdeb9a;--o:#a3cc70;--r:#efffcf" transform="translate(296 346) scale(1.05)"/></g>
+<path d="M0 372C160 310 340 330 520 346C720 310 960 316 1200 366V602H0Z" fill="#c5ec9a"/>
+<!-- torii -->
+<g class="moyen" transform="translate(800 398)"><path class="t" d="M-62 0L-54-150H-34L-40 0ZM62 0L54-150H34L40 0Z" fill="#f0484e"/><path class="t" d="M-74-122H74V-104H-74Z" fill="#f0484e"/><path class="t" d="M-98-176C-50-160 50-160 98-176L90-146C44-136-44-136-90-146Z" fill="#f0484e"/><path d="M-90-150C-44-140 44-140 90-150L89-146C44-136-44-136-90-146ZM42-104H50L56-4H46Z" fill="#c02f45"/><path class="f" d="M-10-140H10V-104H-10Z" fill="#fff4dc"/><path d="M-84-168C-60-162-40-160-20-159" stroke="#ff9a94" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+<path d="M0 408C260 368 520 398 760 392C940 386 1080 398 1200 416V602H0Z" fill="url(#h)"/><path d="M0 408C260 368 520 398 760 392C940 386 1080 398 1200 416V426C1080 408 940 396 760 402C520 408 260 378 0 418Z" fill="#d6f8a8"/>
+<path d="M330 602C420 520 640 500 720 440C744 420 752 408 754 398H846C846 430 850 460 880 500C900 540 910 570 914 602Z" fill="#fff1dc"/><path d="M330 602C420 520 640 500 720 440C736 426 746 412 750 402C750 440 720 470 670 494C580 540 460 550 400 602Z" fill="#f5d9bd"/>
+<!-- cerisiers -->
+<g class="moyen"><use href="#arbre" class="rose" transform="translate(140 426) scale(1.7)"/><use href="#arbre" class="rose" transform="translate(1142 440) scale(1.75)"/><use href="#arbre" class="rose" transform="translate(1066 392) scale(.8)"/></g>
+<!-- mochis vivants -->
+<g transform="translate(936 402)"><use href="#mochi" class="creme" transform="scale(.66)"/><use href="#visage" transform="translate(0 -20) scale(.72)"/></g><g transform="translate(228 412)"><use href="#mochi" class="rose" transform="scale(.7)"/><use href="#visage" transform="translate(0 -20) scale(.72)"/></g><g transform="translate(700 404)"><use href="#mochi" style="--a:#cdeb9a;--o:#a3cc70;--r:#efffcf" transform="scale(.56)"/><use href="#visage" transform="translate(0 -17) scale(.6)"/></g>
+<g class="rose"><use href="#paquerette" x="150" y="556"/><use href="#paquerette" x="395" y="528"/><use href="#paquerette" x="782" y="548"/><use href="#paquerette" x="1118" y="506"/></g><g class="creme"><use href="#paquerette" x="122" y="506"/><use href="#paquerette" x="376" y="588"/><use href="#paquerette" x="757" y="514"/><use href="#paquerette" x="790" y="592"/><use href="#paquerette" x="1086" y="512"/></g>
+
+<g fill="#ffb7d2"><ellipse cx="180" cy="452" rx="7" ry="4"/><ellipse cx="1096" cy="462" rx="7" ry="4"/><ellipse cx="1176" cy="492" rx="7" ry="4"/><ellipse cx="560" cy="540" rx="7" ry="4"/><ellipse cx="830" cy="560" rx="7" ry="4"/></g>
+</svg>

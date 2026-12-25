@@ -157,7 +157,7 @@ func test_de_la_patte_au_carnet_puis_retour_et_langues() -> void:
 		_clic(vue._direct)
 		verifier_egal(TranslationServer.get_locale(), code, "langue appliquée")
 		verifier(entree.text.contains(Langues.texte("CARNET_TOTAL", [1])), "compteur traduit")
-		verifier(entree.get_minimum_size().x <= 349, "bouton dans sa place en " + code)
+		_carnet_lisible("bouton dans sa place en " + code)
 		_clic(entree)
 		_clic(livre._cartes[0])
 	verifier_egal(p.vers_dict(), avant, "aucun effet sur la partie")
@@ -333,7 +333,7 @@ func test_apres_dix_boss_meme_trio_chrono_reouverture_et_progression() -> void:
 	_avancer(0.35)
 	verifier_egal([a.carnet.total(), a.dernier_gain.nouveaux_tampons, bande._tampon_visible()],
 		[11, ["vitesse"], "vitesse"], "seul le chrono est nouveau")
-	verifier(vue.aventure.carnet.get_minimum_size().x <= 349, "deux chiffres et flèche dans la marge")
+	_carnet_lisible("deux chiffres et flèche dans la marge")
 	verifier_egal(Array(vue.aventure._tampons), ["Chrono " + affiche], "le reçu donne le vrai temps")
 	verifier(vue.aventure.gain.contains("XP") and not bande.objectif.is_empty(), "butin, XP et village")
 	var age := bande._age_tampons
@@ -673,11 +673,17 @@ func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> voi
 		_clic(vue._direct)
 		var b := vue.aventure.carnet
 		verifier(b.text.contains("30/30") and b.text.ends_with(Langues.texte("CARNET_TROPHEE")), "titre final en " + code)
-		verifier(b.get_minimum_size().x <= 349, "bouton complet")
-		var icone := vue.aventure._embleme
-		var bord := b.get_theme_stylebox("normal").content_margin_left
-		verifier(icone.position.x + 32 * icone.scale.x <= bord, "rubans de la coupe hors du texte")
+		_carnet_lisible("bouton complet")
 		_clic(b)
 		verifier(vue.expedition.carnet.is_visible_in_tree() and not vue.expedition.carnet._suite.visible,
 			"pas de défi inventé après le dernier")
 	_fin()
+
+
+## Les deux lignes du bouton Carnet : entières, lisibles, entre la tuile et la flèche.
+func _carnet_lisible(contexte: String) -> void:
+	var direct := vue.aventure
+	for ligne: Label in [direct.ligne_carnet, direct.ligne_objectif]:
+		verifier(ligne.get_theme_font_size("font_size") >= 12 and ligne.get_minimum_size().x <= ligne.size.x + 1,
+			"%s : %s" % [contexte, ligne.text])
+		verifier(ligne.position.x >= direct._embleme.get_rect().end.x and ligne.get_rect().end.x <= 350, contexte + " : tuile et flèche dégagées")

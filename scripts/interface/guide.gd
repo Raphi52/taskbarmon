@@ -9,10 +9,18 @@ const Expedition := preload("res://scripts/interface/expedition.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 
+## Reçoit le panneau entier et pose son contenu dans Panneau.ZONE_PAGE.
+var page_refaite := true
+const LARGEUR := 346.0
+const PAS := 364.0
+## Fond de l'image : le Mon à accueillir, le bâtiment à agrandir, l'œuf.
+const FONDS: Array[Color] = [Color("dfe8ff"), Color("ffeedc"), Color("e2f8ea")]
+
 var carnet := Button.new()
 var village := Button.new()
 var ressources := Button.new()
 var poste := ""
+var _page: Label
 var _titre := Label.new()
 var _images: Array[TextureRect] = []
 var _objectifs: Array[Label] = []
@@ -21,16 +29,12 @@ var _progres: Array[Label] = []
 
 
 func _init() -> void:
-	size_flags_vertical = SIZE_EXPAND_FILL
-	Style.verger(self)
-	_titre.position = Vector2(63, 16)
-	_titre.size = Vector2(1050, 60)
-	_titre.add_theme_stylebox_override("normal", Style.cuir())
-	_titre.add_theme_color_override("font_color", Style.CREME)
-	_titre.add_theme_font_override("font", Style.police())
-	_titre.add_theme_font_size_override("font_size", 23)
-	_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_titre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	set_anchors_preset(PRESET_FULL_RECT)
+	_page = Style.titre_page(self)
+	_titre.position = Vector2(112, 62)
+	_titre.size = Vector2(1074, 40)
+	Style.pastille_sombre(_titre, 17)
+	_titre.add_theme_stylebox_override("normal", Style.boite(Style.RAIL, Color.TRANSPARENT, 0, 16, 14, 2))
 	add_child(_titre)
 	carnet.name = "GuideCarnet"
 	for bouton: Button in [carnet, village, ressources]:
@@ -39,41 +43,47 @@ func _init() -> void:
 
 func _etape(bouton: Button) -> void:
 	var fiche := Panel.new()
-	fiche.position = Vector2(63 + 356 * _images.size(), 97)
-	fiche.size = Vector2(338, 418)
-	fiche.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.CONTOUR, 3, 18, 0, 0))
+	fiche.position = Vector2(112 + PAS * _images.size(), 116)
+	fiche.size = Vector2(LARGEUR, 474)
+	fiche.add_theme_stylebox_override("panel", Style.carte())
 	add_child(fiche)
+	var fond := Panel.new()
+	fond.position = Vector2(14, 14)
+	fond.size = Vector2(LARGEUR - 28, 176)
+	fond.add_theme_stylebox_override("panel", Style.boite(FONDS[_images.size()], Color.TRANSPARENT, 0, 14, 0, 0))
+	fiche.add_child(fond)
 	var image := TextureRect.new()
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.position = Vector2(86, -10)
-	image.size = Vector2(166, 166)
+	image.position = Vector2((LARGEUR - 164) * 0.5, 20)
+	image.size = Vector2(164, 164)
 	fiche.add_child(image)
 	_images.append(image)
-	var titre := _texte(fiche, 159, 38, 21)
-	titre.add_theme_font_override("font", Style.police())
+	var titre := _texte(fiche, 200, 36, 21)
+	titre.add_theme_font_override("font", Style.fonte(800))
 	_objectifs.append(titre)
-	_aides.append(_texte(fiche, 201, 88, 17))
-	var progression := _texte(fiche, 296, 40, 16)
-	if bouton == village:
-		progression.position.y = 292
-		progression.size.y = 48
-		progression.add_theme_font_size_override("font_size", 15)
-		progression.add_theme_constant_override("line_spacing", 0)
-	progression.add_theme_stylebox_override("normal", Style.dore())
-	progression.add_theme_font_override("font", Style.police("Segoe UI"))
+	var aide := _texte(fiche, 238, 96, 16)
+	aide.add_theme_color_override("font_color", Style.SECONDAIRE)
+	_aides.append(aide)
+	var progression := _texte(fiche, 342, 52, 15)
+	Style.pastille(progression, Style.BOUTON_CLAIR, Style.ENCRE, 15)
+	progression.add_theme_constant_override("line_spacing", 0)
 	_progres.append(progression)
-	bouton.position = Vector2(22, 353)
-	bouton.size = Vector2(294, 44)
-	bouton.add_theme_font_size_override("font_size", 17)
+	bouton.position = Vector2(18, 410)
+	bouton.size = Vector2(LARGEUR - 36, 46)
+	# Une seule action principale : la prochaine étape du voyage.
+	if bouton == carnet:
+		Style.bouton_principal(bouton, 17)
+	else:
+		Style.bouton_secondaire(bouton, 17)
 	Carnet.rendre_accessible(bouton)
 	fiche.add_child(bouton)
 
 
 func _texte(fiche: Control, y: int, hauteur: int, taille: int) -> Label:
 	var label := Label.new()
-	label.position = Vector2(19, y)
-	label.size = Vector2(300, hauteur)
+	label.position = Vector2(18, y)
+	label.size = Vector2(LARGEUR - 36, hauteur)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -91,6 +101,7 @@ static func _manques(montants: Dictionary) -> String:
 
 
 func actualiser(p: Partie, choix: String) -> void:
+	_page.text = Langues.texte("GUIDE_AIDE")
 	_titre.text = Langues.texte("GUIDE_TITRE")
 	var c := p.aventure.carnet
 	var prochaine := c.prochain()

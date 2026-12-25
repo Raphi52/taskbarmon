@@ -13,12 +13,15 @@ const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const PageSucces := preload("res://scripts/interface/succes.gd")
-const ENCRE := Bande.ENCRE
-const CREME := Bande.IVOIRE
-const OR := Bande.OR
-const VERT := Color("67ddaa")
-const ORANGE := Color("ff864f")
-const NUIT := Color("0a132a")
+const ENCRE := Style.ENCRE
+const BLANC := Style.BLANC
+const JAUNE := Style.JAUNE
+const VERT := Style.REUSSITE
+const CORAIL := Style.COMBAT
+## Texte secondaire et gain, lisibles sur une carte blanche.
+const DISCRET := Style.SECONDAIRE
+const GAIN := Style.REUSSITE_TEXTE
+const OMBRE := Color(Style.ENCRE, 0.24)
 ## La patte occupe les 55 derniers pixels. Garder un intervalle libre même après arrondi à la grille de clic.
 const MARGE_DROITE := 64.0
 const TAILLE_MIN := 9
@@ -60,7 +63,7 @@ var largeur := 0.0
 var compacte := false
 var bandeau := false
 var alerte := false
-## La sauvage qui passe au village a le trait « vigoureuse » : pastille dorée, puis son annonce à la place du titre.
+## La sauvage qui passe au village a le trait « vigoureuse » : pastille jaune, puis son annonce à la place du titre.
 var alerte_vigoureuse := false
 var annonce_vigueur := false
 ## Pointeur au-dessus de la vue : le titre et le rejeu restent posés.
@@ -89,6 +92,8 @@ var _terrain := 0.0
 var _separe := false
 var _hauteur := 0.0
 var _verger := Polygon2D.new()
+## Une ombre ronde sous chaque Mon, entre le pré et leurs pieds.
+var _ombres := Node2D.new()
 var _temps := 0.0
 var _impact := 0.0
 var _annonces: Array[Dictionary] = []
@@ -134,6 +139,10 @@ func _ready() -> void:
 	partie.speciale_declenchee.connect(_annoncer_speciale)
 	visibility_changed.connect(_visibilite_changee)
 	add_child(_verger)
+	_ombres.z_index = -1
+	_ombres.z_as_relative = false
+	_ombres.draw.connect(_dessiner_ombres)
+	add_child(_ombres)
 	adversaire.material = Bande.encrage()
 	revelation.material = Bande.encrage()
 	adversaire.sauvage = true
@@ -489,6 +498,7 @@ func animer(delta: float) -> void:
 	if not _a_l_ecran():
 		return
 	_verger.visible = not heros.is_empty()
+	_ombres.visible = _verger.visible
 	if heros.is_empty() or largeur <= 0.0:
 		adversaire.hide()
 		queue_redraw()
@@ -565,6 +575,7 @@ func animer(delta: float) -> void:
 			v.queue_redraw()
 	_animer_cible(pas, hauteur, plafond, recul, smoothstep(0, 0.25, _impact) * etroit, approche)
 	queue_redraw()
+	_ombres.queue_redraw()
 
 
 ## La zone de clic d'un Mon (DEMI_LARGEUR) est plus large que son dessin. Sur la bande compacte, le dernier du trio
@@ -605,7 +616,7 @@ func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, mar
 	var entree := pied + Vector2.RIGHT * _trajet * (1.0 - _arrivee)
 	var vertige := sin((1 - _impact) * TAU * 2) * 0.25 if _etourdi and _sortant == null else 0.0
 	_poser(portrait, entree, cote, choc * 0.22 + vertige, approche < 0.6)
-	portrait.modulate = Color.WHITE.lerp(ORANGE, choc * 0.38)
+	portrait.modulate = Color.WHITE.lerp(CORAIL, choc * 0.38)
 	adversaire.coupe_droite = bord if _arrivee < 1.0 and portrait == adversaire else INF
 	var objet := 0.0
 	var centre := pied
@@ -691,7 +702,7 @@ func _ligne_de_base(cadre: Rect2, taille: int, police: Font = _police) -> float:
 
 ## Les noms et les quantités sont indivisibles. À la taille minimale, comprimer
 ## seulement la largeur des glyphes si la police de secours prend plus de place.
-func _texte(texte: String, cadre: Rect2, taille: int, couleur := CREME, contour := 0) -> void:
+func _texte(texte: String, cadre: Rect2, taille: int, couleur := ENCRE, contour := 0) -> void:
 	if texte.is_empty() or cadre.size.x <= 0:
 		return
 	while taille > TAILLE_MIN and _mesure(texte, taille) > cadre.size.x:
@@ -707,22 +718,33 @@ func _texte(texte: String, cadre: Rect2, taille: int, couleur := CREME, contour 
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _jauge(rect: Rect2, proportion: float, teinte: Color) -> void:
+func _jauge(rect: Rect2, proportion: float, teinte: Color, rail := Style.RAIL_BARRE) -> void:
 	var r := rect.size.y * 0.5
-	Lisse.rect(self, rect, NUIT, r)
-	var barre := rect.grow(-1)
-	barre.size.x *= clampf(proportion, 0.0, 1.0)
-	if barre.size.x > 0.0:
-		Lisse.rect(self, barre, teinte.darkened(0.26), r)
-		barre.size.y *= 0.68
-		Lisse.rect(self, barre, teinte, r)
+	Lisse.rect(self, rect, rail, r)
+	rect.size.x *= clampf(proportion, 0.0, 1.0)
+	if rect.size.x > 0.0:
+		Lisse.rect(self, rect, teinte, r)
+
+
+## La forme ne change jamais : seule sa place suit le Mon, le dessin lissé la garde en mémoire.
+func _dessiner_ombres() -> void:
+	var pieds: Array[Vector3] = []
+	for v: CreatureJeu in heros.values():
+		pieds.append(Vector3(v.position.x - position.x, _point.y, absf(v.scale.x)))
+	var cible := revelation if revelation.visible else adversaire
+	if cible.visible and _arrivee >= 1.0:
+		pieds.append(Vector3(cible.position.x, _point.y, absf(cible.scale.x)))
+	for pied: Vector3 in pieds:
+		_ombres.draw_set_transform(Vector2(pied.x, pied.y), 0, Vector2.ONE * pied.z)
+		Lisse.ellipse(_ombres, Vector2.ZERO, Vector2(17, 3.6), OMBRE)
+	_ombres.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _losange(c: Vector2, r: float, couleur: Color) -> void:
 	var points := PackedVector2Array([c + Vector2.UP * r, c + Vector2.RIGHT * r,
 		c + Vector2.DOWN * r, c + Vector2.LEFT * r])
 	Lisse.polygone(self, points, couleur)
-	Lisse.polyligne(self, points, ENCRE, 1, true)
+	Lisse.polyligne(self, points, BLANC, 1.2, true)
 
 
 func _maillet(v: CreatureJeu) -> Transform2D:
@@ -746,7 +768,7 @@ func _dessiner_speciale(v: CreatureJeu) -> void:
 	var attaque: Dictionary = _speciales[v.uid][floori(instant)]
 	var t := fmod(instant, 1.0)
 	var seconde: bool = attaque.id.ends_with("_a2")
-	var teinte := Color("78f5ff") if seconde else Color("ffdb47")
+	var teinte := Color("78f5ff") if seconde else JAUNE
 	var corps := v.transform * Vector2(0, -CreatureJeu.HAUTEUR_IMAGE / 2) - position
 	var centre := Vector2(corps.x - _decalage_outil, _centre_coup.y + (2 if compacte else 0))
 	var echelle := (0.82 if compacte else 1.5) * (1.0 - smoothstep(0.38, 0.72, t))
@@ -761,12 +783,12 @@ func _dessiner_speciale(v: CreatureJeu) -> void:
 	var rayon := 2.0 + 2.0 * sin(t * PI)
 	_eclat(centre + Vector2(-5, -8), rayon, teinte)
 	if seconde:
-		_eclat(centre + Vector2(5, 6), rayon, CREME)
+		_eclat(centre + Vector2(5, 6), rayon, BLANC)
 	if attaque.effet in ["soin", "gisement"] and t >= 0.4:
 		var cadre := Rect2(corps.x - 10, _point.y - 12 - 3 * t, 20, 12)
-		var couleur := VERT if attaque.effet == "soin" else OR
+		var couleur := VERT if attaque.effet == "soin" else JAUNE
 		draw_set_transform(cadre.position)
-		Lisse.rect(self, Rect2(Vector2.ZERO, cadre.size), NUIT, 4)
+		Lisse.rect(self, Rect2(Vector2.ZERO, cadre.size), Style.RAIL, 4)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 		_texte("+%d" % attaque.valeur, cadre, 12, couleur)
 
@@ -786,7 +808,7 @@ func _dessiner_gestes() -> void:
 			# Maillet tenu au flanc, du lever à la frappe.
 			draw_set_transform_matrix(_maillet(v))
 			Lisse.ligne(self, Vector2.ZERO, Vector2.UP * 6, ENCRE, 3.5)
-			Lisse.ligne(self, Vector2.ZERO, Vector2.UP * 6, OR, 1.5)
+			Lisse.ligne(self, Vector2.ZERO, Vector2.UP * 6, BLANC, 1.5)
 			Lisse.rect(self, TETE_MAILLET, ENCRE, 1.6)
 			Lisse.rect(self, TETE_MAILLET.grow(-1), VERT, 1)
 			draw_set_transform_matrix(Transform2D.IDENTITY)
@@ -796,7 +818,7 @@ func _dessiner_gestes() -> void:
 				var fin := p + Vector2(-4 - j, -3 - 3 * j)
 				var debut := fin + Vector2(-6 + j, 1) * _frappe
 				Lisse.ligne(self, debut, fin, ENCRE, 3 * _frappe)
-				Lisse.ligne(self, debut, fin, CREME, 1.5 * _frappe)
+				Lisse.ligne(self, debut, fin, BLANC, 1.5 * _frappe)
 
 
 func _oublier_gisement() -> void:
@@ -833,20 +855,20 @@ func _dessiner_action() -> void:
 		var haut := 2 * _centre_coup.y - _point.y + 5
 		for i: int in 3:
 			var angle := (1 - _impact) * TAU + i * TAU / 3
-			_eclat(Vector2(_point.x + 7 * cos(angle), haut + 1.5 * sin(angle)), 3, OR)
+			_eclat(Vector2(_point.x + 7 * cos(angle), haut + 1.5 * sin(angle)), 3, JAUNE)
 	if _cadre_coup.has_area():
-		var couleur := VERT if _recolte else ORANGE
-		Lisse.rect(self, _cadre_coup, ENCRE, 5)
-		Lisse.rect(self, _cadre_coup.grow(-1), couleur, 4)
-		_texte(str(_degats), _cadre_coup.grow(-1), 12, CREME, 2)
+		var couleur := VERT if _recolte else CORAIL
+		Lisse.rect(self, _cadre_coup, BLANC, 6)
+		Lisse.rect(self, _cadre_coup.grow(-1), couleur, 5)
+		_texte(str(_degats), _cadre_coup.grow(-1), 12, BLANC, 3)
 	elif _accueil > 0.42 and _accueil < DUREE_ACCUEIL - 0.93:
 		var c := Vector2(minf(adversaire.position.x + 19, _terrain - 7), _centre_coup.y - 4)
 		var coeur := PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-4, -2),
 			c + Vector2(-2, -3), c, c + Vector2(2, -3), c + Vector2(4, -2),
 			c + Vector2(4, 0), c + Vector2(0, 5)])
 		Lisse.polyligne(self, coeur, ENCRE, 3, true)
-		Lisse.polygone(self, coeur, Color("ff6172"))
-		Lisse.cercle(self, c + Vector2(-2, -1), 1, CREME)
+		Lisse.polygone(self, coeur, Style.DANGER)
+		Lisse.cercle(self, c + Vector2(-2, -1), 1, BLANC)
 
 
 func _draw() -> void:
@@ -868,19 +890,20 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var a := partie.aventure
 	var fin := _centre_coup.x - 8
 	var vie: int = a.dernier_gain.vie if a.repos > 0 else a.vie
-	_jauge(Rect2(5, _hauteur - 5, fin - 6, 4), float(vie) / a.vie_max, VERT)
+	var jauge := Rect2(5, _hauteur - 5, fin - 6, 4)
+	Lisse.rect(self, jauge.grow(1), BLANC, 3)
+	_jauge(jauge, float(vie) / a.vie_max, Style.DANGER if vie < a.vie_max * Style.BarreVie.ROUGE_SOUS else VERT, Color("a9b0d3"))
 	var combattants := 0
 	for v: CreatureJeu in heros.values():
 		var combat: bool = partie.trouver(v.uid).priorite == Partie.Aventure.COMBAT
 		if combat:
 			combattants += 1
-		_losange(Vector2(v.position.x - position.x, _hauteur - 3), 2.4, ORANGE if combat else VERT)
+		_losange(Vector2(v.position.x - position.x, _hauteur - 3), 2.4, CORAIL if combat else Style.METIERS.ferme)
 	if alerte:
 		var x := largeur - 19 if bandeau else fin_entete - 8
-		Lisse.cercle(self, Vector2(x, 8), 7, ENCRE)
-		if alerte_vigoureuse:
-			Lisse.cercle(self, Vector2(x, 8), 5.8, OR)
-		_texte("!", Rect2(x - 6, 1, 12, 14), 12, ENCRE if alerte_vigoureuse else OR)
+		Lisse.cercle(self, Vector2(x, 8), 7, BLANC)
+		Lisse.cercle(self, Vector2(x, 8), 5.8, JAUNE if alerte_vigoureuse else Style.RAIL)
+		_texte("!", Rect2(x - 6, 1, 12, 14), 12, ENCRE if alerte_vigoureuse else BLANC)
 	if bandeau or _part_titre <= 0.0:
 		return
 	# Le titre glisse depuis le haut de la bande, en même temps que les Mons se baissent.
@@ -888,8 +911,8 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var place := _terrain - (16 if alerte else 3) - 5
 	if bouton.has_area():
 		var pose := Rect2(bouton.position + Vector2(0, glisse), bouton.size)
-		Bande.cuir(self, pose)
-		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), pose.grow(-2), 10 if compacte else 11)
+		Bande.carte(self, pose, Style.RAIL)
+		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), pose.grow(-2), 10 if compacte else 11, BLANC)
 		place = bouton.position.x - MARGE_OBJECTIF
 	var insigne := _dessiner_insigne(a.ascension, glisse) if a.ascension > 1 else 0.0
 	place -= insigne
@@ -909,18 +932,19 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 		texte = Langues.texte("SAUVAGE_ALERTE")
 	var cadre := _cadre_titre(texte, place)
 	cadre.position += Vector2(insigne, glisse)
-	Bande.cuir(self, cadre)
-	_texte(texte, _zone_titre(cadre), TAILLE_TITRE_COMPACT if compacte else 11, OR)
+	# Le jaune dit qu'un clic paie : seul le titre d'un bâtiment prêt le porte, avec l'annonce d'une vigoureuse.
+	var appel := annonce_vigueur or (objectif_pret and _titre_montre_objectif())
+	Bande.carte(self, cadre, JAUNE if appel else BLANC)
+	_texte(texte, _zone_titre(cadre), TAILLE_TITRE_COMPACT if compacte else 11)
 
 
-## Pastille dorée du palier, devant le titre. Rend la largeur prise.
+## Pastille du palier, devant le titre. Rend la largeur prise.
 func _dessiner_insigne(palier: int, glisse := 0.0) -> float:
 	var texte := sigle(palier)
 	var haut := HAUTEUR_TITRE_COMPACT if compacte else 16.0
 	var cadre := Rect2(2, (0.0 if compacte else 2.0) + glisse, _mesure(texte, 11) + 10, haut)
-	Lisse.rect(self, cadre, ENCRE, 6)
-	Lisse.rect(self, cadre.grow(-1.5), OR, 5)
-	_texte(texte, _zone_titre(cadre), 11, ENCRE)
+	Bande.carte(self, cadre, Style.RAIL)
+	_texte(texte, _zone_titre(cadre), 11, JAUNE)
 	return cadre.size.x + 1
 
 
@@ -932,7 +956,7 @@ func _cadre_titre(texte: String, place: float) -> Rect2:
 func _zone_titre(cadre: Rect2) -> Rect2:
 	var interieur := cadre.grow(-2)
 	if compacte:
-		# Le centrage typographique de Georgia pose la pointe du 7 un pixel trop bas.
+		# Un pixel plus haut : le bas des chiffres ne touche pas l'arrondi de la carte.
 		interieur.position.y -= 1
 	return interieur
 
@@ -968,22 +992,22 @@ func _dessiner_cartels(butin: bool, fin_entete: float) -> void:
 	var ligne := _texte_gain(gain, place) if butin else _objectif_compact(place, true)
 	var xp := _xp_a_part(gain, ligne) if butin else ""
 	if _separe:
-		Bande.cuir(self, cible)
+		Bande.carte(self, cible)
 		recu.size.y = minf(zone.size.y, 30 if xp.is_empty() else 41)
 		recu.position.y = roundf(zone.get_center().y - recu.size.y * 0.5)
-		Bande.cuir(self, recu)
+		Bande.carte(self, recu)
 		if not xp.is_empty():
 			var demi := recu.size.y * 0.5
-			_texte(xp, recu.grow_side(SIDE_TOP, -demi), 12, OR)
+			_texte(xp, recu.grow_side(SIDE_TOP, -demi), 12, DISCRET)
 			recu.size.y = demi
 			xp = ""
 	else:
-		Bande.cuir(self, zone)
+		Bande.carte(self, zone)
 		recu.position.y -= 1
 		if (bandeau or revelation.visible) and not xp.is_empty():
 			ligne += " · " + xp
 			xp = ""
-	_texte(ligne, recu.grow(-3), 14 if _separe else 11, CREME)
+	_texte(ligne, recu.grow(-3), 14 if _separe else 11, GAIN if butin else ENCRE)
 	_dessiner_cible(cible, xp, fin_entete)
 
 
@@ -1018,17 +1042,17 @@ func _dessiner_cible(cadre: Rect2, xp: String, fin_entete: float) -> void:
 	# L'annonce d'un palier est rare : elle prend toute la largeur.
 	if not xp.is_empty() and tampon != "palier":
 		var espace := _mesure(xp, 10) + 3
-		_texte(xp, Rect2(jauge.end.x - espace, jauge.position.y, espace, jauge.size.y), 10, OR)
+		_texte(xp, Rect2(jauge.end.x - espace, jauge.position.y, espace, jauge.size.y), 10, DISCRET)
 		jauge.size.x -= espace
 	haut = haut.grow_side(SIDE_LEFT, minf(0, haut.position.x - fin_entete))
 	if tampon != "":
 		_dessiner_tampon(tampon, haut, jauge)
 		return
 	if bilan or revelation.visible:
-		_texte(statut, jauge, 11, OR)
+		_texte(statut, jauge, 11, DISCRET)
 	else:
-		_jauge(jauge, float(a.restant) / int(a.cible.total), VERT if ressource else ORANGE)
-		_texte(statut, jauge.grow(-1), 11 if _separe else 10, CREME, 3)
+		_jauge(jauge, float(a.restant) / int(a.cible.total), VERT if ressource else CORAIL)
+		_texte(statut, jauge.grow(-1), 11 if _separe else 10, BLANC, 4)
 	_texte(nom, haut, 14 if _separe and not bandeau else 11)
 
 
@@ -1047,29 +1071,29 @@ func _dessiner_tampon(id: String, haut: Rect2, bas: Rect2) -> void:
 	var centre := Vector2(haut.position.x + 6, haut.get_center().y - 2 * (1 - pose))
 	Lisse.cercle(self, centre, 4.5 + 1.2 * sin(PI * pose), VERT)
 	Lisse.polyligne(self, PackedVector2Array([centre + Vector2(-2.7, 0), centre + Vector2(-0.7, 2),
-		centre + Vector2(2.6, -2)]), ENCRE, 1.6)
+		centre + Vector2(2.6, -2)]), BLANC, 1.6)
 	var ligne := "%s · %d/30" % [gain_tampons(1), total]
-	_texte(ligne, haut.grow_side(SIDE_LEFT, -13), 12, VERT)
-	_texte(_detail_tampon(id, a.dernier_gain), bas, 12, CREME)
+	_texte(ligne, haut.grow_side(SIDE_LEFT, -13), 12, GAIN)
+	_texte(_detail_tampon(id, a.dernier_gain), bas, 12)
 
 
 ## Le nom du succès sur toute la ligne, ou leur nombre s'il y en a plusieurs.
 func _dessiner_succes(haut: Rect2, bas: Rect2) -> void:
 	var nombre := _succes_annonces.size()
 	var pose := smoothstep(0, 0.3, _age_tampons)
-	PageSucces.coupe(self, Vector2(haut.position.x + 6, haut.get_center().y), 0.62 + 0.25 * sin(PI * pose), OR)
+	PageSucces.coupe(self, Vector2(haut.position.x + 6, haut.get_center().y), 0.62 + 0.25 * sin(PI * pose), Style.ETOILE)
 	haut = haut.grow_side(SIDE_LEFT, -14)
-	_texte(Langues.texte(_succes_annonces[0]) if nombre == 1 else Langues.texte("SUCCES_GROUPE", [nombre]), haut, 12, OR)
-	_texte(Langues.texte("SUCCES_ANNONCE" if nombre == 1 else "CARNET_TITRE"), bas, 11, CREME)
+	_texte(Langues.texte(_succes_annonces[0]) if nombre == 1 else Langues.texte("SUCCES_GROUPE", [nombre]), haut, 12)
+	_texte(Langues.texte("SUCCES_ANNONCE" if nombre == 1 else "CARNET_TITRE"), bas, 11, DISCRET)
 
 
-## Le nouveau palier : deux lignes dorées, et des éclats qui s'ouvrent au-dessus du trio.
+## Le nouveau palier : deux lignes, et des éclats qui s'ouvrent au-dessus du trio.
 func _dessiner_palier(haut: Rect2, bas: Rect2) -> void:
-	_texte(Langues.texte("ASCENSION_DEBLOQUE", [palier_du_repos(partie.aventure)]), haut, 12, OR)
-	_texte(Langues.texte("ASCENSION_PROMESSE"), bas, 11, CREME)
+	_texte(Langues.texte("ASCENSION_DEBLOQUE", [palier_du_repos(partie.aventure)]), haut, 12)
+	_texte(Langues.texte("ASCENSION_PROMESSE"), bas, 11, DISCRET)
 	var ouverture := smoothstep(0, 0.7, _age_tampons)
 	var centre := Vector2(_terrain * 0.45, _hauteur * 0.62)
 	for i: int in 9:
 		var direction := Vector2.LEFT.rotated(PI * i / 8.0)
 		var point := centre + direction * Vector2(_terrain * 0.42, _hauteur * 0.36) * ouverture
-		_eclat(point, 2.4 + 1.4 * sin(_age_tampons * 6.0 + i * 1.7), OR if i % 2 == 0 else CREME)
+		_eclat(point, 2.4 + 1.4 * sin(_age_tampons * 6.0 + i * 1.7), JAUNE if i % 2 == 0 else BLANC)

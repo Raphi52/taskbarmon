@@ -31,17 +31,17 @@ const Duel := preload("res://scripts/croisement/duel.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 const CHEMIN_REGLAGES := "res://donnees/croisement.json"
-const CONTOUR := Color("3b2a3a")
-const CREME := Color("fff7ea")
-const OR := Color("ffc93c")
+const Style := preload("res://scripts/interface/style.gd")
+const CONTOUR := Style.ENCRE
+const OR := Style.JAUNE
 ## Les fantômes : un voile clair et bleuté, mignon, jamais inquiétant (AGENTS.md, Ton).
 const VOILE_FANTOME := Color(0.8, 0.9, 1.0, 0.78)
 const VOILE_KO := Color(0.8, 0.9, 1.0, 0.35)
-const COULEUR_JOUEUR := Color("6cc24a")
-const COULEUR_FANTOME := Color("7fb4f0")
-## Un rival proche se reconnaît à son étiquette, et à cette couleur au lieu du bleu des amis.
-const COULEUR_RIVAL := Color("ff9d5c")
-const FOND_RIVAL := Color("ffe0c7")
+const COULEUR_JOUEUR := Style.REUSSITE
+const COULEUR_FANTOME := Style.INFO
+## Un rival proche se reconnaît à son étiquette, et à ce corail au lieu du bleu des amis.
+const COULEUR_RIVAL := Style.COMBAT
+const FOND_RIVAL := Color("ffe3e5")
 ## Au-delà, une équipe qui n'arrive pas (bande masquée, créature rappelée) n'empêche pas le duel (secondes).
 const ARRIVEE_MAX := 25.0
 ## Distance maximale entre le VS et l'extrémité de chaque barre de vie.
@@ -526,7 +526,7 @@ func _peindre_dessus() -> void:
 	if vue.passage.has_area():
 		match phase:
 			Phase.ARRIVEE, Phase.DEPART:
-				_pastille(vue.passage, FOND_RIVAL if ami.get("rival", false) else Color("e4f0ff"))
+				_pastille(vue.passage, FOND_RIVAL if ami.get("rival", false) else Color("e4ebff"))
 				_ecrire(Vector2(vue.passage.position.x + 6.0, 13.0), vue.nom, 10, CONTOUR)
 			Phase.DUEL:
 				_peindre_duel(vue)
@@ -612,18 +612,16 @@ func _mesurer_bandeau() -> Bandeau:
 
 
 func _largeur_texte(chaine: String, taille: int) -> float:
-	return ThemeDB.fallback_font.get_string_size(chaine, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+	return Bande.police().get_string_size(chaine, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
 
 
-## Une pastille aux coins ronds et au contour foncé, avec un reflet en haut (menus brillants).
-func _pastille(cadre: Rect2, fond: Color) -> void:
-	Lisse.rect(_dessus, cadre.grow(1.0), Color(CONTOUR, 0.85), 6.0)
-	Lisse.rect(_dessus, cadre, fond, 5.0)
-	Lisse.rect(_dessus, Rect2(cadre.position + Vector2(3.0, 1.0), Vector2(cadre.size.x - 6.0, 4.0)), Color(1, 1, 1, 0.55), 2.0)
+## La petite carte de la bande, blanche ou teintée.
+func _pastille(cadre: Rect2, fond := Style.BLANC) -> void:
+	Bande.carte(_dessus, cadre.grow(1.0), fond)
 
 
 func _ecrire(position_texte: Vector2, chaine: String, taille: int, couleur: Color) -> void:
-	_dessus.draw_string(ThemeDB.fallback_font, position_texte, chaine, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
+	_dessus.draw_string(Bande.police(), position_texte, chaine, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, couleur)
 
 
 func _nom_ajuste(nom: String, place: float) -> String:
@@ -655,7 +653,7 @@ func _nom_etiquete(joueur: Dictionary, place: float) -> String:
 ## Bandeau du duel : « Toi » et sa barre de vie, VS, la barre de vie de l'ami et son nom.
 func _peindre_duel(vue: Bandeau) -> void:
 	var p := vue.passage.position.x + 12.0 + _largeur_texte(texte("CROISEMENT_TOI"), 10) + vue.bord
-	_pastille(vue.passage, CREME)
+	_pastille(vue.passage)
 	var manches: Array = resultat.get("manches", [])
 	var pv_joueur: float = float(resultat.get("pv_max_joueur", 1))
 	var pv_fantome: float = float(resultat.get("pv_max_fantome", 1))
@@ -667,21 +665,18 @@ func _peindre_duel(vue: Bandeau) -> void:
 	_barre(Rect2(p + 16.0, 7.0, vue.bord - 16.0, 5.0), pv_fantome / maxf(1.0, float(resultat.get("pv_max_fantome", 1))),
 		COULEUR_RIVAL if ami.get("rival", false) else COULEUR_FANTOME, false)
 	_ecrire(Vector2(p + vue.bord + 6.0, 13.5), vue.nom, 10, CONTOUR)
-	Lisse.cercle(_dessus, Vector2(p, 9.5), 9.0, CONTOUR)
-	Lisse.cercle(_dessus, Vector2(p, 9.5), 7.8, OR)
-	Lisse.cercle(_dessus, Vector2(p - 2.5, 6.5), 2.2, Color(1, 1, 1, 0.6))
-	_ecrire(Vector2(p - 6.5, 13.0), texte("CROISEMENT_VS"), 9, CONTOUR)
+	Lisse.cercle(_dessus, Vector2(p, 9.5), 9.0, Style.BLANC)
+	Lisse.cercle(_dessus, Vector2(p, 9.5), 7.8, Style.RAIL)
+	_ecrire(Vector2(p - _largeur_texte(texte("CROISEMENT_VS"), 9) * 0.5, 13.0), texte("CROISEMENT_VS"), 9, Style.BLANC)
 
 
 ## Barre de vie : la part restante se vide vers le centre du bandeau.
 func _barre(cadre: Rect2, part: float, couleur: Color, vers_la_droite: bool) -> void:
-	Lisse.rect(_dessus, cadre.grow(1.0), Color(CONTOUR, 0.7), 3.0)
-	Lisse.rect(_dessus, cadre, Color("d9cfc4"), 2.5)
+	Lisse.rect(_dessus, cadre, Style.RAIL_BARRE, 2.5)
 	var plein: float = cadre.size.x * clampf(part, 0.0, 1.0)
 	if plein > 0.5:
 		var x: float = cadre.position.x if vers_la_droite else cadre.end.x - plein
 		Lisse.rect(_dessus, Rect2(x, cadre.position.y, plein, cadre.size.y), couleur, 2.5)
-		Lisse.rect(_dessus, Rect2(x + 1.0, cadre.position.y + 0.5, maxf(0.0, plein - 2.0), 1.5), Color(1, 1, 1, 0.5), 0.7)
 
 
 func _titre_resultat() -> String:
@@ -712,19 +707,18 @@ func _largeur_resultat() -> float:
 func _peindre_resultat(cadre: Rect2) -> void:
 	var x := cadre.position.x
 	var victoire: bool = resultat.get("vainqueur", "") == Duel.VAINQUEUR_JOUEUR
-	_pastille(cadre, Color("fff2c2") if victoire else CREME)
+	_pastille(cadre, Color("fff3bf") if victoire else Style.BLANC)
 	if victoire:
 		_peindre_couronne(Vector2(x + 13.0, 10.0))
 	else:
-		_peindre_etoile(Vector2(x + 13.0, 9.5), 5.5, Color("b9c3d3"))
+		_peindre_etoile(Vector2(x + 13.0, 9.5), 5.5, Style.ETOILE_VIDE)
 	var curseur: float = x + 26.0
 	var titre: String = _titre_resultat()
-	_ecrire(Vector2(curseur, 14.0), titre, 11, Color("b5651d") if victoire else CONTOUR)
+	_ecrire(Vector2(curseur, 14.0), titre, 11, CONTOUR)
 	curseur += _largeur_texte(titre, 11) + 8.0
 	for ressource: String in recompense:
 		var couleur: Color = _couleurs.get(ressource, Color.WHITE)
-		Lisse.cercle(_dessus, Vector2(curseur + 4.0, 9.5), 4.6, couleur.darkened(0.35))
-		Lisse.cercle(_dessus, Vector2(curseur + 4.0, 9.5), 3.5, couleur)
+		Lisse.cercle(_dessus, Vector2(curseur + 4.0, 9.5), 4.4, couleur)
 		var gain := _gain_duel(recompense[ressource])
 		_ecrire(Vector2(curseur + 10.0, 13.5), gain, 10, CONTOUR)
 		curseur += _largeur_texte(gain, 10) + 16.0
@@ -778,13 +772,13 @@ func _lignes_montrees() -> Array[Dictionary]:
 
 func _peindre_classement(vue: Bandeau) -> void:
 	var gauche := vue.scores.position.x
-	_pastille(vue.scores, CREME)
+	_pastille(vue.scores)
 	_peindre_petite_coupe(Vector2(gauche + 11.0, 9.5))
-	_ecrire(Vector2(gauche + ENTETE_SCORE - 4.0, 13.5), vue.portee, 10, Color("8a5a3c"))
+	_ecrire(Vector2(gauche + ENTETE_SCORE - 4.0, 13.5), vue.portee, 10, Style.SECONDAIRE)
 	var curseur := gauche + vue.entete - 2.0
 	for ligne: Dictionary in vue.lignes:
 		if ligne.moi:
-			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffe08a"), 4.0)
+			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffec9e"), 4.0)
 		elif ligne.rival:
 			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), FOND_RIVAL, 4.0)
 		_ecrire(Vector2(curseur, 13.5), ligne.texte, 10, CONTOUR)
@@ -797,17 +791,17 @@ func _peindre_petite_coupe(c: Vector2) -> void:
 		var a: float = PI * float(i) / 12.0
 		bol.append(c + Vector2(cos(a) * 5.0, -4.0 + sin(a) * 6.5))
 	Lisse.polygone(_dessus, bol, OR)
-	Lisse.polyligne(_dessus, bol, Color("b07a12"), 1.0, true)
-	Lisse.rect(_dessus, Rect2(c.x - 1.0, c.y + 2.0, 2.0, 2.5), Color("d9a21b"), 0.5)
-	Lisse.rect(_dessus, Rect2(c.x - 3.5, c.y + 4.0, 7.0, 2.0), Color("8a5a3c"), 0.8)
+	Lisse.polyligne(_dessus, bol, CONTOUR, 1.0, true)
+	Lisse.rect(_dessus, Rect2(c.x - 1.0, c.y + 2.0, 2.0, 2.5), CONTOUR, 0.5)
+	Lisse.rect(_dessus, Rect2(c.x - 3.5, c.y + 4.0, 7.0, 2.0), CONTOUR, 0.8)
 
 
 func _peindre_couronne(c: Vector2) -> void:
 	var couronne := PackedVector2Array([c + Vector2(-7, 4), c + Vector2(-7, -3), c + Vector2(-3.5, 0), c + Vector2(0, -5),
 		c + Vector2(3.5, 0), c + Vector2(7, -3), c + Vector2(7, 4)])
 	Lisse.polygone(_dessus, couronne, OR)
-	Lisse.polyligne(_dessus, couronne, Color("b07a12"), 1.0, true)
-	Lisse.cercle(_dessus, c + Vector2(0, 1), 1.4, Color("e0483c"))
+	Lisse.polyligne(_dessus, couronne, CONTOUR, 1.0, true)
+	Lisse.cercle(_dessus, c + Vector2(0, 1), 1.4, Style.DANGER)
 
 
 func _peindre_etoile(c: Vector2, r: float, couleur: Color) -> void:
@@ -821,5 +815,5 @@ func _peindre_etoile(c: Vector2, r: float, couleur: Color) -> void:
 ## Éclat d'un coup du duel : une étoile qui grandit et s'efface.
 func _peindre_choc(c: Vector2, t: float) -> void:
 	var rayon := 5.0 + (4.0 if bandeau.deux_lignes else 7.0) * t
-	_peindre_etoile(c, rayon, Color(1.0, 0.93, 0.45, 1.0 - t))
+	_peindre_etoile(c, rayon, Color(OR, 1.0 - t))
 	_peindre_etoile(c, 2.5 + 3.0 * t, Color(1.0, 1.0, 1.0, 1.0 - t))

@@ -308,7 +308,7 @@ func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 	var vue := jeu.affichage
 	var langue := TranslationServer.get_locale()
 	var gain := {"poste": "mine", "quantite": 7, "xp": 4}
-	var attendus := {"fr": "Reçu +7 Minerai", "en": "Got +7 Ore · +4 XP", "zh_CN": "已得 +7 矿石"}
+	var attendus := {"fr": "Reçu +7 Minerai", "en": "Got +7 Ore · +4 XP", "zh_CN": "已得 +7 矿石 · +4经验"}
 	for code: String in attendus:
 		Reglages.Langues.choisir(code)
 		for largeur: int in [349, 357]:
@@ -316,10 +316,10 @@ func test_gain_traduit_avec_experience_dans_la_bande_ajustee() -> void:
 			var place := vue.largeur - vue._terrain - 6
 			var xp := Reglages.Langues.texte("AVENTURE_XP", [4])
 			var recu := vue._texte_gain(gain, place)
-			var attendu: String = "已得 +7 矿石 · +4经验" if code == "zh_CN" and largeur == 357 else attendus[code]
-			verifier_egal(recu, attendu, "%s à %d px" % [code, largeur])
+			verifier_egal(recu, attendus[code], "%s à %d px" % [code, largeur])
 			verifier_egal(vue._xp_a_part(gain, recu), "" if recu.ends_with(xp) else xp,
 				"%s à %d px : expérience visible une seule fois sans prendre la place du but" % [code, largeur])
+	verifier_egal(vue._texte_gain(gain, 60), "已得 +7 矿石", "en chinois aussi, l'expérience cède sa place à la quantité")
 	Reglages.Langues.choisir("fr")
 	verifier_egal(vue._texte_gain(gain, 60), "Reçu +7 Minerai", "priorité à la quantité reçue")
 	gain.poste = "atelier"
@@ -614,4 +614,40 @@ func test_un_clic_sur_le_titre_pret_paie_le_batiment_suivi() -> void:
 	verifier_egal(p.village.niveaux.mine, 2, "un clic sur « Prêt » paie la mine")
 	verifier(not p.peut_payer(cout) and not vue.objectif_pret, "prix payé, palier suivant visé")
 	verifier(vue.objectif.contains("→ 3"), "le titre vise le niveau 3 : " + vue.objectif)
+	_demonter()
+
+
+## Le grand moment d'une naissance : au-dessus de la bande, sans clic, sans focus, et il s'en va seul.
+func test_une_naissance_surgit_au_dessus_de_la_bande_puis_s_efface_seule() -> void:
+	_monter()
+	verifier(ui._fenetre_apparition == null, "rien au repos : aucune fenêtre ni image en plus")
+	var cadence := Engine.max_fps
+	jeu.affichage.reveler("baobo", 2, true)
+	jeu.affichage.reveler("baobo", 3, true)
+	ui._montrer_apparition() # Ce que l'interface fait d'elle-même à l'image suivante ; ce banc n'en laisse pas passer.
+	var fenetre: Window = ui._fenetre_apparition
+	verifier(fenetre != null and fenetre.visible and not ui.panneau_ouvert(), "la scène part seule, le panneau reste fermé")
+	verifier(fenetre.unfocusable and fenetre.mouse_passthrough, "ni focus ni clic pris")
+	var scene: Control = fenetre.get_child(0)
+	verifier_egal(scene.portrait.variante, 2, "la première découverte d'abord")
+	scene._process(scene.DUREE * 0.5)
+	verifier(scene.portrait.visible and scene.modulate.a == 1.0, "le Mon en grand au milieu de la scène")
+	scene._process(scene.DUREE * 0.6)
+	verifier(ui._fenetre_apparition != null and ui._fenetre_apparition != fenetre, "la suivante prend sa place")
+	scene = ui._fenetre_apparition.get_child(0)
+	verifier_egal(scene.portrait.variante, 3, "la seconde découverte")
+	scene._process(scene.DUREE + 0.1)
+	verifier(ui._fenetre_apparition == null and ui._a_montrer.is_empty(), "tout est parti sans un clic")
+	verifier_egal(Engine.max_fps, ui.FPS_REPOS, "cadence de repos rendue")
+	verifier_egal(ui._decouvertes.size(), 2, "les deux restent à lire sous la patte")
+	jeu.affichage.reveler("baobo", 1, true)
+	ui._montrer_apparition()
+	verifier(ui._fenetre_apparition != null, "une autre naissance")
+	ui.ouvrir_panneau()
+	verifier(ui._fenetre_apparition == null, "le panneau ouvert prend la place")
+	jeu.affichage.reveler("baobo", 1, true)
+	ui._montrer_apparition()
+	verifier(ui._fenetre_apparition == null, "aucune scène par-dessus le panneau")
+	ui.fermer_panneau()
+	Engine.max_fps = cadence
 	_demonter()

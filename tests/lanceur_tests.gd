@@ -15,6 +15,8 @@ func _initialize() -> void:
 	ProjectSettings.set_setting("taskbar_mon/sauvegarde", "user://tests/sauvegarde.json")
 	# Jamais le vrai Steam pendant les tests (scripts/en_ligne/service_en_ligne.gd) : un faux Steam les remplace.
 	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
+	# Ni le vrai bureau (scripts/bande.gd) : ce que l'utilisateur a en plein écran ne décide pas d'un test.
+	ProjectSettings.set_setting("taskbar_mon/ignorer_plein_ecran", true)
 	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
 
 

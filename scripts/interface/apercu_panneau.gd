@@ -18,6 +18,10 @@
 ## « --debut 36 » remplace la partie de démonstration par une partie neuve jouée 36 secondes sans clic : les premiers
 ## onglets, la pancarte (scripts/jeu/onglets.gd). « --png <fichier> » photographie le panneau seul puis ferme : ni
 ## override.cfg ni film, à lancer sur un bureau caché.
+##
+## Avec --png, « --onglet » et « --langue » acceptent une liste (« collection,village ») ou « tout » : une image par vue
+## et par langue, en un lancement. <dossier>/page.png donne alors <dossier>/page-<onglet>-<langue>.png.
+## Toutes les pages dans les trois langues : --onglet tout --langue tout --png <dossier>/page.png
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -31,20 +35,68 @@ const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd"
 
 func _ready() -> void:
 	var arguments: PackedStringArray = OS.get_cmdline_user_args()
-	var langue: String = _option(arguments, "--langue", "en")
-	var onglet: String = _option(arguments, "--onglet", "aventure")
+	var langues := liste(_option(arguments, "--langue", "en"), Langues.CODES)
+	var onglets := liste(_option(arguments, "--onglet", "aventure"), noms_des_vues())
+	var png := _option(arguments, "--png", "")
+	var debut := int(_option(arguments, "--debut", "-1"))
 	var fond := ColorRect.new()
 	fond.color = Color("6f8fb8")
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(fond)
+	if arguments.has("--infobulle"):
+		Langues.choisir(langues[0])
+		_montrer_infobulles(_partie_de_demo() if debut < 0 else _partie_neuve(debut))
+		return
+	var erreur := erreur_de_demande(onglets, langues, png)
+	if not erreur.is_empty():
+		printerr(erreur)
+		get_tree().quit(1)
+		return
+	if png.is_empty():
+		var panneau := _panneau(langues[0], debut)
+		panneau.position = Vector2(26.0, 26.0)
+		add_child(panneau)
+		montrer_vue(panneau, onglets[0])
+		_annoncer(onglets[0])
+		return
+	# En mode économe, une page immobile n'est plus redessinée : la photo n'arriverait jamais.
+	OS.low_processor_usage_mode = false
+	var plusieurs := onglets.size() * langues.size() > 1
+	for langue: String in langues:
+		for onglet: String in onglets:
+			var echec := await _photographier(langue, onglet, debut, fichier_de_vue(png, onglet, langue) if plusieurs else png)
+			if echec != OK:
+				printerr("Image non écrite : onglet %s, langue %s (erreur %d)." % [onglet, langue, echec])
+				get_tree().quit(1)
+				return
+	get_tree().quit(0)
+
+
+## Un panneau et une partie neufs à chaque vue : l'image est celle d'un lancement pour cette seule vue.
+func _photographier(langue: String, onglet: String, debut: int, png: String) -> Error:
+	var panneau := _panneau(langue, debut)
+	var cadre := SubViewport.new()
+	cadre.size = Panneau.TAILLE
+	cadre.transparent_bg = true
+	cadre.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(cadre)
+	cadre.add_child(panneau)
+	montrer_vue(panneau, onglet)
+	_annoncer(onglet)
+	# Assez d'images pour que la pancarte soit descendue.
+	await get_tree().create_timer(1.5).timeout
+	await RenderingServer.frame_post_draw
+	var echec := cadre.get_texture().get_image().save_png(png)
+	cadre.queue_free()
+	await cadre.tree_exited
+	return echec
+
+
+func _panneau(langue: String, debut: int) -> Panneau:
 	var reglages: Reglages = Reglages.new()
 	reglages.langue = langue
 	Langues.choisir(langue)
-	var debut := int(_option(arguments, "--debut", "-1"))
 	var partie: Partie = _partie_de_demo() if debut < 0 else _partie_neuve(debut)
-	if arguments.has("--infobulle"):
-		_montrer_infobulles(partie)
-		return
 	var collection: Collection = Collection.new()
 	collection.suivre(partie)
 	if debut < 0:
@@ -54,33 +106,50 @@ func _ready() -> void:
 	demarrage.executeur = func(_arguments: PackedStringArray) -> int: return 1
 	var panneau: Panneau = Panneau.new()
 	panneau.preparer(partie, collection, reglages, demarrage)
-	var png := _option(arguments, "--png", "")
-	var cadre := SubViewport.new()
-	if png.is_empty():
-		panneau.position = Vector2(26.0, 26.0)
-		add_child(panneau)
-	else:
-		cadre.size = Panneau.TAILLE
-		cadre.transparent_bg = true
-		cadre.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		add_child(cadre)
-		cadre.add_child(panneau)
-	if not montrer_vue(panneau, onglet):
-		printerr("Onglet inconnu : ", onglet)
-		get_tree().quit(1)
-		return
+	return panneau
+
+
+func _annoncer(onglet: String) -> void:
 	print("Aperçu du panneau : langue %s, onglet %s." % [TranslationServer.get_locale(), onglet])
-	if not png.is_empty():
-		_photographier(cadre, png)
 
 
-## Assez d'images pour que la pancarte soit descendue.
-func _photographier(cadre: SubViewport, png: String) -> void:
-	# En mode économe, une page immobile n'est plus redessinée : la photo n'arriverait jamais.
-	OS.low_processor_usage_mode = false
-	await get_tree().create_timer(1.5).timeout
-	await RenderingServer.frame_post_draw
-	get_tree().quit(cadre.get_texture().get_image().save_png(png))
+## « a,b » donne a puis b, chacun une fois ; « tout » donne toutes les valeurs connues.
+static func liste(demande: String, toutes: Array[String]) -> Array[String]:
+	if demande == "tout":
+		return toutes.duplicate()
+	var valeurs: Array[String] = []
+	for valeur: String in demande.split(",", false):
+		if not valeurs.has(valeur.strip_edges()):
+			valeurs.append(valeur.strip_edges())
+	return valeurs
+
+
+## Chaque page une fois : « stats » est la collection, « expedition » s'ouvre sur la préparation et « aventure » sur le direct.
+static func noms_des_vues() -> Array[String]:
+	var noms: Array[String] = ["aventure"]
+	for nom: String in Panneau.Onglet.keys() + Panneau.Vue.keys():
+		if nom != "STATS":
+			noms.append(nom.to_lower())
+	return noms
+
+
+## Vide si tout peut être montré : une faute de frappe se dit avant la première image, pas au milieu de la série.
+static func erreur_de_demande(onglets: Array[String], langues: Array[String], png: String) -> String:
+	if onglets.is_empty() or langues.is_empty():
+		return "Il faut au moins un onglet et une langue."
+	for onglet: String in onglets:
+		if onglet != "stats" and not noms_des_vues().has(onglet.to_lower()):
+			return "Onglet inconnu : %s" % onglet
+	for langue: String in langues:
+		if not Langues.CODES.has(langue):
+			return "Langue inconnue : %s (attendues : %s)" % [langue, ", ".join(Langues.CODES)]
+	if png.is_empty() and onglets.size() * langues.size() > 1:
+		return "Plusieurs vues demandées : ajouter --png <dossier>/page.png."
+	return ""
+
+
+static func fichier_de_vue(png: String, onglet: String, langue: String) -> String:
+	return "%s-%s-%s.%s" % [png.get_basename(), onglet, langue, png.get_extension()]
 
 
 static func _partie_neuve(secondes: int) -> Partie:

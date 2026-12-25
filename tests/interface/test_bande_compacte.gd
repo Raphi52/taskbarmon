@@ -454,6 +454,28 @@ func test_masquage_aucun_clic_invisible_et_le_jeu_avance() -> void:
 	_demonter()
 
 
+## Un Bureau à distance en plein écran sur le PC, au premier plan.
+class SondePleinEcran extends "res://scripts/plein_ecran.gd":
+	func interroger() -> Dictionary:
+		return {"quns": 5, "fenetre": [0, 0, 1920, 1080], "ecran": [0, 0, 1920, 1080], "principal": true,
+			"barre_titre": false, "classe": "TscShellContainerClass"}
+
+
+func test_le_plein_ecran_du_pc_masque_la_bande_en_jeu_mais_pas_au_banc() -> void:
+	_monter_neuve()
+	bande._sonde.arreter()
+	bande._sonde = SondePleinEcran.new()
+	bande._process(Bande.PERIODE_SURVEILLANCE)
+	verifier(not bande._masquee, "au banc, le bureau de l’utilisateur ne décide de rien")
+	ProjectSettings.set_setting(Bande.REGLAGE_IGNORER_PLEIN_ECRAN, false)
+	bande._process(Bande.PERIODE_SURVEILLANCE)
+	verifier(bande._masquee, "en jeu, la bande se masque")
+	ProjectSettings.set_setting(Bande.REGLAGE_IGNORER_PLEIN_ECRAN, true)
+	bande._process(Bande.PERIODE_SURVEILLANCE)
+	verifier(not bande._masquee, "de retour au banc")
+	_demonter()
+
+
 func test_une_alerte_ne_prend_pas_le_bouton_de_rejeu() -> void:
 	_monter()
 	var vue := jeu.affichage

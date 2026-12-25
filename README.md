@@ -85,7 +85,8 @@ et l’onglet garde un repère vert jusqu’à sa première visite.
 Un raccourci vers une page encore fermée l’ouvre pour de bon : le carnet, le guide **?**, les flèches **→**.
 **Settings → Open every tab** les ouvre tous d’un coup. Une partie d’avant cette règle garde ses neuf onglets.
 La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le panneau d’une partie neuve à la
-36ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd).
+36ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd). Toutes les pages dans les trois
+langues, en un lancement : `--onglet tout --langue tout --png <dossier>/page.png`.
 
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.

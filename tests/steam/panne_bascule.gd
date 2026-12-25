@@ -10,6 +10,7 @@ var chemin_b: String
 
 func _initialize() -> void:
 	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
+	ProjectSettings.set_setting("taskbar_mon/ignorer_plein_ecran", true)
 	ProjectSettings.set_setting("taskbar_mon/sauvegarde", "user://tests/sauvegarde.json")
 	process_frame.connect(_essayer, CONNECT_ONE_SHOT)
 

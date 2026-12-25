@@ -24,6 +24,22 @@ func test_apercu_montre_la_vue_demandee() -> void:
 	cas._demonter()
 
 
+func test_apercu_accepte_toutes_les_pages_et_les_langues() -> void:
+	var vues := Apercu.liste("tout", Apercu.noms_des_vues())
+	var langues := Apercu.liste("tout", Panneau.Langues.CODES)
+	verifier(vues.size() == Panneau.Onglet.size() + 3, "neuf pages, combinateur et nurserie : %s" % [vues])
+	verifier(langues.size() == 3, "les trois langues")
+	verifier(Apercu.erreur_de_demande(vues, langues, "C:/x/page.png").is_empty(), "la série complète est acceptée")
+	verifier(Apercu.liste("village, collection,village", vues) == (["village", "collection"] as Array[String]), "liste sans doublon")
+	verifier(Apercu.fichier_de_vue("C:/x/page.png", "village", "zh_CN") == "C:/x/page-village-zh_CN.png", "un fichier par vue")
+	var une: Array[String] = ["village"]
+	var absente: Array[String] = ["absent"]
+	verifier(not Apercu.erreur_de_demande(absente, langues, "C:/x/page.png").is_empty(), "onglet inconnu refusé")
+	verifier(not Apercu.erreur_de_demande(une, absente, "C:/x/page.png").is_empty(), "langue inconnue refusée")
+	verifier(not Apercu.erreur_de_demande(vues, langues, "").is_empty(), "une série sans --png est refusée")
+	verifier(Apercu.erreur_de_demande(une, ["fr"] as Array[String], "").is_empty(), "une seule vue s'ouvre sans --png")
+
+
 func test_reglages_accessibles_par_tab_et_retour_des_licences() -> void:
 	Panneau.Langues.charger_traductions()
 	var cas := Village.new()

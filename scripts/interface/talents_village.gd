@@ -25,10 +25,10 @@ const DESSIN := {
 ## Le Mon debout sur le socle de Renfort : celui de l'équipe de départ.
 const FIGURANT := "res://assets/creatures/bouloche/stade1.png"
 const BRANCHES := {
-	"production": ["TALENT_RENDEMENT", Style.ORANGE],
-	"apprentissage": ["TALENT_XP", Color("76d9bd")],
-	"couveuse": ["TALENT_ECLOSION", Color("c6afff")],
-	"renfort": ["TALENT_PLACES_ACTIF", Style.OR],
+	"production": ["TALENT_RENDEMENT", Style.METIERS.atelier],
+	"apprentissage": ["TALENT_XP", Style.REUSSITE],
+	"couveuse": ["TALENT_ECLOSION", Style.METIERS.mine],
+	"renfort": ["TALENT_PLACES_ACTIF", Style.INFO],
 }
 
 var partie: Partie
@@ -81,24 +81,25 @@ class Noeud extends Button:
 			add_theme_stylebox_override(cle, vide)
 		# Renfort part aussi du centre, mais sans spécialités : il garde la petite taille.
 		var base := tete_de_branche()
-		size = Vector2(192, 80) if base else Vector2(134, 92)
-		var gauche := 53 if base else 0
+		size = Vector2(192, 84) if base else Vector2(128, 102)
+		var gauche := 60 if base else 0
 		for texte: Label in [famille, nom, etat]:
 			texte.mouse_filter = MOUSE_FILTER_IGNORE
 			texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			texte.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			texte.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+			texte.add_theme_font_override("font", Style.fonte(800))
 			texte.add_theme_font_size_override("font_size", 12)
 			add_child(texte)
 		famille.visible = base
-		famille.position = Vector2(gauche, 5)
-		famille.size = Vector2(size.x - gauche - 6, 20)
-		famille.add_theme_color_override("font_color", Style.FAUVE)
+		famille.position = Vector2(gauche, 7)
+		famille.size = Vector2(size.x - gauche - 24, 20)
+		famille.add_theme_color_override("font_color", Style.SECONDAIRE)
+		etat.add_theme_color_override("font_color", Style.SECONDAIRE)
 		nom.add_theme_font_size_override("font_size", 15 if base else 14)
-		nom.position = Vector2(gauche, 25 if base else 42)
-		nom.size = Vector2(size.x - gauche, 22)
-		etat.position = Vector2(gauche, 49 if base else 65)
-		etat.size = Vector2(size.x - gauche - 48, 20)
+		nom.position = Vector2(gauche, 27 if base else 51)
+		nom.size = Vector2(size.x - gauche - 4, 22)
+		etat.position = Vector2(gauche, 53 if base else 75)
+		etat.size = Vector2(size.x - gauche - 44, 20)
 
 	func tete_de_branche() -> bool:
 		return parent.is_empty() and figurant == null
@@ -126,32 +127,59 @@ class Noeud extends Button:
 
 	func _draw() -> void:
 		var verrou := refus == "parent"
-		var fond := Color("e6e2d9") if verrou else Style.CREME
 		var cadre := Rect2(Vector2.ZERO, size)
 		if choisi:
-			Lisse.rect(self, cadre.grow(6), Style.CREME, 23)
-		Lisse.rect(self, cadre.grow(3), Style.CONTOUR, 20)
-		Lisse.rect(self, cadre, couleur, 17)
-		Lisse.rect(self, cadre.grow(-4), Style.PECHE_SURVOL if is_hovered() or choisi else fond, 14)
-		if has_focus():
-			Lisse.cadre(self, cadre.grow(-5), Style.FAUVE, 2, 13)
+			Lisse.rect(self, cadre.grow(5), Style.JAUNE, 21)
+		elif has_focus():
+			Lisse.rect(self, cadre.grow(4), Style.INFO, 20)
+		var fond := Style.BLANC
+		if verrou:
+			fond = Style.RAIL_BARRE
+		if is_hovered() and not choisi:
+			fond = Style.BOUTON_CLAIR
+		Lisse.rect(self, cadre, fond, 16)
+		if has_focus() and choisi:
+			Lisse.cadre(self, cadre.grow(-3), Style.INFO, 3, 14)
 		var base := tete_de_branche()
-		var cote := 50 if base else 37
-		var origine := Vector2(7, 15) if base else Vector2((size.x - cote) * 0.5, 5)
-		var teinte := Color(Color.WHITE, 0.65) if verrou else Color.WHITE
+		var cote := 46 if base else 40
+		var origine := Vector2(10, 19) if base else Vector2((size.x - cote) * 0.5, 8)
+		Lisse.rect(self, Rect2(origine, Vector2.ONE * cote).grow(3), Style.BLANC.lerp(couleur, 0.1 if verrou else 0.22), 13)
+		var teinte := Color(Color.WHITE, 0.6) if verrou else Color.WHITE
 		if figurant == null:
 			draw_texture_rect(icone, Rect2(origine, Vector2.ONE * cote), false, teinte)
 		else:
 			# Le socle garde ses proportions ; le Mon reste une ombre tant qu'aucune place n'est achetée.
-			var large := Vector2(cote * 1.6, cote * 1.6 * icone.get_height() / icone.get_width())
+			var large := Vector2(cote, cote * float(icone.get_height()) / icone.get_width())
 			draw_texture_rect(icone, Rect2(Vector2((size.x - large.x) * 0.5, origine.y + cote - large.y), large), false, teinte)
 			var mon := Vector2.ONE * cote * 0.86
-			draw_texture_rect(figurant, Rect2(Vector2((size.x - mon.x) * 0.5, origine.y + cote - large.y * 0.55 - mon.y), mon),
-				false, teinte if rang > 0 else Color(Style.CONTOUR, 0.55))
+			draw_texture_rect(figurant, Rect2(Vector2((size.x - mon.x) * 0.5, origine.y + cote - large.y * 0.5 - mon.y), mon),
+				false, teinte if rang > 0 else Color(Style.ENCRE, 0.55))
 		for i: int in maximum:
-			var point := Vector2(size.x - 17 - 12 * (maximum - i - 1), etat.position.y + 11)
-			Lisse.cercle(self, point, 5.2, Style.CONTOUR)
-			Lisse.cercle(self, point, 3.8, Style.VERT if rang > i else Style.CREME)
+			var point := Vector2(size.x - 15 - 11 * (maximum - i - 1), etat.position.y + 10)
+			Lisse.cercle(self, point, 4.6, Style.REUSSITE_TEXTE if rang > i else Style.SECONDAIRE)
+			if rang <= i:
+				Lisse.cercle(self, point, 3, fond)
+		_signe(Vector2(size.x - 18, 18))
+
+	## L'état se lit à sa forme : cadenas, coche, plus, ou trois points quand il manque des ressources.
+	func _signe(c: Vector2) -> void:
+		match refus:
+			"parent":
+				Lisse.cercle(self, c, 11, Style.SECONDAIRE)
+				Lisse.arc(self, c - Vector2(0, 1.5), 3.2, PI, TAU, Style.BLANC, 2)
+				Lisse.rect(self, Rect2(c - Vector2(5, 1.5), Vector2(10, 7.5)), Style.BLANC, 2)
+			"maximum":
+				Lisse.cercle(self, c, 11, Style.REUSSITE_TEXTE)
+				Lisse.polyligne(self, PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1.5, 4), c + Vector2(5, -4)]), Style.BLANC, 2.8)
+			"":
+				Lisse.cercle(self, c, 11, Style.ENCRE)
+				Lisse.cercle(self, c, 9.5, Style.JAUNE)
+				Lisse.ligne(self, c - Vector2(5, 0), c + Vector2(5, 0), Style.ENCRE, 2.8)
+				Lisse.ligne(self, c - Vector2(0, 5), c + Vector2(0, 5), Style.ENCRE, 2.8)
+			_:
+				Lisse.cercle(self, c, 11, Style.BOUTON_CLAIR)
+				for i: int in [-1, 0, 1]:
+					Lisse.cercle(self, c + Vector2(i * 5, 0), 1.7, Style.ENCRE)
 
 
 func _init(p: Partie) -> void:
@@ -159,17 +187,14 @@ func _init(p: Partie) -> void:
 	name = "TalentsVillage"
 	size_flags_vertical = SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 8)
-	_plan.custom_minimum_size = Vector2(582, 430)
+	_plan.custom_minimum_size = Vector2(552, 430)
 	_plan.size_flags_horizontal = SIZE_EXPAND_FILL
 	add_child(_plan)
 	_plan.resized.connect(_disposer)
 	_plan.draw.connect(_dessiner)
 	_centre.mouse_filter = MOUSE_FILTER_IGNORE
 	_centre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_centre.add_theme_font_size_override("font_size", 16)
-	_centre.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-	_centre.add_theme_color_override("font_color", Style.CREME)
-	_centre.add_theme_stylebox_override("normal", Style.boite(Style.FAUVE, Style.OR, 2, 12, 8, 3))
+	Style.pastille_sombre(_centre, 14)
 	_plan.add_child(_centre)
 	var catalogue := partie.catalogue_talents_village()
 	for id: String in catalogue:
@@ -184,8 +209,8 @@ func _disposer() -> void:
 	for id: String in boutons:
 		var bouton := boutons[id]
 		bouton.position = (_plan.size * DESSIN[id][3] - bouton.size * 0.5).round()
-	_centre.size = Vector2(94, 30)
-	_centre.position = (_coeur() + Vector2(-47, 19)).round()
+	_centre.size = Vector2(94, 26)
+	_centre.position = (_coeur() + Vector2(-47, 26)).round()
 	_plan.queue_redraw()
 
 
@@ -204,23 +229,22 @@ func _dessiner() -> void:
 		var milieu := (a.y + b.y) * 0.5
 		for i: int in 25:
 			courbe.append(a.bezier_interpolate(Vector2(a.x, milieu), Vector2(b.x, milieu), b, i / 24.0))
-		Lisse.polyligne(_plan, courbe, Style.CONTOUR, 14)
-		Lisse.polyligne(_plan, courbe, bouton.couleur, 9)
+		# Fermé : un pointillé blanc. Ouvert : un ruban blanc à la couleur de la branche.
 		if bouton.refus == "parent":
 			for i: int in range(1, courbe.size(), 2):
-				Lisse.cercle(_plan, courbe[i], 3, Style.CONTOUR)
+				Lisse.cercle(_plan, courbe[i], 3, Style.BLANC)
 		else:
-			Lisse.polyligne(_plan, courbe, Style.VERT if bouton.rang > 0 else Style.CREME, 4)
-	Lisse.cercle(_plan, _coeur(), 47, Style.CONTOUR)
-	Lisse.cercle(_plan, _coeur(), 44, Style.ORANGE)
-	Lisse.cercle(_plan, _coeur(), 40, Style.CREME)
-	_plan.draw_texture_rect(_maison, Rect2(_coeur() - Vector2(39, 48), Vector2(78, 78)), false)
+			Lisse.polyligne(_plan, courbe, Style.BLANC, 11)
+			Lisse.polyligne(_plan, courbe, bouton.couleur, 5)
+	Lisse.cercle(_plan, _coeur(), 48, Style.JAUNE)
+	Lisse.cercle(_plan, _coeur(), 43, Style.BLANC)
+	_plan.draw_texture_rect(_maison, Rect2(_coeur() - Vector2(36, 44), Vector2(72, 72)), false)
 
 
 func _construire_detail() -> void:
 	var fiche := PanelContainer.new()
-	fiche.custom_minimum_size.x = 308
-	fiche.add_theme_stylebox_override("panel", Village.cuir(15, 15))
+	fiche.custom_minimum_size.x = 284
+	fiche.add_theme_stylebox_override("panel", Village.carte(16, 16))
 	add_child(fiche)
 	var colonne := VBoxContainer.new()
 	colonne.add_theme_constant_override("separation", 6)
@@ -228,8 +252,7 @@ func _construire_detail() -> void:
 	for texte: Label in [_titre, _rang, _effet, _legende, _valeur, _totaux, _etat]:
 		texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		texte.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		texte.add_theme_color_override("font_color", Style.CREME)
-		texte.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+		texte.add_theme_font_override("font", Style.fonte(800))
 		colonne.add_child(texte)
 		if texte == _totaux:
 			_totaux.size_flags_vertical = SIZE_EXPAND_FILL
@@ -240,26 +263,24 @@ func _construire_detail() -> void:
 			_prix.add_theme_constant_override("v_separation", 7)
 			colonne.add_child(_prix)
 	_titre.add_theme_font_size_override("font_size", 23)
-	_titre.add_theme_color_override("font_color", Style.OR)
-	_rang.add_theme_font_size_override("font_size", 16)
+	_rang.add_theme_font_size_override("font_size", 15)
+	_rang.add_theme_color_override("font_color", Style.SECONDAIRE)
 	_effet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_effet.size.x = 278
+	_effet.size.x = 252
 	_effet.custom_minimum_size.y = 45
 	_effet.add_theme_font_size_override("font_size", 16)
 	_legende.add_theme_font_size_override("font_size", 13)
-	_legende.add_theme_color_override("font_color", Style.OR)
+	_legende.add_theme_color_override("font_color", Style.SECONDAIRE)
 	_valeur.add_theme_font_size_override("font_size", 22)
-	_valeur.add_theme_color_override("font_color", Style.CONTOUR)
-	_valeur.add_theme_stylebox_override("normal", Style.boite(Style.CREME, Style.ORANGE, 2, 10, 4, 5))
+	_valeur.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 4, 6))
 	_etat.custom_minimum_size.y = 40
 	_etat.add_theme_font_size_override("font_size", 14)
 	_ajouter_ligne("")
 	for poste: Dictionary in partie.postes():
 		_ajouter_ligne(poste.ressource)
 	acheter.name = "Acheter"
-	acheter.custom_minimum_size.y = 41
-	acheter.add_theme_font_size_override("font_size", 17)
-	acheter.add_theme_stylebox_override("normal", Style.dore())
+	acheter.custom_minimum_size.y = 46
+	Style.bouton_principal(acheter, 17)
 	acheter.pressed.connect(_acheter)
 	colonne.add_child(acheter)
 
@@ -271,8 +292,8 @@ func _ajouter_ligne(id: String) -> void:
 		cellule.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
 		cellule.size_flags_horizontal = SIZE_EXPAND_FILL
 		cellule.add_theme_font_size_override("font_size", 13 if id.is_empty() else 14)
-		cellule.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
-		cellule.add_theme_color_override("font_color", Style.OR if id.is_empty() else Style.CREME)
+		cellule.add_theme_font_override("font", Style.fonte(800))
+		cellule.add_theme_color_override("font_color", Style.SECONDAIRE if id.is_empty() else Style.ENCRE)
 		_prix.add_child(cellule)
 		ligne.append(cellule)
 	_lignes[id] = ligne
@@ -334,6 +355,7 @@ func _detail(offre: Dictionary) -> void:
 			_etat.text = Langues.texte("TALENT_PORTEE")
 		_:
 			_etat.text = Langues.texte("TALENT_PRET")
+	_etat.add_theme_color_override("font_color", Style.DANGER_TEXTE if offre.refus in ["parent", "ressources"] else Style.SECONDAIRE)
 	acheter.text = Langues.texte("TALENT_MAX") if maximum else Langues.texte("TALENT_ACHETER", [offre.rang + 1])
 	Style.desactiver(acheter, offre.refus != "")
 
@@ -365,4 +387,4 @@ func _remplir_prix(prix: Dictionary) -> void:
 			ligne[1].text = Village.stock(stock)
 			ligne[2].text = str(prix[id])
 			ligne[3].text = Village.stock(manque, true) if manque > 0.0 else "0"
-			ligne[3].add_theme_color_override("font_color", Style.OR if manque > 0.0 else Style.VERT.lightened(0.5))
+			ligne[3].add_theme_color_override("font_color", Style.DANGER_TEXTE if manque > 0.0 else Style.REUSSITE_TEXTE)

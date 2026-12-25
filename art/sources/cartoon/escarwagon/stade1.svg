@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<!-- Escarwagon, stade 1 : bébé escargot vert pomme, coquille-roue de bois cerclée de laiton, premiers cristaux bleus. -->
+<style>
+svg{--corps:#93d24a;--ombre:#5fa836;--reflet:#c6ee86;--tache:#4a8c2c}
+svg.v1{--corps:#5fa8f5;--ombre:#3a78d4;--reflet:#a9d6ff;--tache:#2f62b8}
+svg.v2{--corps:#ff8fc0;--ombre:#e05f9d;--reflet:#ffc6e0;--tache:#c94a86}
+svg.v3{--corps:#ffcb38;--ombre:#eb9a1e;--reflet:#ffeb94;--tache:#cf7d14}
+</style>
+<defs>
+<path id="pied" d="M20 476C52 442 104 430 160 430L262 424C284 396 290 350 290 300L436 300C436 360 452 420 478 462C490 488 474 500 446 496C420 490 404 502 372 498C340 492 318 502 284 498C250 492 224 502 190 498C156 492 130 500 100 498C60 500 8 498 20 476Z"/><clipPath id="pied-c"><use href="#pied"/></clipPath>
+<path id="tete" d="M268 246C266 184 314 146 376 146C436 146 482 184 482 242C492 268 488 296 470 318C448 346 412 356 376 356C334 356 296 346 274 316C256 294 258 266 268 246Z"/><clipPath id="tete-c"><use href="#tete"/></clipPath>
+<clipPath id="bois"><circle cx="164" cy="300" r="106"/></clipPath>
+<clipPath id="roue"><circle cx="164" cy="300" r="138"/></clipPath>
+</defs>
+<g stroke="#2b2033" stroke-width="9.5" stroke-linejoin="round" stroke-linecap="round">
+<!-- cristaux qui dépassent de la coquille -->
+<g fill="#3f9bf5"><path d="M50 210L34 158L62 120L98 140L112 200Z"/><path d="M62 120L74 156L98 140ZM74 156L84 206" fill="#a9e2ff" stroke-width="4.5"/>
+<path d="M190 196L204 116L240 90L272 122L262 206Z"/><path d="M204 116L232 134L272 122L240 90Z" fill="#a9e2ff" stroke-width="4.5"/>
+<path d="M96 200L104 92L146 48L190 86L196 200Z"/><path d="M104 92L140 114L190 86L146 48Z" fill="#a9e2ff" stroke-width="4.5"/><path d="M140 114L142 190M232 134L228 190" fill="none" stroke-width="4.5"/></g>
+<!-- pied et cou -->
+<use href="#pied" fill="var(--corps)"/>
+<g clip-path="url(#pied-c)" stroke="none"><path d="M0 500L0 470C90 480 220 478 270 450C306 424 316 380 318 330L280 300L262 424L160 430C104 430 52 442 0 500L280 520L500 500Z" fill="var(--ombre)"/>
+<g fill="var(--tache)"><ellipse cx="96" cy="462" rx="13" ry="7"/><ellipse cx="140" cy="478" rx="9" ry="5.5"/><ellipse cx="288" cy="452" rx="8" ry="11"/></g><path d="M330 330C346 388 336 456 318 500L500 500L470 440C450 400 442 370 442 320Z" fill="#fff0cf"/><path d="M330 340C370 372 410 372 442 340L446 372C410 394 370 392 336 372Z" fill="#e8cfa0"/></g><use href="#pied" fill="none"/>
+<!-- coquille-roue -->
+<circle cx="164" cy="300" r="138" fill="#ffc133"/>
+<g clip-path="url(#roue)" stroke="none"><path d="M40 330C60 420 150 452 226 420C280 396 300 340 296 270L330 330L260 460L60 460Z" fill="#dd8a1c"/><path d="M42 268C52 226 80 194 118 180" fill="none" stroke="#fff0a6" stroke-width="11"/></g>
+<circle cx="164" cy="300" r="106" fill="#a9643a" stroke-width="7"/>
+<g clip-path="url(#bois)" stroke="none"><path d="M58 320C76 380 140 400 190 380C240 360 262 310 252 240L300 300L240 420L80 420Z" fill="#7f4529"/></g>
+<path id="spire" d="M262 336C240 392 176 402 134 372C94 342 96 276 138 252C180 230 224 262 214 304C204 338 156 336 156 304" fill="none" stroke-width="31"/>
+<path d="M262 336C240 392 176 402 134 372C94 342 96 276 138 252C180 230 224 262 214 304C204 338 156 336 156 304" fill="none" stroke="#ffc133" stroke-width="18"/>
+<g fill="#fff0a6" stroke-width="5"><circle cx="48" cy="318" r="7"/><circle cx="98" cy="406" r="7"/><circle cx="198" cy="184" r="7"/><circle cx="86" cy="206" r="7"/></g>
+<g transform="rotate(-5 370 340)">
+<!-- antennes-feuilles -->
+<g fill="none"><path d="M334 164C324 124 330 92 352 74" stroke-width="25"/><path d="M414 162C416 126 432 100 458 92" stroke-width="25"/></g>
+<g fill="none" stroke="var(--corps)"><path d="M334 168C324 124 330 92 352 74" stroke-width="10"/><path d="M414 166C416 126 432 100 458 92" stroke-width="10"/></g>
+<path d="M352 78C326 70 308 46 312 18C346 16 374 34 376 62C372 74 362 80 352 78Z" fill="#58b947" stroke-width="7.5"/><path d="M326 32C338 42 346 54 352 66" fill="none" stroke="#a6e27a" stroke-width="6"/>
+<path d="M452 96C446 70 460 46 492 42C502 70 492 96 468 104C460 104 454 102 452 96Z" fill="#58b947" stroke-width="7.5"/><path d="M482 56C474 66 468 76 464 88" fill="none" stroke="#a6e27a" stroke-width="6"/>
+<!-- tête -->
+<use href="#tete" fill="var(--corps)"/>
+<g clip-path="url(#tete-c)" stroke="none"><path d="M258 250C274 312 320 336 384 336C440 336 474 306 488 262L500 370L250 370Z" fill="var(--ombre)"/><path d="M288 214C296 190 312 174 334 166" fill="none" stroke="var(--reflet)" stroke-width="12"/></g><use href="#tete" fill="none"/>
+<g stroke="none" fill="var(--ombre)"><circle cx="384" cy="170" r="8"/><circle cx="406" cy="180" r="5.5"/><circle cx="362" cy="178" r="5"/></g>
+<ellipse cx="340" cy="246" rx="32" ry="39" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="346" cy="246" rx="27" ry="37" fill="#2b2033"/><path d="M323 262C334 254 358 254 369 262C366 276 357 283 346 283C335 283 326 276 323 262Z" fill="#2f6b34"/><circle cx="352" cy="228" r="12" fill="#fff"/></g>
+<ellipse cx="447" cy="242" rx="20" ry="34" fill="#fff" stroke-width="4"/><g stroke="none"><ellipse cx="445" cy="242" rx="17" ry="32" fill="#2b2033"/><path d="M431 256C438 249 452 249 459 256C457 268 452 274 445 274C438 274 433 268 431 256Z" fill="#2f6b34"/><circle cx="448" cy="227" r="9.5" fill="#fff"/>
+<ellipse cx="300" cy="294" rx="21" ry="13" fill="#ff9db4"/><ellipse cx="470" cy="284" rx="9" ry="11" fill="#ff9db4"/></g>
+<path d="M376 280Q400 290 424 279Q424 318 400 319Q377 317 376 280Z" fill="#7a2440" stroke-width="6"/><path d="M384 305Q400 294 417 304Q412 316 400 316Q389 315 384 305Z" fill="#ff8398" stroke="none"/>
+</g>
+</g></svg>

@@ -409,12 +409,10 @@ func test_anglais_renfort_evolue_et_atelier() -> void:
 	_clic("modifier")
 	var premier: Button = vue.mon_equipe._boutons.candidat0
 	var second: Button = vue.mon_equipe._boutons.candidat1
-	verifier(premier.text.contains("Alpacardigan") and premier.text.contains("Workshop"), "nom et spécialité")
-	var police := premier.get_theme_font("font")
-	var taille := premier.get_theme_font_size("font_size")
-	var largeur := police.get_string_size(premier.text.get_slice("\n", 2), HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-	var marges := premier.get_theme_stylebox("normal").get_minimum_size().x
-	verifier(largeur + marges <= second.size.x, "ligne du renfort entier dans la largeur d’une carte : %s" % premier.text)
+	verifier(premier.accessibility_name.contains("Alpacardigan") and premier.accessibility_name.contains("Workshop"), "nom et spécialité")
+	for ligne: Label in premier.find_children("*", "Label", true, false):
+		verifier(ligne.get_minimum_size().x <= ligne.size.x, "texte entier du renfort : %s" % ligne.text)
+		verifier(ligne.global_position.x + ligne.size.x <= second.global_position.x + second.size.x, "dans la largeur d’une carte : %s" % ligne.text)
 	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier_egal(e._textes.equipe.text, "Team focus · Fight: 2 · Gather: 1", "répartition du trio initial")
 	verifier_egal(e._boutons.combat1.text, "Fight", "action distincte de la statistique d’attaque")
@@ -433,7 +431,9 @@ func test_carte_verrouillee_dans_la_prevision_de_mon_equipe() -> void:
 		Langues.choisir(code)
 		vue.rafraichir()
 		verifier(carte.text.contains(Langues.texte("EXP_VERROU")), code + " carte verrouillée signalée dans Mon équipe")
-		verifier(carte.get_minimum_size().x <= 494, code + " aperçu avec changement d'issue dans la colonne centrale")
+		verifier(carte.get_minimum_size().x <= 474, code + " titre de la carte dans la colonne centrale")
+		verifier(vue.mon_equipe.get_node("issue").get_combined_minimum_size().x <= 474,
+			code + " aperçu avec changement d'issue dans la colonne centrale")
 	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	_clic("annuler")
 	_clic("modifier")
@@ -455,7 +455,7 @@ func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
 		vue.rafraichir()
-		verifier(t._textes.pages.text == "25 / 25" and t._boutons.candidat0.text.contains("#100"),
+		verifier(t._textes.pages.text == "25 / 25" and t._textes.candidat0_nom.text.contains("#100"),
 			code + " accès au dernier Mon")
 		cas._cliquer(t._boutons.avant)
 		cas._cliquer(t._boutons.apres)
@@ -483,7 +483,7 @@ func test_remplacement_et_perte_reelle_au_village() -> void:
 	cas._cliquer(t._boutons.composer)
 	verifier_egal(e.equipe, [1, entrant, 3], "le résident remplace uniquement le Mon choisi")
 	verifier_egal(t._portraits.place1.uid, entrant, "portrait remplacé")
-	verifier(t._boutons.candidat0.text.contains("Aventure"), "le sortant reste en aventure avant validation")
+	verifier(t._textes.candidat0_lieu.text.contains("Aventure"), "le sortant reste en aventure avant validation")
 	cas._cliquer(t._boutons.expedition)
 	verifier_egal(e._portraits.place1.uid, entrant, "même portrait en préparation")
 	verifier(e._textes.residents.text.contains("Outils %s%s" % ["+" if taux > 0.0 else "", Langues.taux(taux)]),

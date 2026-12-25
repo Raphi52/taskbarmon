@@ -4,7 +4,8 @@
 ## COMPOSANTS (tout est `static`, à appeler par Style.<nom>) :
 ##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
 ##   icone(nom)                   icône blanche au trait, à teinter : aventure, equipe, inventaire, expedition, collection,
-##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine.
+##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine,
+##                                combat, recolte, cadenas.
 ##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
 ##   carte(rayon)                 carte blanche sans bordure (StyleBox).
 ##   rail()                       fond du rail d'onglets sombre (StyleBox).
@@ -12,11 +13,14 @@
 ##   bouton_principal(b, taille)  jaune, encre : UNE action par écran, la plus utile.
 ##   bouton_secondaire(b, taille) blanc, encre : les autres actions.
 ##   bouton_rond(b)               disque sombre, signe blanc : « ? » et « × ».
+##   bouton_carte(b, rayon)       carte blanche à choisir : bord jaune quand elle l'est ; `alpha` la laisse voir le fond.
 ##   Capsule.new()                choix entre deux à quatre vues : `ajouter(libellé, rappel)` rend chaque bouton.
 ##   Puce.new(metier, cote)       carré de couleur et icône du métier : mine, ferme, atelier, cuisine.
 ##   barre(b, couleur)            habille une ProgressBar en barre de progression de 8 px sur rail gris bleuté.
 ##   BarreVie.new()               barre de vie de 18 px, chiffre au milieu, rouge sous 30 % : `montrer(vie, total)`.
 ##   pastille(label, fond, encre) habille un Label en étiquette ronde ; `pastille_sombre(label)` sur une image.
+##   Etiquette.new(taille)        étiquette ronde avec son icône : `montrer(texte, icône, fond, encre, teinte de l'icône)`.
+##   repere(dessin, centre, r, e) disque d'état qui se lit sans la couleur : plus (LIBRE), coche (COMPLET), cadenas (VERROU).
 ##   anneau_selection(rayon)      anneau jaune de 4 px autour de l'objet choisi (StyleBox).
 ##   Socle.new()                  halo de cercles fins sous un Mon : le centre de l'ovale est le milieu du nœud.
 ##   titre_page(parent)           titre blanc en haut à gauche et son filet ; rend le Label.
@@ -53,6 +57,10 @@ const REUSSITE := Color("2fbf7c")
 const DANGER := Color("ff5f6d")
 const INFO := Color("4c7dff")
 const COMBAT := Color("ff6b6b")
+const COMBAT_PALE := Color("ffe4e4")
+## La branche des compétences, posée sur le dégradé.
+const BRANCHE := Color("cfd7f7")
+const BRANCHE_FEUILLE := Color("7fdba6")
 ## Les mêmes en texte sur une carte blanche : 4,5 pour 1 au moins.
 const REUSSITE_TEXTE := Color("187a4a")
 const DANGER_TEXTE := Color("c62f40")
@@ -214,6 +222,15 @@ static func bouton_secondaire(b: Button, taille := 14) -> void:
 	b.add_theme_font_size_override("font_size", taille)
 
 
+static func bouton_carte(b: Button, rayon := 18, alpha := 1.0) -> void:
+	_etats(b, Color(BLANC, alpha), Color(BLANC, minf(1.0, alpha + 0.2)), Color(BLANC, minf(1.0, alpha + 0.25)), Color(BLANC, alpha * 0.5), rayon, 0)
+	_encre(b, ENCRE, SECONDAIRE)
+	for etat: String in ["pressed", "hover_pressed"]:
+		var choisie: StyleBoxFlat = b.get_theme_stylebox(etat)
+		choisie.border_color = JAUNE
+		choisie.set_border_width_all(4)
+
+
 static func bouton_rond(b: Button) -> void:
 	_etats(b, RAIL, Color("4a4d68"), Color("23253a"), RAIL, 18, 0)
 	_encre(b, BLANC, BLANC)
@@ -316,6 +333,29 @@ static func defilement(b: VScrollBar, clair := true) -> void:
 		b.add_theme_stylebox_override(etat, pouce)
 
 
+# --- Repères d'état ------------------------------------------------------------------------------------------------
+
+enum Repere { LIBRE, COMPLET, VERROU }
+
+
+static func repere(cible: CanvasItem, centre: Vector2, rayon: float, etat: Repere) -> void:
+	var fond: Color = [JAUNE, REUSSITE_TEXTE, SECONDAIRE][etat]
+	var encre := ENCRE if etat == Repere.LIBRE else BLANC
+	var r := rayon * 0.48
+	Lisse.cercle(cible, centre, rayon + 2.0, BLANC)
+	Lisse.cercle(cible, centre, rayon, fond)
+	match etat:
+		Repere.LIBRE:
+			Lisse.ligne(cible, centre - Vector2(r, 0), centre + Vector2(r, 0), encre, 2.4)
+			Lisse.ligne(cible, centre - Vector2(0, r), centre + Vector2(0, r), encre, 2.4)
+		Repere.COMPLET:
+			Lisse.polyligne(cible, PackedVector2Array([centre + Vector2(-r, 0), centre + Vector2(-r * 0.25, r * 0.75),
+				centre + Vector2(r, -r * 0.75)]), encre, 2.4)
+		Repere.VERROU:
+			Lisse.arc(cible, centre - Vector2(0, r * 0.2), r * 0.6, PI, TAU, encre, 1.8)
+			Lisse.rect(cible, Rect2(centre - Vector2(r, r * 0.2), Vector2(r * 2.0, r * 1.3)), encre, 1.5)
+
+
 # --- Composants qui se dessinent -----------------------------------------------------------------------------------
 
 ## Icône du métier sur son carré de couleur.
@@ -378,6 +418,41 @@ class Capsule:
 	func ecrire(i: int, libelle: String) -> void:
 		boutons[i].text = libelle
 		boutons[i].size_flags_stretch_ratio = maxf(1.0, Style.fonte(700).get_string_size(libelle, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0)
+
+
+## Étiquette ronde avec son icône : un rôle, une ressource, un gain.
+class Etiquette:
+	extends PanelContainer
+	var image := TextureRect.new()
+	var label := Label.new()
+
+	func _init(taille := 12, cote := 16.0) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rangee := HBoxContainer.new()
+		rangee.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rangee.alignment = BoxContainer.ALIGNMENT_CENTER
+		rangee.add_theme_constant_override("separation", 4)
+		add_child(rangee)
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.custom_minimum_size = Vector2(cote, cote)
+		image.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rangee.add_child(image)
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_override("font", Style.fonte(800))
+		label.add_theme_font_size_override("font_size", taille)
+		rangee.add_child(label)
+
+	func montrer(texte: String, icone_vue: Texture2D, fond: Color, encre := ENCRE, teinte := Color.WHITE) -> void:
+		label.text = texte
+		label.add_theme_color_override("font_color", encre)
+		image.texture = icone_vue
+		image.visible = icone_vue != null
+		image.modulate = teinte
+		add_theme_stylebox_override("panel", Style.boite(fond, Color.TRANSPARENT, 0, 11, 8, 2))
+		reset_size()
 
 
 ## Barre de vie : le chiffre se lit sur le rail comme sur la couleur.

@@ -38,6 +38,15 @@ func _clic(cas: Souris, id: String) -> void:
 	cas._cliquer(b)
 
 
+## Les deux lignes de forces du Mon choisi, telles qu'elles se lisent à droite : nom, valeur, baisse due au rôle.
+func _forces_lues(t: Panneau.MonEquipe) -> Array[String]:
+	var lignes: Array[String] = []
+	for ligne: Dictionary in t._forces_detail.values():
+		verifier(ligne.valeur.is_visible_in_tree() and ligne.baisse.is_visible_in_tree(), "force visible " + ligne.nom.text)
+		lignes.append("%s %s %s" % [ligne.nom.text, ligne.valeur.text, ligne.baisse.text])
+	return lignes
+
+
 func _touche(cas: Souris, code: Key, ctrl := false) -> void:
 	for appui: bool in [true, false]:
 		var evt := InputEventKey.new()
@@ -133,12 +142,12 @@ func test_selection_fiche_competences_et_clavier() -> void:
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])
 	_clic(cas, "composer")
 	_clic(cas, "recolte")
-	verifier(t._boutons.recolte.button_pressed and t._textes.carte.text.contains("→"), "priorité et conséquences")
-	var forces: String = t._textes.forces.text
-	verifier(forces.contains(" (−60%) · "), "la baisse d'attaque du récolteur est écrite : " + forces)
+	verifier(t._boutons.recolte.button_pressed and t._etiquettes.duree.label.text.contains("→"), "priorité et conséquences")
+	var forces := _forces_lues(t)
+	verifier(forces[0].ends_with(" (−60%)"), "la baisse d'attaque du récolteur est écrite : " + str(forces))
 	_clic(cas, "combat")
 	verifier(t.priorites.is_empty(), "retour à la priorité réelle")
-	verifier(t._textes.forces.text != forces and t._textes.forces.text.ends_with(" (−75%)"), "les forces du Mon suivent son rôle")
+	verifier(_forces_lues(t)[0] != forces[0] and _forces_lues(t)[1].ends_with(" (−75%)"), "les forces du Mon suivent son rôle")
 	_clic(cas, "annuler")
 	verifier_egal(t.equipe, cas.p.aventuriers, "échange annulé")
 	_touche(cas, KEY_PAGEUP, true)
@@ -263,13 +272,22 @@ func _verifier_cadre(t: Panneau.MonEquipe) -> void:
 		if b.is_visible_in_tree():
 			verifier(page.encloses(b.get_global_rect()), "bouton dans la fenêtre " + b.name)
 			if b.name == "composer":
-				verifier(b.get_rect().end.x <= 842, "bouton de composition dans la colonne centrale")
+				verifier(b.get_rect().end.x <= 858, "bouton de composition dans la colonne centrale")
 			verifier(b.size.x <= 284 or not b.name.begins_with("candidat"), "largeur candidat " + b.text)
-	for id: String in ["etat", "carte", "debit", "residents"]:
+	for id: String in ["etat", "carte", "residents"]:
 		var l: Label = t._textes[id]
 		if l.is_visible_in_tree():
 			verifier(l.size.x <= 494 and l.get_minimum_size().x <= 494, "largeur du bilan " + l.text)
-			verifier(l.get_minimum_size().y <= l.size.y and l.get_rect().end.y <= 467, "hauteur du bilan " + l.text)
+			verifier(l.get_minimum_size().y <= l.size.y and l.get_rect().end.y <= t.CARTE_PREVISION.end.y,
+				"hauteur du bilan " + l.text)
+	for id: String in ["issue", "debit"]:
+		var ligne: Control = t.get_node(id)
+		verifier(ligne.get_combined_minimum_size().x <= t.CARTE_PREVISION.size.x - 24, "rangée du bilan " + id)
+	for controle: Control in t.find_children("*", "Control", true, false):
+		if controle.is_visible_in_tree() and (controle is Label or controle is Button) and controle.text != "":
+			verifier(controle.get_theme_font_size("font_size") >= 11, "texte d'au moins 11 px : " + controle.text)
+		if controle is Label and controle.is_visible_in_tree() and controle.text.strip_edges() != "":
+			verifier(controle.get_minimum_size().x <= controle.size.x + 0.5, "texte entier : " + controle.text)
 
 
 func test_debit_des_residents_dans_les_trois_vues() -> void:

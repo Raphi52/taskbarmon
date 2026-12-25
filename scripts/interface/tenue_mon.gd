@@ -11,10 +11,9 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
-const LARGEUR := 96
-const COTE := 46
-const RANGEE := 67
-const COLONNES := 3
+const LARGEUR := 98.0
+const COTE := 46.0
+const RANGEE := 67.0
 
 var partie: Partie
 var emplacements := {}
@@ -22,21 +21,24 @@ var _noms := {}
 var _uid := 0
 
 
-func _init(p: Partie) -> void:
+## Mon équipe les range par trois ; la fiche, large et basse, les aligne toutes.
+func _init(p: Partie, colonnes := 3, largeur := LARGEUR, avec_noms := true) -> void:
 	partie = p
 	mouse_filter = MOUSE_FILTER_IGNORE
-	position = Vector2(866, 263)
-	size = Vector2(LARGEUR * COLONNES, RANGEE * ceili(float(Objets.PLACES.size()) / COLONNES))
+	var rangee := RANGEE if avec_noms else COTE
+	size = Vector2(largeur * colonnes, rangee * ceili(float(Objets.PLACES.size()) / colonnes))
 	for place: String in Objets.PLACES:
 		var rang := emplacements.size()
-		var coin := Vector2(LARGEUR * (rang % COLONNES), RANGEE * floori(float(rang) / COLONNES))
+		var coin := Vector2(largeur * (rang % colonnes), rangee * floori(float(rang) / colonnes))
 		var c := CaseObjet.new(COTE)
 		c.name = place
-		c.position = coin + Vector2((LARGEUR - COTE) / 2.0, 0)
+		c.position = coin + Vector2((largeur - COTE) / 2.0, 0)
 		c.pressed.connect(func() -> void: inventaire.emit(_uid, place))
 		add_child(c)
 		emplacements[place] = c
-		_noms[place] = Pose.texte(self, Rect2(coin + Vector2(0, COTE), Vector2(LARGEUR, 17)), 12, Style.CREME)
+		_noms[place] = Pose.texte(self, Rect2(coin + Vector2(0, COTE), Vector2(largeur, 17)), 12, Style.SECONDAIRE)
+		# Sans la place d'écrire, l'infobulle et le lecteur d'écran gardent le nom.
+		_noms[place].visible = avec_noms
 
 
 func actualiser(uid: int) -> void:
@@ -53,6 +55,7 @@ func actualiser(uid: int) -> void:
 		c.set_pressed_no_signal(false)
 		if id == 0:
 			c.afficher(Objets.illustration(Objets.PLACES[place]), CaseObjet.VIDE, {"pale": true})
+			_eclaircir(c)
 			c.tooltip_text = _noms[place].text + " · " + Langues.texte("TENUE_VIDE")
 		else:
 			var recette: String = partie.atelier.pieces[id]
@@ -61,3 +64,10 @@ func actualiser(uid: int) -> void:
 				Objets.qualite(partie.atelier.rang(id), partie.atelier.qualites),
 				Objets.bonus(partie.atelier.recettes[recette], partie.atelier.bonus_piece(id))]
 		c.accessibility_name = c.tooltip_text.replace("\n", " · ")
+
+
+## Une place vide, claire comme la carte qui la porte.
+static func _eclaircir(c: CaseObjet) -> void:
+	for etat: String in CaseObjet.ETATS:
+		var fond := Style.RAIL_BARRE if etat.contains("hover") else Style.BOUTON_CLAIR
+		c.add_theme_stylebox_override(etat, Style.boite(fond, Style.ETOILE_VIDE, 2, 12, 0, 0))

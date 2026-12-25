@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 602" width="1200" height="602">
+<!-- 7. Marmite des nuages : chaudron géant sur le feu, nuages en vapeur, louche, sol de nuages crémeux. -->
+<defs><linearGradient id="c" x2="0" y2="1"><stop stop-color="#6a86e8"/><stop offset="1" stop-color="#ffdccb"/></linearGradient><linearGradient id="h" x2="0" y2="1"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#c9d6fb"/></linearGradient></defs>
+<g id="ciel"><rect width="1200" height="602" fill="url(#c)"/><circle cx="420" cy="232" r="70" fill="#fff2b0" opacity=".6"/><circle cx="420" cy="232" r="48" fill="#ffe28a"/></g><!-- /ciel -->
+<path d="M0 330C30 270 110 262 146 300C180 236 300 236 330 296C380 250 470 262 492 312C560 262 650 270 680 320C740 262 850 262 890 312C930 250 1040 244 1078 300C1120 262 1180 270 1200 300V602H0Z" fill="#ffc9d3"/><path d="M0 372C60 316 150 320 180 356C240 306 350 312 376 356C440 322 520 330 548 366C620 330 720 330 760 370C830 326 940 326 980 364C1040 322 1140 326 1200 360V602H0Z" fill="#ffe3df"/>
+<!-- vapeur -->
+<g fill="#fff"><path class="moyen t" d="M700 178C676 174 672 142 700 136C696 102 740 88 762 106C776 74 830 74 842 104C872 90 906 112 896 140C922 150 914 180 888 180Z"/></g><path d="M704 164C730 172 860 174 896 160C896 172 890 177 880 177H704C698 174 700 168 704 164Z" fill="#d5dcf8"/><path d="M768 116C776 100 794 94 808 98" stroke="#d5dcf8" stroke-width="7" stroke-linecap="round" fill="none"/>
+<!-- marmite -->
+<g transform="translate(800 404)"><g><path class="f" d="M-70 6C-84-26-58-34-56-56C-38-44-36-32-32-26C-26-44-18-54-4-62C10-46 12-36 14-26C20-38 26-46 36-56C62-38 82-24 68 6Z" fill="#ff9a2e"/><path d="M-44 4C-50-16-36-22-32-34C-20-24-18-14-14-10C-8-24-4-30 4-36C16-22 14-12 18-8C24-18 28-22 34-28C52-14 52-6 46 4Z" fill="#ffe066"/></g>
+<g class="t" fill="#7d6fa6"><path d="M-92 4L-78-46H-60L-70 4ZM92 4L78-46H60L70 4Z"/></g>
+<path class="t l" d="M-128-128C-160-132-160-88-122-92M128-128C160-132 160-88 122-92" stroke-width="13"/>
+<path class="t" d="M-120-160C-146-96-120-34-60-30H60C120-34 146-96 120-160Z" fill="#6f74c9"/><path d="M68-158H118C140-98 118-38 60-33H30C84-60 92-110 68-158Z" fill="#5054a6"/><path d="M-108-140C-118-104-110-76-94-60" stroke="#a9aef0" stroke-width="10" stroke-linecap="round" fill="none"/>
+<path class="t" d="M-132-184H132C142-184 142-158 132-158H-132C-142-158-142-184-132-184Z" fill="#8f94e2"/><path d="M-118-177H20" stroke="#c9ccff" stroke-width="6" stroke-linecap="round"/>
+<path class="t" d="M-112-184C-116-206-84-214-72-200C-60-220-26-218-16-202C0-220 34-218 44-202C60-216 92-212 94-196C110-198 114-190 110-184Z" fill="#fff"/><path class="t" d="M58-200L108-282C114-290 128-282 122-272L78-196Z" fill="#cf8a4e"/>
+<g transform="translate(-4 -98)"><use href="#visage" transform="scale(1.7)"/></g></g>
+<!-- sol de nuages -->
+<path d="M0 416C40 384 110 384 140 404C200 372 300 378 330 400C400 376 500 380 540 402C620 380 760 384 800 402C880 378 980 380 1020 402C1080 380 1160 386 1200 412V602H0Z" fill="url(#h)"/><path d="M0 500C80 470 170 476 210 500C300 470 460 480 500 512C420 540 200 540 0 560ZM700 560C780 524 920 520 970 548C1040 516 1140 516 1200 540V602H700Z" fill="#fff" opacity=".75"/>
+<g fill="none" stroke="#aebdf0" stroke-width="6" stroke-linecap="round"><path d="M128 470C140 458 158 458 168 468M372 588C388 574 410 574 422 586M742 520C756 508 776 508 788 518M1096 500C1110 488 1130 488 1142 498M540 556C552 546 568 546 578 554"/></g>
+<!-- légumes, cuillère, nuages compagnons -->
+<g class="moyen"><g transform="translate(150 430)"><path class="t" d="M-64 0C-86-4-86-36-60-40C-64-74-20-88-2-66C20-86 62-72 58-40C84-38 86-4 62 0Z" fill="#fff"/><path d="M-62-14C-20-6 30-6 72-18C74-8 70-3 60-3H-62C-70-4-70-10-62-14Z" fill="#c9d6fb"/><use href="#visage" transform="translate(0 -32) scale(1.05)"/></g></g>
+<g transform="translate(246 408) rotate(16)"><path class="t" d="M-10 0C-18-16-16-34 0-36C16-34 18-16 10 0C4 8-4 8-10 0Z" fill="#ff9a2e"/><path class="f" d="M-2-36C-14-52-6-58 0-46C4-60 14-56 4-36Z" fill="#4fc46c"/></g>
+<g class="moyen"><g transform="translate(1140 442)"><path class="t" d="M-60 0C-64-52-30-66 0-66C30-66 64-52 60 0Z" fill="#fff4dc"/><path class="t" d="M-68-46C-60-92 60-92 68-46C40-34-40-34-68-46Z" fill="#f0484e"/><g fill="#fff4dc"><circle cx="-28" cy="-62" r="9"/><circle cx="8" cy="-70" r="8"/><circle cx="38" cy="-56" r="8"/></g><use href="#visage" transform="translate(0 -20) scale(1)"/></g></g>
+<g transform="translate(1062 420)"><path class="t" d="M-22 0C-30-22-14-40 0-40C14-40 30-22 22 0Z" fill="#ffc93c"/><path class="f" d="M-3-38V-50H5V-38Z" fill="#4fc46c"/></g>
+</svg>

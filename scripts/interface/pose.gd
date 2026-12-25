@@ -29,11 +29,13 @@ static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14
 	Carnet.rendre_accessible(b)
 	b.add_theme_font_size_override("font_size", taille)
 	b.add_theme_constant_override("line_spacing", 0)
-	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.FAUVE, 2, 12, 4, 1))
-	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.OR, 0.6), Style.OR, 3, 12, 4, 1))
+	# Les pages pas encore refaites demandent l'action principale par la couleur OR.
+	fond = Style.JAUNE if fond == Style.OR else fond
+	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.OR, 0 if fond == Style.JAUNE else 1, 14, 4, 1))
+	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.OR, 0.4), Style.OR, 1, 14, 4, 1))
 	for etat: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Style.CONTOUR, 3, 12, 4, 1))
-	b.add_theme_stylebox_override("disabled", Style.boite(Color("e3d3b8"), Style.GRIS_DOUX, 1, 12, 4, 1))
+		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Color.TRANSPARENT, 0, 14, 4, 1))
+	b.add_theme_stylebox_override("disabled", Style.boite(Color("e4e7f4"), Color.TRANSPARENT, 0, 14, 4, 1))
 	b.pressed.connect(rappel)
 	parent.add_child(b)
 	return b

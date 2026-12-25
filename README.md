@@ -258,6 +258,14 @@ Dans **Mon équipe → Duels**, retrouve les cinq derniers combats, du plus réc
 Les gains indiqués ont déjà été versés, même si tu regardes plusieurs fois le combat.
 Les cinq meilleurs Mons disponibles participent au duel. Seuls le niveau et le stade influencent sa force.
 
+**Boss de la semaine entre amis.** Du lundi 0 h (heure UTC) au lundi suivant, le même boss de l’aventure attend
+tous les joueurs avec 20 000 points de vie. À chaque passage, ton équipe et celle qui passe le frappent ensemble,
+sans clic. Ta part voyage avec ton équipe enregistrée sur Steam, celle de chaque ami revient de la même façon : leurs
+dégâts s’additionnent. Les paliers de 10, 25, 50 et 100 % versent seuls des ressources et des Essences, liées au
+compte, jamais un objet Steam. La part d’un seul ami compte au plus pour 40 % : un fichier truqué ne donne jamais
+tous les paliers. Suis-le en tête de **Mon équipe → Duels**. Sans Steam, les équipes d’exemple apportent leur part.
+Réglages : `donnees/croisement.json` (section `boss_semaine`) ; test : `tests/croisement/test_boss_semaine.gd`.
+
 **Les trois variantes rares de chaque espèce sont des apparences.** Une fois l’inventaire Steam confirmé,
 **Porter l’apparence** l’applique à un Mon de la même espèce obtenu en jeu. Acheter une apparence
 n’ajoute aucun Mon, aucune place en duel, aucune puissance ni production. Après une vente, le Mon

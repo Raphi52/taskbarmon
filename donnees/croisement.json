@@ -27,10 +27,11 @@
     "fantome": { "recolte": 2, "plats": 2 }
   },
   "boss_semaine": {
-    "_lisez_moi": "Boss de la semaine entre amis (scripts/croisement/boss_semaine.gd). Du lundi 0 h UTC au lundi suivant, le même boss (un boss de l'aventure, chacun son tour) et les mêmes 'pv' sur tous les PC. À chaque passage, l'équipe du joueur et l'équipe qui passe frappent : somme des attaques du duel x 'coups_par_passage'. Total = part du joueur + part de chaque ami (au plus 'parts_max' amis). Chaque palier ('pourcent' des pv) crédite ses 'gains' une fois, sans clic, dans la caisse du compte. 'boss_degats' d'un exemple : sa part, sans Steam.",
+    "_lisez_moi": "Boss de la semaine entre amis (scripts/croisement/boss_semaine.gd). Du lundi 0 h UTC au lundi suivant, le même boss (un boss de l'aventure, chacun son tour) et les mêmes 'pv' sur tous les PC. À chaque passage, l'équipe du joueur et l'équipe qui passe frappent : somme des attaques du duel x 'coups_par_passage'. Total = part du joueur + part de chaque ami (au plus 'parts_max' amis). Défense contre les robots : la part d'un seul ami compte au plus pour 'part_ami_max_pourcent' des pv, pour qu'un fichier forgé ne donne jamais tous les paliers à lui seul. Chaque palier ('pourcent' des pv) crédite ses 'gains' une fois, sans clic, dans la caisse du compte. 'boss_degats' d'un exemple : sa part, sans Steam.",
     "pv": 20000,
     "coups_par_passage": 2,
     "parts_max": 30,
+    "part_ami_max_pourcent": 40,
     "paliers": [
       { "pourcent": 10, "gains": { "minerai": 12, "recolte": 12 } },
       { "pourcent": 25, "gains": { "minerai": 18, "recolte": 18, "outils": 10 } },

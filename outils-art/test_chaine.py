@@ -549,22 +549,6 @@ class Originaux(unittest.TestCase):
         self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(),
                          hashlib.sha256(livre.read_bytes()).hexdigest(), str(source))
 
-    def test_pelages_recales_sur_les_portraits_du_stade_1(self):
-        # Les PNG livrés sont réduits après coloration. En inversant ces deux opérations,
-        # les bords lissés peuvent différer, mais les mêmes zones doivent changer de couleur.
-        for espece in chaine.CORPS_STADE1:
-            dossier = chaine.RACINE / "assets" / "creatures" / espece
-            with Image.open(dossier / "stade1.png") as image:
-                base = np.asarray(image)
-            corps, masque = chaine.pelage(espece, base)
-            for rang in (1, 2, 3):
-                with self.subTest(espece=espece, rang=rang):
-                    with Image.open(dossier / f"stade1-v{rang}.png") as image:
-                        livre = np.asarray(image)
-                    regenere = chaine.variante(base, corps, rang, masque)
-                    np.testing.assert_array_equal(regenere[..., 3], livre[..., 3])
-                    self.assertLess(chaine.ecart_moyen(regenere, livre), 3)
-
     def test_archives_identiques_aux_png_livres(self):
         competences = chaine.lire_competences()
         for serie in self.series:

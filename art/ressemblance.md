@@ -13,11 +13,15 @@ Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet 
 
 **Avis** — Cristaux et oreilles pointues en commun. La queue en éventail incrustée d’améthystes, le casque à lampe et la course à quatre pattes donnent un profil distinct.
 
+**Redessin cartoon · 25 décembre 2026** — Comparé aussi aux [Pokédex 702](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/702.png), [Pokédex 763](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/763.png). Oreilles à gland de cristal, casque jaune à lampe, foulard rouge et grosse queue de fourrure à cristaux groupés. Le 703 est un rocher flottant sans pattes et Tukaimon une chauve-souris : aucune forme commune.
+
 ## escarwagon · i3
 
 [Pokédex 219](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/219.png) et [Shellmon](https://digimon.net/reference_en/detail.php?directory_name=shellmon)
 
 **Avis** — La coquille domine aussi le corps des références. La roue de bois cerclée de cuivre, le chargement de cristaux et les antennes feuillues distinguent l’escargot vert.
+
+**Redessin cartoon · 25 décembre 2026** — Comparé aussi aux [Pokédex 616](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/616.png), [Pokédex 617](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/617.png). La coquille est une roue cerclée d’or à rivets, chargée de cristaux bleus, sur un corps vert à antennes en feuilles. Le 616 est une coquille dont sort la bouche, le 219 une limace de lave.
 
 ## capioche · i4
 
@@ -25,11 +29,15 @@ Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet 
 
 **Avis** — Le dos rocheux évoque ces deux quadrupèdes. Le museau de capybara, le casque germé, les poils longs et la crête d’ambre rendent la tête et la ligne du dos distinctes.
 
+**Redessin cartoon · 25 décembre 2026** — Comparé aussi aux [Pokédex 399](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/399.png), [Pokédex 400](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/400.png), [Pokédex 324](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/324.png). Le 399 partage le brun et le corps rond. Ici ni dents, ni collerette frisée, ni masque clair : un long museau de capybara, un casque jaune germé, un dos de pierre et de mousse à cristal d’ambre.
+
 ## patatou · i15
 
 [Pokédex 191](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/191.png) et [Pokédex 273](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/273.png)
 
 **Avis** — Germe et corps rond se retrouvent dans ces références. Le chapeau de paille oblique avec ses épis, le ruban et la besace dominent ici le contour en course.
+
+**Redessin cartoon · 25 décembre 2026** — Comparé aussi au [Pokédex 928](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/928.png). Corps en poire couleur pomme de terre, bras et petits pieds, chapeau de paille à ruban rouge, épi tenu à deux mains. Le 273 a un gland gris sans visage découvert, le 928 une olive sur la tête.
 
 ## ornisoc · i5
 
@@ -37,35 +45,37 @@ Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet 
 
 **Avis** — Thème du canard bleu. Le bec orange allongé, la queue plate dans la vague, le panier et la salopette distinguent le profil.
 
-## ratelou · i2
+**Redessin cartoon · 25 décembre 2026** — Comparé aussi aux [Pokédex 054](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/054.png), [Pokédex 055](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/055.png), [Pokédex 007](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/007.png) et à [Perry l’ornithorynque](https://en.wikipedia.org/wiki/Perry_the_Platypus) (Disney), le plus proche : même animal, corps turquoise, bec orange, chapeau. Le premier essai avait en plus une queue à croisillons ; elle a été refaite, brune à côtes courbes. Le bec porte des taches et sort d’un masque crème, le corps est assis et trapu, le chapeau est en paille à ruban bleu, les yeux sont grands et ronds. Perry est un long rectangle au regard louche, sous un feutre brun, avec une queue orange quadrillée. À ne jamais lui dessiner : un feutre, une queue à croisillons, une tenue d’agent.
+
+## ratelou · SVG du 25 décembre 2026
 
 [Pokédex 162](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/162.png) et [Pokédex 263](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/263.png)
 
-**Avis** — Queue annelée chez le premier, masque chez le second. Le grand panache roux courbé au-dessus du corps bas, le panier d’oranges et la visière séparent les silhouettes.
+**Avis** — Queue annelée chez le premier, masque chez le second. Le bébé panda roux assis, son gros panache rond, ses larmes rousses et sa mandarine n’ont ni le corps en tube du premier ni les poils en zigzag du second.
 
-## tricopaga · i1
+## tricopaga · SVG du 25 décembre 2026
 
-[Pokédex 832](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/832.png) et [Sheepmon](https://digimon.net/reference_en/detail.php?directory_name=sheepmon)
+[Pokédex 832](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/832.png), [Pokédex 831](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/831.png), [Pokédex 179](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/179.png) et [Sheepmon](https://digimon.net/reference_en/detail.php?directory_name=sheepmon)
 
-**Avis** — Laine et cornes derrière la tête en commun. Le long cou dressé, les jambes fines, les boucles roses et l’écharpe verte donnent un contour élancé.
+**Avis** — Laine bouclée en commun. Deux grandes oreilles dressées, une tête d’alpaga claire sous un toupet rose et une pelote menthe séparent la silhouette. Les cornes de l’ancienne peinture ont disparu : elles rapprochaient du premier et du dernier.
 
-## bricolin · i16
+## bricolin · SVG du 25 décembre 2026
 
-[Pokédex 702](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/702.png) et [Pokédex 572](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/572.png)
+[Pokédex 702](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/702.png), [Pokédex 572](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/572.png) et [Pokédex 025](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/025.png)
 
-**Avis** — Oreilles rondes et museau de rongeur. La queue articulée en arc, les lunettes, la clé et la cape bleue font lire un mécanicien en pleine course.
+**Avis** — Oreilles rondes et museau de rongeur. La queue mécanique jaune terminée par un engrenage, les lunettes d’atelier et les grands pieds roses font lire un mécanicien ; ni joues électriques, ni queue touffue.
 
-## baobo · i17
+## baobo · SVG du 25 décembre 2026
 
-[Pokédex 868](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/868.png) et [Pokédex 684](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/684.png)
+[Pokédex 868](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/868.png), [Pokédex 684](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/684.png) et [Pokédex 317](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/317.png)
 
-**Avis** — Couleur crème et sommet plissé. La tête de brioche fermée par un cordon, le nœud rouge et les baguettes composent une silhouette différente.
+**Avis** — Couleur crème et corps mou. La brioche fermée par un ruban rouge, son tampon rose et ses baguettes composent une silhouette différente des trois.
 
-## poelpe · i6
+## poelpe · SVG du 25 décembre 2026
 
 [Pokédex 224](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/224.png) et [Octomon](https://digimon.net/reference_en/detail.php?directory_name=octmon)
 
-**Avis** — Les tentacules recourbés sont le point commun. La toque, la poêle avec l’œuf en l’air et la face rose souriante distinguent la cuisinière.
+**Avis** — Les tentacules sont le point commun. La tête ronde et rose, la bouche souriante et la petite poêle à l’œuf n’ont ni la bouche en tuyau du premier, ni le crâne armé du second.
 
 # Icônes des compétences — contrôle du 14 décembre 2026
 
@@ -91,16 +101,16 @@ le `stade1.png` de chaque espèce en `--reference`, sans aucun nom de franchise 
 `NOMS_INTERDITS` dans `outils-art/chaine.py`). Les trente variantes rares `stade2-v{1,2,3}.png` conservent exactement
 ces dix silhouettes.
 
-- **bouloche (Boulodozer)** — Même chaton-écureuil lavande aux cristaux d’améthyste, assis aux commandes d’une mini-pelleteuse jaune à chenilles au godet rempli d’améthystes. Silhouette d’engin de chantier distincte des références du stade 1.
-- **escarwagon (Escargemme)** — Même escargot vert pomme à antennes-feuilles dorées, doté d’une lampe frontale et d’une coquille-wagonnet en bois et laiton à engrenages débordant de cristaux bleu ciel, lanterne et pioche. Profil mécanique et minier distinct.
-- **capioche (Capiqueur)** — Même capybara brun-orangé à dos rocheux moussu d’ambre, coiffé d’un casque jaune à lampe et lunettes et tenant un gros marteau-piqueur en laiton à pointe d’ambre. Pose d’artisan-mineur sans équivalent direct.
-- **patatou (Tractatou)** — Même créature patate au chapeau de paille et cape de feuilles, au volant d’un mini-tracteur agricole vert chargé de maïs. Silhouette de véhicule agricole entièrement distincte.
-- **ornisoc (Ornilabour)** — Même ornithorynque turquoise en salopette bleue et chapeau de paille, sac de graines sur le dos, tirant une charrue en bois et laiton sur une gerbe d’eau. Ensemble attelé distinct des références canards.
-- **ratelou (Moissoulou)** — Même panda roux à grande queue annelée, coiffé d’un chapeau de paille, portant un panier de carottes et mandarines et tenant un arrosoir vert. Accessoires de maraîcher nettement séparés des références du stade 1.
-- **tricopaga (Couturpaga)** — Même alpaga rose bouclé aux cornes nacrées enroulées, vêtu d’un poncho-écharpe tricoté vert menthe à flocons et portant deux grandes aiguilles à tricoter à pompons dorés avec sa pelote. Profil d’artisan couturier distinct.
-- **bricolin (Soudolin)** — Même souris gris-lilas à queue éventail en laiton, masque de soudure orange relevé sur le front, ceinture d’outils en cuir, tournevis orange et boulon de laiton. Silhouette de mécanicien distincte.
-- **baobo (Wokbao)** — Même brioche vapeur crème à flamme frontale, coiffée d’une haute toque de chef ceinte de rouge et or, tenant spatule et grand wok rouge faisant sauter des légumes. Scène culinaire distincte.
-- **poelpe (Octopoêle)** — Même pieuvre rose en toque blanche à ruban rouge et foulard, jonglant avec trois poêles en fonte et leurs pancakes dorés. Composition culinaire dynamique distincte des références céphalopodes.
+- **bouloche (Boulodozer)** — Le même écureuil lavande casqué, aux commandes d’une mini-pelleteuse jaune à chenilles, godet plein d’améthystes. Redessiné en SVG le 25 décembre 2026. Silhouette d’engin de chantier distincte des références du stade 1.
+- **escarwagon (Escargemme)** — Le même escargot vert à antennes en feuilles, lampe frontale, tirant un wagonnet de bois cerclé d’or plein de cristaux bleus ; la coquille en est devenue la roue. Redessiné en SVG le 25 décembre 2026. Profil de wagonnet, distinct du 219 et du 617.
+- **capioche (Capiqueur)** — Le même capybara brun à dos de pierre moussue et cristaux d’ambre, casque jaune germé et lunettes, debout sur un marteau-piqueur jaune. Redessiné en SVG le 25 décembre 2026. Pose de chantier distincte du 400, sans queue plate ni dents.
+- **patatou (Tractatou)** — La même pomme de terre au chapeau de paille, au volant d’un tracteur vert à grosses roues, caisse de maïs à l’arrière. Redessinée en SVG le 25 décembre 2026. Silhouette de véhicule agricole entièrement distincte.
+- **ornisoc (Ornilabour)** — Le même ornithorynque turquoise au chapeau de paille, en salopette bleue, sac de graines, menant une charrue de bois. Redessiné en SVG le 25 décembre 2026. La salopette, la charrue et la queue brune à côtes l’éloignent de Perry (voir sa fiche plus haut) et des canards 580 et 912.
+- **ratelou (Moissoulou)** — Même panda roux à grande queue annelée, debout, chapeau de paille à deux feuilles, hotte d’oranges sur le dos et arrosoir vert. Maraîcher nettement séparé des références du stade 1. *(redessiné en SVG le 25 décembre 2026)*
+- **tricopaga (Couturpaga)** — Même alpaga rose aux oreilles dressées, à grosses boucles en spirale, écharpe verte à flocon, deux aiguilles à pompon doré et pelote. Sans cornes. Profil de tricoteur distinct des moutons cités. *(redessiné en SVG le 25 décembre 2026)*
+- **bricolin (Soudolin)** — Même souris gris-lilas, masque de soudure orange relevé, queue mécanique terminée par une clé, foulard bleu, ceinture d’outils et clé orange en main. Mécanicien distinct. *(redessiné en SVG le 25 décembre 2026)*
+- **baobo (Wokbao)** — Même brioche crème, haute toque à bandeau rouge, tablier rouge, spatule et wok de légumes qui sautent. Scène culinaire distincte. *(redessiné en SVG le 25 décembre 2026)*
+- **poelpe (Octopoêle)** — Même pieuvre rose en toque blanche et foulard rouge, trois poêles levées et trois crêpes en l’air. Composition distincte des références céphalopodes. *(redessiné en SVG le 25 décembre 2026)*
 
 **Avis** — Aucun double évident relevé sur les dix évolutions stade 2 ni sur leurs trente variantes rares. Aucun objet de capture (balle ou capsule) présent. La comparaison ne couvre pas les catalogues entiers.
 

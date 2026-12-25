@@ -76,7 +76,7 @@ func test_clic_sur_les_facades_depot_sur_les_ouvriers_et_previsions() -> void:
 		cas._bouger(ouvrier.global_position - Vector2(0, 15), true)
 		verifier_egal(cas.vue.gui_get_drag_data(), 4, "glisser le bon Mon")
 		for poste: String in [depart, id]:
-			var gain := "%.2f → %.2f" % [p.revenus()[poste], projet.revenus[poste]]
+			var gain := "%s → %s" % [Langues.taux(p.revenus()[poste]), Langues.taux(projet.revenus[poste])]
 			verifier_egal(v.lignes[poste].taux.text, Langues.texte("VILLAGE_TAUX", [gain]), "avant dépôt " + poste)
 		verifier_egal(p.vers_dict(), avant, "le survol laisse la partie intacte")
 		cas._appuyer(false)
@@ -157,7 +157,7 @@ func test_offre_depuis_expedition_et_achat_au_clavier() -> void:
 	cas._cliquer(vue.expedition._boutons.village)
 	var offre: Button = v.lignes.mine.hausse
 	verifier(v.is_visible_in_tree() and v.selection == "mine" and v.objectif == "mine", "objectif au retour")
-	verifier(offre.is_visible_in_tree() and offre.disabled and offre.text.contains("0.00 / 12 Minerai"), "prix non couvert")
+	verifier(offre.is_visible_in_tree() and offre.disabled and offre.text.contains("0 / 12 Minerai"), "prix non couvert")
 	cas._cliquer(offre)
 	verifier_egal(p.village.niveaux.mine, 1, "aucun achat à découvert")
 	p.crediter("minerai", 12)
@@ -168,7 +168,8 @@ func test_offre_depuis_expedition_et_achat_au_clavier() -> void:
 	var gain: float = p.revenus().mine
 	_touche(KEY_ENTER)
 	verifier_egal(p.ressources.minerai, 0.0, "débit unique")
-	verifier(p.revenus().mine > gain and v.lignes.mine.taux.text == "%.2f/h" % p.revenus().mine, "vrai gain après achat")
+	verifier(p.revenus().mine > gain and v.lignes.mine.taux.text == Langues.texte("VILLAGE_TAUX", [Langues.taux(p.revenus().mine)]),
+		"vrai gain après achat")
 	verifier_egal(v._effet.text, "Mine · " + Village.benefice(3, 4, 0, 20), "bilan de l’amélioration")
 	_fermer()
 

@@ -688,7 +688,7 @@ func rafraichir() -> void:
 			var parent: Dictionary = c.ascendance[c.ascendance.sources[cle]]
 			note.tooltip_text += "\n" + Langues.texte("NUR_ORIGINE", [parent.uid, parent.potentiel[cle], c.ascendance.gain])
 		var ecart: float = valeurs[cle] - float(reference.get(cle, valeurs[cle]))
-		var valeur := "%.1f" % float(valeurs[cle])
+		var valeur := Langues.nombre(float(valeurs[cle]), 1)
 		if comparer:
 			valeur += " %+.1f" % ecart
 		note.text = "%s\n%s" % [Village.nom(cle), valeur]

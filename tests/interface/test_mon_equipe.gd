@@ -294,14 +294,15 @@ func test_debit_des_residents_dans_les_trois_vues() -> void:
 			vue.montrer_onglet(Panneau.Onglet.RESSOURCES)
 			var rythme: Label = vue._lignes_ressources.minerai.rythme
 			var cle := "RESSOURCES_PERTE_HEURE" if net < 0.0 else "RESSOURCES_PAR_HEURE"
-			verifier_egal(rythme.text, Langues.texte(cle, [absf(net)]), "Ressources en " + code)
+			verifier_egal(rythme.text, Langues.texte(cle, [Langues.taux(absf(net))]), "Ressources en " + code)
 			var debit := rythme.tooltip_text
-			verifier_egal(debit, Langues.texte("RESSOURCES_DEBIT", [brut, -cout if actif else 0.0]), "détail brut et carburant")
-			verifier(debit.contains("+%.2f" % brut) and debit.contains("-%.2f" % cout if actif else " 0.00/")
-				and not debit.contains("-0.00/"), "carburant signé seulement si payé en %s : %s" % [code, debit])
+			verifier_egal(debit, Langues.texte("RESSOURCES_DEBIT", [Langues.taux(brut), Langues.taux(-cout if actif else 0.0)]),
+				"détail brut et carburant")
+			verifier(debit.contains("+" + Langues.taux(brut)) and debit.contains(Langues.taux(-cout) if actif else " 0/")
+				and not debit.contains("-0/"), "carburant signé seulement si payé en %s : %s" % [code, debit])
 			vue.montrer_onglet(Panneau.Onglet.EQUIPE)
 			var habitants: String = vue.mon_equipe._textes.residents.text
-			var montant := "%+.2f" % (net / 60.0) + Langues.texte("EXP_MINUTE")
+			var montant := ("+" if net > 0.0 else "") + Langues.taux(net / 60.0) + Langues.texte("EXP_MINUTE")
 			verifier(habitants.contains(montant) and not habitants.contains("+-"), "débit signé en %s : %s" % [code, habitants])
 			vue.montrer_onglet(Panneau.Onglet.EXPEDITION)
 			verifier_egal(vue.expedition._textes.residents.text, habitants, "même débit dans Expédition")

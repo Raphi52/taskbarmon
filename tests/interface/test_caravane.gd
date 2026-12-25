@@ -33,11 +33,13 @@ func test_credit_fractionnaire_et_stock_plein() -> void:
 	p.avancer(12.0, true)
 	v.actualiser(true)
 	verifier_egal(p.aventure.dernier_gain.credite, 0.25, "stock presque plein")
-	verifier_egal(v.gain, "+0.25 Minerai · +%s XP" % p.aventure.dernier_gain.xp, "quantité réellement créditée")
+	verifier_egal(v.gain, "+%s Minerai · %s" % [Panneau.Langues.nombre(0.25), Panneau.Langues.texte("AVENTURE_XP",
+		[p.aventure.dernier_gain.xp])], "quantité réellement créditée")
 	verifier(p.aventure.rejouer(1), "autre passage")
 	p.avancer(12.0, true)
 	v.actualiser(true)
-	verifier_egal(v.gain, "Minerai · Stock plein · +%s XP" % p.aventure.dernier_gain.xp, "aucun faux gain de stock")
+	verifier_egal(v.gain, "Minerai · Stock plein · " + Panneau.Langues.texte("AVENTURE_XP", [p.aventure.dernier_gain.xp]),
+		"aucun faux gain de stock")
 	v.free()
 	TranslationServer.set_locale(langue)
 
@@ -193,7 +195,8 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 		verifier_egal([v.niveau, v.etape, v.vie, v.restant, v.total], [a.niveau, a.etape, a.vie, a.restant, a.cible.total], "deux jauges et niveau")
 		if a.etape == 4:
 			verifier_egal(v.titre, "Boss · Râtelou", "boss du niveau 6")
-			verifier_egal(v.gain, "+%d Récolte · +%s XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "crédit du gisement et XP")
+			verifier_egal(v.gain, "+%d Récolte · %s" % [a.dernier_gain.credite, Panneau.Langues.texte("AVENTURE_XP",
+				[a.dernier_gain.xp])], "crédit du gisement et XP")
 		v._process(v.DUREE_IMPACT + 0.01)
 		verifier_egal(v.degats, 0, "éclat éteint entre deux coups")
 	verifier(tous.size() == 2 and a.repos > 0 and a.dernier_gain.get("capture", false), "capture après le filon et le boss")
@@ -202,7 +205,8 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 	p.avancer(a.repos, true)
 	v._process(1)
 	verifier_egal(v.niveau, a.niveau, "départ sur la carte suivante sans nouveau clic")
-	verifier_egal(v.gain, "+%d Récolte · +%s XP" % [a.dernier_gain.credite, a.dernier_gain.xp], "reçu du boss conservé")
+	verifier_egal(v.gain, "+%d Récolte · %s" % [a.dernier_gain.credite, Panneau.Langues.texte("AVENTURE_XP",
+		[a.dernier_gain.xp])], "reçu du boss conservé")
 	verifier(p.choisir_aventuriers([1]), "équipe seule")
 	a.depuis_dict({"niveau": 10, "niveau_debloque": 10, "etape": 4, "id_rencontre": 200})
 	v._process(1)
@@ -237,7 +241,7 @@ func _verifier_stats_collection(cas: Souris, c: Dictionary) -> void:
 		verifier(nom != null and valeur != null, "nom et valeur de " + cle)
 		if nom != null and valeur != null:
 			verifier_egal(nom.text, Panneau.FicheMon.Village.nom(cle), "aptitude traduite")
-			verifier_egal(valeur.text, "%.1f" % valeurs[cle], "%s du Mon #%d" % [cle, c.uid])
+			verifier_egal(valeur.text, Panneau.Langues.nombre(valeurs[cle], 1), "%s du Mon #%d" % [cle, c.uid])
 			verifier(nom.is_visible_in_tree() and valeur.is_visible_in_tree()
 				and zone.encloses(nom.get_global_rect()) and zone.encloses(valeur.get_global_rect())
 				and nom.get_global_rect().end.y <= valeur.get_global_rect().position.y, cle + " lisible")
@@ -439,7 +443,8 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 		for poste: Dictionary in p.postes():
 			var ligne: Dictionary = vue._lignes_ressources[poste.ressource]
 			verifier_egal(ligne.quantite.text, Panneau.FicheMon.Village.stock(p.ressources[poste.ressource]), "stock réel")
-			verifier_egal(ligne.rythme.text, Panneau.Langues.texte("RESSOURCES_PAR_HEURE", [p.revenus()[poste.id]]), "revenu réel")
+			verifier_egal(ligne.rythme.text, Panneau.Langues.texte("RESSOURCES_PAR_HEURE", [Panneau.Langues.taux(p.revenus()[poste.id])]),
+				"revenu réel")
 		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.REGLAGES])
 		verifier_egal(vue.onglet, Panneau.Onglet.REGLAGES, "accès aux réglages en " + code)
 		for i: int in vue._vues.size():

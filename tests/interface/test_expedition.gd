@@ -106,7 +106,7 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	_debut()
 	verifier_egal(e._textes.stock.text, "Minerai 0 / 12 · Manque 12", "besoin de départ")
 	verifier_egal(e._textes.carte.text, "1 · Mine de miel", "destination")
-	verifier_egal(e._textes.richesse.text, "Minerai ×1.00  ·  Récolte ×0.88", "deux richesses")
+	verifier_egal(e._textes.richesse.text, "Minerai ×1  ·  Récolte ×0,88", "deux richesses")
 	var avant := p.vers_dict()
 	_clic("suivante")
 	verifier(e._boutons.lancer.disabled and e._boutons.rester.disabled, "carte 2 verrouillée")
@@ -120,7 +120,7 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 		var attendu := p.prevoir_cartes(p.aventuriers, e.priorites)
 		var carte: Dictionary = attendu.cartes[1]
 		verifier_egal(e._textes.equipe.text, "Priorités · Combat %d + Récolte %d" % [2 - i, i + 1], "priorités en clair")
-		verifier(e._textes.debit.text.contains("%.1f/min" % carte.par_minute.minerai), "minerai par minute")
+		verifier(e._textes.debit.text.contains(Langues.nombre(carte.par_minute.minerai, 1) + "/min"), "minerai par minute")
 		verifier(e._textes.issue.text.contains("%d s" % carte.cycle), "tour avec repos")
 		verifier(e._textes.issue.text.contains("%d PV" % carte.vie_min), "survie au boss")
 		verifier_egal(p.vers_dict(), avant, "comparer ne change rien au jeu")
@@ -173,14 +173,14 @@ func test_le_manque_secondaire_bloque_la_mine_avec_ou_sans_projection() -> void:
 			p.ressources.outils = prix.outils - 2.25
 			p.ressources.minerai = prix.minerai - 0.01
 			e._actualiser_besoin()
-			verifier(e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", ["0.01"]))
-				and e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", ["2.25"])), "deux manques distincts " + code)
+			verifier(e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", [Langues.nombre(0.01)]))
+				and e._textes.stock.text.contains(Langues.texte("EXP_MANQUE", [Langues.nombre(2.25)])), "deux manques distincts " + code)
 			p.ressources.minerai = prix.minerai
 			e._actualiser_besoin()
-			var manque := Langues.texte("EXP_MANQUE", ["2.25"])
+			var manque := Langues.texte("EXP_MANQUE", [Langues.nombre(2.25)])
 			var lignes: PackedStringArray = e._textes.stock.text.split("\n")
 			verifier_egal(lignes.size(), 2, "les deux coûts restent visibles " + code)
-			verifier_egal(lignes[-1], "%s %s / %d · %s" % [Langues.ressource("outils"), str(prix.outils - 2.25),
+			verifier_egal(lignes[-1], "%s %s / %d · %s" % [Langues.ressource("outils"), Langues.nombre(prix.outils - 2.25),
 				prix.outils, manque], "manque secondaire " + code)
 			verifier(not e._textes.stock.text.contains(Langues.texte("EXP_PRET"))
 				and not e._boutons.conseil.text.contains(Langues.texte("EXP_PRET")), "aucun faux prêt " + code)
@@ -211,8 +211,8 @@ func test_outils_manquants_puis_paiement_exact_de_la_mine_depuis_expedition() ->
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
 		vue.rafraichir()
-		verifier_egal(e._textes.stock.text.split("\n")[-1], "%s 149.75 / 150 · %s" % [Langues.ressource("outils"),
-			Langues.texte("EXP_MANQUE", ["0.25"])], code + " manque traduit")
+		verifier_egal(e._textes.stock.text.split("\n")[-1], "%s %s / 150 · %s" % [Langues.ressource("outils"),
+			Langues.nombre(149.75), Langues.texte("EXP_MANQUE", [Langues.nombre(0.25)])], code + " manque traduit")
 		verifier_egal(e._boutons.conseil.text, Langues.texte("EXP_CONSEIL", [Langues.texte("CARTE_FORGE_LUCIOLES")]),
 			code + " carte des outils")
 	Langues.choisir("fr")
@@ -246,7 +246,7 @@ func test_seconde_ressource_verrouillee_puis_sans_equipe() -> void:
 	p.ressources.minerai = 450.0
 	p.ressources.outils = 150.0 - 1.0 / Partie.PRECISION
 	e.actualiser()
-	var manque := "Minerai 450 / 450\nOutils 149.99 / 150 · Manque 0.01"
+	var manque := "Minerai 450 / 450\nOutils 149,99 / 150 · Manque 0,01"
 	verifier_egal(e._textes.stock.text, manque, "dernière fraction encore insuffisante")
 	verifier_egal(e._boutons.conseil.text, "À débloquer · Forge aux lucioles", "première source d'outils")
 	verifier(e._textes.prevision.text.contains("Outils 0/min"), "la carte actuelle ne fournit pas la seconde ressource")
@@ -281,14 +281,15 @@ func test_grands_montants_du_dernier_palier_entre_les_postes_et_le_bouton_villag
 		p.ressources.outils = 6265.75
 		for res: String in ["minerai", "outils"]:
 			e.actualiser()
-			var manque := "11799.75" if res == "minerai" else "934.25"
+			var manque := 11799.75 if res == "minerai" else 934.25
 			var ligne := texte.text.split("\n")[0 if res == "minerai" else 1]
-			verifier(ligne.begins_with(Langues.ressource(res)) and ligne.ends_with(Langues.texte("EXP_MANQUE", [manque])),
+			verifier(ligne.begins_with(Langues.ressource(res))
+				and ligne.ends_with(Langues.texte("EXP_MANQUE", [Langues.nombre(manque)])),
 				code + " stock et manque complets pour " + res)
 			verifier(texte.position.x + texte.get_minimum_size().x <= e._boutons.village.position.x
 				and texte.position.y + texte.get_minimum_size().y <= e._barre.position.y,
 				"%s texte sans chevauchement : %s (%s)" % [code, texte.text, texte.get_minimum_size()])
-			p.crediter(res, float(manque))
+			p.crediter(res, manque)
 		e.actualiser()
 		verifier_egal(e._textes.stock.text, "%s 27000 / 27000 · %s\n%s 7200 / 7200" % [
 			Langues.ressource("minerai"), Langues.texte("EXP_PRET"), Langues.ressource("outils")],
@@ -304,17 +305,17 @@ func test_centiemes_exacts_du_stock_au_prix_de_fabrication() -> void:
 	_debut()
 	p.ressources.minerai = 1.15
 	e.actualiser()
-	verifier_egal(e._textes.stock.text, "Minerai 1.15 / 12 · Manque 10.85", "stock de la mine")
-	verifier_egal(Panneau.Expedition._quantite(1.11, true), "1.11", "manque exact sans centième ajouté")
+	verifier_egal(e._textes.stock.text, "Minerai 1,15 / 12 · Manque 10,85", "stock de la mine")
+	verifier_egal(Panneau.Expedition._quantite(1.11, true), "1,11", "manque exact sans centième ajouté")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.ATELIER])
 	var a := vue.atelier
 	cas._cliquer(a.boutons.brassard)
-	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text], ["1/4", "Manque 2.85 Minerai + 3 Récolte"],
+	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text], ["1/4", "Manque 2,85 Minerai + 3 Récolte"],
 		"même manque au centième qu'à l'Expédition, prix entier de la récolte")
 	p.ressources.minerai = 4.0 - 1.0 / Partie.PRECISION
 	p.ressources.recolte = 3.0
 	a.actualiser()
-	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text, a.fabriquer.disabled], ["3/4", "Manque 0.01 Minerai", true],
+	verifier_egal([a.ingredients[0].compte.text, a.fabriquer.text, a.fabriquer.disabled], ["3/4", "Manque 0,01 Minerai", true],
 		"la dernière fraction avant le prix reste insuffisante, sans 0 manquant")
 	p.ressources.minerai = 4.0
 	a.actualiser()
@@ -346,7 +347,7 @@ func test_depart_automatique_et_choix_a_confirmer_sont_distincts() -> void:
 	vue._process(1.0)
 	var gain := p.aventure.dernier_gain
 	verifier_egal(gain.credite, 0.0, "aucun minerai au-delà du plafond")
-	verifier_egal(e._textes.gain.text, "Minerai · Stock plein · +%s XP" % gain.xp,
+	verifier_egal(e._textes.gain.text, "Minerai · Stock plein · " + Langues.texte("AVENTURE_XP", [gain.xp]),
 		"stock saturé et XP réels sur le même reçu")
 	_fin()
 
@@ -484,8 +485,10 @@ func test_remplacement_et_perte_reelle_au_village() -> void:
 	verifier(t._boutons.candidat0.text.contains("Aventure"), "le sortant reste en aventure avant validation")
 	cas._cliquer(t._boutons.expedition)
 	verifier_egal(e._portraits.place1.uid, entrant, "même portrait en préparation")
-	verifier(e._textes.residents.text.contains("Outils %+.2f" % taux), "outils perdus par minute")
-	verifier(e._textes.debit.text.contains("%.1f/min" % attendu.cartes[e.numero].par_minute.outils), "gain du trio séparé")
+	verifier(e._textes.residents.text.contains("Outils %s%s" % ["+" if taux > 0.0 else "", Langues.taux(taux)]),
+		"outils perdus par minute")
+	verifier(e._textes.debit.text.contains(Langues.nombre(attendu.cartes[e.numero].par_minute.outils, 1) + "/min"),
+		"gain du trio séparé")
 	verifier_egal(p.vers_dict(), ancien, "les postes n’ont pas bougé")
 	_clic("annuler")
 	verifier_egal(e.equipe, p.aventuriers, "échange annulé")
@@ -625,8 +628,9 @@ func test_selecteur_de_palier_annonces_et_choix_dans_les_trois_langues() -> void
 		Langues.choisir(code)
 		e.actualiser()
 		verifier(e._textes.palier.text.contains("2"), "palier nommé " + code)
-		verifier(e._textes.difficulte.text.contains("×%.2f" % a.paliers.facteur("vie", 2))
-			and e._textes.avantages.text.contains("×%.2f" % a.paliers.facteur("recolte", 2)), "difficulté et gain chiffrés " + code)
+		verifier(e._textes.difficulte.text.contains("×" + Langues.nombre(a.paliers.facteur("vie", 2)))
+			and e._textes.avantages.text.contains("×" + Langues.nombre(a.paliers.facteur("recolte", 2))),
+			"difficulté et gain chiffrés " + code)
 		_ascension_lisible(code)
 		verifier(e._boutons.avancer.get_minimum_size().x <= 146, "Avancer tient " + code)
 	# L'annonce, plus longue que le titre, prend sa place pendant le repos.

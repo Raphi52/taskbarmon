@@ -97,7 +97,7 @@ func test_recu_du_stock_presque_plein_identique_au_direct() -> void:
 	var gain := p.aventure.dernier_gain
 	verifier_egal([gain.credite, gain.quantite], [0.25, 1], "le compteur franchit une unité pour un quart reçu")
 	var vue := essai.jeu.affichage
-	var recus := {"fr": "Reçu +0.25 Minerai", "en": "Got +0.25 Ore", "zh_CN": "已得 +0.25 矿石"}
+	var recus := {"fr": "Reçu +0,25 Minerai", "en": "Got +0.25 Ore", "zh_CN": "已得 +0.25 矿石"}
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
 		var xp := Langues.texte("AVENTURE_XP", [gain.xp])
@@ -111,7 +111,7 @@ func test_recu_du_stock_presque_plein_identique_au_direct() -> void:
 		essai._clic(essai.ui.centre_du_bouton())
 		var panneau := essai.ui.panneau()
 		var direct := panneau.aventure.gain
-		verifier_egal(direct, Langues.texte("AVENTURE_BUTIN", ["0.25", Langues.ressource("minerai")]) + " · " + xp,
+		verifier_egal(direct, Langues.texte("AVENTURE_BUTIN", [Langues.nombre(0.25), Langues.ressource("minerai")]) + " · " + xp,
 			code + " crédit exact en direct")
 		panneau._boutons_onglets[panneau.Onglet.EXPEDITION].pressed.emit()
 		verifier_egal(panneau.expedition._textes.gain.text, attendu, code + " reçu dans Expédition")

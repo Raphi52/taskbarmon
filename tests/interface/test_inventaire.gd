@@ -89,8 +89,9 @@ func test_comparer_equiper_remplacer_et_retirer() -> void:
 	cas._cliquer(_case("plastron", 2))
 	var avant := p.forces_aventure(mon)
 	var apres := p.forces_aventure(p.avec_piece(mon, "corps", 2))
-	verifier_egal(sac.valeurs.mine.valeur.text, "%.1f → %.1f" % [avant.mine, apres.mine], "prévision exacte avant de porter")
-	verifier_egal(sac.valeurs.combat.valeur.text, "%.1f" % avant.combat, "rien d'autre ne bouge")
+	verifier_egal(sac.valeurs.mine.valeur.text, "%s → %s" % [Langues.nombre(avant.mine, 1), Langues.nombre(apres.mine, 1)],
+		"prévision exacte avant de porter")
+	verifier_egal(sac.valeurs.combat.valeur.text, Langues.nombre(avant.combat, 1), "rien d'autre ne bouge")
 	verifier_egal([sac.nom_piece.text, sac.qualite.text, sac.equiper.text], ["Plastron noisette", "Rare · Armure", "Équiper"], "fiche de la pièce")
 	verifier_egal([journal[0], mon.equipements.corps], [0, 0], "regarder ne change rien")
 	cas._cliquer(sac.equiper)
@@ -242,8 +243,10 @@ func test_manques_de_fusion_et_d_affutage_au_centieme() -> void:
 		var minerai := Langues.ressource("minerai")
 		var recolte := Langues.ressource("recolte")
 		var prix := "2 %s + 2 %s" % [minerai, recolte]
-		for etape: Array in [[1.15, 0.5, "0.85 %s + 1.50 %s" % [minerai, recolte]], [1.4, 2.0, "0.60 " + minerai],
-				[2.0 - 1.0 / Panneau.Partie.PRECISION, 2.0, "0.01 " + minerai], [0.0, 1.0, "2 %s + 1 %s" % [minerai, recolte]]]:
+		for etape: Array in [[1.15, 0.5, "%s %s + %s %s" % [Langues.nombre(0.85), minerai, Langues.nombre(1.5), recolte]],
+				[1.4, 2.0, Langues.nombre(0.6) + " " + minerai],
+				[2.0 - 1.0 / Panneau.Partie.PRECISION, 2.0, Langues.nombre(0.01) + " " + minerai],
+				[0.0, 1.0, "2 %s + 1 %s" % [minerai, recolte]]]:
 			p.ressources.minerai = etape[0]
 			p.ressources.recolte = etape[1]
 			cas.panneau.rafraichir()
@@ -265,7 +268,7 @@ func test_manques_de_fusion_et_d_affutage_au_centieme() -> void:
 		p.ressources.essence_rivages = 0.75
 		cas.panneau.rafraichir()
 		cas._cliquer(_case("plastron"))
-		var essence := Langues.texte("ATELIER_MANQUE", ["0.25 " + Langues.ressource("essence_rivages")])
+		var essence := Langues.texte("ATELIER_MANQUE", [Langues.nombre(0.25) + " " + Langues.ressource("essence_rivages")])
 		verifier(sac.affuter.disabled and sac.affuter.tooltip_text == essence, "affûtage au centième %s · %s" % [code, sac.affuter.tooltip_text])
 		p.ressources.essence_rivages = 1.0
 		sac.actualiser()
@@ -368,7 +371,8 @@ func test_affutage_porte_verrouille_manque_et_maximum() -> void:
 	verifier_egal([p.porteur(1), p.atelier.affutage(1), p.ressources.essence_rivages, p.ressources.minerai, p.ressources.recolte],
 		[sac.uid, 1, 0.0, 92.0, 95.0], "paiement du palier 2")
 	verifier(sac.places.corps.etat.verrou and sac.recycler.disabled and sac.places.corps.button_pressed, "toujours porté et protégé")
-	verifier(sac.valeurs.mine.valeur.text != avant and sac.valeurs.mine.valeur.text == "%.1f" % p.forces_aventure(p.trouver(sac.uid)).mine,
+	verifier(sac.valeurs.mine.valeur.text != avant
+		and sac.valeurs.mine.valeur.text == Langues.nombre(p.forces_aventure(p.trouver(sac.uid)).mine, 1),
 		"statistique du porteur actualisée au clic")
 	p.atelier.affutages[1] = 14
 	for nom: String in p.ressources:

@@ -73,7 +73,7 @@ func test_ouvriers_casque_stock_et_deux_parents_reels() -> void:
 			presents.append(dessin.uid)
 		for c: Dictionary in p.creatures:
 			verifier_egal(presents.has(c.uid), c.poste == poste.id, "ouvrier au bon poste " + poste.id)
-		verifier_egal(v.lignes[poste.id].taux.text, Langues.texte("VILLAGE_TAUX", ["%.2f" % p.revenus()[poste.id]]), "revenu réel")
+		verifier_egal(v.lignes[poste.id].taux.text, Langues.texte("VILLAGE_TAUX", [Langues.taux(p.revenus()[poste.id])]), "revenu réel")
 	cas._cliquer(vue._boutons_onglets[Onglet.ATELIER])
 	var minerai: float = p.ressources.minerai
 	cas._cliquer(a.boutons.casque)

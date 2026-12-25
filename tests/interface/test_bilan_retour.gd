@@ -113,7 +113,7 @@ func test_debits_de_couveuse_et_acces_au_carnet_sans_achat_possible() -> void:
 		var net: float = p.ressources[id] - depart.ressources[id]
 		verifier(net < 0, "le coût dépasse la production " + id)
 		verifier_egal(recu._variations[id].text, Panneau.FicheMon.Village.stock(net), "débit " + id)
-	verifier_egal(recu._variations.plats.text, "0.00", "pas de gain inventé")
+	verifier_egal(recu._variations.plats.text, "0", "pas de gain inventé")
 	verifier_egal(recu._ressources.plats.text, Langues.ressource("plats"), "zéro ne signifie pas plein")
 	verifier_egal(recu.poste, "", "aucune fausse offre")
 	var avant := p.vers_dict()
@@ -136,7 +136,7 @@ func test_stocks_pleins_et_amelioration_reelle_sans_recalcul_du_recu() -> void:
 	var recu := v.bilan_retour
 	for id: String in recu._ressources:
 		verifier_egal(recu._ressources[id].text, Langues.texte("GAIN_PLEIN", [Langues.ressource(id)]), "plein " + id)
-		verifier_egal(recu._variations[id].text, "0.00", "aucun gain fictif " + id)
+		verifier_egal(recu._variations[id].text, "0", "aucun gain fictif " + id)
 	verifier_egal(recu.poste, "atelier", "priorité au bâtiment suivi")
 	parcours._clic(recu.action)
 	var village := v.fiche_mon.village
@@ -147,7 +147,7 @@ func test_stocks_pleins_et_amelioration_reelle_sans_recalcul_du_recu() -> void:
 	parcours._clic(v._boutons_onglets[Onglet.RESSOURCES])
 	verifier(p.ressources.outils < depart.ressources.outils, "le stock présent a baissé")
 	verifier_egal(recu._ressources.outils.text, Langues.texte("GAIN_PLEIN", [Langues.ressource("outils")]), "plein au retour")
-	verifier_egal(recu._variations.outils.text, "0.00", "l'achat n'est pas imputé à l'absence")
+	verifier_egal(recu._variations.outils.text, "0", "l'achat n'est pas imputé à l'absence")
 	verifier(p.ameliorer("atelier"), "palier suivant payé")
 	p.village.niveaux.atelier = p.village.niveau_max()
 	v._process(1.0)

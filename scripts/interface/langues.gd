@@ -25,6 +25,8 @@ const CLES_RESSOURCES := {"minerai": "RESSOURCE_MINERAI", "recolte": "RESSOURCE_
 	"essence_rivages": "RESSOURCE_ESSENCE_RIVAGES", "essence_hauteurs": "RESSOURCE_ESSENCE_HAUTEURS"}
 
 static var _chargees: bool = false
+## Repère les jetons d'un modèle (« %s », « %d », « %.2f », « %% ») pour retrouver la valeur de chacun.
+static var _jetons := RegEx.create_from_string("%[-+ 0#]*[0-9]*(?:\\.[0-9]+)?([a-zA-Z%])")
 
 
 ## Donne les trois traductions au moteur (une seule fois). Sans elles, tr() rendrait la clé.
@@ -143,7 +145,7 @@ static func quantites(montants: Dictionary, par_ligne := 0, manque := false) -> 
 		if par_ligne > 0 and ligne.size() == par_ligne:
 			lignes.append(" + ".join(ligne))
 			ligne.clear()
-		var montant := stock(montants[id], true).trim_suffix(".00") if manque else str(ceili(montants[id]))
+		var montant := stock(montants[id] if manque else ceilf(montants[id]), true)
 		ligne.append("%s %s" % [montant, ressource(id)])
 	if not ligne.is_empty():
 		lignes.append(" + ".join(ligne))
@@ -151,10 +153,25 @@ static func quantites(montants: Dictionary, par_ligne := 0, manque := false) -> 
 
 
 ## Repartir des unités comptables du jeu : 1,15 × 100 peut tomber juste sous 115.
-## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix.
+## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix : jamais « 12 » quand
+## 11,996 ne paie pas 12. Sans zéros inutiles (« 13 », « 0 »), les grands montants en entier (« 11799,75 »).
 static func stock(quantite: float, manque := false) -> String:
 	var centiemes := roundf(quantite * Partie.PRECISION) / (Partie.PRECISION / 100.0)
-	return "%.2f" % ((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
+	return nombre((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
+
+
+## Un nombre comme on l'écrit : sans zéros inutiles (« 13 », « 2,5 »), virgule décimale en français.
+static func nombre(valeur: float, decimales := 2) -> String:
+	var ecrit := String.num(valeur + 0.0, decimales).trim_suffix(".0")
+	if ecrit == "-0":
+		ecrit = "0"
+	return ecrit.replace(".", ",") if TranslationServer.get_locale().begins_with("fr") else ecrit
+
+
+## Un débit, à trois chiffres significatifs au plus : « 271 », « 71,8 », « 2,5 », « 0,25 ».
+static func taux(valeur: float) -> String:
+	var ordre := absf(valeur)
+	return nombre(valeur, 0 if ordre >= 100.0 else (1 if ordre >= 10.0 else 2))
 
 
 ## Garder les fractions pour les bâtiments. L'affichage les montre au centième (quantites(..., true)).
@@ -189,13 +206,32 @@ static func gain(id: String, quantite: float, cle := "GAIN_RECU", maitrise := 0.
 
 
 static func _montant(valeur: float) -> String:
-	return String.num(valeur, 9).trim_suffix(".0")
+	return nombre(valeur, 9)
 
 
 ## Texte traduit d'une clé, avec ses valeurs (« COLLECTION_VUES », [3, 10] → « Vues : 3/10 »).
 static func texte(cle: String, valeurs: Array = []) -> String:
 	var modele: String = str(TranslationServer.translate(cle))
-	return modele % valeurs if not valeurs.is_empty() else modele
+	return modele % _ecrire_reels(modele, valeurs) if not valeurs.is_empty() else modele
+
+
+## Un réel placé dans un « %s » s'écrit comme nombre() : « +0,2 XP » en français, « +8 XP » et non « +8.0 XP ».
+static func _ecrire_reels(modele: String, valeurs: Array) -> Array:
+	var reel := false
+	for valeur: Variant in valeurs:
+		reel = reel or valeur is float
+	if not reel:
+		return valeurs
+	var ecrites := valeurs.duplicate()
+	var rang := 0
+	for jeton: RegExMatch in _jetons.search_all(modele):
+		var type := jeton.get_string(1)
+		if type == "%":
+			continue
+		if type == "s" and rang < ecrites.size() and ecrites[rang] is float:
+			ecrites[rang] = nombre(ecrites[rang], 9)
+		rang += 1
+	return ecrites
 
 
 static func duree(secondes: float) -> String:

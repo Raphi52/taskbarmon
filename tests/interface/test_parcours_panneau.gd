@@ -304,7 +304,7 @@ func test_le_guide_suit_la_carte_le_stock_et_le_temps_reel_de_l_oeuf() -> void:
 	p.ressources.minerai = 11.99
 	guide.actualiser(p, "mine")
 	verifier(guide._progres[0].text.contains("Carte 1"), "destination du carnet")
-	verifier(guide._progres[1].text.contains("11.99"), "le prix est presque atteint")
+	verifier(guide._progres[1].text.contains("11,99"), "le prix est presque atteint")
 	p.oeuf = {"espece": "bouloche", "avancement": 0.0, "duree": 10800.0}
 	guide.actualiser(p, "mine")
 	verifier(guide._aides[2].text.contains("1 h") and guide._aides[2].text.contains("3 h"),

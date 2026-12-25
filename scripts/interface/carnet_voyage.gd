@@ -377,7 +377,7 @@ func _conseils(f: Dictionary, essai: Dictionary, niveau: Dictionary) -> void:
 		return
 	var stats := PackedStringArray()
 	for id: String in ["combat", niveau.postes[0], niveau.postes[1]]:
-		stats.append("%s %.1f" % [Village.nom(id), _projet.forces[id]])
+		stats.append("%s %s" % [Village.nom(id), Langues.nombre(_projet.forces[id], 1)])
 	_textes.forces.text = "    ·    ".join(stats)
 	var objectif: String = f.objectif
 	if not essai.accessible:

@@ -326,7 +326,7 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	verifier(jeu._occupants.mine.has(uid) and not jeu._occupants.has("atelier"), "la bande suit la fiche")
 	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)
 	var rythme: Label = panneau._lignes_ressources.minerai.rythme
-	verifier_egal(rythme.text, Langues.texte("RESSOURCES_PAR_HEURE", [p.revenus().mine]), "taux de la mine")
+	verifier_egal(rythme.text, Langues.texte("RESSOURCES_PAR_HEURE", [Langues.taux(p.revenus().mine)]), "taux de la mine")
 	var butin := p.atelier.pieces.duplicate()
 	verifier(not butin.is_empty(), "butin naturel reçu avant la commande")
 	panneau.montrer_onglet(Panneau.Onglet.ATELIER)

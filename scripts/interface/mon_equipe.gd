@@ -418,8 +418,8 @@ func _forces(c: Dictionary, specialite: String, avec_baisse := true) -> String:
 	var role := role_de(c)
 	var stats := partie.forces_aventure(c, role)
 	var baisse := func(cle: String) -> String: return Village.baisse_du_role(partie, role, cle) if avec_baisse else ""
-	return "%s %.1f%s · %s %.1f%s" % [Langues.texte("EXP_ATTAQUE_COURTE"), stats.combat, baisse.call("combat"),
-		Village.nom(specialite), stats[specialite], baisse.call(specialite)]
+	return "%s %s%s · %s %s%s" % [Langues.texte("EXP_ATTAQUE_COURTE"), Langues.nombre(stats.combat, 1),
+		baisse.call("combat"), Village.nom(specialite), Langues.nombre(stats[specialite], 1), baisse.call(specialite)]
 
 
 func _actualiser_liste(specialite: String) -> void:
@@ -600,20 +600,21 @@ func comparer(numero: int, poste: String, projet: Dictionary, reel: Dictionary) 
 		var id: String = site.id
 		var res: String = site.ressource
 		if id in partie.aventure.niveaux[numero - 1].postes:
-			var taux := _evolution("%.1f" % avant.par_minute[res], "%.1f" % carte.par_minute[res])
+			var taux := _evolution(Langues.nombre(avant.par_minute[res], 1), Langues.nombre(carte.par_minute[res], 1))
 			rendements.append("%s %s%s" % [Langues.ressource(res), taux, Langues.texte("EXP_MINUTE")])
 		var ecart: float = projet.revenus[id] - reel.revenus[id]
 		if not is_zero_approx(ecart):
-			variation.append("%s %+.2f" % [Langues.ressource(res), ecart / 60.0])
+			variation.append("%s %s%s" % [Langues.ressource(res), "+" if ecart > 0.0 else "", Langues.taux(ecart / 60.0)])
 	var habitants: String
 	if partie.creatures.size() == equipe.size() and variation.is_empty():
 		habitants = Langues.texte("EXP_SANS_RESIDENT")
 	elif variation.is_empty():
 		var net: float = projet.revenus[poste] / 60.0
 		if net < 0.0:
-			habitants = "%s · %s %.2f%s" % [Langues.texte("ONGLET_VILLAGE"), Village.nom(poste), net, Langues.texte("EXP_MINUTE")]
+			habitants = "%s · %s %s%s" % [Langues.texte("ONGLET_VILLAGE"), Village.nom(poste), Langues.taux(net),
+				Langues.texte("EXP_MINUTE")]
 		else:
-			habitants = Langues.texte("EXP_RESIDENTS", [Village.nom(poste), net])
+			habitants = Langues.texte("EXP_RESIDENTS", [Village.nom(poste), Langues.taux(net)])
 	else:
 		var separateur := "\n" if variation.size() > 2 else " · "
 		habitants = Langues.texte("EXP_ECART") + separateur + "  ·  ".join(variation)

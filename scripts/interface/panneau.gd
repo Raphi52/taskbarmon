@@ -1458,7 +1458,7 @@ func _actualiser_stats_collection(c: Dictionary) -> void:
 		return
 	var valeurs := partie.stats(c)
 	for cle: String in Partie.Caracteristiques.APTITUDES:
-		(_stats_collection.get_node(cle) as Label).text = "%.1f" % valeurs[cle]
+		(_stats_collection.get_node(cle) as Label).text = Langues.nombre(valeurs[cle], 1)
 
 
 func _clic_portrait(evenement: InputEvent) -> void:
@@ -1608,8 +1608,9 @@ func _remplir_ressources() -> void:
 		var carburant := float(brule.get(ressource, 0.0))
 		var net: float = float(gains[ligne.poste]) - carburant
 		var rythme := ligne["rythme"] as Label
-		rythme.text = Langues.texte("RESSOURCES_PAR_HEURE" if net >= 0.0 else "RESSOURCES_PERTE_HEURE", [absf(net)])
-		rythme.tooltip_text = Langues.texte("RESSOURCES_DEBIT", [float(gains[ligne.poste]), -carburant if carburant > 0.0 else 0.0])
+		rythme.text = Langues.texte("RESSOURCES_PAR_HEURE" if net >= 0.0 else "RESSOURCES_PERTE_HEURE", [Langues.taux(absf(net))])
+		rythme.tooltip_text = Langues.texte("RESSOURCES_DEBIT", [Langues.taux(float(gains[ligne.poste])),
+			Langues.taux(-carburant if carburant > 0.0 else 0.0)])
 		rythme.mouse_filter = MOUSE_FILTER_STOP
 		rythme.add_theme_color_override("font_color", Style.CREME if net >= 0.0 else Style.ROSE.lightened(0.5))
 		(ligne["plafond"] as Label).text = Langues.texte("RESSOURCES_PLAFOND", [roundi(partie.plafond_ressource(ressource))])

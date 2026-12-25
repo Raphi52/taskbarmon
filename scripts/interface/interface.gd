@@ -115,6 +115,7 @@ func _ready() -> void:
 		# Consulter le carnet avant qu'il n'inscrive la nouvelle espèce.
 		_jeu.partie.creature_ajoutee.connect(_naissance)
 		_jeu.affichage.rare_revelee.connect(_annoncer)
+		_jeu.affichage.amelioration_demandee.connect(_payer_objectif)
 		_jeu.partie.propriete_changee.connect(_verifier_compte.unbind(1))
 		collection.suivre(_jeu.partie)
 		# Les découvertes du profil viennent d'être relues : une seule annonce avec celles de la partie.
@@ -144,6 +145,7 @@ func _actualiser_objectif() -> void:
 	var nom := Panneau.Expedition.Village.nom(id)
 	_jeu.affichage.unite_objectif = ""
 	_jeu.affichage.besoin_objectif.clear()
+	_jeu.affichage.objectif_pret = not offre.is_empty() and p.peut_payer(offre.cout)
 	_stocks_objectif.clear()
 	if offre.is_empty():
 		_jeu.affichage.objectif = nom + " · " + Langues.texte("VILLAGE_MAX")
@@ -169,6 +171,14 @@ func _actualiser_objectif() -> void:
 				_jeu.affichage.unite_objectif = Langues.ressource(res)
 		_jeu.affichage.objectif = "%s → %d · %s" % [nom, p.village.niveaux[id] + 1, etat]
 	_jeu.affichage.queue_redraw()
+
+
+## Le titre « Mine → 2 · Prêt » de la bande : un clic paie, comme le bouton du village.
+func _payer_objectif() -> void:
+	var p := _jeu.partie
+	if p.ameliorer(Panneau.Expedition.objectif(p, reglages.objectif)):
+		_sons.jouer("clic")
+		_actualiser_objectif()
 
 
 func _stock_objectif_change() -> bool:
@@ -750,6 +760,8 @@ func _appliquer_bande_masquee() -> void:
 ## La souris est en `point` (coordonnées de la bande ; x < 0 : elle est sortie).
 func survoler(point: Vector2) -> void:
 	_point_survol = point
+	if _jeu != null:
+		_jeu.affichage.survoler(point)
 	var trouvee: CreatureJeu = creature_sous(point) if point.x >= 0.0 else null
 	if trouvee != null and trouvee == _survolee:
 		_placer_infobulle()

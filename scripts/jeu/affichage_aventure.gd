@@ -3,6 +3,8 @@ extends Node2D
 
 ## L'alerte sur la patte survit à l'aperçu de cinq secondes, même dans la vue village.
 signal rare_revelee(espece: String, variante: int, demo: bool, uid: int, objet: String)
+## Clic sur le titre qui annonce un bâtiment prêt : l'interface paie l'amélioration du bâtiment suivi.
+signal amelioration_demandee
 
 const Style := preload("res://scripts/interface/style.gd")
 const Bande := preload("res://scripts/bande.gd")
@@ -24,6 +26,17 @@ const TAILLE_MIN := 9
 ## Garder une ligne libre de chaque côté de l'encre, en plus des deux bords de 2 px.
 const HAUTEUR_TITRE_COMPACT := 19.0
 const TAILLE_TITRE_COMPACT := 10
+## Sur la bande de 48 px, le titre ne descend que sur un événement (carte ou palier changé, bâtiment
+## suivi qui change ou devient prêt, sauvage au village) ou sous le pointeur. Le reste du temps, les
+## Mons montent jusqu'à PLAFOND_LIBRE au lieu de rester sous la rangée du titre (21 px au plus).
+const DUREE_TITRE := 5.0
+const ENTREE_TITRE := 0.25
+const PLAFOND_LIBRE := 2.0
+## Marge gauche du trio, recul à l'élan (récolte, combat) et inclinaison la plus forte à l'élan.
+const MARGE_TRIO := 3.0
+const RECUL_RECOLTE := 1.0
+const RECUL_COMBAT := 2.4
+const PENTE_ELAN := 0.17
 ## Deux pixels à gauche, deux bords de deux et un pixel entre les cartels.
 const MARGE_OBJECTIF := 7
 const DUREE_ACCUEIL := 2.4
@@ -50,6 +63,14 @@ var alerte := false
 ## La sauvage qui passe au village a le trait « vigoureuse » : pastille dorée, puis son annonce à la place du titre.
 var alerte_vigoureuse := false
 var annonce_vigueur := false
+## Pointeur au-dessus de la vue : le titre et le rejeu restent posés.
+var survol := false
+## Le bâtiment suivi peut être payé : un clic sur le titre l'améliore.
+var objectif_pret := false
+var _titre := 0.0
+## 0 : titre rangé au-dessus de la bande. 1 : titre posé, Mons sous sa rangée.
+var _part_titre := 1.0
+var _signature_titre := []
 ## Libellé court fourni par le choix de destination (sans effet sur la simulation).
 var objectif := "":
 	set(valeur):
@@ -191,14 +212,33 @@ func _bouton() -> Rect2:
 	return Rect2(x, 2, w, 13 if compacte else 16)
 
 
+## Rien ne se clique sous un titre rangé : ni le rejeu, ni le paiement.
 func clic(point: Vector2) -> bool:
-	if not is_visible_in_tree() or bandeau or heros.is_empty() or not _rejeu_visible() or not _bouton().has_point(point - position):
+	if not is_visible_in_tree() or bandeau or heros.is_empty() or not titre_affiche():
 		return false
-	var ok := partie.aventure.rejouer(partie.aventure.niveau - 1)
-	if ok:
-		suivre_coup(0.0)
-		animer(0.0)
-	return ok
+	var local := point - position
+	if _rejeu_visible() and _bouton().has_point(local):
+		var ok := partie.aventure.rejouer(partie.aventure.niveau - 1)
+		if ok:
+			suivre_coup(0.0)
+			animer(0.0)
+		return ok
+	if objectif_pret and _titre_montre_objectif() and _zone_titre_cliquable().has_point(local):
+		amelioration_demandee.emit()
+		return true
+	return false
+
+
+## Après un butin, le titre suit le bâtiment choisi ; sinon il donne la carte et l'étape.
+func _titre_montre_objectif() -> bool:
+	var gain := partie.aventure.dernier_gain
+	return not objectif.is_empty() and not gain.is_empty() and not gain.defaite and not annonce_vigueur
+
+
+## Toute la rangée du titre, insigne du palier compris, jusqu'au rejeu ou à l'alerte.
+func _zone_titre_cliquable() -> Rect2:
+	var fin := _bouton().position.x - 1 if _rejeu_visible() else _terrain - (16 if alerte else 3)
+	return Rect2(2, 0, maxf(0, fin - 2), HAUTEUR_TITRE_COMPACT if compacte else 18.0)
 
 
 func _effacer_coup() -> void:
@@ -223,6 +263,30 @@ func _visibilite_changee() -> void:
 
 func _a_l_ecran() -> bool:
 	return is_visible_in_tree() and get_window().position != Bande.POSITION_MASQUEE
+
+
+## Le titre de la bande compacte : posé sur un événement récent, une alerte ou sous le pointeur.
+## Le grand format et la ligne d'un ami qui passe le gardent toujours.
+func titre_affiche() -> bool:
+	return not compacte or bandeau or survol or alerte or _titre > 0.0
+
+
+func survoler(point: Vector2) -> void:
+	survol = point.x >= 0.0 and largeur > 0.0 and Rect2(position, Vector2(largeur, _hauteur)).has_point(point)
+
+
+## Carte, palier ou bâtiment suivi changés, ou bâtiment devenu prêt : le titre redescend DUREE_TITRE secondes.
+## Les étapes d'une carte, elles, se suivent sans le rappeler.
+func _suivre_titre(delta: float) -> void:
+	var a := partie.aventure
+	var signature := [a.niveau, a.ascension, objectif.get_slice(" → ", 0).get_slice(" · ", 0), objectif_pret]
+	var pret_avant: bool = _signature_titre.size() == signature.size() and _signature_titre[-1]
+	if signature.slice(0, -1) != _signature_titre.slice(0, -1) or (objectif_pret and not pret_avant):
+		_titre = DUREE_TITRE
+	_signature_titre = signature
+	_titre = maxf(0.0, _titre - delta)
+	var cible := 1.0 if titre_affiche() else 0.0
+	_part_titre = move_toward(_part_titre, cible, delta / ENTREE_TITRE) if delta > 0.0 else cible
 
 
 ## Le signal précède la mesure du coup, parfois même le remplacement de la cible.
@@ -441,9 +505,14 @@ func animer(delta: float) -> void:
 	var pas := (_terrain - espace - 4.0) / (heros.size() + 1)
 	_decalage_outil = clampf(pas * 0.5 - (10 if compacte else 18), 0, 27)
 	var sol := _hauteur - 5.5
-	var plafond := HAUTEUR_TITRE_COMPACT + 0.5 if compacte and not bandeau else 18.5
+	_suivre_titre(delta)
+	var plafond := 18.5
+	if compacte and not bandeau:
+		plafond = lerpf(PLAFOND_LIBRE, HAUTEUR_TITRE_COMPACT + 0.5, _part_titre)
 	# Réserver le rebond pour que la cible garde sa taille pendant son entrée.
 	var hauteur := minf(sol - plafond - 1.6, pas - 1.0)
+	if compacte:
+		hauteur = minf(hauteur, _hauteur_au_bord(pas))
 	_centre_coup = Vector2(_terrain - pas - 2 - espace * 0.5, (sol + plafond) * 0.5)
 	_point = Vector2(_terrain - 2 - pas * 0.5, sol)
 	# Le chemin défile sous le trio : la cible suivante attend plus loin, cachée
@@ -464,14 +533,14 @@ func animer(delta: float) -> void:
 	_etourdi = false
 	for i: int in membres.size():
 		var v: CreatureJeu = membres[i]
-		var x := 3 + pas * (membres.size() - i - 0.5)
+		var x := MARGE_TRIO + pas * (membres.size() - i - 0.5)
 		# Combat en avant, récolte à la verticale. Le chef mène, le
 		# deuxième bondit et le dernier prend appui au ras du sol.
 		# En marche, chacun trottine à son pas, sans pencher : une rotation
 		# déplacerait les pieds et rapprocherait les silhouettes à 320 px.
 		var foulee := sin(_temps * 7.0 + i * 2.1)
-		var angle := (_frappe * (0.20 - 0.06 * i) - _elan * 0.17) * (-1 if _recolte else 1)
-		x -= _elan * (1.0 if _recolte else 2.4)
+		var angle := (_frappe * (0.20 - 0.06 * i) - _elan * PENTE_ELAN) * (-1 if _recolte else 1)
+		x -= _elan * (RECUL_RECOLTE if _recolte else RECUL_COMBAT)
 		if not _recolte:
 			x += _frappe * (1.0 - etroit) * minf(espace * 0.16, 5)
 		var taille := hauteur if v.stade == 2 else hauteur * 0.96
@@ -496,6 +565,16 @@ func animer(delta: float) -> void:
 			v.queue_redraw()
 	_animer_cible(pas, hauteur, plafond, recul, smoothstep(0, 0.25, _impact) * etroit, approche)
 	queue_redraw()
+
+
+## La zone de clic d'un Mon (DEMI_LARGEUR) est plus large que son dessin. Sur la bande compacte, le dernier du trio
+## la garde dans la vue, sans empiéter sur la poignée : au repos, et à l'élan de la récolte, où il recule et penche
+## vers la gauche (le combat le penche vers la droite). Sous le titre, les Mons restaient sous cette borne.
+func _hauteur_au_bord(pas: float) -> float:
+	var depart := MARGE_TRIO + pas * 0.5
+	var large := CreatureJeu.DEMI_LARGEUR / CreatureJeu.HAUTEUR_IMAGE
+	var penche := (sin(PENTE_ELAN) * 0.5 + large) / (cos(PENTE_ELAN) + sin(PENTE_ELAN))
+	return minf(depart / large, (depart - RECUL_RECOLTE) / penche)
 
 
 func _animer_cible(pas: float, hauteur: float, plafond: float, recul: float, marge: float, approche: float) -> void:
@@ -778,7 +857,7 @@ func _draw() -> void:
 	var butin: bool = not gain.is_empty() and not gain.defaite
 	# Seul le titre de la cible partage la rangée du haut avec le rejeu
 	# et l'alerte. La jauge, les XP et le reçu conservent leur largeur.
-	var bouton := _bouton() if not bandeau and _rejeu_visible() else Rect2()
+	var bouton := _bouton() if not bandeau and _rejeu_visible() and _part_titre > 0.0 else Rect2()
 	var fin := maxf(_terrain, bouton.end.x + (16 if alerte else 2))
 	_dessiner_action()
 	_dessiner_cartels(butin, fin)
@@ -802,14 +881,17 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 		if alerte_vigoureuse:
 			Lisse.cercle(self, Vector2(x, 8), 5.8, OR)
 		_texte("!", Rect2(x - 6, 1, 12, 14), 12, ENCRE if alerte_vigoureuse else OR)
-	if bandeau:
+	if bandeau or _part_titre <= 0.0:
 		return
+	# Le titre glisse depuis le haut de la bande, en même temps que les Mons se baissent.
+	var glisse := -(1.0 - _part_titre) * (HAUTEUR_TITRE_COMPACT + 2)
 	var place := _terrain - (16 if alerte else 3) - 5
 	if bouton.has_area():
-		Bande.cuir(self, bouton)
-		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), bouton.grow(-2), 10 if compacte else 11)
+		var pose := Rect2(bouton.position + Vector2(0, glisse), bouton.size)
+		Bande.cuir(self, pose)
+		_texte(Langues.texte("AVENTURE_REJOUER", [a.niveau - 1]), pose.grow(-2), 10 if compacte else 11)
 		place = bouton.position.x - MARGE_OBJECTIF
-	var insigne := _dessiner_insigne(a.ascension) if a.ascension > 1 else 0.0
+	var insigne := _dessiner_insigne(a.ascension, glisse) if a.ascension > 1 else 0.0
 	place -= insigne
 	var niveau := Langues.texte("AVENTURE_NIVEAU", [a.niveau])
 	var etape := "%d/%d" % [a.etape + 1, a.etapes.size()]
@@ -826,16 +908,16 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	if annonce_vigueur:
 		texte = Langues.texte("SAUVAGE_ALERTE")
 	var cadre := _cadre_titre(texte, place)
-	cadre.position.x += insigne
+	cadre.position += Vector2(insigne, glisse)
 	Bande.cuir(self, cadre)
 	_texte(texte, _zone_titre(cadre), TAILLE_TITRE_COMPACT if compacte else 11, OR)
 
 
 ## Pastille dorée du palier, devant le titre. Rend la largeur prise.
-func _dessiner_insigne(palier: int) -> float:
+func _dessiner_insigne(palier: int, glisse := 0.0) -> float:
 	var texte := sigle(palier)
 	var haut := HAUTEUR_TITRE_COMPACT if compacte else 16.0
-	var cadre := Rect2(2, 0 if compacte else 2, _mesure(texte, 11) + 10, haut)
+	var cadre := Rect2(2, (0.0 if compacte else 2.0) + glisse, _mesure(texte, 11) + 10, haut)
 	Lisse.rect(self, cadre, ENCRE, 6)
 	Lisse.rect(self, cadre.grow(-1.5), OR, 5)
 	_texte(texte, _zone_titre(cadre), 11, ENCRE)

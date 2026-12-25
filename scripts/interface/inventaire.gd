@@ -619,9 +619,9 @@ func _actualiser_valeurs(c: Dictionary) -> void:
 		valeurs[cle].titre.text = Village.nom(cle) + (Village.baisse_du_role(partie, c.priorite, cle) if en_aventure else "")
 		var ecart: float = futures[cle] - actuelles[cle]
 		if is_zero_approx(ecart):
-			note.text = "%.1f" % actuelles[cle]
+			note.text = Langues.nombre(actuelles[cle], 1)
 		else:
-			note.text = "%.1f → %.1f" % [actuelles[cle], futures[cle]]
+			note.text = "%s → %s" % [Langues.nombre(actuelles[cle], 1), Langues.nombre(futures[cle], 1)]
 		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else (HAUSSE if ecart > 0 else BAISSE))
 
 

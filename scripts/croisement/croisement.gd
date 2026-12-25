@@ -681,8 +681,8 @@ func _titre_resultat() -> String:
 ## sans annoncer +0 quand la dernière fraction créditée est plus petite.
 static func _gain_duel(quantite: float) -> String:
 	if quantite > 0 and quantite < 0.01:
-		return "<0.01"
-	return "+" + Village.stock(quantite).trim_suffix(".00")
+		return "<" + Langues.nombre(0.01)
+	return "+" + Village.stock(quantite)
 
 
 func _largeur_resultat() -> float:

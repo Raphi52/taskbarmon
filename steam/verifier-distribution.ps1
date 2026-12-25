@@ -62,7 +62,7 @@ function Assert-Distribution {
     $paquet = Read-Paquet "$Distribution\TaskbarMon.pck" $Godot
     $fichiers = @($paquet.PSObject.Properties.Name)
     $prevus = @('project.binary','.godot/extension_list.cfg','.godot/global_script_class_cache.cfg','.godot/uid_cache.bin',
-        'addons/godotsteam/godotsteam.gdextension','assets/polices/NotoSansSC-Regular.otf.import','traductions/interface.csv.import',
+        'addons/godotsteam/godotsteam.gdextension','assets/polices/NotoSansSC-Regular.otf.import','assets/polices/Nunito.ttf.import','traductions/interface.csv.import',
         'traductions/interface.en.translation','traductions/interface.fr.translation','traductions/interface.zh_CN.translation')
     $sources = Get-ChildItem -LiteralPath "$racine\scripts","$racine\scenes" -Recurse -File |
         Where-Object { $_.Extension -in '.gd','.tscn' -and $_.BaseName -ne 'apercu_panneau' }
@@ -72,7 +72,7 @@ function Assert-Distribution {
         if ($f.Extension -eq '.gd') { $prevus += "$($nom)c" }
         else { $prevus += ".godot/exported/*/export-*-$($f.BaseName).scn" }
     }
-    $prevus += '.godot/imported/NotoSansSC-Regular.otf-*.fontdata'
+    $prevus += '.godot/imported/NotoSansSC-Regular.otf-*.fontdata', '.godot/imported/Nunito.ttf-*.fontdata'
     # Le catalogue du jeu fait foi, indépendamment des filtres de copie de l'export.
     $especes = (Get-Content -LiteralPath "$racine\donnees\especes.json" -Raw -Encoding UTF8 | ConvertFrom-Json).especes
     $portraits = @(foreach ($espece in $especes) {
@@ -88,7 +88,7 @@ function Assert-Distribution {
     if (!$portraits.Count) { throw 'Catalogue de portraits vide.' }
     $manquants = @($portraits | Where-Object { "$_.import" -cnotin $fichiers })
     if ($manquants.Count) { throw "$($manquants.Count) portraits absents du PCK sur $($portraits.Count), dont $($manquants[0])." }
-    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/cosmetiques/*.png'
+    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/cosmetiques/*.png' 'assets/interface/*.png'
     if ($LASTEXITCODE -ne 0 -or !$images) { throw 'Illustrations du jeu introuvables.' }
     foreach ($image in @($images) + $portraits) {
         $import = Get-Content -LiteralPath "$racine\$image.import" -Encoding UTF8
@@ -107,7 +107,7 @@ function Assert-Distribution {
     # Godot garde aussi le PNG d'origine de l'icône de fenêtre dans le paquet.
     $icone = 'assets/creatures/bouloche/stade1.png'
     $bruts = @{ 'steam/itemdefs.json' = $catalogue; $icone = (Join-Path $racine $icone) }
-    foreach ($notice in 'addons/godotsteam/license.md','assets/polices/OFL.txt') {
+    foreach ($notice in 'addons/godotsteam/license.md','assets/polices/OFL.txt','assets/polices/OFL-nunito.txt') {
         $bruts[$notice] = Join-Path $racine $notice
     }
     foreach ($nom in 'aventure','competences','cosmetiques','croisement','equilibrage','especes','recettes') {

@@ -5,10 +5,10 @@ signal modification
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Style := preload("res://scripts/interface/style.gd")
-const Village := preload("res://scripts/interface/village.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
-const COULEURS := [Color("ff9161"), Color("c29bff"), Color("8bdd87"), Color("72d8ed"), Color("ffafcc")]
+## Les deux attaques sur le rouge du combat, chaque passif sur la couleur d'un métier.
+const COULEURS := [Style.COMBAT, Style.COMBAT, Style.METIERS.ferme, Style.INFO, Style.METIERS.mine]
 
 var partie: Partie
 var uid: int
@@ -26,28 +26,32 @@ class Competence extends Button:
 	var verrou := false
 	var nom := Label.new()
 	var rang := Label.new()
-	var _fond_rang := Style.boite(Style.FAUVE, Style.CONTOUR, 1, 13, 4, 0)
+	var _rangs := 1
+	var _actuel := 0
+	var _possible := false
 
 	func _init(teinte: Color) -> void:
 		couleur = teinte
-		custom_minimum_size = Vector2(276, 88)
-		# fix-ok: les coins du bouton standard dépassaient des médaillons arrondis.
-		var vide := StyleBoxEmpty.new()
-		for etat: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-			add_theme_stylebox_override(etat, vide)
+		custom_minimum_size = Vector2(262, 96)
+		Style.bouton_carte(self, 22)
+		for etat: String in ["normal", "disabled"]:
+			add_theme_stylebox_override(etat, Style.carte(22))
+		nom.name = "Nom"
+		nom.position = Vector2(94, 10)
+		nom.size = Vector2(136, 40)
+		rang.name = "Rang"
+		rang.position = Vector2(94, 50)
+		rang.size = Vector2(156, 20)
 		for ligne: Label in [nom, rang]:
-			ligne.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			ligne.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			ligne.add_theme_font_override("font", Style.theme().get_font("font", "Button"))
+			ligne.add_theme_font_override("font", Style.fonte(800))
 			ligne.mouse_filter = MOUSE_FILTER_IGNORE
 			add_child(ligne)
+		nom.add_theme_constant_override("line_spacing", -3)
 		nom.add_theme_font_size_override("font_size", 15)
-		nom.position = Vector2(78, 12)
-		nom.size = Vector2(190, 31)
-		rang.position = Vector2(90, 45)
-		rang.size = Vector2(166, 29)
-		rang.add_theme_color_override("font_color", Style.CREME)
-		rang.add_theme_stylebox_override("normal", _fond_rang)
+		nom.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rang.add_theme_font_size_override("font_size", 14)
+		rang.add_theme_color_override("font_color", Style.ENCRE)
 
 	func actualiser(f: Dictionary, actuel: int, bloque: bool, possible: bool) -> void:
 		if id != f.id:
@@ -62,7 +66,9 @@ class Competence extends Button:
 		var langue := Langues.cle_des_noms()
 		nom.text = f.noms[langue]
 		initiale = nom.text.left(1).to_upper()
-		_fond_rang.bg_color = Color("59606a") if verrou else (Color("25624c") if possible else Style.FAUVE)
+		_rangs = int(f.rangs)
+		_actuel = actuel
+		_possible = possible
 		rang.text = "%d/%d" % [actuel, int(f.rangs)]
 		if verrou:
 			rang.text += " · " + Langues.texte("COMP_STADE")
@@ -82,54 +88,64 @@ class Competence extends Button:
 		queue_redraw()
 
 	func _draw() -> void:
-		var centre := Vector2(44, 44)
-		var teinte := Color("bdc1c6") if verrou else couleur
-		var fond := Style.PECHE_SURVOL if is_hovered() and not disabled else Style.CREME
-		if verrou:
-			fond = Color("dcdde0")
-		var cadre := Rect2(Vector2.ZERO, size)
-		Lisse.rect(self, cadre.grow(3), Style.CONTOUR, 24)
-		var bord := Color("9699a1") if verrou else Style.ORANGE
-		Lisse.rect(self, cadre, Style.VERT if has_focus() else bord, 21)
-		Lisse.rect(self, cadre.grow(-4), fond, 18)
-		Lisse.ligne(self, Vector2(24, 7), Vector2(size.x - 24, 7), Color.WHITE, 2)
-		Lisse.cercle(self, centre, 34, Style.CONTOUR)
-		Lisse.cercle(self, centre, 31, teinte.darkened(0.28))
-		Lisse.cercle(self, centre + Vector2.UP * 3, 28, teinte)
+		var centre := Vector2(48, size.y * 0.5)
+		var teinte := Style.ETOILE_VIDE if verrou else couleur
+		Lisse.cercle(self, centre, 38, Color(teinte, 0.28))
+		Lisse.cercle(self, centre, 33, teinte)
 		if icone != null:
-			draw_texture_rect(icone, Rect2(centre - Vector2.ONE * 29, Vector2.ONE * 58), false,
-				Color(Color.WHITE, 0.4) if verrou else Color.WHITE)
+			draw_texture_rect(icone, Rect2(centre - Vector2.ONE * 33, Vector2.ONE * 66), false,
+				Color(Color.WHITE, 0.45) if verrou else Color.WHITE)
 		else:
-			Lisse.arc(self, centre, 24, 3.8, 4.7, Color.WHITE, 3)
-			draw_string(get_theme_font("font"), Vector2(12, 53), initiale, HORIZONTAL_ALIGNMENT_CENTER, 64, 27, Style.CONTOUR)
+			draw_string(Style.fonte(900), centre + Vector2(-33, 11), initiale, HORIZONTAL_ALIGNMENT_CENTER, 66, 30, Style.ENCRE)
+		_peindre_rangs()
+		var coin := Vector2(size.x - 20, 20)
+		if verrou:
+			Style.repere(self, coin, 11, Style.Repere.VERROU)
+		elif _actuel >= _rangs:
+			Style.repere(self, coin, 11, Style.Repere.COMPLET)
+		elif _possible:
+			Style.repere(self, coin, 11, Style.Repere.LIBRE)
+
+	## Un segment par rang : on les compte d'un coup d'œil.
+	func _peindre_rangs() -> void:
+		var place := size.x - 94 - 14
+		var ecart := 3.0
+		var largeur := (place - ecart * (_rangs - 1)) / _rangs
+		for i: int in _rangs:
+			var cadre := Rect2(94 + (largeur + ecart) * i, 74, largeur, 8)
+			Lisse.rect(self, cadre, (Style.ETOILE_VIDE if verrou else couleur) if i < _actuel else Style.RAIL_BARRE, 4)
 
 
 func _init(p: Partie) -> void:
 	partie = p
 	size_flags_vertical = SIZE_EXPAND_FILL
-	custom_minimum_size = Vector2(876, 370)
+	custom_minimum_size = Vector2(830, 370)
 	for teinte: Color in COULEURS:
 		var bouton := Competence.new(teinte)
 		bouton.pressed.connect(_placer.bind(bouton))
 		boutons.append(bouton)
 		add_child(bouton)
 	var barre := PanelContainer.new()
-	barre.add_theme_stylebox_override("panel", Village.cuir(18, 6))
+	var fond := Style.carte().duplicate() as StyleBoxTexture
+	fond.content_margin_left = 18
+	fond.content_margin_right = 12
+	barre.add_theme_stylebox_override("panel", fond)
 	add_child(barre)
 	barre.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	barre.offset_top = -64
+	barre.offset_top = -58
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 12)
 	barre.add_child(ligne)
 	_aide.size_flags_horizontal = SIZE_EXPAND_FILL
-	_aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_aide.add_theme_color_override("font_color", Style.CREME)
-	_aide.add_theme_font_size_override("font_size", 16)
+	_aide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_aide.add_theme_font_override("font", Style.fonte(700))
+	_aide.add_theme_font_size_override("font_size", 14)
 	ligne.add_child(_aide)
 	for action: Button in [automatique, reinitialiser]:
-		action.custom_minimum_size = Vector2(148, 38)
+		action.custom_minimum_size = Vector2(140, 38)
 		action.size_flags_vertical = SIZE_SHRINK_CENTER
-		action.add_theme_stylebox_override("normal", Style.dore())
+		Style.bouton_secondaire(action, 14)
 		action.pressed.connect(_mode.bind(action == automatique))
 		ligne.add_child(action)
 	resized.connect(_disposer)
@@ -192,32 +208,30 @@ func _feuille(base: Vector2, axe: Vector2) -> void:
 		var fin := pointe if sens == 1 else base
 		for i: int in 10:
 			feuille.append(debut.bezier_interpolate(milieu, milieu, fin, i / 10.0))
-	Lisse.polygone(self, feuille, Color("98d853"))
-	Lisse.polyligne(self, feuille, Style.CONTOUR, 3, true)
-	Lisse.ligne(self, base, base + axe * 0.72, Color("478434"), 3)
-	Lisse.cercle(self, base + axe * 0.45 + bord * 0.4, 2.5, Color("e4ff91"))
+	Lisse.polygone(self, feuille, Style.BRANCHE_FEUILLE)
+	Lisse.polyligne(self, feuille, Style.BLANC, 2.5, true)
+	Lisse.ligne(self, base, base + axe * 0.72, Style.BLANC, 2)
 
 
 func _draw() -> void:
-	# La branche et ses reflets suivent les points d’ancrage des cinq médaillons.
+	# Une branche claire part du cœur vers les cinq cartes ; celle d'une compétence verrouillée est en pointillés.
 	var coeur := Vector2(size.x * 0.5, (size.y - 66) * 0.5)
 	for bouton: Competence in boutons:
 		var fin := bouton.get_rect().get_center()
 		var courbe := PackedVector2Array()
-		var reflet := PackedVector2Array()
 		var coude := Vector2(fin.x, coeur.y)
-		for i: int in 21:
-			var point := coeur.bezier_interpolate(coeur.lerp(coude, 0.4), coude, fin, i / 20.0)
-			courbe.append(point)
-			reflet.append(point + Vector2(-2, -3))
-		Lisse.polyligne(self, courbe, Style.CONTOUR, 21)
-		Lisse.polyligne(self, courbe, Color("ac5525"), 15)
-		Lisse.polyligne(self, reflet, Color("f6ae52"), 5)
+		for i: int in 41:
+			courbe.append(coeur.bezier_interpolate(coeur.lerp(coude, 0.4), coude, fin, i / 40.0))
+		if bouton.verrou:
+			for i: int in range(0, 40, 4):
+				Lisse.polyligne(self, courbe.slice(i, i + 3), Style.BLANC, 5)
+		else:
+			Lisse.polyligne(self, courbe, Style.BLANC, 13)
+			Lisse.polyligne(self, courbe, Style.BRANCHE, 7)
 	for cote: int in [-1, 1]:
 		_feuille(coeur, Vector2(cote * 38, -30))
-		var pousse := coeur + Vector2(cote * size.x * 0.26, 22)
-		_feuille(pousse, Vector2(9 * cote, -41))
-		_feuille(pousse, Vector2(45 * cote, -15))
-	Lisse.cercle(self, coeur, 14, Style.CONTOUR)
-	Lisse.cercle(self, coeur, 11, Style.ORANGE)
-	Lisse.cercle(self, coeur - Vector2(2, 3), 6, Style.CREME)
+		var pousse := coeur + Vector2(cote * size.x * 0.24, 10)
+		_feuille(pousse, Vector2(9 * cote, -36))
+		_feuille(pousse, Vector2(40 * cote, -14))
+	Lisse.cercle(self, coeur, 13, Style.BLANC)
+	Lisse.cercle(self, coeur, 9, Style.JAUNE)

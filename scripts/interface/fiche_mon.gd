@@ -4,6 +4,7 @@ extends MarginContainer
 
 signal selection_changee(uid: int)
 signal modification
+signal voir_inventaire(uid: int, place: String)
 
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -14,8 +15,11 @@ const Village := preload("res://scripts/interface/village.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
+const FicheDetaillee := preload("res://scripts/interface/fiche_detaillee.gd")
 const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
+## Le grand portrait de la fiche détaillée.
+const HAUTEUR_APERCU := 212.0
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
 ## 1176 px de page moins les marges, la colonne des Mons et l'intervalle.
@@ -46,6 +50,7 @@ var _echange := Label.new()
 var _local := Label.new()
 var _conditions := Label.new()
 var _commerce := PanelContainer.new()
+var detaillee: FicheDetaillee
 var _details := false
 var _dernier_jouable := 0
 var _erreur_lien := false
@@ -141,43 +146,43 @@ func _init(p: Partie) -> void:
 		_stats[cle] = note
 	_commerce.size_flags_vertical = SIZE_EXPAND_FILL
 	droite.add_child(_commerce)
-	var corps := HBoxContainer.new()
-	corps.add_theme_constant_override("separation", 20)
-	_commerce.add_child(corps)
-	var cadre := Control.new()
-	cadre.custom_minimum_size = Vector2(206, 232)
-	cadre.size_flags_vertical = SIZE_SHRINK_CENTER
-	corps.add_child(cadre)
-	_apercu.position = Vector2(105, 212)
-	_apercu.process_mode = PROCESS_MODE_DISABLED
-	cadre.add_child(_apercu)
+	_commerce.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var informations := VBoxContainer.new()
-	informations.size_flags_horizontal = SIZE_EXPAND_FILL
 	informations.alignment = BoxContainer.ALIGNMENT_CENTER
-	informations.add_theme_constant_override("separation", 10)
-	corps.add_child(informations)
-	statut.add_theme_font_override("font", Style.gras(Style.theme().default_font))
-	_usage.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
+	informations.add_theme_constant_override("separation", 6)
+	detaillee = FicheDetaillee.new(p, _apercu, informations)
+	detaillee.voir_inventaire.connect(voir_inventaire.emit)
+	detaillee.voir_competences.connect(_ouvrir_competences)
+	_commerce.add_child(detaillee)
+	statut.add_theme_font_override("font", Style.fonte(800))
+	_usage.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 10, 5))
 	for ligne: Label in [statut, _usage, _echange, _local, _conditions]:
 		# Avant la première disposition, une largeur nulle réserverait une ligne par lettre.
-		ligne.size.x = 660
+		ligne.size.x = 440
 		ligne.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ligne.add_theme_font_size_override("font_size", 15)
+		ligne.add_theme_font_size_override("font_size", 13)
 		informations.add_child(ligne)
 		if ligne == _usage:
 			informations.add_child(_ligne_aspect)
-	_choix.custom_minimum_size.x = 275
+	Style.bouton_secondaire(_choix, 13)
+	_choix.size_flags_horizontal = SIZE_EXPAND_FILL
+	_choix.clip_text = true
 	_choix.item_selected.connect(_choisir_cible)
+	_ligne_aspect.add_theme_constant_override("separation", 8)
 	_ligne_aspect.add_child(_choix)
-	_porter.custom_minimum_size.x = 206
+	_porter.custom_minimum_size = Vector2(170, 36)
 	_porter.pressed.connect(_appliquer)
-	_porter.add_theme_stylebox_override("normal", Style.dore())
+	Style.bouton_principal(_porter, 13)
 	_ligne_aspect.add_child(_porter)
 	_construire_accessoires(informations)
 	var liens := HBoxContainer.new()
+	liens.add_theme_constant_override("separation", 8)
 	informations.add_child(liens)
 	for bouton: Button in [inventaire, marche]:
 		bouton.pressed.connect(_ouvrir.bind(bouton == marche))
+		bouton.size_flags_horizontal = SIZE_EXPAND_FILL
+		bouton.custom_minimum_size.y = 34
+		Style.bouton_secondaire(bouton, 13)
 		liens.add_child(bouton)
 	rafraichir()
 	if uid != 0:
@@ -186,24 +191,27 @@ func _init(p: Partie) -> void:
 
 func _construire_accessoires(parent: VBoxContainer) -> void:
 	_ligne_accessoires.name = "Accessoires"
-	_ligne_accessoires.add_theme_constant_override("separation", 10)
+	_ligne_accessoires.add_theme_constant_override("separation", 8)
 	parent.add_child(_ligne_accessoires)
 	for place: String in [Cosmetiques.TETE, Cosmetiques.COU]:
 		var b := Button.new()
 		b.name = "Accessoire_" + place
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(290, 50)
+		b.custom_minimum_size.y = 48
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		Style.bouton_secondaire(b, 12)
+		for etat: String in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(etat, Style.boite(Style.BOUTON_CLAIR, Style.JAUNE, 4, 14, 8, 2))
 		b.icon = Cosmetiques.image(Cosmetiques.de_place(place))
 		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 40)
+		b.add_theme_constant_override("icon_max_width", 36)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 14)
 		b.add_theme_constant_override("line_spacing", 0)
 		b.pressed.connect(_changer_accessoire.bind(place))
 		_ligne_accessoires.add_child(b)
 		accessoires[place] = b
-	_essai.add_theme_font_size_override("font_size", 14)
-	_essai.add_theme_stylebox_override("normal", Style.boite(Style.PECHE, Style.ORANGE, 1, 8, 8, 4))
+	_essai.add_theme_font_size_override("font_size", 13)
+	_essai.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 10, 5))
 	parent.add_child(_essai)
 
 
@@ -340,7 +348,8 @@ func _pages() -> void:
 	_commerce.visible = _details or bloque
 	if _commerce.visible:
 		_fermer_arbre()
-	_entete.visible = arbre_talents == null
+	# La fiche détaillée porte déjà le nom, les potentiels et la tenue de l'en-tête.
+	_entete.visible = arbre_talents == null and not _commerce.visible
 	_comparer.visible = not _commerce.visible and _entete.visible
 	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
 	_bandeau.visible = not _commerce.visible
@@ -399,6 +408,13 @@ func montrer_propriete() -> void:
 	rafraichir()
 
 
+func _ouvrir_competences() -> void:
+	_details = false
+	_fermer_arbre()
+	_basculer_arbre()
+	arbre.boutons[0].grab_focus.call_deferred()
+
+
 func _ouvrir(vers_marche: bool) -> void:
 	_erreur_lien = service == null or not service.ouvrir_page(vers_marche)
 	rafraichir()
@@ -455,7 +471,7 @@ func _choisir_cible(index: int) -> void:
 	var dessin := aspect.duplicate()
 	dessin.stade = mon.stade
 	dessin.accessoires = _parure_montree(mon.uid)
-	Village.portrait(partie, _apercu, dessin, 188)
+	Village.portrait(partie, _apercu, dessin, HAUTEUR_APERCU)
 	_usage.text = Langues.texte("ASPECT_PORTE" if porte else "ASPECT_APERCU", [_nom(mon), _type(aspect)])
 
 
@@ -475,11 +491,12 @@ func _appliquer() -> void:
 func _informations(c: Dictionary) -> void:
 	var confirme := partie.steam.confirmee(c.uid)
 	var lie := partie.steam.liee(c.uid)
+	detaillee.montrer(c, _nom(c), _role(c))
 	_actualiser_accessoires(c)
 	var dessin := c.duplicate()
 	if not lie:
 		dessin.accessoires = _parure_montree(c.uid)
-	Village.portrait(partie, _apercu, dessin, 188)
+	Village.portrait(partie, _apercu, dessin, HAUTEUR_APERCU)
 	_usage.visible = not lie or confirme
 	_local.visible = confirme
 	_conditions.visible = confirme or _erreur_lien

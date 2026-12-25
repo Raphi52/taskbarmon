@@ -266,11 +266,11 @@ func test_une_seule_coiffe_et_l_equipement_garde_son_bonus() -> void:
 	peint._etirement = Vector2(1.1, 0.9)
 	verifier_egal(peint.repere_du_corps() * Vector2(10, -20), Vector2(-11, -22), "l'accessoire suit le corps")
 	peint.free()
-	# Mon équipe : portrait posé à (82, 124), 2,85 fois ; insigne des pièces à partir de 116 (scripts/interface/mon_equipe.gd).
+	# Mon équipe : portrait posé à PIED_VEDETTE, 146 px de haut au plus ; insigne des pièces à partir de 177.
 	for espece: String in Cosmetiques.donnees().ancrages:
 		for stade: int in [1, 2]:
-			var bas: float = 124.0 + (Cosmetiques.ancrage(espece, Cosmetiques.TETE, stade)[1] - 1.0) * Creature.HAUTEUR_IMAGE * 2.85
-			verifier(bas < 114.0, "%s stade %d : le casque reste au-dessus de l'insigne" % [espece, stade])
+			var bas: float = 172.0 + (Cosmetiques.ancrage(espece, Cosmetiques.TETE, stade)[1] - 1.0) * 146.0
+			verifier(bas < 175.0, "%s stade %d : le casque reste au-dessus de l'insigne" % [espece, stade])
 
 
 func test_couveuse_doree_sur_toutes_les_bandes() -> void:

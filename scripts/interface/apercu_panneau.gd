@@ -1,6 +1,8 @@
 ## Aperçu du panneau seul, pour ses captures (AGENTS.md : une modification d'écran se prouve par une capture lue).
 ## La fenêtre montre le panneau sur un fond de bureau, dans la langue demandée, avec une partie de démonstration :
-## des espèces obtenues, une vue en liberté, une inconnue, deux rares. Rien n'est lu ni écrit sur le disque.
+## des espèces obtenues, une vue en liberté, une inconnue, deux rares. La partie du joueur n'est ni lue ni écrite.
+## Seul le moteur écrit son journal : sans --log-file, il le range dans user://logs/, où Godot ne garde que 5 journaux
+## pour tout le projet. Toujours passer --log-file <dossier>/godot.log, hors du dossier du joueur.
 ##
 ## Pour une capture, utiliser une copie de travail sans override.cfg. Le film garde la taille de la bande
 ## même avec --resolution. Dans cette copie, créer un override.cfg temporaire pour le panneau
@@ -9,7 +11,7 @@
 ## window/size/viewport_width=1252
 ## window/size/viewport_height=654
 ##
-## Godot_console.exe --path <dépôt> --write-movie <dossier>/image.png --fixed-fps 15 --quit-after 6
+## Godot_console.exe --path <dépôt> --log-file <dossier>/godot.log --write-movie <dossier>/image.png --fixed-fps 15 --quit-after 6
 ##     res://scenes/interface/apercu_panneau.tscn -- --sans-steam --langue fr --onglet collection
 ## Remplacer « --onglet collection » par « --infobulle » pour voir une commune, une rare au stade 2 et une sauvage.
 ##

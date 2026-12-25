@@ -9,7 +9,9 @@ AppID du jeu.
 
 Depuis les sources, placer Godot 4.7.2 portable dans `.outils/godot/`, puis lancer
 `powershell -NoProfile -ExecutionPolicy Bypass -File lancer.ps1`. Ajouter `-Demo` pour une partie accélérée
-isolée sans sauvegarde.
+isolée sans sauvegarde. Le journal d’une partie lancée ainsi est dans
+`%APPDATA%\Godot\app_userdata\Taskbar Mon\logs\partie\` (les 5 derniers) : la démo, les aperçus et les outils
+lancés depuis les sources ne peuvent plus l’effacer ([contrôle](tests/verifier-journal-partie.ps1)).
 
 Pour jouer sous Windows, garder ensemble les cinq fichiers du dossier exporté. Depuis ce dossier,
 lancer `.\TaskbarMon.exe -- --sans-steam` pour retrouver sa partie locale. Pour essayer le jeu

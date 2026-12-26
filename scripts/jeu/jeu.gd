@@ -1169,20 +1169,30 @@ func socle_couveuse() -> String:
 	return Cosmetiques.de_place(Cosmetiques.COUVEUSE) if partie.steam.cosmetiques.couveuse_posee() else "socle"
 
 
+## L'œuf montré sur la bande, au motif du métier de son Mon.
+func _coquille() -> Texture2D:
+	var metier := partie.metier_oeuf()
+	var cle := "oeuf-" + metier
+	if not _illustrations.has(cle):
+		_illustrations[cle] = Style.oeuf(metier)
+	return _illustrations[cle]
+
+
 func _peindre_couveuse(c: float) -> void:
 	var cadre := cadre_couveuse()
 	var avancement := partie.avancement_oeuf()
 	var largeur := cadre.size.x
 	var pied := Vector2(c, _sol())
-	draw_texture_rect(_illustration(socle_couveuse()), Rect2(pied - Vector2(largeur * 0.5, largeur * 0.32),
-		Vector2(largeur, largeur * 0.36)), false)
+	var nid := _illustration(socle_couveuse())
+	var haut := largeur * nid.get_height() / nid.get_width()
+	draw_texture_rect(nid, Rect2(pied - Vector2(largeur * 0.5, haut - largeur * 0.04), Vector2(largeur, haut)), false)
 	if avancement < 0:
 		return
 	# La coquille s'agite à l'approche de l'éclosion. Le socle vide ne montre jamais d'œuf.
 	var tremble := sin(_temps * 18.0) * maxf(0.0, avancement - 0.75)
 	var cote := largeur * 0.79
 	draw_set_transform(pied - Vector2(0, largeur * 0.11), tremble)
-	draw_texture_rect(_illustration("oeuf"), Rect2(-cote * 0.5, -cote, cote, cote), false)
+	draw_texture_rect(_coquille(), Rect2(-cote * 0.5, -cote, cote, cote), false)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	var jauge := Rect2(cadre.position.x + 2, pied.y - 3, largeur - 4, 5)
 	Lisse.rect(self, jauge.grow(1), Style.BLANC, 3.5)

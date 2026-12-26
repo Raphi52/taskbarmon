@@ -11,16 +11,16 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 # Nom, effet, illustration et centre du médaillon dans l'espace de dessin.
 const DESSIN := {
-	"production": ["TALENT_PRODUCTION", "TALENT_EFFET_PRODUCTION", "panier", Vector2(0.5, 0.335)],
-	"mine_atelier": ["TALENT_MINE", "TALENT_EFFET_MINE", "mine", Vector2(0.21, 0.13)],
-	"ferme_cuisine": ["TALENT_FERME", "TALENT_EFFET_FERME", "ferme", Vector2(0.79, 0.13)],
-	"apprentissage": ["TALENT_APPRENTISSAGE", "TALENT_EFFET_APPRENTISSAGE", "bourgeon", Vector2(0.185, 0.565)],
-	"xp_travail": ["TALENT_TRAVAIL", "TALENT_EFFET_TRAVAIL", "maillet", Vector2(0.13, 0.86)],
-	"xp_aventure": ["TALENT_AVENTURE", "TALENT_EFFET_AVENTURE", "casque", Vector2(0.375, 0.86)],
-	"couveuse": ["TALENT_COUVEUSE", "TALENT_EFFET_COUVEUSE", "oeuf", Vector2(0.815, 0.565)],
-	"jeu_ouvert": ["TALENT_OUVERT", "TALENT_EFFET_OUVERT", "arrosoir", Vector2(0.625, 0.86)],
-	"hors_ligne": ["TALENT_ABSENT", "TALENT_EFFET_ABSENT", "champignon", Vector2(0.87, 0.86)],
-	"renfort": ["TALENT_RENFORT", "TALENT_EFFET_RENFORT", "socle", Vector2(0.5, 0.12)],
+	"production": ["TALENT_PRODUCTION", "TALENT_EFFET_PRODUCTION", "objets/panier", Vector2(0.5, 0.335)],
+	"mine_atelier": ["TALENT_MINE", "TALENT_EFFET_MINE", "caravane/mine", Vector2(0.21, 0.13)],
+	"ferme_cuisine": ["TALENT_FERME", "TALENT_EFFET_FERME", "caravane/ferme", Vector2(0.79, 0.13)],
+	"apprentissage": ["TALENT_APPRENTISSAGE", "TALENT_EFFET_APPRENTISSAGE", "objets/bourgeon", Vector2(0.185, 0.565)],
+	"xp_travail": ["TALENT_TRAVAIL", "TALENT_EFFET_TRAVAIL", "objets/maillet", Vector2(0.13, 0.86)],
+	"xp_aventure": ["TALENT_AVENTURE", "TALENT_EFFET_AVENTURE", "objets/casque", Vector2(0.375, 0.86)],
+	"couveuse": ["TALENT_COUVEUSE", "TALENT_EFFET_COUVEUSE", "caravane/oeuf", Vector2(0.815, 0.565)],
+	"jeu_ouvert": ["TALENT_OUVERT", "TALENT_EFFET_OUVERT", "objets/arrosoir", Vector2(0.625, 0.86)],
+	"hors_ligne": ["TALENT_ABSENT", "TALENT_EFFET_ABSENT", "objets/champignon", Vector2(0.87, 0.86)],
+	"renfort": ["TALENT_RENFORT", "TALENT_EFFET_RENFORT", "caravane/socle", Vector2(0.5, 0.12)],
 }
 ## Le Mon debout sur le socle de Renfort : celui de l'équipe de départ.
 const FIGURANT := "res://assets/creatures/bouloche/stade1.png"
@@ -71,7 +71,7 @@ class Noeud extends Button:
 		effets = fiche.effets
 		branche = id if parent.is_empty() else parent
 		couleur = BRANCHES[branche][1]
-		icone = Style.illustration(DESSIN[id][2])
+		icone = load("res://assets/%s.png" % DESSIN[id][2])
 		if Partie.TalentsVillage.PLACES in effets:
 			figurant = load(FIGURANT)
 		maximum = fiche.maximum

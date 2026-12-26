@@ -1,0 +1,59 @@
+{
+  "rendu": "High-end stylised cartoon 3D game item icons, EXACTLY the rendering style, light, outline thickness and finish of the reference sheet: clearly sculpted three-dimensional volumes, smooth clean chunky toy-like shapes, soft cel shading in two or three broad light steps, gentle rim light, glossy highlights, saturated colours, and a clean bold black ink outline around the silhouette and the main shapes only. Simple bold silhouette with few big details: every item must stay readable when shrunk to 48 pixels. Absolutely no hatching, no scratches, no grime, no sketch texture, no pixel art, not a flat 2D drawing. No text, no letter, no number, no face, no character, no hand, no frame, no card, no background shape, no ground, no cast shadow, no glow halo or loose sparkle around the items. Transparent background. The reference sheet only gives the style: do NOT copy its objects.",
+  "reference": "art/sources/interface/planches/onglets.png",
+  "planches": [
+    {"nom": "tete", "grille": [2, 2], "consigne": "Four HEADGEAR items, a clear upgrade ladder. The first two are humble starter gear, the third is finely crafted, the fourth is a spectacular legendary treasure, visibly the richest of the sheet.", "objets": {
+      "casque": "STARTER: a plain round miner's helmet of dull grey iron with a leather rim and one small simple lantern lamp on the front; no gold",
+      "toque": "STARTER: a simple soft puffy white cloth chef's hat with a plain red cloth band; no gold",
+      "bourgeon": "CRAFTED: a polished green metal helmet shaped like a closed flower bud, overlapping petal plates, a gold rim and one pink bud tip on top",
+      "champignon": "LEGENDARY: a majestic wide mushroom-cap crown, glossy crimson cap with big golden studs instead of white dots, an ornate golden crown band below set with one large glowing turquoise gem, two small golden leaf wings on the sides"}},
+    {"nom": "corps", "grille": [2, 2], "consigne": "Four BODY ARMOUR items, a clear upgrade ladder. The first is humble starter gear, the second is finely crafted, the last two are spectacular legendary treasures, visibly the richest of the sheet.", "objets": {
+      "brassard": "STARTER: one simple brown leather forearm bracer, laced, with two plain iron studs; no gold",
+      "plastron": "CRAFTED: a sturdy breastplate made from a big glossy hazelnut shell, polished steel shoulder rims, a gold trim and one hazel leaf badge in the middle",
+      "tablier": "LEGENDARY: a master craftsman's apron worn like armour, royal blue leather with thick ornate gold borders, a golden gear emblem holding a glowing orange gem on the chest, golden buckled straps and golden tools in the pocket",
+      "cuirasse": "LEGENDARY: a majestic emerald cuirass of big layered metal leaves edged with gold, sweeping golden leaf shoulder guards, and a large glowing amber gem in the centre of the chest"}},
+    {"nom": "main", "grille": [2, 2], "consigne": "Four HAND-HELD items, a clear upgrade ladder. The first two are humble starter gear, the third is finely crafted, the fourth is a spectacular legendary treasure, visibly the richest of the sheet.", "objets": {
+      "panier": "STARTER: a simple empty woven wicker basket with one arched handle; no gold, nothing inside",
+      "maillet": "STARTER: a simple wooden mallet whose head is one big brown acorn with its textured cap, plain wooden handle; no gold",
+      "arrosoir": "CRAFTED: a polished teal metal watering can with brass spout rose, brass handle and rim, and one fresh two-leaf green sprout growing from its top",
+      "gants": "LEGENDARY: a pair of magnificent gardener's gauntlets, both seen together, emerald green with thick ornate golden cuffs and golden knuckle plates shaped like leaves, a big glowing pink flower gem on the back of each"}},
+    {"nom": "cou", "grille": [2, 2], "consigne": "Four NECK items, a clear upgrade ladder. The first is humble starter gear, the next two are finely crafted, the last is a spectacular legendary treasure, visibly the richest of the sheet.", "objets": {
+      "collier": "STARTER: a plain brown leather collar closed into a ring, with one small dull iron gear hanging from it; no gold",
+      "grelot": "CRAFTED: one big round polished golden jingle bell with its slot, hanging from a neat red ribbon bow",
+      "medaille": "CRAFTED: a polished golden medal with a big raised star, hanging from a short blue and white ribbon",
+      "foulard": "LEGENDARY: a flowing royal crimson silk neckerchief tied in a big knot, thick golden embroidered borders and golden tassels, held by a large ornate golden brooch with a glowing sapphire"}},
+    {"nom": "dos", "grille": [2, 2], "consigne": "Four BACK items, a clear upgrade ladder. The first is humble starter gear, the second is finely crafted, the last two are spectacular legendary treasures, visibly the richest of the sheet.", "objets": {
+      "sacoche": "STARTER: a simple brown leather satchel with one flap, one plain iron buckle and its strap; no gold",
+      "hotte": "CRAFTED: a sturdy wooden miner's back-basket with polished brass hoops and leather straps, filled with big purple crystals",
+      "cape": "LEGENDARY: a majestic flowing royal purple cape, wide and swirling, with a thick white fur collar, ornate golden border, and a big golden clasp with a glowing red gem, seen from the front",
+      "ailes": "LEGENDARY: a pair of spread mechanical wings, large feathers of polished gold and sky-blue enamel, joined in the middle by an ornate golden gear with a glowing cyan gem"}},
+    {"nom": "pieds", "grille": [2, 2], "consigne": "Four pairs of FOOTWEAR, each item is a pair of shoes standing close together, touching. A clear upgrade ladder. The first is humble starter gear, the next two are finely crafted, the last is a spectacular legendary treasure, visibly the richest of the sheet.", "objets": {
+      "sabots": "STARTER: a pair of plain carved wooden clogs, bare light wood; no paint, no gold",
+      "patins": "CRAFTED: a pair of polished red roller skates with white laces, steel plates and yellow wheels",
+      "chaussons": "CRAFTED: a pair of soft plush lavender slippers with thick white fluffy trim, a golden button and a small embroidered golden star on each",
+      "bottes": "LEGENDARY: a pair of magnificent tall armoured boots, midnight blue with ornate golden toe caps, golden soles and golden cuffs, a big glowing purple crystal on each, small golden wings at the heels"}},
+    {"nom": "ressources", "grille": [2, 2], "consigne": "Four RESOURCE items of the same visual size, each with its own dominant colour (purple, golden yellow, steel blue and brown, red).", "objets": {
+      "minerai": "a chunky cluster of three big purple crystals growing from one small grey rock",
+      "recolte": "a fat golden sheaf of wheat tied in the middle with a red ribbon",
+      "outils": "a crossed steel wrench and hammer with wooden handle, bound together over one steel-blue gear",
+      "plats": "a small red enamel cooking pot with two handles, brimming with orange stew, one dumpling and a green leaf on top"}},
+    {"nom": "essences", "grille": [1, 3], "ratio": "3:2", "consigne": "Three precious MAGIC ESSENCE items of the same visual size: each one is a fist-sized round glass flask with a cork and a small golden collar, same family, clearly different contents, colour and stopper ornament.", "objets": {
+      "essence_souterrains": "underground essence: flask filled with glowing violet liquid with one amethyst crystal inside, small purple crystals crowning the golden collar",
+      "essence_rivages": "shore essence: flask filled with a swirling turquoise wave with white foam, a small coral-pink seashell on the golden collar",
+      "essence_hauteurs": "heights essence: flask filled with swirling white cloud and bright yellow sunlight, small golden feather wings on the collar"}},
+    {"nom": "oeufs", "grille": [2, 2], "consigne": "Four wonderful CREATURE EGGS, standing upright, exactly the same plump egg silhouette and size, each irresistible to open: something clearly waits inside, with bold sculpted relief on the shell. The whole egg outline stays a smooth egg: relief is low.", "objets": {
+      "oeuf-mine": "MINE egg: deep violet rocky shell with big faceted amethyst crystals set in it and glowing magenta zigzag cracks",
+      "oeuf-ferme": "FARM egg: fresh green shell wrapped in big overlapping sculpted leaves opening on a warm golden shell with small white flowers",
+      "oeuf-atelier": "WORKSHOP egg: shell of polished copper and steel-blue plates with rivets, one large golden cogwheel in the middle and a warm orange glowing window in its hub",
+      "oeuf-cuisine": "KITCHEN egg: cream shell half covered from the top by thick glossy strawberry-red icing dripping down, with big colourful sugar pearls and a golden baked waffle bottom"}},
+    {"nom": "oeuf", "grille": [1, 1], "consigne": "One wonderful MYSTERY CREATURE EGG, standing upright, plump smooth egg silhouette, irresistible to open.", "objets": {
+      "oeuf": "warm cream shell with a bold sculpted golden star in the middle, thick coral-red and turquoise wavy bands above and below it, and a few glowing golden dots"}},
+    {"nom": "casque_chantier", "grille": [1, 1], "consigne": "One small MASCOT ACCESSORY drawn alone, to be laid over the head of a cute animal mascot that looks to the right.", "objets": {
+      "casque_chantier": "a tiny bright orange construction hard hat, smooth round dome with three raised ribs, one wide white stripe, short brim pointing to the RIGHT, seen level from the side so that its bottom edge is one gently curved line; the inside is NOT visible, no strap, no lamp"}},
+    {"nom": "echarpe", "grille": [1, 1], "consigne": "One small MASCOT ACCESSORY drawn alone, to be laid over the neck of a cute animal mascot, seen from the front.", "objets": {
+      "echarpe_arc_en_ciel": "a very chunky, puffy rainbow knitted scarf worn snugly around a small invisible neck: a plump crescent, thickest in the middle, whose two ends curve UP and get thinner until each ends in a rounded tip, as if the scarf turned round and disappeared behind the neck on both sides. The whole crescent is about 1.7 times wider than tall, symmetrical. NO back part, NO hole, NO cut flat end. Slightly left of the middle, one big plump knot with TWO short hanging fringed tails below it. Clean broad lengthwise stripes red, orange, yellow, green, blue, purple"}},
+    {"nom": "couveuses", "grille": [2, 1], "consigne": "Two editions of the same EGG INCUBATOR NEST, very WIDE AND LOW: each one more than twice as wide as tall, same silhouette, same size, same slightly elevated viewing angle, one above the other. A thick braided straw ring nest, EMPTY, flat cushion visible inside, sitting on a low oval slab.", "objets": {
+      "socle": "plain edition: golden braided straw nest on a low base of pale rounded stones, one small coral flower with green leaves on each side",
+      "couveuse_doree": "GOLDEN luxury edition: nest of polished gold braids with a crimson velvet cushion, on a low base of sculpted shiny gold with a row of red gems and golden laurel leaves on each side"}}
+  ]
+}

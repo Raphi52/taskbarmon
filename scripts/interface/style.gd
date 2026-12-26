@@ -158,6 +158,11 @@ static func illustration(id: String) -> Texture2D:
 	return load("res://assets/caravane/%s.png" % id) as Texture2D
 
 
+## L'œuf annonce le métier du Mon qui grandit dedans. Sans métier connu : l'œuf à l'étoile.
+static func oeuf(metier := "") -> Texture2D:
+	return illustration("oeuf") if metier.is_empty() else load("res://assets/objets/oeuf-%s.png" % metier) as Texture2D
+
+
 static func icone(nom: String) -> Texture2D:
 	return load("res://assets/interface/%s.png" % nom) as Texture2D
 

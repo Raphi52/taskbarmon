@@ -114,6 +114,7 @@ try {
         'assets/caravane/*.png' 'assets/caravane/*.png.import' 'assets/competences/*.png' 'assets/competences/*.png.import' `
         'assets/interface/*.png' 'assets/interface/*.png.import' 'assets/paysages/*.png' 'assets/paysages/*.png.import' 'assets/village/*.png' 'assets/village/*.png.import' `
         'assets/cosmetiques/*.png' 'assets/cosmetiques/*.png.import' `
+        'assets/objets/*.png' 'assets/objets/*.png.import' `
         'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
         'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import' `
         'assets/creatures/*/stade[12]*-nu.png' 'assets/creatures/*/stade[12]*-nu.png.import'

@@ -1851,6 +1851,11 @@ func avancement_oeuf() -> float:
 	return _avancement(_oeuf_suivi())
 
 
+## Métier du Mon qui grandit dans cet œuf, par défaut le plus avancé ; vide sans œuf.
+func metier_oeuf(oeuf := _oeuf_suivi()) -> String:
+	return str(especes.get(oeuf.get("espece", ""), {}).get("metier", ""))
+
+
 ## Une valeur par place de couveuse, -1 pour une place vide.
 func avancement_oeufs() -> Array[float]:
 	var liste: Array[float] = []

@@ -134,7 +134,7 @@ func actualiser(p: Partie, choix: String) -> void:
 				Langues.nombre(offre.cout[offre.ressource]), Langues.ressource(offre.ressource)]
 	village.text = Langues.texte("ONGLET_VILLAGE") + " →"
 
-	_images[2].texture = Style.illustration("oeuf")
+	_images[2].texture = Style.oeuf(p.metier_oeuf())
 	_objectifs[2].text = Langues.texte("GUIDE_OEUF")
 	var taux := p.avancement_oeuf()
 	_progres[2].text = Langues.etat_oeuf(taux)

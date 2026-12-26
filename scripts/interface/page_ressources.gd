@@ -324,6 +324,8 @@ func _actualiser_couveuses() -> void:
 		var libre := place < partie.places_couveuse()
 		etat.visible = libre
 		barre.visible = libre
+		var oeuf := partie.oeufs[place] if place < partie.oeufs.size() else {}
+		(couveuses[place].oeuf as TextureRect).texture = Style.oeuf(partie.metier_oeuf(oeuf))
 		# Un œuf absent ou une place fermée se voit avant de se lire.
 		(couveuses[place].oeuf as Control).modulate = Color(1, 1, 1, 1.0 if avance >= 0 else 0.35)
 		etat.text = Langues.texte("COUVEUSE_PLACE", [place + 1, Langues.etat_oeuf(avance)])

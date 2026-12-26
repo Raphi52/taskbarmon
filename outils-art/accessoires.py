@@ -1,9 +1,6 @@
-"""Accessoires décoratifs (donnees/cosmetiques.json) : images, ancrages des 40 espèces, planches de contrôle.
+"""Accessoires décoratifs (donnees/cosmetiques.json) : ancrages des 40 espèces, planches de contrôle.
 
-Commandes (depuis la racine du dépôt) :
-  python outils-art/accessoires.py generer [id...]   demande les images à ChatGPT -> art/sources/cosmetiques/<id>.png
-  python outils-art/accessoires.py images            dessins vectoriels de art/cosmetiques/ -> assets/cosmetiques/
-                                                     (une image de art/sources/cosmetiques/ passe devant)
+Leurs images se font avec outils-art/objets.py. Commandes (depuis la racine du dépôt) :
   python outils-art/accessoires.py objets [nom...]   art/sources/cartoon/objets/<nom>.svg -> assets/caravane/<nom>.png
   python outils-art/accessoires.py ancrages          calcule tête et cou depuis les PNG, applique CORRECTIONS
   python outils-art/accessoires.py planche <dossier> [id...]  peint chaque accessoire sur les espèces, aux deux stades
@@ -31,36 +28,9 @@ import chaine
 RACINE = chaine.RACINE
 DONNEES = RACINE / "donnees" / "cosmetiques.json"
 IMAGES = RACINE / "assets" / "cosmetiques"
-SOURCES = RACINE / "art" / "sources" / "cosmetiques"
-DESSINS = RACINE / "art" / "cosmetiques"
 OBJETS = RACINE / "art" / "sources" / "cartoon" / "objets"
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 COTE = 512
-
-STYLE = (
-    "Smooth clean 2D cartoon/anime illustration like a polished mobile game item, bold uniform dark plum outline "
-    "(#2b2033), clean cel shading with one shadow tone and one glossy highlight per color, bright saturated cheerful "
-    "colors, NOT pixel art, NOT a 3D render. Must stay readable when shrunk to 20 pixels. Single object centered, fully "
-    "transparent background, no ground, no cast shadow, no text, no character."
-)
-DEMANDES = {
-    "casque_chantier": ("casque", "1:1",
-        "A tiny cute construction hard hat to be worn on a small mascot's head. Same drawing style as the reference helmet, "
-        "but clearly another object: bright ORANGE safety helmet, smooth round dome with three raised ribs, one wide white "
-        "reflective stripe, short brim pointing to the RIGHT, NO lamp, NO strap, NO buckle. Turned to the RIGHT, seen level "
-        "from the side so the bottom edge is one gently curved line; the inside is NOT visible."),
-    "echarpe_arc_en_ciel": ("casque", "1:1",
-        "A chunky rainbow knitted scarf wrapped around an invisible small neck, seen from the front. Only the FRONT half of "
-        "the loop: one thick horizontal band curving downward like a smile, about three times wider than tall, rounded ends; "
-        "the back of the loop and the hole are NOT visible. On the LEFT part, a small knot with one short hanging tail with a "
-        "fringe. Clean lengthwise stripes red, orange, yellow, green, blue, purple. The reference only gives the drawing "
-        "style; do not draw a helmet."),
-    "couveuse_doree": ("socle", "3:2",
-        "Redraw this exact egg incubator pedestal as its GOLDEN edition. Keep exactly the same oval silhouette, viewing angle, "
-        "proportions and framing. The rock base becomes polished gold with sculpted scallops, the rim a thick glossy gold ring "
-        "with small red and blue gems, the grass top a plush cream and golden velvet cushion with tiny white daisies along the "
-        "edge. The top stays flat and EMPTY: no egg. No sparkles outside the silhouette."),
-}
 
 # Relecture de la planche : espèce -> {"tete" ou "cou": [stade 1, stade 2]}, None garde le calcul.
 CORRECTIONS: dict[str, dict[str, list]] = {
@@ -125,18 +95,6 @@ CORRECTIONS: dict[str, dict[str, list]] = {
 }
 
 
-def generer(ids: list[str]) -> int:
-    SOURCES.mkdir(parents=True, exist_ok=True)
-    code = 0
-    for nom in ids or DEMANDES:
-        reference, ratio, texte = DEMANDES[nom]
-        r = subprocess.run(["node", str(chaine.SCRIPT_IMAGE), "--prompt", f"{texte} {STYLE}", "--fond", "transparent",
-                            "--ratio", ratio, "--reference", str(RACINE / "assets" / "caravane" / f"{reference}.png"),
-                            "--sortie", str(SOURCES / f"{nom}.png")])
-        code = code or r.returncode
-    return code
-
-
 def rendre_svg(source: Path, taille: tuple[int, int] = (COTE, COTE)) -> Image.Image:
     """Chrome sans fenêtre dessine le SVG en double taille, réduit ensuite avec lissage."""
     large, haut = 2 * taille[0], 2 * taille[1]
@@ -161,30 +119,6 @@ def objets(noms: list[str]) -> int:
     """Le cadrage est celui du viewBox : les écrans lisent ces images sans recadrage."""
     for source in [OBJETS / f"{nom}.svg" for nom in noms] or sorted(OBJETS.glob("*.svg")):
         rendre_svg(source, taille_svg(source)).save(RACINE / "assets" / "caravane" / f"{source.stem}.png", optimize=True)
-    return 0
-
-
-def au_ras(image: Image.Image, marge: int = 0) -> Image.Image:
-    g, h, d, b = image.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
-    return image.crop((g - marge, h - marge, d + marge, b + marge))
-
-
-def images() -> int:
-    IMAGES.mkdir(parents=True, exist_ok=True)
-    for nom in ("casque_chantier", "echarpe_arc_en_ciel"):
-        source, cible = SOURCES / f"{nom}.png", IMAGES / f"{nom}.png"
-        if source.exists():
-            chaine.nettoyer_equipement(source, cible)
-            image = Image.open(cible).convert("RGBA")
-        else:
-            image = rendre_svg(DESSINS / f"{nom}.svg")
-        # Presque au ras du dessin : l'ancrage donne la largeur visible. Sans ce filet vide, le bord se lisse mal en jeu.
-        au_ras(image, 6).save(cible)
-    dessin = DESSINS / "couveuse_doree.svg"
-    source = SOURCES / "couveuse_doree.png"
-    doree = (au_ras(Image.open(source).convert("RGBA")).resize(taille_svg(dessin), Image.LANCZOS) if source.exists()
-             else rendre_svg(dessin, taille_svg(dessin)))
-    doree.save(IMAGES / "couveuse_doree.png", optimize=True)
     return 0
 
 
@@ -293,12 +227,8 @@ def planche(dossier: Path, cote: int = 225, choix: list[str] | None = None) -> i
 
 
 def principal(argv: list[str]) -> int:
-    if argv[:1] == ["generer"]:
-        return generer(argv[1:])
     if argv[:1] == ["objets"]:
         return objets(argv[1:])
-    if argv == ["images"]:
-        return images()
     if argv == ["ancrages"]:
         return ancrages()
     if len(argv) >= 2 and argv[0] == "planche":

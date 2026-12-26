@@ -50,4 +50,10 @@ une de ses rares est déjà dorée. **Regarder la planche**, puis régler si bes
 Les anciennes images `-nu` (Mon sans son chapeau) s'effacent quand le Mon est redessiné : retirer alors l'espèce de la
 liste de `tests/jeu/test_cosmetiques.gd`.
 
+## Les petits objets
+Équipements, ressources, essences, œufs, accessoires et nids se font par planches de plusieurs objets, décrites dans
+`art/sources/objets/demandes.json` : `python outils-art/objets.py generer`, `decouper`, `planche <image>` (à relire à 128 et
+48 px), `verifier` (0 = bon). Un nouvel objet : une ligne dans une planche, puis `generer <planche> --refaire`. Changer
+l'écharpe ou le casque oblige à relire leur pose avec `accessoires.py planche`.
+
 Tests : `python -I -m unittest discover -s outils-art -p "test_*.py"`.

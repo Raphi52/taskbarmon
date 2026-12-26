@@ -147,6 +147,8 @@ func actualiser() -> void:
 		if not libre:
 			Style.desactiver(places[i], true)
 	_oeuf.visible = _bebe.is_empty()
+	# Le bébé prend l'espèce du parent A.
+	_oeuf.texture = Style.oeuf(partie.metier_oeuf(partie.trouver(choix[0]) if libre else dossier.a))
 	_montrer_sorti(_bebe, 110)
 	_traduire_entetes()
 	_actualiser_notes()

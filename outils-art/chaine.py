@@ -1,4 +1,4 @@
-"""Fabrique d'images du jeu : les Mons (3D cartoon à contour noir), les icônes des compétences, l'équipement peint.
+"""Fabrique d'images du jeu : les Mons (3D cartoon à contour noir), les icônes des compétences.
 
 Mode d'emploi des Mons : outils-art/LISEZMOI.md. Commandes, depuis la racine du dépôt :
   python outils-art/chaine.py mons <demandes.json> [id|id-stade...] [--refaire]
@@ -15,7 +15,7 @@ Icônes des compétences (donnees/competences.json, 5 par espèce) :
   python outils-art/chaine.py verifier-icones               une icône par id, 128² RGBA, fond transparent, même
                                                            cadrage, disque rond sous chaque passif (0 = bon)
 
-Équipement peint : nettoyer-equipements <dossier> [nom...] · planche-equipements <png> [nom...]
+Petits objets (équipements, ressources, œufs, accessoires) : outils-art/objets.py.
 La génération passe par ChatGPT (scripts/image-chatgpt.mjs d'Autowin) ; jamais par generer-image.mjs, payant.
 """
 from __future__ import annotations
@@ -423,55 +423,6 @@ def verifier_eclat(especes: list[dict], racine: Path = RACINE) -> list[str]:
                 if v["teinte"] != "platine" and couleur <= 0.42:
                     problemes.append(f"{cas} : couleur trop terne ({couleur:.2f} <= 0.42)")
     return problemes
-
-
-TAILLE_EQUIPEMENT = 512
-MARGE_EQUIPEMENT = 20
-EQUIPEMENTS_PEINTS = [
-    "brassard", "casque", "panier", "gants", "maillet", "arrosoir",
-    "tablier", "plastron", "cuirasse", "toque", "bourgeon", "champignon",
-]
-
-
-def nettoyer_equipement(source: Path, cible: Path) -> Path:
-    """Détoure et cadre un objet d'équipement peint en 512² RGBA centré avec marge propre."""
-    with Image.open(source) as image:
-        rgba, _ = detourer(image, poussieres=0.002)
-    cadree = cadrer_icone(rgba, taille=TAILLE_EQUIPEMENT, marge=MARGE_EQUIPEMENT)
-    cible.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(cadree, "RGBA").save(cible)
-    return cible
-
-
-def planche_equipements(sortie: Path, ids: list[str] | None = None, racine: Path = RACINE) -> Path:
-    """Planche de contrôle des équipements peints à 116 px (fiche Fabrication) et 34 px (cases Inventaire)."""
-    noms = ids or EQUIPEMENTS_PEINTS
-    cols = 4
-    rows = (len(noms) + cols - 1) // cols
-    case_w, case_h = 220, 176
-    image = Image.new("RGB", (cols * case_w, rows * case_h), (0x7a, 0x80, 0x96))
-    dessin = ImageDraw.Draw(image)
-    police = ImageFont.load_default(size=14)
-    for idx, nom in enumerate(noms):
-        x, y = (idx % cols) * case_w, (idx // cols) * case_h
-        dessin.rectangle((x, y, x + case_w - 1, y + case_h - 1), outline=(0x5a, 0x60, 0x76))
-        dessin.text((x + 8, y + 6), nom, fill=(255, 255, 255), font=police)
-        chemin = racine / "assets" / "caravane" / f"{nom}.png"
-        if not chemin.exists():
-            dessin.text((x + 8, y + 60), "ABSENT", fill=(255, 80, 80), font=police)
-            continue
-        with Image.open(chemin) as src:
-            rgba = src.convert("RGBA")
-        grand = rgba.resize((116, 116), Image.LANCZOS)
-        image.paste(grand, (x + 12, y + 36), grand)
-        petit = rgba.resize((34, 34), Image.LANCZOS)
-        for j, fond in enumerate(((0x20, 0x20, 0x2a), (0xff, 0xf5, 0xd4))):
-            bx, by = x + 150, y + 44 + j * 52
-            dessin.rectangle((bx - 6, by - 6, bx + 40, by + 40), fill=fond)
-            image.paste(petit, (bx, by), petit)
-    sortie.parent.mkdir(parents=True, exist_ok=True)
-    image.save(sortie)
-    return sortie
 
 
 def lire_especes(racine: Path = RACINE) -> dict:
@@ -1016,24 +967,9 @@ def principal(argv: list[str]) -> int:
         except (OSError, KeyError, ValueError) as motif:
             print(f"demandes refusées — {motif}")
             return 2
-    if commande == "nettoyer-equipements" and ids:
-        dossier = Path(ids[0])
-        cibles = ids[1:] or [n for n in EQUIPEMENTS_PEINTS if n not in ("brassard", "casque")]
-        echecs = 0
-        for nom in cibles:
-            try:
-                nettoyer_equipement(dossier / f"{nom}.png", RACINE / "assets" / "caravane" / f"{nom}.png")
-                print(f"{nom}: ok")
-            except (OSError, ValueError) as e:
-                echecs += 1
-                print(f"{nom}: échec — {e}")
-        return 1 if echecs else 0
     if commande == "planche" and ids:
         choix = [e["id"] for e in lire_especes()["especes"] if not ids[1:] or e["id"] in ids[1:]]
         print(planche(Path(ids[0]), [(i, stade) for i in choix for stade in (1, 2)]))
-        return 0
-    if commande == "planche-equipements" and ids:
-        print(planche_equipements(Path(ids[0]), ids[1:] or None))
         return 0
     if commande == "verifier":
         problemes = verifier()

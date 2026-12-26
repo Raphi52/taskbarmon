@@ -112,14 +112,14 @@ ces dix silhouettes.
 
 **Avis** — Aucun double évident relevé sur les dix évolutions stade 2 ni sur leurs trente variantes rares. Aucun objet de capture (balle ou capsule) présent. La comparaison ne couvre pas les catalogues entiers.
 
-# Équipements — contrôle du 26 décembre 2026
+# Objets — contrôle du 26 décembre 2026
 
-Contrôle visuel des pièces d’équipement `assets/caravane/{casque,brassard,panier,gants,maillet,arrosoir,tablier,plastron,cuirasse,toque,bourgeon,champignon}.png`,
-redessinées en SVG le 25 décembre 2026 (sources dans `art/sources/cartoon/objets/`). Elles remplacent les dessins
-peints contrôlés le 17 décembre 2026.
+Contrôle visuel des 24 équipements, 4 ressources, 3 essences et 4 œufs de `assets/objets/`, de l’œuf à l’étoile, du nid et
+des trois accessoires de `assets/cosmetiques/`, refaits en 3D cartoon à contour noir (`outils-art/objets.py`). Ils
+remplacent les dessins SVG de la veille.
 
 - Objets d’artisanat, de cuisine, de jardinage et d’équipement sans créature, sans arme menaçante ni objet de capture.
-- Trait prune, aplats, une ombre et un reflet, comme les Mons.
+- Aucun nom de licence dans les demandes (`art/sources/objets/demandes.json`).
 
 **Avis** — Aucune ressemblance relevée. La comparaison ne couvre pas les catalogues d’objets des autres jeux.
 

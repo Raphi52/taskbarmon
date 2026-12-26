@@ -21,7 +21,7 @@ func test_verger_et_illustrations_des_pages_metier() -> void:
 		cas._cliquer(vue.atelier.boutons[id])
 		var apercu := vue.atelier.illustration
 		verifier(apercu.is_visible_in_tree() and apercu.size.y >= 90 and
-			apercu.texture.resource_path == "res://assets/caravane/%s.png" % id, "peinture de départ " + id)
+			apercu.texture.resource_path == "res://assets/objets/%s.png" % id, "peinture de départ " + id)
 	for onglet: int in attendu:
 		cas._cliquer(vue._boutons_onglets[onglet])
 		if onglet == Onglet.COLLECTION:

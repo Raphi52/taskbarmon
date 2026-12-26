@@ -427,11 +427,11 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 	verifier_egal(vue._selection, "tricopaga", "survol agrandi")
 	var mon := vue._portrait._creature
 	verifier_egal([mon.uid, mon.stade, mon.variante], [rare.uid, rare.stade, rare.variante], "exemplaire sélectionné en grand")
-	verifier_egal(vue._grille.columns, 5, "cinq colonnes")
+	verifier_egal(vue._grille.columns, 4, "quatre colonnes")
 	var cadre := vue._grille.get_parent() as ScrollContainer
 	verifier_egal(vue._grille.get_child_count(), 40, "quatre séries")
-	for vignette: Control in vue._grille.get_children().slice(0, 10):
-		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les dix premières cartes visibles")
+	for vignette: Control in vue._grille.get_children().slice(0, 8):
+		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les huit premières cartes visibles")
 	cas._cliquer(vue._portrait)
 	verifier_egal(vue.fiche_mon.uid, rare.uid, "le grand portrait ouvre la fiche correspondante")
 	for code: String in Panneau.Langues.CODES:

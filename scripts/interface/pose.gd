@@ -29,11 +29,12 @@ static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14
 	Carnet.rendre_accessible(b)
 	b.add_theme_font_size_override("font_size", taille)
 	b.add_theme_constant_override("line_spacing", 0)
-	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.LISERE, 1, 14, 4, 1))
-	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.LISERE, 0.4), Style.LISERE, 1, 14, 4, 1))
+	b.add_theme_stylebox_override("normal", Style.relief(fond, 14, 4))
+	b.add_theme_stylebox_override("hover", Style.relief(fond.lerp(Style.LISERE, 0.4), 14, 4))
 	for etat: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(etat, Style.boite(Style.JAUNE, Color.TRANSPARENT, 0, 14, 4, 1))
-	b.add_theme_stylebox_override("disabled", Style.boite(Style.INACTIF, Color.TRANSPARENT, 0, 14, 4, 1))
+		b.add_theme_stylebox_override(etat, Style.relief(Style.JAUNE, 14, 4, Style.ENFONCE))
+	b.add_theme_stylebox_override("disabled", Style.relief(Style.INACTIF, 14, 4, Style.INERTE))
+	Style.animer(b)
 	b.pressed.connect(rappel)
 	parent.add_child(b)
 	return b

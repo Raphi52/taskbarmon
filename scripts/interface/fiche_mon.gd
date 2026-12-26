@@ -19,7 +19,7 @@ const FicheDetaillee := preload("res://scripts/interface/fiche_detaillee.gd")
 const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
 ## Le grand portrait de la fiche détaillée.
-const HAUTEUR_APERCU := 212.0
+const HAUTEUR_APERCU := 288.0
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
 ## La zone à droite de la colonne des Mons (x 342 à 1186).
@@ -83,7 +83,7 @@ func _init(p: Partie) -> void:
 		add_theme_constant_override("margin_" + bord, marges[bord])
 	draw.connect(_peindre_village)
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 6)
+	page.add_theme_constant_override("separation", 2)
 	add_child(page)
 	village = Village.new(p)
 	_construire_bandeau()
@@ -284,7 +284,7 @@ func _construire_bandeau() -> void:
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 8)
 	marge.add_child(ligne)
-	Style.texte_clair(_page, 26, 800)
+	Style.texte_clair(_page, Style.TAILLE_TITRE)
 	_page.custom_minimum_size.x = 222
 	ligne.add_child(_page)
 	Style.pastille_sombre(_portee, 13)

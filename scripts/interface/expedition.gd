@@ -328,7 +328,7 @@ func _construire() -> void:
 func _construire_carte() -> void:
 	_fond(Rect2(112, 62, 372, 528), Style.carte())
 	_sans_carte = Pose.image(_preparation, Rect2(238, 200, 120, 120), Style.icone("expedition"))
-	_sans_carte.modulate = Style.ETOILE_VIDE
+	_sans_carte.modulate = Color(1, 1, 1, 0.55)
 	_paysage.position = PAYSAGE.position
 	_paysage.size = PAYSAGE.size
 	_paysage.mouse_filter = MOUSE_FILTER_IGNORE
@@ -370,10 +370,16 @@ func _construire_equipe() -> void:
 			var cadre := Style.boite(Style.PLACE_SURVOL if etat.contains("hover") else Style.PLACE, Style.JAUNE,
 				4 if etat.contains("pressed") else 0, 18, 8, 2)
 			b.add_theme_stylebox_override(etat, cadre)
-		_portraits[id] = MonEquipe.portrait(b, Vector2(48, 76), 1.7)
-		_texte("nom%d" % i, Rect2(x + 90, 118, 120, 24), 15, 800)
-		_texte("niveau%d" % i, Rect2(x + 90, 142, 120, 22), 13, 700, Style.SECONDAIRE)
-		_texte("forces%d" % i, Rect2(x + 24, 186, 168, 40), 13, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
+		var fond := Style.Vedette.new(16.0)
+		fond.position = Vector2(8, 8)
+		fond.size = Vector2(88, 74)
+		b.add_child(fond)
+		_portraits["fond%d" % i] = fond
+		_portraits[id] = MonEquipe.portrait(b, Vector2(52, 77), 1.7)
+		_portraits[id].avec_ombre = false
+		_texte("nom%d" % i, Rect2(x + 102, 120, 110, 24), 15, 800)
+		_texte("niveau%d" % i, Rect2(x + 102, 144, 110, 22), 13, 700, Style.SECONDAIRE)
+		_texte("forces%d" % i, Rect2(x + 24, 190, 168, 38), 13, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
 		var roles: Array[String] = []
 		var actions: Array[Callable] = []
 		for role: String in ROLES:
@@ -399,7 +405,7 @@ func _construire_batiment() -> void:
 	var x := 510
 	for site: Dictionary in partie.postes():
 		var b := _bouton(site.id, Rect2(x, 478, 105, 28), _suivre.bind(site.id))
-		Style.bouton_choix(b, 13)
+		Style.bouton_choix(b, 12)
 		for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
 			var forme := b.get_theme_stylebox(etat) as StyleBoxFlat
 			forme.content_margin_left = 25
@@ -424,7 +430,7 @@ func _construire_carnet() -> void:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_constant_override("line_spacing", -1)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var forme := Style.boite(Style.BLANC if etat == "normal" else Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 20, 8, 6)
+		var forme := Style.relief(Style.BLANC if etat == "normal" else Style.BOUTON_CLAIR, 20, 8, Style.ENFONCE if "pressed" in etat else Style.LEVE)
 		forme.content_margin_left = 62
 		forme.content_margin_bottom = 22
 		b.add_theme_stylebox_override(etat, forme)
@@ -432,10 +438,10 @@ func _construire_carnet() -> void:
 	pastille.position = Vector2(12, 12)
 	pastille.size = Vector2(40, 40)
 	pastille.mouse_filter = MOUSE_FILTER_IGNORE
-	pastille.add_theme_stylebox_override("panel", Style.boite(Style.INFO, Color.TRANSPARENT, 0, 13, 0, 0))
+	pastille.add_theme_stylebox_override("panel", Style.boite(Style.INFO.lightened(0.35), Style.CONTOUR, 2, 13, 0, 0))
 	b.add_child(pastille)
 	for icone: String in ["carnet", "trophee"]:
-		_emblemes.append(Pose.image(pastille, Rect2(8, 8, 24, 24), Style.icone(icone)))
+		_emblemes.append(Pose.image(pastille, Rect2(3, 3, 34, 34), Style.icone(icone)))
 	var ouvrir := Pose.texte(b, Rect2(62, 97, 146, 18), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	_textes["ouvrir"] = ouvrir
 
@@ -733,6 +739,7 @@ func _actualiser_equipe() -> void:
 		var libre := i >= equipe.size()
 		b.text = Langues.texte("EXP_VIDE") if libre else ""
 		_portraits[id].visible = not libre
+		_portraits["fond%d" % i].visible = not libre
 		for cle: String in ["nom", "niveau", "forces"]:
 			_textes[cle + str(i)].visible = not libre
 		for role: String in ROLES:
@@ -746,6 +753,8 @@ func _actualiser_equipe() -> void:
 		var role := groupe.role_de(c)
 		var forces := partie.forces_aventure(c, role)
 		groupe.habiller(_portraits[id], c)
+		MonEquipe._cadrer(_portraits[id], Vector2(92, 80))
+		_portraits["fond%d" % i].montrer(partie.metier(c), partie.steam.portrait(c).variante)
 		_textes["nom%d" % i].text = groupe.nom(c)
 		Pose.ajuster_nom(_textes["nom%d" % i], 15)
 		_textes["niveau%d" % i].text = Langues.texte("FICHE_NIVEAU", [c.niveau])

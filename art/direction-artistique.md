@@ -51,3 +51,15 @@ Texte de rendu à reprendre tel quel dans chaque demande d'image, avec une image
 ## Contraintes
 Moins de 1 % de processeur et 150 Mo (`mesurer-legerete.ps1`). Les grandes images se chargent au besoin et se libèrent.
 Aucune animation quand la fenêtre est cachée.
+
+## Interface (26 décembre 2026)
+
+Composants dans `scripts/interface/style.gd`, repris par toutes les pages.
+
+- **Le Mon est la vedette** : en grand sur la couleur de son métier (`Style.Vedette`), rayons derrière lui, ombre au sol ;
+  oreilles, cornes et outils débordent du cadre.
+- **Le cadre dit la rareté** : blanc pour un commun, or pour une Shiny I, glace pour une II, arc-en-ciel pour une III, avec
+  une étoile numérotée (`Style.Medaille`). Une espèce inconnue reste grise.
+- **Boutons épais** à contour noir, qui descendent sur leur tranche (`Style.relief`). Le jaune reste à l'action principale.
+- **Icônes d'onglets et de métiers** en 3D cartoon et en couleurs, jamais teintées (`outils-art/icones_interface.gd`).
+- Mouvements courts (0,2 s au plus), jamais en boucle.

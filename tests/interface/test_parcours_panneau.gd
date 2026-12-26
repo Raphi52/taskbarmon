@@ -185,7 +185,7 @@ func test_duel_dans_une_longue_pile_garde_le_clavier_et_le_defilement() -> void:
 		cas._disposer(vue)
 		var cible := "Carte_%d" % ids[11]
 		var voisine := "Carte_%d" % ids[12]
-		defilement.scroll_vertical = 250
+		defilement.scroll_vertical = 400
 		cas._disposer(vue)
 		cas._cliquer(vue._grille.get_node(cible))
 		cas._cliquer(vue._grille.get_node(voisine))

@@ -17,7 +17,7 @@ jour ; on ne retarde pas le reste pour lui.
 | Modèle | Gratuit. Revenus : commission sur les ventes du marché Steam + cosmétiques. **Rien de payant ne rend plus fort** |
 | Différence | (1) chasse aux créatures **rares échangeables** — l'idée principale ; (2) elles **travaillent** pour toi façon Palworld ; (3) ta barre **croise celle des autres** (amis Steam) |
 | Boucle | Créatures au travail dans la base (mine, ferme, atelier) → ressources → couveuse → œufs qui éclosent ; créatures sauvages qui traversent la barre (toutes les 20-40 min de jeu ouvert, à régler) et que l'équipe attrape seule ; certaines naissances sont rares ; équipes des amis qui passent → duels automatiques + classement |
-| Combat | Automatique, jamais de clic exigé |
+| Combat | **Au tour par tour, automatique, jamais de clic exigé** (Raphaël, 2026-12-26) : à chaque coup un seul Mon joue, chacun son tour ; une attaque spéciale déclenche un grand flash du Mon. Forces, durées et butin inchangés |
 | Capture | Automatique par l'équipe, **sans objet lancé** (pas de « boule » : mécanique visée par les brevets de Nintendo) |
 | Évolution | Niveaux gagnés en travaillant ; une évolution (2 stades). Pas d'élevage au lancement |
 | Équipe d'aventure | **Un seul Mon au départ ; les places 2 et 3 s'achètent dans l'arbre du village, talent Renfort, comme dans Task Bar Hero** (Raphaël, 2026-12-25) : 2e place tôt et peu chère, 3e comme gros objectif ; la place achetée se remplit seule. Une partie déjà commencée garde ses trois places. Les tests dont le sujet n'est pas le départ partent de `tests/depart_trio.gd` |
@@ -27,10 +27,10 @@ jour ; on ne retarde pas le reste pour lui.
 | Onglets | **Trois au départ, puis un à chaque étape utile, annoncé par une pancarte en bois** (Raphaël, 2026-12-23) : Aventure, Mon équipe et Réglages, puis Village, Collection, Expédition, Fabrication, Ressources, Inventaire. Jamais de clic exigé. Une partie déjà commencée garde ses neuf onglets. Un nouvel onglet entre dans `scripts/jeu/onglets.gd` avec son étape |
 | Nurserie | **Dans l'onglet Collection**, à côté du combinateur (Raphaël, 2026-12-16) : deux clics dans la grille choisissent les parents A et B, le bébé prend l'espèce de A. Pas d'onglet à part |
 | Économie | **Mix équilibré : Paliers + Drops de biome + Carburant auto + Maîtrise** (Raphaël, 2026-12-18, conv-2773) : (1) bâtiments niv 1→10 avec plafond de stock évolutif, 24 équipements en 3 paliers T1–T3 (cartes 1–3, 4–7, 8–10) et fusion 3→1 payante ; (2) 3 Essences de biome (Souterrains, Rivages, Hauteurs) + drops directs d'équipement sur les boss, **liés au compte** (jamais sur le marché Steam), + affûtage d'équipement (+1 à +15) ; (3) carburant auto ON/OFF : Festin (plats → XP/vitesse d'aventure) et Surchauffe Couveuse (éclosion ×3 + 2e œuf déblocable) ; (4) trop-plein auto (>80 % du stock) vers la **Maîtrise du Village** (rang infini, +1 % rendement/XP global) |
-| Créatures | ~40 espèces au lancement, chacune avec des variantes rares (changements de couleurs) |
+| Créatures | 40 espèces, chacune avec des variantes rares (changements de couleurs). **Redessinées et renommées en anglais le 2026-12-26** : [art/bible-des-mons.md](art/bible-des-mons.md). Les identifiants ne changent jamais |
 | Ton | **Mignon, avec une pointe de décalé** : créatures adorables qui font des métiers absurdes (une boule de poils qui conduit une pelleteuse). Jamais inquiétant |
-| Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA. Depuis le 2026-12-25 : **dessin vectoriel (SVG) écrit par Claude**, source gardée dans `art/sources/` |
-| Style | **Une seule direction, cartoon, partout** (Raphaël, 2026-12-25) : trait épais prune, aplats, une ombre, un reflet, grosses têtes, gros yeux brillants, comme les 30 Mons des Souterrains, Rivages et Hauteurs. Plus aucune image « peinture détaillée ». **Interface claire et moderne, dans l'esprit d'Aniimo** (cartes blanches, fond lavande, rail d'onglets sombre, police ronde), jamais ses logos, icônes ni personnages. Règles et images cibles : [art/direction-artistique.md](art/direction-artistique.md). Zéro pixel art. Remplace la référence Idle Pixel:Champion et l'habillage cuir et verger |
+| Dessin | **100 % IA, retouché par les agents** ; la page Steam portera la mention IA. Depuis le 2026-12-26 : images faites par **ChatGPT** (`image-chatgpt.mjs`) d'après les images cibles, puis nettoyées par script |
+| Style | **3D cartoon à contour noir, partout** (Raphaël, 2026-12-26) : façon Borderlands en bien plus doux, seulement les contours. **Zéro pixel**, zéro hachure. Règles et images cibles : [art/direction-artistique.md](art/direction-artistique.md). L'interface claire du 25 décembre reste (cartes blanches, rail sombre, police ronde). Remplace le dessin cartoon plat en SVG |
 | Marché | **Seules les créatures rares + quelques cosmétiques** s'échangent/se vendent ; communes et ressources restent sur le compte |
 | Public | Les gens qui passent leurs journées sur PC, monde entier |
 | Langues | Anglais, chinois simplifié, français dès la sortie |
@@ -46,12 +46,11 @@ jour ; on ne retarde pas le reste pour lui.
 - **Clics** : aucun clic obligatoire ; un clic donne un petit coup de pouce (récolter, caresser).
 - **Hors ligne** : le jeu avance hors ligne, plafonné à 8 h ; les créatures rares ne tombent que jeu ouvert.
 - **Sauvegarde** : locale (user://), puis Steam Cloud.
-- **Images** : dessinées en SVG par Claude (voir `art/direction-artistique.md`). En appoint seulement, ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
+- **Images** : ChatGPT avec `node D:\AutoWinOS\scripts\image-chatgpt.mjs --prompt "<texte>" --sortie <png>
   [--fond transparent] [--reference <png>]` (gratuit sur le compte ChatGPT ; `generer-image.mjs` est payant : interdit
-  sans demande de Raphaël). Une **fiche de style** unique (dessin lisse anime / cartoon, formes rondes, gros yeux,
-  contour épais, couleurs vives) dans chaque demande. Images sources en **haute définition** (512 px), puis **nettoyage
-  automatique par script** : fond transparent, même cadrage, même taille. Le jeu les réduit **avec lissage** (filtre
-  linéaire + mipmaps, jamais Nearest). Les variantes rares = changements de teinte faits par script.
+  sans demande de Raphaël), avec le texte de rendu et une image cible de `art/direction-artistique.md`. Puis nettoyage par
+  script : fond transparent, même cadrage, même taille. Le jeu réduit **avec lissage** (linéaire + mipmaps, jamais Nearest).
+  Les variantes rares = changements de teinte faits par script.
 - **Animations** : faites par le code (rebond, étirement, balancement, outil qui bouge), pas image par image.
 - **Ressemblance** : jamais de nom de Pokémon / Palworld / Digimon dans les demandes à l'IA ; chaque créature comparée aux
   créatures officielles avant d'entrer dans le jeu ; une créature douteuse est refaite.
@@ -69,6 +68,8 @@ jour ; on ne retarde pas le reste pour lui.
   `git add -A`, de `reset --hard`, de `stash` ni de `checkout --` sur le travail des autres.
 - Chaque fonctionnalité a un test qui tourne sans écran (`--headless`) ; une modification d'écran se prouve par une
   capture lue.
+- La suite entière (`lancer-tests.ps1` sans `-Cible`) attend son tour : une à la fois sur le poste. Pendant le travail,
+  jouer `-Cible <test>`, qui part tout de suite.
 - `build\windows` est la version que Raphaël lance (ignorée par git, donc jamais à jour toute seule). Une fois le
   travail réuni sur main et testé, le dernier à finir (le chef, pour un plan de lots) la refait depuis
   `D:\TaskbarMon` avec `exporter.ps1`, puis la contrôle avec

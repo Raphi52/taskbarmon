@@ -1,8 +1,9 @@
-## La carte haute d'un Mon dans la grille de la Collection (art/direction-artistique.md) : numéro, grand portrait, coupe
-## en biais, nom en filigrane, l'autre stade en petit, puce de métier et nom. Une espèce inconnue reste en silhouette.
+## La carte d'un Mon dans la grille de la Collection (art/direction-artistique.md) : le Mon en vedette sur la couleur de
+## son métier, le cadre et l'étoile de sa rareté, son numéro en haut et son nom sur une plaque. Une espèce inconnue reste
+## en silhouette.
 ##
-## Les images ne sont chargées qu'à l'approche de l'écran (`charger`) et rendues ensuite (`liberer`) : quarante cartes à
-## deux dessins de 512 px prendraient plus de 100 Mo.
+## Les images ne sont chargées qu'à l'approche de l'écran (`charger`) et rendues ensuite (`liberer`) : quarante dessins de
+## 512 px prendraient plus de 50 Mo.
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -13,13 +14,15 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 enum Etat { INCONNUE, VUE, OBTENUE }
 
 ## La carte dans sa cellule : autour, la place de l'anneau de sélection et des cartes du dessous d'une pile.
-const FACE := Rect2(5, 6, 129, 224)
-const CELLULE := Vector2(139, 236)
-const COUPE := 126.0
-const PENTE := 0.36397
-const BANDEAU := 24.0
-const PIED := 27.0
+const FACE := Rect2(5, 9, 164, 199)
+const CELLULE := Vector2(174, 214)
+const BANDEAU := 30.0
+const PIED := 30.0
+## Côté du Mon, et place de ses pieds : ses oreilles et son outil passent par-dessus le cadre.
+const COTE := 172.0
+const PIEDS := Vector2(82, 164)
 const SURVOL := 1.03
+const ELAN := 1.08
 
 var fiche: Dictionary
 var uid: int
@@ -32,8 +35,8 @@ var rang: String
 var precision: String
 var variantes: String
 var statut: String
-## Tout ce qui est découpé par les coins ronds de la carte.
-var boite := Panel.new()
+## Tout ce qui se lit sur la carte : numéro, étoiles, coche, nom.
+var boite := Control.new()
 var vignette: Vignette
 var nom := Label.new()
 var niveau: Label
@@ -46,9 +49,9 @@ var refus := ""
 var motif := ""
 var _active := false
 var _corps := Control.new()
-var _mini := Vignette.new()
+var _fond := Style.Vedette.new(20.0)
+var _medaille := Style.Medaille.new(40.0)
 var _anneau := Panel.new()
-var _biais := Control.new()
 var _pied := Panel.new()
 var _mouvement: Tween
 
@@ -65,58 +68,49 @@ func _init(p_fiche: Dictionary, p_etat: Etat, p_nombre: int, numero: String) -> 
 	_corps.mouse_filter = MOUSE_FILTER_IGNORE
 	_corps.draw.connect(_peindre_dos)
 	add_child(_corps)
-	boite.size = FACE.size
-	boite.mouse_filter = MOUSE_FILTER_IGNORE
-	boite.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	var metier: String = fiche.get("metier", "")
 	var connue := etat != Etat.INCONNUE
-	boite.add_theme_stylebox_override("panel", Style.boite(Style.METIERS_PALES.get(metier, Style.RAIL_BARRE) if connue
-		else Style.RAIL_BARRE, Color.TRANSPARENT, 0, 20, 0, 0))
-	_corps.add_child(boite)
+	var variante: int = fiche.get("portrait", {}).get("variante", 0) if connue else 0
+	_fond.size = FACE.size
+	_fond.montrer(metier if connue else "", variante)
+	_fond.poser(PIEDS - Vector2(0, 4), 58)
+	_corps.add_child(_fond)
 	vignette = Vignette.new(fiche, etat, false)
+	vignette.avec_ombre = false
 	vignette.size = FACE.size
-	vignette.cadrer(168, Vector2(64, 162))
-	boite.add_child(vignette)
-	_biais.size = FACE.size
-	_biais.mouse_filter = MOUSE_FILTER_IGNORE
-	_biais.draw.connect(_peindre_biais)
-	boite.add_child(_biais)
+	vignette.pivot_offset = PIEDS
+	vignette.cadrer(COTE, PIEDS)
+	_corps.add_child(vignette)
+	boite.size = FACE.size
+	boite.mouse_filter = MOUSE_FILTER_IGNORE
+	_corps.add_child(boite)
 	var stade: int = fiche.get("portrait", {}).get("stade", 1)
 	titre = Langues.texte("COLLECTION_INCONNUE") if not connue else Langues.nom_espece(fiche, stade)
 	# Le nom de la pile ne change pas quand l'un des Mons évolue.
 	nom.text = Langues.nom_espece(fiche) if nombre > 1 and connue else titre
-	if connue:
-		_poser_filigrane(Style.METIERS.get(metier, Style.SECONDAIRE))
-	_mini.size = FACE.size
-	_mini.cadrer(52, Vector2(64, 195))
-	boite.add_child(_mini)
-	var bandeau := Panel.new()
-	bandeau.size = Vector2(FACE.size.x, BANDEAU)
-	bandeau.mouse_filter = MOUSE_FILTER_IGNORE
-	bandeau.add_theme_stylebox_override("panel", Style.boite(Color(Style.BLANC, 0.85), Color.TRANSPARENT, 0, 0, 0, 0))
-	boite.add_child(bandeau)
 	var chiffre := Label.new()
 	chiffre.name = "Numero"
 	chiffre.text = numero
-	chiffre.position = Vector2(10, 0)
-	chiffre.size = Vector2(66, BANDEAU)
+	chiffre.position = Vector2(14, 9)
+	chiffre.size = Vector2(66, 20)
 	chiffre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	chiffre.mouse_filter = MOUSE_FILTER_IGNORE
-	chiffre.add_theme_font_override("font", Style.fonte(700))
-	chiffre.add_theme_font_size_override("font_size", 13)
-	chiffre.add_theme_color_override("font_color", Style.SECONDAIRE)
+	Style.texte_cerne(chiffre, 14)
 	boite.add_child(chiffre)
-	if connue:
-		var puce := Style.Puce.new(metier)
-		puce.position = Vector2(FACE.size.x - 31, FACE.size.y - 56)
-		boite.add_child(puce)
-	_pied.position = Vector2(0, FACE.size.y - PIED)
-	_pied.size = Vector2(FACE.size.x, PIED)
+	_medaille.variante = variante
+	_medaille.position = Vector2(FACE.size.x - 48, FACE.size.y - PIED - 44)
+	boite.add_child(_medaille)
+	_pied.position = Vector2(8, FACE.size.y - PIED - 8)
+	_pied.size = Vector2(FACE.size.x - 16, PIED)
 	_pied.mouse_filter = MOUSE_FILTER_IGNORE
 	boite.add_child(_pied)
+	if connue:
+		var puce := Style.Puce.new(metier, 26)
+		puce.position = _pied.position + Vector2(3, 2)
+		boite.add_child(puce)
 	nom.name = "Nom"
-	nom.position = Vector2(4, FACE.size.y - PIED - 1)
-	nom.size = Vector2(FACE.size.x - 8, PIED)
+	nom.position = _pied.position + Vector2(31 if connue else 6, 0)
+	nom.size = Vector2(_pied.size.x - (37 if connue else 12), PIED)
 	nom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nom.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	nom.mouse_filter = MOUSE_FILTER_IGNORE
@@ -127,7 +121,7 @@ func _init(p_fiche: Dictionary, p_etat: Etat, p_nombre: int, numero: String) -> 
 	if etat == Etat.OBTENUE:
 		var coche := Control.new()
 		coche.name = "Coche"
-		coche.position = Vector2(FACE.size.x - 23, 4)
+		coche.position = Vector2(FACE.size.x - 29, 11)
 		coche.size = Vector2(16, 16)
 		coche.mouse_filter = MOUSE_FILTER_IGNORE
 		coche.draw.connect(_peindre_coche.bind(coche))
@@ -138,25 +132,6 @@ func _init(p_fiche: Dictionary, p_etat: Etat, p_nombre: int, numero: String) -> 
 	_cercler()
 	mouse_entered.connect(_grandir.bind(SURVOL))
 	mouse_exited.connect(_grandir.bind(1.0))
-
-
-## Le nom de l'espèce en grand et pâle, le long de la coupe.
-func _poser_filigrane(couleur: Color) -> void:
-	var filigrane := Label.new()
-	filigrane.name = "Filigrane"
-	filigrane.text = Langues.nom_espece(fiche).to_upper()
-	filigrane.mouse_filter = MOUSE_FILTER_IGNORE
-	# Le lecteur d'écran a déjà le nom.
-	filigrane.accessibility_name = " "
-	filigrane.add_theme_font_override("font", Style.fonte(900))
-	filigrane.add_theme_font_size_override("font_size", 23)
-	filigrane.add_theme_color_override("font_color", Color(couleur, 0.17))
-	boite.add_child(filigrane)
-	var taille := Style.fonte(900).get_string_size(filigrane.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 23)
-	filigrane.position = Vector2(-6, 141)
-	filigrane.size = taille
-	filigrane.pivot_offset = taille * 0.5
-	filigrane.rotation = deg_to_rad(-20)
 
 
 ## Un texte long réduit sa police ; au-delà, il finit en points de suspension.
@@ -175,18 +150,10 @@ func charger() -> void:
 	if vignette.chargee():
 		return
 	vignette.montrer(fiche, etat)
-	# L'autre stade, dans la même variante : ce que ce Mon devient, ou d'où il vient.
-	var autre := fiche.duplicate()
-	var portrait: Dictionary = fiche.get("portrait", {"uid": 0, "stade": 1, "variante": 0, "decalage_teinte": 0.0}).duplicate()
-	portrait.stade = 1 if portrait.stade == 2 else 2
-	portrait.erase("accessoires")
-	autre.portrait = portrait
-	_mini.montrer(autre, etat)
 
 
 func liberer() -> void:
 	vignette.vider()
-	_mini.vider()
 
 
 # --- Étiquettes ----------------------------------------------------------------------------------------------------
@@ -197,7 +164,7 @@ func etiqueter(texte: String, p_nom := "Etiquette") -> Label:
 	l.name = p_nom
 	l.mouse_filter = MOUSE_FILTER_IGNORE
 	Style.pastille_sombre(l)
-	l.position = Vector2(6, BANDEAU + 5)
+	l.position = Vector2(10, BANDEAU + 3)
 	_corps.add_child(l)
 	ecrire_etiquette(l, texte)
 	return l
@@ -207,7 +174,7 @@ static func ecrire_etiquette(l: Label, texte: String) -> void:
 	l.text = texte
 	var police := l.get_theme_font("font")
 	var taille := 12
-	var place := FACE.size.x - 12 - 14
+	var place := FACE.size.x - 20 - 14
 	while taille > 10 and police.get_multiline_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > place:
 		taille -= 1
 	l.add_theme_font_size_override("font_size", taille)
@@ -217,8 +184,8 @@ static func ecrire_etiquette(l: Label, texte: String) -> void:
 ## Les variantes rares déjà trouvées, à côté de la coche.
 func etoiler(obtenues: Array[bool]) -> void:
 	var etoiles := Etoiles.new(obtenues, 12.0, 5.0)
-	etoiles.position = Vector2(FACE.size.x - 66, 0)
-	etoiles.size = Vector2(40, BANDEAU)
+	etoiles.position = Vector2(FACE.size.x - 74, 9)
+	etoiles.size = Vector2(40, 20)
 	boite.add_child(etoiles)
 
 
@@ -256,11 +223,11 @@ func actualiser_niveau(mon: Dictionary) -> void:
 ## Ce Mon n'entre pas dans le cadre de droite : la carte pâlit, sa raison reste nette.
 func bloquer(raison: String) -> void:
 	motif = raison
-	var voile := ColorRect.new()
-	voile.color = Color(Style.PALE_SURVOL, 0.66)
+	var voile := Panel.new()
+	voile.add_theme_stylebox_override("panel", Style.boite(Color(Style.PALE_SURVOL, 0.66), Color.TRANSPARENT, 0, 20, 0, 0))
 	voile.size = FACE.size
 	voile.mouse_filter = MOUSE_FILTER_IGNORE
-	boite.add_child(voile)
+	_corps.add_child(voile)
 	focus_mode = FOCUS_NONE
 	mouse_default_cursor_shape = CURSOR_ARROW
 
@@ -277,7 +244,7 @@ func _cercler() -> void:
 		forme.border_color = Style.REUSSITE
 	_anneau.add_theme_stylebox_override("panel", forme)
 	var pied := Style.REUSSITE_CHOISIE if choisie else Style.BLANC
-	_pied.add_theme_stylebox_override("panel", Style.boite(pied, Color.TRANSPARENT, 0, 0, 0, 0))
+	_pied.add_theme_stylebox_override("panel", Style.boite(pied, Style.CONTOUR, 2, 11, 0, 0))
 
 
 func _grandir(echelle: float) -> void:
@@ -287,9 +254,12 @@ func _grandir(echelle: float) -> void:
 		_mouvement.kill()
 		_corps.modulate.a = 1.0
 		_corps.position = FACE.position
-	_mouvement = create_tween()
+	_mouvement = create_tween().set_parallel()
 	_mouvement.tween_property(_corps, "scale", Vector2.ONE * echelle, Style.DUREE_SURVOL).set_ease(Tween.EASE_OUT) \
 		.set_trans(Tween.TRANS_QUAD)
+	# Le Mon grandit plus que sa carte : il vient vers la souris.
+	_mouvement.tween_property(vignette, "scale", Vector2.ONE * (ELAN if echelle > 1.0 else 1.0), Style.DUREE_SURVOL) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 ## La carte monte à sa place, une fois, à l'ouverture de la page ou d'une pile.
@@ -310,21 +280,13 @@ func _peindre_dos() -> void:
 	var cadre := Rect2(Vector2.ZERO, FACE.size)
 	for i: int in range(mini(2, nombre - 1), 0, -1):
 		var dos := Rect2(cadre.position + Vector2(2.5, -2.5) * i, cadre.size)
-		_corps.draw_style_box(Style.boite(Style.BLANC.darkened(0.06 * i), Color(Style.FOND_HAUT, 0.55), 1, 20, 0, 0), dos)
-
-
-func _peindre_biais() -> void:
-	var milieu := FACE.size.x * 0.5
-	var gauche := Vector2(-10, COUPE + PENTE * (milieu + 10))
-	var droite := Vector2(FACE.size.x + 10, COUPE - PENTE * (milieu + 10))
-	Lisse.polygone(_biais, PackedVector2Array([gauche, droite, Vector2(droite.x, FACE.size.y + 4), Vector2(gauche.x, FACE.size.y + 4)]),
-		Style.CARTE_BAS.lerp(Style.BLANC, 0.6))
-	Lisse.ligne(_biais, gauche, droite, Style.BLANC, 3)
+		_corps.draw_style_box(Style.boite(Style.BLANC.darkened(0.06 * i), Style.CONTOUR, 2, 20, 0, 0), dos)
 
 
 func _peindre_coche(coche: Control) -> void:
 	var centre := coche.size * 0.5
-	Lisse.cercle(coche, centre, 8.0, Style.REUSSITE_TEXTE)
+	Lisse.cercle(coche, centre, 9.5, Style.CONTOUR)
+	Lisse.cercle(coche, centre, 7.5, Style.REUSSITE_TEXTE)
 	Lisse.polyligne(coche, PackedVector2Array([centre + Vector2(-3.4, 0.2), centre + Vector2(-0.8, 2.8),
 		centre + Vector2(3.6, -2.6)]), Color.WHITE, 2.0)
 
@@ -401,7 +363,9 @@ class Etoiles:
 	func _draw() -> void:
 		var depart := size.x * 0.5 - _pas * (obtenues.size() - 1) * 0.5
 		for i: int in obtenues.size():
-			Lisse.polygone(self, etoile(Vector2(depart + _pas * i, size.y * 0.5), _rayon),
+			var centre := Vector2(depart + _pas * i, size.y * 0.5)
+			Lisse.polygone(self, etoile(centre, _rayon + 2.5), Style.CONTOUR)
+			Lisse.polygone(self, etoile(centre, _rayon),
 				Style.ETOILE if obtenues[i] else Style.ETOILE_VIDE)
 
 	static func etoile(centre: Vector2, rayon: float) -> PackedVector2Array:

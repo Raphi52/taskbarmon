@@ -28,7 +28,8 @@ const L_GAUCHE := 232.0
 const L_CENTRE := 498.0
 const L_DROITE := 314.0
 const VEDETTE := Vector2(162, 246)
-const PIED_VEDETTE := Vector2(81, 172)
+const PIED_VEDETTE := Vector2(81, 180)
+const FOND_VEDETTE := Vector2(162, 198)
 const CARTE_MON := Vector2(232, 106)
 const CARTE_PREVISION := Rect2(CENTRE, 364, L_CENTRE, 176)
 const CARTE_DETAIL := Rect2(DROITE, 262, L_DROITE, 328)
@@ -58,7 +59,9 @@ var _puces := {}
 var _forces_detail := {}
 var _bascule := Style.Capsule.new()
 var _carte_detail := Panel.new()
-var _socle_detail := Style.Socle.new(0.72)
+## Le fond de chaque grand portrait, à la couleur du métier et au cadre de la rareté.
+var _fonds := {}
+var _medailles := {}
 var _titre_page: Label
 var _reserve := Control.new()
 var _renfort := Panel.new()
@@ -260,10 +263,27 @@ func habiller(v: Portrait, c: Dictionary) -> void:
 		v.scale = taille
 
 
-func _socle(parent: Control, pied: Vector2, socle: Style.Socle) -> void:
-	socle.size = Style.Socle.OVALE * 4.0 * socle.echelle
-	socle.position = pied - socle.size * 0.5 - Vector2(0, 4)
-	parent.add_child(socle)
+func _fond(id: String, parent: Control, cadre: Rect2, pied: Vector2, rayon := 20.0) -> void:
+	var fond := Style.Vedette.new(rayon)
+	fond.position = cadre.position
+	fond.size = cadre.size
+	fond.poser(pied - Vector2(0, 5), cadre.size.x * 0.32)
+	parent.add_child(fond)
+	_fonds[id] = fond
+
+
+## L'étoile d'une rare, posée après le Mon pour rester lisible.
+func _medaille(id: String, parent: Control, coin: Vector2, cote: float) -> void:
+	_medailles[id] = Style.Medaille.new(cote)
+	_medailles[id].position = coin
+	parent.add_child(_medailles[id])
+
+
+func _colorer(id: String, c: Dictionary) -> void:
+	var variante: int = partie.steam.portrait(c).variante if not c.is_empty() else 0
+	_fonds[id].montrer(partie.metier(c) if not c.is_empty() else "", variante)
+	if _medailles.has(id):
+		_medailles[id].variante = variante
 
 
 ## Le dessin entier tient dans `place`, quelles que soient ses proportions ; ses pieds ne bougent pas.
@@ -278,13 +298,12 @@ func _place(i: int) -> void:
 		choisir_place(i)
 		actualiser())
 	b.toggle_mode = true
-	Style.bouton_carte(b, 20, 0.42)
-	_socle(b, PIED_VEDETTE, Style.Socle.new(0.44))
+	Style.bouton_carte(b, 20)
+	_fond(id, b, Rect2(Vector2.ZERO, FOND_VEDETTE), PIED_VEDETTE)
 	_portraits[id] = portrait(b, PIED_VEDETTE, 3.3)
 	_portraits[id].avec_ombre = false
 	var signe := Pose.image(b, Rect2(57, 92, 48, 48), Style.icone("cadenas"))
 	signe.name = "Cadenas"
-	signe.modulate = Style.ENCRE
 	var plus := _texte("plus%d" % i, Rect2(41, 84, 80, 64), 52, Style.ENCRE, b)
 	plus.text = "+"
 	# Le lecteur d'écran a déjà « Place libre ».
@@ -292,9 +311,10 @@ func _place(i: int) -> void:
 	var numero := _texte("numero%d" % i, Rect2(8, 8, 26, 26), 14, Style.BLANC, b)
 	numero.text = str(i + 1)
 	Style.pastille_sombre(numero, 14)
+	_medaille(id, b, Vector2(118, 150), 40)
 	_etiquette(id, b)
 	_insigne(id)
-	_texte("nom%d" % i, Rect2(6, 200, 150, 22), 16, Style.ENCRE, b).add_theme_font_override("font", Style.fonte(900))
+	_texte("nom%d" % i, Rect2(6, 200, 150, 22), 17, Style.ENCRE, b).add_theme_font_override("font", Style.fonte(900))
 	_puces[id] = Style.Puce.new("", 18)
 	b.add_child(_puces[id])
 	_texte("niveau%d" % i, Rect2(0, 221, 90, 18), 13, Style.ENCRE, b)
@@ -388,10 +408,7 @@ func _construire() -> void:
 	for i: int in PAR_PAGE:
 		_candidat(i)
 	_carte_blanche(_reserve, Rect2(0, 92, L_GAUCHE, 498), _renfort)
-	# Le halo est blanc : il lui faut un fond de couleur, comme derrière les cartes des Mons.
-	_carte_blanche(_renfort, Rect2(10, 10, L_GAUCHE - 20, 300)).add_theme_stylebox_override("panel",
-		Style.boite(Style.BRANCHE, Color.TRANSPARENT, 0, 14, 0, 0))
-	_socle(_renfort, Vector2(L_GAUCHE * 0.5, 272), Style.Socle.new(0.6))
+	_fond("renfort", _renfort, Rect2(10, 10, L_GAUCHE - 20, 296), Vector2(L_GAUCHE * 0.5 - 10, 266))
 	_portraits.renfort = portrait(_renfort, Vector2(L_GAUCHE * 0.5, 272), 4.6)
 	_portraits.renfort.avec_ombre = false
 	var boss := _texte("boss", Rect2(12, 316, L_GAUCHE - 24, 60), 15, Style.ENCRE, _renfort)
@@ -404,9 +421,10 @@ func _construire() -> void:
 
 	_carte_blanche(self, CARTE_DETAIL, _carte_detail)
 	var pied := Vector2(DROITE + L_DROITE * 0.5, 240)
-	_socle(self, pied, _socle_detail)
+	_fond("detail", self, Rect2(DROITE, 62, L_DROITE, 192), Vector2(L_DROITE * 0.5, 180), 24.0)
 	_portraits.detail = portrait(self, pied, 4.2)
 	_portraits.detail.avec_ombre = false
+	_medaille("detail", self, Vector2(DROITE + L_DROITE - 62, 74), 50)
 	_puces.detail = Style.Puce.new("", 26)
 	_puces.detail.position = Vector2(DROITE + 12, 272)
 	add_child(_puces.detail)
@@ -428,10 +446,6 @@ func _construire() -> void:
 		b.icon = Style.icone(ICONES_ROLES[role])
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 18)
-		for etat: String in ["normal", "hover", "focus"]:
-			b.add_theme_color_override("icon_%s_color" % etat, Style.BLANC)
-		for etat: String in ["pressed", "hover_pressed"]:
-			b.add_theme_color_override("icon_%s_color" % etat, Style.ENCRE)
 		_boutons[role] = b
 	_texte("poste", Rect2(DROITE + 12, 306, L_DROITE - 24, 36), 14)
 	_force("combat", 350)
@@ -469,12 +483,11 @@ func _construire() -> void:
 func _montrer_role(id: String, role: String) -> void:
 	var combat := role == "combat"
 	_etiquettes[id].montrer(Langues.texte(ROLES[role]), Style.icone(ICONES_ROLES[role]),
-		Style.COMBAT_PALE if combat else Style.METIERS_PALES.ferme, Style.ENCRE,
-		Style.DANGER_TEXTE if combat else Style.REUSSITE_TEXTE)
+		Style.COMBAT_PALE if combat else Style.METIERS_PALES.ferme, Style.ENCRE)
 
 
 func nom(c: Dictionary) -> String:
-	return Langues.nom_espece(partie.especes[c.espece], c.stade)
+	return Langues.nom_mon(partie.especes[c.espece], c)
 
 
 func resume() -> String:
@@ -507,15 +520,17 @@ func _actualiser_places() -> void:
 		_textes["plus%d" % i].visible = not occupee and i < places
 		var c := partie.trouver(equipe[i]) if occupee else {}
 		_actualiser_insigne(id, c)
+		_colorer(id, c)
 		# Deux lignes seulement sur une place fermée ou libre : le niveau n'y est pas.
 		l.size.y = 22 if occupee else 40
 		b.accessibility_name = "%d · " % (i + 1)
 		if occupee:
 			habiller(_portraits[id], c)
-			_cadrer(_portraits[id], Vector2(172, 146))
+			_cadrer(_portraits[id], Vector2(184, 170))
 			_montrer_role(id, role_de(c))
 			_etiquettes[id].position = Vector2(VEDETTE.x - _etiquettes[id].size.x - 8, 9)
 			l.text = nom(c)
+			Pose.ajuster_nom(l, 16)
 			niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 			puce.metier = partie.metier(c)
 			var largeur := niveau.get_theme_font("font").get_string_size(niveau.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
@@ -566,7 +581,8 @@ func _actualiser_liste(specialite: String) -> void:
 			var fiche: Dictionary = partie.especes[niveau.boss]
 			if _portraits.renfort.espece_id != niveau.boss:
 				_portraits.renfort.configurer(fiche, {}, 0.0)
-				_cadrer(_portraits.renfort, Vector2(L_GAUCHE - 16, 168))
+				_cadrer(_portraits.renfort, Vector2(L_GAUCHE - 4, 240))
+				_fonds.renfort.montrer(fiche.metier)
 			_textes.boss.text = Langues.texte("AVENTURE_BOSS", [Langues.nom_espece(fiche)]) + "\n" + Langues.texte(niveau.nom)
 	for controle: Control in [_boutons.avant, _textes.pages, _boutons.apres]:
 		controle.visible = not vide
@@ -583,8 +599,8 @@ func _actualiser_liste(specialite: String) -> void:
 		var c := partie.trouver(_candidats[rang])
 		var metier := partie.metier(c)
 		habiller(_portraits[id], c)
-		_cadrer(_portraits[id], Vector2(74, 74))
-		b.get_node("Fond").add_theme_stylebox_override("panel", Style.boite(Style.METIERS_PALES[metier], Color.TRANSPARENT, 0, 14, 0, 0))
+		_cadrer(_portraits[id], Vector2(84, 84))
+		b.get_node("Fond").add_theme_stylebox_override("panel", Style.boite(Style.METIERS[metier].lightened(0.3), Style.CONTOUR, 2, 14, 0, 0))
 		_actualiser_insigne(id, c)
 		b.set_pressed_no_signal(c.uid == uid)
 		var stats := partie.forces_aventure(c, role_de(c))
@@ -594,8 +610,9 @@ func _actualiser_liste(specialite: String) -> void:
 		_textes[id + "_metier"].text = Langues.nombre(stats[specialite], 1)
 		_puces[id + "_metier"].metier = specialite
 		_montrer_role(id, c.priorite)
-		for cle: String in ["_nom", "_lieu", "_combat", "_metier"]:
-			Pose.ajuster(_textes[id + cle], {"_nom": 15, "_lieu": 12}.get(cle, 13))
+		Pose.ajuster_nom(_textes[id + "_nom"], 15)
+		for cle: String in ["_lieu", "_combat", "_metier"]:
+			Pose.ajuster(_textes[id + cle], 12 if cle == "_lieu" else 13)
 		# La carte est trop étroite pour la baisse due au rôle : elle se lit au survol.
 		b.tooltip_text = Langues.texte(ROLES[role_de(c)]) + " · " + _forces(c, specialite)
 		b.accessibility_name = "%s · %s → %s · %s" % [_textes[id + "_nom"].text, _textes[id + "_lieu"].text,
@@ -638,6 +655,7 @@ func _actualiser_detail(specialite: String) -> String:
 		controle.visible = not c.is_empty()
 	_textes.poste.visible = not membre
 	_actualiser_forces(c, specialite)
+	_colorer("detail", c)
 	tenue.actualiser(uid)
 	var action: Button = _boutons.composer
 	_textes.identite.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if c.is_empty() else HORIZONTAL_ALIGNMENT_LEFT
@@ -649,10 +667,10 @@ func _actualiser_detail(specialite: String) -> String:
 		Style.desactiver(action, true)
 		return ""
 	habiller(_portraits.detail, c)
-	_cadrer(_portraits.detail, Vector2(300, 186))
+	_cadrer(_portraits.detail, Vector2(310, 192))
 	_puces.detail.metier = partie.metier(c)
 	_textes.identite.text = "%s #%d" % [nom(c), uid]
-	Pose.ajuster(_textes.identite, 19)
+	Pose.ajuster_nom(_textes.identite, 19)
 	_textes.niveau.text = Langues.texte("FICHE_NIVEAU", [c.niveau])
 	_textes.poste.text = _lieu(c) + " · " + Langues.texte(ROLES[role_de(c)])
 	if membre:
@@ -719,7 +737,7 @@ func _afficher_carte(carte: Dictionary, bilan: Dictionary) -> void:
 	_textes.carte.text = titre
 	_etiquettes.duree.montrer(bilan.duree, null, Style.BOUTON_CLAIR)
 	_etiquettes.issue.montrer(bilan.resultat, Style.icone("combat"), Style.COMBAT_PALE if carte.defaite else Style.METIERS_PALES.ferme,
-		Style.DANGER_TEXTE if carte.defaite else Style.ENCRE, Style.DANGER_TEXTE if carte.defaite else Style.REUSSITE_TEXTE)
+		Style.DANGER_TEXTE if carte.defaite else Style.ENCRE)
 	for i: int in 2:
 		var gain: Style.Etiquette = _etiquettes["gain%d" % i]
 		gain.visible = i < bilan.gains.size()

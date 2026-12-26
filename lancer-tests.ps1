@@ -4,13 +4,15 @@
 # le contrôle d'envoi d'Autowin, qui coupe à 10 min, refusait un travail dont tous les tests étaient verts.
 # Code de sortie : 0 = vert ; 1 = un test raté ou une erreur de script ; 2 = Godot introuvable.
 # Usage : powershell -NoProfile -ExecutionPolicy Bypass -File lancer-tests.ps1 [-Godot <Godot_..._console.exe>]
-#         [-Cible tests/jeu/test_sauvegarde.gd, répétable] [-Processus <nombre de Godot à la fois>] [-- --sans-steam]
+#         [-Cible tests/jeu/test_sauvegarde.gd, répétable] [-Processus <nombre de Godot à la fois>]
+#         [-Places <suites entières à la fois sur le poste>] [-- --sans-steam]
 # « -- --sans-steam » est accepté et sans effet : le banc joue toujours sans le vrai Steam, de lui-même
 # (tests\lanceur_tests.gd ; tests\steam\test_service_steam.gd le vérifie, d'où l'argument non transmis au jeu).
 # Arguments lus à la main : avec un param() « --sans-steam » devenait le chemin de Godot (code 2), et un script
 # avancé refuse « -- » sous powershell -File (mesuré le 2026-12-14).
 $Godot = $null
 $cibles = @()
+$places = 1 # suites entières à la fois sur le poste : à 2, 677 s chacune ; à 1, 591 et 648 s (2026-12-26, processeur à 100 %)
 $processus = [Math]::Max(1, [Math]::Min(8, [Math]::Floor([Environment]::ProcessorCount / 2)))
 for ($i = 0; $i -lt $args.Count; $i++) {
   if ($args[$i] -eq '-Godot' -and $i + 1 -lt $args.Count) { $i++; $Godot = [string]$args[$i] }
@@ -22,8 +24,12 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     $i++
     $processus = [int]$args[$i]
   }
+  elseif ($args[$i] -eq '-Places' -and $i + 1 -lt $args.Count -and [string]$args[$i + 1] -match '^[1-9][0-9]?$') {
+    $i++
+    $places = [int]$args[$i]
+  }
   elseif ($args[$i] -notin @('--', '--sans-steam')) {
-    [Console]::Error.WriteLine("Argument inconnu : $($args[$i]) (attendus : -Godot <exe>, -Cible <test.gd>, -Processus <1 à 99>, -- --sans-steam).")
+    [Console]::Error.WriteLine("Argument inconnu : $($args[$i]) (attendus : -Godot <exe>, -Cible <test.gd>, -Processus <1 à 99>, -Places <1 à 99>, -- --sans-steam).")
     exit 2
   }
 }
@@ -46,6 +52,40 @@ if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) {
 }
 # Les sorties d'erreur de Godot sont lues comme du texte, pas comme des exceptions PowerShell.
 $ErrorActionPreference = 'Continue'
+
+# LA SUITE ENTIÈRE ATTEND SON TOUR : chaque fil lance la sienne, et cinq ensemble (92 Godot, 2026-12-26) passaient toutes
+# les 10 min du contrôle d'envoi. Avec -Cible, le banc part tout de suite.
+# Un ticket est un fichier que Windows efface dès que son processus meurt, même tué. Le plus ancien ticket passe d'abord.
+# Les deux phrases « [places de tests] » sont celles qu'Autowin retire du temps du contrôle : ne pas les reformuler.
+# Il n'en retire que 10 min : passé ce délai, la suite part sans place, et le dit.
+function Dire-Attente([string]$texte) {
+  # Octets UTF-8 : dans l'encodage de la console, l'accent de « départ » ne serait pas reconnu.
+  if (![Console]::IsOutputRedirected) { Write-Host $texte; return }
+  $octets = [Text.Encoding]::UTF8.GetBytes("$texte`n")
+  $flux = [Console]::OpenStandardOutput()
+  $flux.Write($octets, 0, $octets.Length)
+  $flux.Flush()
+}
+$ticket = $null
+if (!$cibles.Count) {
+  $file = (New-Item -ItemType Directory -Force -Path (Join-Path ([IO.Path]::GetTempPath()) 'taskbarmon-suites') -ErrorAction Stop).FullName
+  $nom = '{0:D19}-{1}.ticket' -f [DateTime]::UtcNow.Ticks, $PID
+  # Types écrits : avec le seul mot « Write », PowerShell prend une autre variante, et Windows n'efface plus rien.
+  $ticket = [IO.FileStream]::new((Join-Path $file $nom), 'CreateNew', [IO.FileAccess]::Write, 'Read, Delete', 1, [IO.FileOptions]::DeleteOnClose)
+  $attenteDepuis = [Diagnostics.Stopwatch]::StartNew()
+  $rappel = 0
+  while ($true) {
+    $devant = @([IO.Directory]::GetFiles($file, '*.ticket') | Where-Object { [string]::CompareOrdinal((Split-Path -Leaf $_), $nom) -lt 0 }).Count
+    $ms = $attenteDepuis.ElapsedMilliseconds
+    if ($devant -lt $places -or $ms -ge 600000) { break }
+    if ($ms -ge $rappel) {
+      Dire-Attente "[places de tests] en attente d'une place, $devant suite(s) devant [$ms ms]"
+      $rappel = $ms + 30000
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  if ($rappel) { Dire-Attente "[places de tests] départ$(if ($devant -ge $places) { ' sans place, 10 min écoulées' }) [$ms ms]" }
+}
 
 # Import d'abord : il tient à jour .godot\ (classes nommées, ressources importées) sans ouvrir de fenêtre.
 $import = & $Godot --headless --path $PSScriptRoot --import 2>&1 | ForEach-Object { "$_" }
@@ -133,6 +173,7 @@ finally {
   $enCours | Where-Object { !$_.Godot.HasExited } | ForEach-Object { taskkill.exe /PID $_.Godot.Id /T /F *> $null }
   Remove-Item -LiteralPath $dossier.FullName -Recurse -Force -ErrorAction SilentlyContinue
 }
+if ($ticket) { $ticket.Dispose() }
 if ($code -eq 0 -and !$reussis) {
   [Console]::Error.WriteLine('Aucun test joué.')
   $code = 1

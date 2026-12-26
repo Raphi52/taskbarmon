@@ -87,6 +87,7 @@ var _besace: TextureRect
 var _nom: Label
 var _role: Label
 var _portrait := Portrait.new()
+var _fond_mon := Style.Vedette.new(26.0)
 var _grille_mons := GridContainer.new()
 var _grille := GridContainer.new()
 var _filtres := Style.Capsule.new()
@@ -119,10 +120,10 @@ class CaseMon extends Button:
 		custom_minimum_size = TAILLE
 		toggle_mode = true
 		Carnet.rendre_accessible(self)
-		var fond: Color = Style.METIERS_PALES.get(metier, Style.RAIL_BARRE)
+		var fond: Color = Style.METIERS.get(metier, Style.SECONDAIRE).lightened(0.35)
 		for etat: String in ["normal", "pressed", "hover_pressed"]:
-			add_theme_stylebox_override(etat, Style.boite(fond, Color.TRANSPARENT, 0, RAYON, 0, 0))
-		add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.METIERS.get(metier, fond), 0.16), Color.TRANSPARENT, 0, RAYON, 0, 0))
+			add_theme_stylebox_override(etat, Style.boite(fond, Style.CONTOUR, 2, RAYON, 0, 0))
+		add_theme_stylebox_override("hover", Style.boite(fond.lightened(0.25), Style.CONTOUR, 2, RAYON, 0, 0))
 		add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, RAYON, 0, 0))
 		dessin.process_mode = PROCESS_MODE_DISABLED
 		dessin.avec_ombre = false
@@ -212,13 +213,13 @@ func _construire_mons() -> void:
 
 func _construire_tenue() -> void:
 	_nom = Pose.texte(self, Rect2(328, 58, 310, 34), 26, Style.BLANC)
-	Style.texte_clair(_nom, 26, 800)
+	Style.texte_clair(_nom, 28)
 	_role = Pose.texte(self, Rect2(328, 94, 310, 22), 13, Style.BLANC)
 	Style.pastille_sombre(_role, 13)
-	var socle := Style.Socle.new(0.8)
-	socle.size = Vector2(290, 90)
-	socle.position = PIED_MON - socle.size / 2 - Vector2(0, 8)
-	add_child(socle)
+	_fond_mon.position = Vector2(328, 120)
+	_fond_mon.size = Vector2(310, 246)
+	_fond_mon.poser(PIED_MON - _fond_mon.position - Vector2(0, 5), 80)
+	add_child(_fond_mon)
 	_portrait.process_mode = PROCESS_MODE_DISABLED
 	_portrait.avec_ombre = false
 	_portrait.position = PIED_MON
@@ -334,7 +335,7 @@ func _construire_fiche() -> void:
 	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 122), Vector2(458, 60)), 16, Style.ENCRE)
 	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fabriquer = Pose.bouton(self, Rect2(FICHE.get_center().x - 120, FICHE.end.y - 64, 240, 46), func() -> void: fabrication.emit())
-	Style.bouton_principal(fabriquer)
+	Style.bouton_secondaire(fabriquer)
 
 
 func _case_muette(cote: float, place: Vector2, parent: Control = self) -> CaseObjet:
@@ -607,7 +608,7 @@ func _basculer_cadenas() -> void:
 # --- Relire -------------------------------------------------------------------------------------------------------
 
 func _nom_de(c: Dictionary) -> String:
-	return Langues.nom_espece(partie.especes[c.espece], c.stade)
+	return Langues.nom_mon(partie.especes[c.espece], c)
 
 
 ## Les exemplaires d'un même rang d'affûtage s'empilent. Une pièce portée reste seule.
@@ -716,11 +717,12 @@ func _occupation(c: Dictionary) -> String:
 
 func _actualiser_tenue(c: Dictionary) -> void:
 	_nom.text = _nom_de(c)
-	Pose.ajuster(_nom, 26)
+	Pose.ajuster(_nom, 28)
 	_etiqueter(_role, Langues.texte("FICHE_NIVEAU", [c.niveau]) + " · " + _occupation(c), 13, 310)
 	_role.position.x = 483 - _role.size.x / 2
 	# Une bête large doit tenir entre les deux colonnes de cases.
 	Village.portrait(partie, _portrait, c, TAILLE_MON)
+	_fond_mon.montrer(partie.metier(c), partie.steam.portrait(c).variante)
 	if _portrait.texture != null:
 		var taille := _portrait.texture.get_size()
 		_portrait.scale *= minf(1.0, LARGEUR_MON * taille.y / (TAILLE_MON * taille.x))

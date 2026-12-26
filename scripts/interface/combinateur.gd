@@ -131,7 +131,7 @@ func actualiser() -> void:
 	niveau.visible = fini
 	if fini:
 		nom.text = _titre(sorti)
-		Pose.ajuster(nom, 22)
+		Pose.ajuster_nom(nom, 22)
 		niveau.text = Langues.texte("FICHE_NIVEAU", [sorti.niveau])
 	_traduire_entetes()
 	_actualiser_notes()

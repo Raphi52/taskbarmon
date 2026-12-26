@@ -30,7 +30,7 @@ func _init(p: Partie) -> void:
 	_ajouter_place(TAILLE.x - PLACE.x)
 	_oeuf = Pose.image(self, Rect2(118, 20, 114, 110), Style.illustration("oeuf"))
 	_dessin(self, Vector2(175, 128), _portrait)
-	_socle.echelle = 0.34
+	_largeur_sorti = 126.0
 	_ajouter_entetes(178)
 	for i: int in 2:
 		_lignes.append(_rangee(200 + 26 * i, 25, 15))

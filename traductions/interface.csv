@@ -161,6 +161,7 @@ INFOBULLE_RARE,Rare,Rare,稀有
 REGLAGE_SON,Sound,Son,声音
 REGLAGE_DEMARRAGE,Start with Windows,Démarrer avec Windows,开机时自动启动
 REGLAGE_MASQUER,Hide the game strip,Masquer la bande,隐藏游戏栏
+REGLAGE_FLASHS,Flashes and shakes,Flashs et secousses,闪光与震动
 REGLAGE_LANGUE,Language,Langue,语言
 JEU_LICENCES,Licenses,Licences,许可协议
 GUIDE_AIDE,Pocket guide,Guide de poche,口袋指南
@@ -261,6 +262,13 @@ REVELATION_ESPECE,New species,Nouvelle espèce,新物种
 REVELATION_VARIANTE,Variant %s,Variante %s,变体 %s
 REVELATION_FICHE,View profile,Voir fiche,查看档案
 REVELATION_SUITE,Continue,Continuer,继续
+REVELATION_PARTAGER,Share picture,Image à partager,分享图片
+REVELATION_PARTAGER_AIDE,Saves the picture in your Pictures folder and opens it,Enregistre l’image dans ton dossier Images et l’ouvre,将图片保存到“图片”文件夹并打开
+REVELATION_PARTAGE_FAIT,Picture saved,Image enregistrée,图片已保存
+REVELATION_PARTAGE_RATE,Could not save,Image non enregistrée,图片保存失败
+SURNOM_DONNER,Name,Nommer,取名
+SURNOM_CHANGER,Rename,Renommer,改名
+SURNOM_AIDE,"A nickname only you can see. Leave it empty to go back to the species name.","Un petit nom que toi seul vois. Laisse vide pour reprendre le nom de l’espèce.",只有你能看到的昵称。留空则恢复物种名称。
 REVELATION_ATTENTE,Waiting for Steam inventory,En attente de l’inventaire Steam,等待 Steam 库存
 STEAM_CONFIRME,Steam look · #%s,Apparence Steam · n° %s,Steam 外观 · 编号 %s
 ASPECT_PILE,%s · Mons ×%d · Steam looks ×%d,%s · Mons ×%d · Apparences Steam ×%d,%s · 伙伴 ×%d · Steam 外观 ×%d

@@ -3,13 +3,18 @@
 ##
 ## COMPOSANTS (tout est `static`, à appeler par Style.<nom>) :
 ##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
-##   icone(nom)                   icône blanche au trait, à teinter : aventure, equipe, inventaire, expedition, collection,
-##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine,
-##                                combat, recolte, cadenas, carnet, trophee.
+##   icone(nom)                   icône 3D cartoon en couleurs, à ne pas teinter (outils-art/icones_interface.gd) : aventure,
+##                                equipe, inventaire, expedition, collection, village, atelier, ressources, reglages,
+##                                metier-mine, -ferme, -atelier, -cuisine, combat, recolte, cadenas, carnet, trophee, crayon.
 ##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
 ##   carte(rayon)                 carte blanche sans bordure (StyleBox).
 ##   rail()                       fond du rail d'onglets sombre (StyleBox).
-##   onglet_rail(bouton)          habille un onglet du rail : icône au-dessus du libellé, pilule blanche quand il est ouvert.
+##   onglet_rail(bouton)          habille un onglet du rail : icône seule, ovale vert vif quand il est ouvert.
+##   relief(fond, ...)            bouton épais à contour noir (StyleBox) ; son état `ENFONCE` descend de trois pixels.
+##   animer(b)                    survol et appui : le bouton grossit à peine, puis se tasse. Déjà fait par les bouton_*.
+##   Vedette.new(rayon)           le fond d'un Mon : couleur du métier, rayons, ombre au sol et cadre de sa rareté :
+##                                `montrer(metier, rarete)`. Le Mon se pose par-dessus et peut en déborder.
+##   Medaille.new(cote)           étoile I, II ou III d'une rare : `variante`.
 ##   bouton_principal(b, taille)  jaune, encre : UNE action par écran, la plus utile.
 ##   bouton_secondaire(b, taille) blanc, encre : les autres actions.
 ##   bouton_danger(b, taille)     corail pâle : une action qui fait perdre quelque chose.
@@ -56,6 +61,8 @@ const FOND_MILIEU := Color("a5b1f3")
 const FOND_BAS := Color("dcd8f9")
 const CARTE_BAS := Color("f3f5ff")
 const RAIL := Color("34364a")
+## L'onglet ouvert, dans le rail seulement.
+const VIF := Color("b4f445")
 const RAIL_BARRE := Color("e6e9f7")
 const BOUTON_CLAIR := Color("eceffb")
 const POUCE := Color("a9b0d3")
@@ -101,6 +108,13 @@ const INFO_PALE := Color("dfe8ff")
 const DANGER_PALE := Color("ffeef0")
 const REUSSITE_PALE := Color("e2f8ea")
 
+## Le contour noir des Mons, des boutons et des titres (art/direction-artistique.md).
+const CONTOUR := Color("15131f")
+const CONTOUR_INACTIF := Color("b3b8d0")
+## Les deux teintes du cadre d'un Mon selon sa variante : commun, puis Shiny I, II et III (l'arc-en-ciel est au shader).
+const CADRES: Array[Color] = [Color("ffffff"), Color("ffcf2e"), Color("38e1ff"), Color("ff7ac8")]
+const CADRES_BAS: Array[Color] = [Color("dfe4fa"), Color("ff8a00"), Color("7a4dff"), Color("7a4dff")]
+
 ## Le trait prune des Mons et des décors, et l'ombre posée sous leurs pieds.
 const TRAIT := Color("2b2033")
 const OMBRE_SOL := Color("1f3b4a", 0.3)
@@ -118,6 +132,8 @@ const TAILLE_TEXTE := 14
 const TAILLE_PETIT := 12
 ## Le blanc sur le dégradé commence ici.
 const TAILLE_BLANC := 20
+## Le titre d'une page : blanc, cerné de noir comme le nom d'une attaque.
+const TAILLE_TITRE := 30
 const NUNITO := preload("res://assets/polices/Nunito.ttf")
 
 const FILET := Rect2(114, 51, 684, 2)
@@ -127,6 +143,9 @@ const FILET := Rect2(114, 51, 684, 2)
 ## Secondes : un survol, un choix, une arrivée. Rien ne bouge en permanence.
 const DUREE_SURVOL := 0.12
 const DUREE_ARRIVEE := 0.2
+const DUREE_PAGE := 0.18
+const SURVOL := 1.03
+const APPUI := 0.97
 
 static var _theme: WeakRef
 static var _fontes: Dictionary[int, WeakRef] = {}
@@ -214,7 +233,7 @@ static func carte(rayon := 20) -> StyleBoxTexture:
 
 
 static func rail() -> StyleBoxFlat:
-	return boite(Color(RAIL, 0.93), Color.TRANSPARENT, 0, 22, 0, 0)
+	return boite(Color(RAIL, 0.85), Color.TRANSPARENT, 0, 30, 0, 0)
 
 
 static func couleur_effet(cle: String) -> Color:
@@ -241,6 +260,63 @@ static func anneau_selection(rayon := 20) -> StyleBoxFlat:
 
 # --- Boutons -------------------------------------------------------------------------------------------------------
 
+enum { LEVE, ENFONCE, INERTE }
+
+
+## Un bouton qu'on a envie d'enfoncer : contour noir, tranche épaisse dessous. Enfoncé, il descend sur sa tranche. Le
+## texte suit ; l'encombrement reste le même dans les trois états.
+static func relief(fond: Color, rayon: int, marge: float, etat := LEVE) -> StyleBoxFlat:
+	var s := boite(fond, CONTOUR if etat != INERTE else CONTOUR_INACTIF, 2, rayon, marge, 2)
+	if etat == LEVE:
+		s.border_width_bottom = 5
+		s.content_margin_top = 0
+		s.content_margin_bottom = 4
+	elif etat == ENFONCE:
+		s.expand_margin_top = -3
+		s.content_margin_top = 3
+		s.content_margin_bottom = 1
+	return s
+
+
+## Un mouvement court, jamais en boucle. Un bouton caché ou hors de l'arbre reste à sa taille.
+static func animer(b: BaseButton) -> void:
+	if b.has_meta(&"anime"):
+		return
+	b.set_meta(&"anime", true)
+	var aller := func(echelle: float) -> void:
+		if not b.is_visible_in_tree():
+			b.scale = Vector2.ONE
+			return
+		if b.disabled:
+			echelle = 1.0
+		b.pivot_offset = b.size * 0.5
+		b.create_tween().tween_property(b, "scale", Vector2.ONE * echelle, DUREE_SURVOL).set_ease(Tween.EASE_OUT) \
+			.set_trans(Tween.TRANS_BACK)
+	b.mouse_entered.connect(aller.bind(SURVOL))
+	b.mouse_exited.connect(aller.bind(1.0))
+	b.button_down.connect(aller.bind(APPUI))
+	b.button_up.connect(func() -> void: aller.call(SURVOL if b.is_hovered() else 1.0))
+	b.hidden.connect(func() -> void: b.scale = Vector2.ONE)
+
+
+static func _reliefs(b: Button, normal: Color, survol: Color, appui: Color, inactif: Color, rayon: int, marge: float) -> void:
+	b.add_theme_stylebox_override("normal", relief(normal, rayon, marge))
+	b.add_theme_stylebox_override("hover", relief(survol, rayon, marge))
+	for etat: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(etat, relief(appui, rayon, marge, ENFONCE))
+	b.add_theme_stylebox_override("disabled", relief(inactif, rayon, marge, INERTE))
+	b.add_theme_stylebox_override("focus", _focus(rayon))
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	animer(b)
+
+
+## L'anneau du clavier entoure le contour noir au lieu de le couvrir.
+static func _focus(rayon: int) -> StyleBoxFlat:
+	var s := boite(Color.TRANSPARENT, INFO, 3, rayon + 3, 0, 0)
+	s.set_expand_margin_all(3)
+	return s
+
+
 static func _etats(b: Button, normal: Color, survol: Color, appui: Color, inactif: Color, rayon: int, marge: float) -> void:
 	b.add_theme_stylebox_override("normal", boite(normal, Color.TRANSPARENT, 0, rayon, marge, 2))
 	b.add_theme_stylebox_override("hover", boite(survol, Color.TRANSPARENT, 0, rayon, marge, 2))
@@ -258,14 +334,14 @@ static func _encre(b: Button, couleur: Color, inactive: Color) -> void:
 
 
 static func bouton_principal(b: Button, taille := 16) -> void:
-	_etats(b, JAUNE, Color("ffe26b"), Color("f7c91c"), INACTIF, 16, 8)
-	_encre(b, ENCRE, SECONDAIRE)
-	b.add_theme_font_override("font", fonte(800))
+	_reliefs(b, JAUNE, Color("ffe873"), Color("f7c91c"), INACTIF, 16, 8)
+	_encre(b, CONTOUR, SECONDAIRE)
+	b.add_theme_font_override("font", fonte(900))
 	b.add_theme_font_size_override("font_size", taille)
 
 
 static func bouton_secondaire(b: Button, taille := 14) -> void:
-	_etats(b, BOUTON_CLAIR, PALE_SURVOL, BRANCHE, ETEINT, 14, 8)
+	_reliefs(b, BLANC, PALE_SURVOL, BRANCHE, ETEINT, 14, 8)
 	_encre(b, ENCRE, SECONDAIRE)
 	b.add_theme_font_override("font", fonte(800))
 	b.add_theme_font_size_override("font_size", taille)
@@ -274,21 +350,34 @@ static func bouton_secondaire(b: Button, taille := 14) -> void:
 static func bouton_carte(b: Button, rayon := 18, alpha := 1.0) -> void:
 	_etats(b, Color(BLANC, alpha), Color(BLANC, minf(1.0, alpha + 0.2)), Color(BLANC, minf(1.0, alpha + 0.25)), Color(BLANC, alpha * 0.5), rayon, 0)
 	_encre(b, ENCRE, SECONDAIRE)
+	for etat: String in ["normal", "hover"]:
+		var libre: StyleBoxFlat = b.get_theme_stylebox(etat)
+		libre.border_color = CONTOUR
+		libre.set_border_width_all(2)
+		libre.border_width_bottom = 4
 	for etat: String in ["pressed", "hover_pressed"]:
-		var choisie: StyleBoxFlat = b.get_theme_stylebox(etat)
-		choisie.border_color = JAUNE
-		choisie.set_border_width_all(4)
+		b.add_theme_stylebox_override(etat, choisie(b.get_theme_stylebox(etat)))
+	animer(b)
+
+
+## Ce qui est choisi : bord jaune épais, cerné de noir.
+static func choisie(s: StyleBoxFlat) -> StyleBoxFlat:
+	s.border_color = JAUNE
+	s.set_border_width_all(4)
+	s.shadow_color = CONTOUR
+	s.shadow_size = 2
+	return s
 
 
 static func bouton_danger(b: Button, taille := 14) -> void:
-	_etats(b, DANGER_PALE, Color("ffe4e7"), Color("ffd6db"), ETEINT, 14, 8)
+	_reliefs(b, DANGER_PALE, Color("ffe0e4"), Color("ffd6db"), ETEINT, 14, 8)
 	_encre(b, DANGER_TEXTE, SECONDAIRE)
 	b.add_theme_font_override("font", fonte(800))
 	b.add_theme_font_size_override("font_size", taille)
 
 
 static func bouton_rond(b: Button) -> void:
-	_etats(b, RAIL, Color("4a4d68"), Color("23253a"), RAIL, 18, 0)
+	_reliefs(b, RAIL, Color("4a4d68"), Color("23253a"), RAIL, 18, 0)
 	_encre(b, BLANC, BLANC)
 	b.add_theme_font_override("font", fonte(800))
 	b.add_theme_font_size_override("font_size", 19)
@@ -297,25 +386,16 @@ static func bouton_rond(b: Button) -> void:
 static func onglet_rail(b: Button) -> void:
 	b.toggle_mode = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	# L'image ne pousse pas la hauteur du bouton : neuf onglets tiennent dans le rail.
 	b.expand_icon = true
-	b.add_theme_constant_override("icon_max_width", 24)
-	b.add_theme_constant_override("h_separation", 0)
-	b.add_theme_font_override("font", fonte(700))
-	b.add_theme_font_size_override("font_size", 11)
-	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.12), BLANC, Color.TRANSPARENT, 17, 1)
-	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var fond := b.get_theme_stylebox(etat)
-		fond.content_margin_top = 8
-		fond.content_margin_bottom = 5
-	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, JAUNE, 3, 17, 0, 0))
-	for propriete: String in ["font", "icon"]:
-		for etat: String in ["normal", "hover", "focus"]:
-			var cle := "%s_%scolor" % [propriete, "" if etat == "normal" and propriete == "font" else etat + "_"]
-			b.add_theme_color_override(cle, BLANC)
-		for etat: String in ["pressed", "hover_pressed"]:
-			b.add_theme_color_override("%s_%s_color" % [propriete, etat], ENCRE)
+	b.add_theme_constant_override("icon_max_width", 40)
+	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), VIF, Color.TRANSPARENT, 28, 0)
+	for etat: String in ["pressed", "hover_pressed"]:
+		var ouvert: StyleBoxFlat = b.get_theme_stylebox(etat)
+		ouvert.border_color = CONTOUR
+		ouvert.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, BLANC, 3, 28, 0, 0))
+	animer(b)
 
 
 static func bouton_capsule(b: Button, taille := 13) -> void:
@@ -333,7 +413,7 @@ static func bouton_choix(b: Button, taille := 13) -> void:
 	bouton_secondaire(b, taille)
 	b.toggle_mode = true
 	for etat: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(etat, boite(RAIL, Color.TRANSPARENT, 0, 14, 8, 2))
+		b.add_theme_stylebox_override(etat, relief(RAIL, 14, 8, ENFONCE))
 		b.add_theme_color_override("font_%s_color" % etat, BLANC)
 
 
@@ -343,6 +423,12 @@ static func interrupteur(b: CheckButton, taille := 15) -> void:
 	b.add_theme_font_size_override("font_size", taille)
 	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, INFO, 3, 10, 0, 0))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+
+## « … » plutôt que déborder du cadre.
+static func couper(texte: Control) -> void:
+	texte.set("clip_text", true)
+	texte.set("text_overrun_behavior", TextServer.OVERRUN_TRIM_ELLIPSIS)
 
 
 ## Tab et les flèches sautent les actions indisponibles. Le dernier clic peut
@@ -367,11 +453,18 @@ static func texte_clair(label: Label, taille: int, poids := 700) -> void:
 	if taille < TAILLE_BLANC:
 		texte_carte(label, taille, poids)
 		return
-	label.add_theme_font_override("font", fonte(poids))
+	label.add_theme_font_override("font", fonte(maxi(poids, 900)))
 	label.add_theme_font_size_override("font_size", taille)
 	label.add_theme_color_override("font_color", BLANC)
-	label.add_theme_color_override("font_outline_color", Color("41579f", 0.6))
-	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_color_override("font_outline_color", CONTOUR)
+	label.add_theme_constant_override("outline_size", roundi(taille * 0.3))
+
+
+## Un petit chiffre blanc cerné de noir : il se lit sur un Mon comme sur la couleur d'un métier.
+static func texte_cerne(label: Label, taille: int) -> void:
+	texte_carte(label, taille, 900, BLANC)
+	label.add_theme_color_override("font_outline_color", CONTOUR)
+	label.add_theme_constant_override("outline_size", 6)
 
 
 static func pastille(label: Label, fond: Color, encre: Color, taille := 13) -> void:
@@ -399,7 +492,7 @@ static func filet_titre() -> GradientTexture2D:
 
 static func titre_page(parent: Control) -> Label:
 	var titre := Label.new()
-	texte_clair(titre, 26, 800)
+	texte_clair(titre, TAILLE_TITRE, 900)
 	titre.position = Vector2(114, 12)
 	titre.size = Vector2(684, 34)
 	titre.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -470,9 +563,10 @@ static func dessiner_barre(cible: CanvasItem, cadre: Rect2, part: float, couleur
 
 
 static func dessiner_puce(cible: CanvasItem, cadre: Rect2, metier: String, image: Texture2D) -> void:
-	cible.draw_style_box(boite(couleur_effet(metier), Color.TRANSPARENT, 0, roundi(cadre.size.x / 3.0), 0, 0), cadre)
+	cible.draw_style_box(boite(couleur_effet(metier).lightened(0.25), CONTOUR, 2 if cadre.size.x >= 24 else 1,
+		roundi(cadre.size.x / 3.0), 0, 0), cadre)
 	if image != null:
-		cible.draw_texture_rect(image, Rect2(cadre.get_center() - cadre.size * 0.34, cadre.size * 0.68), false)
+		cible.draw_texture_rect(image, Rect2(cadre.get_center() - cadre.size * 0.46, cadre.size * 0.92), false)
 
 
 # --- Repères d'état ------------------------------------------------------------------------------------------------
@@ -616,6 +710,131 @@ class BarreVie:
 		draw_string(police_vie, origine, str(ceili(vie)), HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, BLANC)
 
 
+## Le fond d'un Mon : la couleur de son métier s'éclaire derrière lui, des rayons en partent, son ombre le pose au sol.
+## Le cadre dit la rareté : blanc pour un commun, or, glace ou arc-en-ciel pour une rare, dont les rayons brillent.
+class Vedette:
+	extends ColorRect
+	const CODE := """
+shader_type canvas_item;
+uniform vec2 taille = vec2(100.0);
+uniform float rayon = 20.0;
+uniform float trait = 2.5;
+uniform float cadre = 4.0;
+uniform vec3 couleur = vec3(0.5);
+uniform vec3 cadre_haut = vec3(1.0);
+uniform vec3 cadre_bas = vec3(1.0);
+uniform int rarete = 0;
+uniform vec2 foyer = vec2(0.5, 0.45);
+uniform vec3 ombre = vec3(0.5, 0.88, 0.0);
+const vec3 NOIR = vec3(0.082, 0.075, 0.122);
+
+float boite(vec2 p, float retrait) {
+	vec2 q = abs(p - taille * 0.5) - taille * 0.5 + rayon;
+	return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rayon + retrait;
+}
+
+void fragment() {
+	vec2 p = UV * taille;
+	vec2 v = p - foyer * taille;
+	float loin = length(v) / max(taille.x, taille.y);
+	vec3 clair = mix(couleur, vec3(1.0), rarete > 0 ? 0.78 : 0.62);
+	vec3 fond = mix(clair, couleur, smoothstep(0.05, 0.55, loin));
+	fond = mix(fond, couleur * 0.62, smoothstep(0.45, 0.95, loin));
+	float nombre = 13.0;
+	float flou = nombre * 0.9 / max(length(v), 1.0);
+	float raie = smoothstep(-flou, flou, sin(atan(v.y, v.x) * nombre + 0.6));
+	fond = mix(fond, vec3(1.0), raie * (rarete > 0 ? 0.34 : 0.13) * smoothstep(0.0, 0.3, loin));
+	if (ombre.z > 0.0) {
+		vec2 e = (p - ombre.xy * taille) / vec2(ombre.z, ombre.z * 0.24);
+		fond = mix(fond, couleur * 0.28, 0.5 * (1.0 - smoothstep(0.75, 1.0, length(e))));
+	}
+	vec3 bord = mix(cadre_haut, cadre_bas, smoothstep(0.1, 0.9, UV.y));
+	if (rarete == 3) {
+		bord = 0.62 + 0.38 * cos(6.2832 * (UV.x * 0.55 + UV.y * 0.75) + vec3(0.0, 2.1, 4.2));
+	}
+	if (rarete > 0) {
+		// Un reflet oblique, comme sur un métal poli.
+		bord = mix(bord, vec3(1.0), 0.75 * smoothstep(0.86, 0.98, sin((p.x + p.y) * 0.045 + 0.8)));
+	}
+	float d = boite(p, 0.0);
+	float dans = trait + cadre;
+	vec3 teinte = mix(fond, NOIR, smoothstep(-dans - 2.0, -dans - 1.0, d));
+	teinte = mix(teinte, bord, smoothstep(-dans - 0.5, -dans + 0.5, d));
+	teinte = mix(teinte, NOIR, smoothstep(-trait - 0.5, -trait + 0.5, d));
+	COLOR = vec4(teinte, COLOR.a * (1.0 - smoothstep(-1.0, 0.0, d)));
+}
+"""
+	static var _shader: Shader
+	var metier := ""
+	var rarete := 0
+	var _echelle := 1.0
+
+	func _init(rayon := 20.0) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if _shader == null:
+			_shader = Shader.new()
+			_shader.code = CODE
+		var rendu := ShaderMaterial.new()
+		rendu.shader = _shader
+		rendu.set_shader_parameter(&"rayon", rayon)
+		material = rendu
+		# `resized` se tait hors de l'arbre : la taille suit chaque dessin.
+		draw.connect(func() -> void: rendu.set_shader_parameter(&"taille", size))
+		_echelle = clampf(rayon / 20.0, 0.7, 1.3)
+		montrer("")
+
+	## `p_rarete` : 0 pour un commun, 1 à 3 pour une variante rare. Un métier inconnu reste gris.
+	func montrer(p_metier: String, p_rarete := 0) -> void:
+		metier = p_metier
+		rarete = p_rarete
+		var teinte := SECONDAIRE if metier.is_empty() else Style.couleur_effet(metier)
+		var haut := CADRES[rarete]
+		var bas := CADRES_BAS[rarete]
+		for reglage: Array in [[&"couleur", teinte], [&"cadre_haut", haut], [&"cadre_bas", bas]]:
+			(material as ShaderMaterial).set_shader_parameter(reglage[0], Vector3(reglage[1].r, reglage[1].g, reglage[1].b))
+		(material as ShaderMaterial).set_shader_parameter(&"rarete", rarete)
+		(material as ShaderMaterial).set_shader_parameter(&"cadre", (7.0 if rarete > 0 else 3.5) * _echelle)
+
+	## Où sont les pieds du Mon, dans ce fond, et la demi-largeur de son ombre (0 : aucune).
+	func poser(pied: Vector2, largeur: float) -> void:
+		(material as ShaderMaterial).set_shader_parameter(&"ombre", Vector3(pied.x / size.x, pied.y / size.y, largeur))
+		(material as ShaderMaterial).set_shader_parameter(&"foyer", Vector2(pied.x / size.x, maxf(0.25, pied.y / size.y - 0.42)))
+
+
+## L'étoile d'une rare, avec le numéro de sa variante. Absente pour un commun.
+class Medaille:
+	extends Control
+	var variante := 0:
+		set(valeur):
+			variante = valeur
+			visible = variante > 0
+			queue_redraw()
+
+	func _init(cote := 34.0) -> void:
+		custom_minimum_size = Vector2(cote, cote)
+		size = custom_minimum_size
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+
+	func _draw() -> void:
+		var centre := size * 0.5
+		for couche: Array in [[1.0, CONTOUR], [0.8, CADRES_BAS[variante]], [0.66, CADRES[variante]]]:
+			Lisse.polygone(self, _etoile(centre, size.x * 0.5 * couche[0]), couche[1])
+		var police := Style.fonte(900)
+		var taille := roundi(size.x * 0.36)
+		var origine := Vector2(0, centre.y + size.y * 0.03 + (police.get_ascent(taille) - police.get_descent(taille)) * 0.5)
+		var texte: String = ["", "I", "II", "III"][variante]
+		draw_string_outline(police, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, size.x, taille, 5, CONTOUR)
+		draw_string(police, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, size.x, taille, BLANC)
+
+	static func _etoile(centre: Vector2, rayon: float) -> PackedVector2Array:
+		var points := PackedVector2Array()
+		for i: int in 10:
+			var a := -PI * 0.5 + PI * i / 5.0
+			points.append(centre + Vector2(cos(a), sin(a)) * (rayon if i % 2 == 0 else rayon * 0.62))
+		return points
+
+
 ## Halo clair sous un Mon en grand : un ovale plein et deux cercles fins.
 class Socle:
 	extends Control
@@ -679,11 +898,11 @@ static func theme() -> Theme:
 		t.set_color(propriete, "Button", ENCRE)
 	t.set_color("font_disabled_color", "Button", SECONDAIRE)
 	_interrupteur(t)
-	t.set_stylebox("normal", "Button", boite(BLANC, LISERE, 1, 14, 8, 4))
-	t.set_stylebox("hover", "Button", boite(BOUTON_CLAIR, LISERE, 1, 14, 8, 4))
+	t.set_stylebox("normal", "Button", relief(BLANC, 14, 8))
+	t.set_stylebox("hover", "Button", relief(BOUTON_CLAIR, 14, 8))
 	for etat: String in ["pressed", "hover_pressed"]:
-		t.set_stylebox(etat, "Button", boite(JAUNE, Color.TRANSPARENT, 0, 14, 8, 4))
-	t.set_stylebox("disabled", "Button", boite(INACTIF, Color.TRANSPARENT, 0, 14, 8, 4))
+		t.set_stylebox(etat, "Button", relief(JAUNE, 14, 8, ENFONCE))
+	t.set_stylebox("disabled", "Button", relief(INACTIF, 14, 8, INERTE))
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		var fond := Color(BLANC, 0.12) if etat.contains("hover") else Color.TRANSPARENT
 		t.set_stylebox(etat, "CheckButton", boite(fond, Color.TRANSPARENT, 0, 8, 0, 2))

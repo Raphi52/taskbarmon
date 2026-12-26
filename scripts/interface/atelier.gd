@@ -49,6 +49,7 @@ var effet: Label
 var detail: Label
 var file: Label
 var illustration: TextureRect
+var _fond_objet := Style.Vedette.new(24.0)
 var _titre: Label
 var _titres := {}
 var _titre_chances: Label
@@ -119,7 +120,7 @@ func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
 	var b := Pose.bouton(page, cadre, choisir.bind(id))
 	b.toggle_mode = true
 	b.name = id
-	var fond := Style.fond_effet(partie.atelier.recettes[id].effet)
+	var fond := Style.couleur_effet(partie.atelier.recettes[id].effet).lightened(0.4)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var teinte := fond.darkened(0.05) if etat == "hover" else fond
 		b.add_theme_stylebox_override(etat, Style.boite(teinte, Color.TRANSPARENT, 0, RAYON, 0, 0))
@@ -130,7 +131,7 @@ func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
 	pied.size = Vector2(cadre.size.x, 42)
 	pied.add_theme_stylebox_override("panel", Style.ouvert_en_bas(Style.boite(Style.BLANC, Color.TRANSPARENT, 0, RAYON, 0, 0)))
 	b.add_child(pied)
-	# Le pied est blanc sur la carte blanche : un filet pâle referme la carte.
+	# Le contour noir referme la carte, dont le pied est blanc.
 	var tour := Panel.new()
 	tour.mouse_filter = MOUSE_FILTER_IGNORE
 	tour.size = cadre.size
@@ -142,7 +143,7 @@ func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
 	b.add_child(puce)
 	var bonus := Pose.texte(b, Rect2(43, 93, 58, 20), 13, Style.REUSSITE_TEXTE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	boutons[id] = b
-	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus, "tour": tour, "fond": fond.darkened(0.06)})
+	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus, "tour": tour})
 
 
 static func _cercler(b: Button, choisie: bool) -> void:
@@ -151,17 +152,17 @@ static func _cercler(b: Button, choisie: bool) -> void:
 	if vue.get("choisie") == choisie:
 		return
 	vue.choisie = choisie
-	var forme := Style.anneau_selection(16) if choisie else Style.boite(Color.TRANSPARENT, vue.fond, 2, 16, 0, 0)
+	var forme := Style.anneau_selection(16) if choisie else Style.boite(Color.TRANSPARENT, Style.CONTOUR, 2, 16, 0, 0)
 	vue.tour.add_theme_stylebox_override("panel", forme)
 
 
-## L'objet choisi en grand sur son socle lumineux, sa carte dessous.
+## L'objet choisi en grand sur la couleur de son effet, sa carte dessous.
 func _construire_fiche() -> void:
-	var socle := Style.Socle.new(0.62)
-	socle.size = Vector2(230, 70)
-	socle.position = Vector2(FICHE.get_center().x - 115, 133)
-	add_child(socle)
-	illustration = Pose.image(self, Rect2(FICHE.get_center().x - 60, 60, 120, 120))
+	_fond_objet.position = Vector2(FICHE.position.x, 62)
+	_fond_objet.size = Vector2(FICHE.size.x, 138)
+	_fond_objet.poser(Vector2(FICHE.size.x * 0.5, 122), 62)
+	add_child(_fond_objet)
+	illustration = Pose.image(self, Rect2(FICHE.get_center().x - 66, 54, 132, 132))
 	var x := FICHE.position.x + 14
 	nom = Pose.texte(self, Rect2(x, 214, 308, 28), 22, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	nom.clip_text = true
@@ -190,8 +191,8 @@ func _construire_fiche() -> void:
 	for b: Button in [moins, plus]:
 		Style.bouton_secondaire(b, 22)
 	Style.bouton_secondaire(maximum, 15)
-	fabriquer = Pose.bouton(self, Rect2(x, 530, 308, 50), _commander)
-	Style.bouton_principal(fabriquer, 18)
+	fabriquer = Pose.bouton(self, Rect2(x, 528, 308, 54), _commander)
+	Style.bouton_principal(fabriquer, 16)
 	# La police s'ajuste à la place : sans cela, un manque trop long élargissait le bouton pour de bon.
 	for b: Button in [fabriquer, batiment]:
 		b.clip_text = true
@@ -387,6 +388,7 @@ func _actualiser_fiche() -> void:
 	var a := partie.atelier
 	var modele: Dictionary = a.recettes[recette]
 	illustration.texture = Objets.illustration(recette)
+	_fond_objet.montrer(partie.atelier.recettes[recette].effet)
 	nom.text = Objets.nom(recette)
 	effet.text = Objets.bonus(modele, modele.bonus, true)
 	effet.tooltip_text = Objets.bonus(modele, modele.bonus)
@@ -464,7 +466,7 @@ func _actualiser_achat(modele: Dictionary, prix: Dictionary) -> void:
 		fabriquer.text = "%s%s\n%s" % [Langues.texte("ATELIER_CREER"), "  ×%d" % quantite if quantite > 1 else "",
 			Langues.duree(float(modele.secondes) * quantite)]
 	# Deux lignes tiennent dans la hauteur du bouton à 16.
-	Pose.ajuster_bouton(fabriquer, 16 if fabriquer.text.contains("\n") else 18)
+	Pose.ajuster_bouton(fabriquer, 15 if fabriquer.text.contains("\n") else 18)
 	# Si les manques tiennent mal sur une ligne, garder le nom et le nombre du dernier ingrédient ensemble.
 	if fabriquer.get_theme_font_size("font_size") < 14 and fabriquer.text.contains(" + "):
 		fabriquer.text = "\n+ ".join(fabriquer.text.rsplit(" + ", true, 1))

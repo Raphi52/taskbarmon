@@ -53,7 +53,7 @@ func test_reglages_accessibles_par_tab_et_retour_des_licences() -> void:
 	var vue := cas.panneau
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.REGLAGES])
 	var attendus: Array = vue._vues.duplicate()
-	attendus.append_array([vue._case_dessus, vue._case_son, vue._case_masquer])
+	attendus.append_array([vue._case_dessus, vue._case_son, vue._case_masquer, vue._case_flashs])
 	attendus.append_array(vue._boutons_langues.values())
 	vue._licences.grab_focus()
 	for i: int in 18:
@@ -185,7 +185,7 @@ func test_duel_dans_une_longue_pile_garde_le_clavier_et_le_defilement() -> void:
 		cas._disposer(vue)
 		var cible := "Carte_%d" % ids[11]
 		var voisine := "Carte_%d" % ids[12]
-		defilement.scroll_vertical = 250
+		defilement.scroll_vertical = 400
 		cas._disposer(vue)
 		cas._cliquer(vue._grille.get_node(cible))
 		cas._cliquer(vue._grille.get_node(voisine))

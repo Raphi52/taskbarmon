@@ -34,6 +34,8 @@ var volume_son: int = VOLUME_DEFAUT:
 		volume_son = clampi(valeur, 0, 100)
 ## Bande masquée : créatures, postes et couveuse cachés (le jeu continue) ; seul le bouton du panneau reste.
 var bande_masquee: bool = false
+## Bandes, éclairs blancs et secousses des attaques spéciales d'Aventure. Les couper laisse les élans et les chiffres.
+var flashs: bool = true
 ## Anglais par défaut à la construction ; au premier lancement normal sans reglages.cfg, détecté (Steam puis OS).
 var langue: String = Langues.PAR_DEFAUT
 
@@ -51,6 +53,7 @@ func charger(chemin: String, detecter_langue: bool = false, langue_client_steam:
 	son = bool(fichier.get_value(SECTION, "son", son))
 	volume_son = clampi(int(fichier.get_value(SECTION, "volume_son", volume_son)), 0, 100)
 	bande_masquee = bool(fichier.get_value(SECTION, "bande_masquee", bande_masquee))
+	flashs = bool(fichier.get_value(SECTION, "flashs", flashs))
 	var code: String = str(fichier.get_value(SECTION, "langue", langue))
 	langue = code if Langues.CODES.has(code) else langue
 	var choix := str(fichier.get_value(SECTION, "vue", vue))
@@ -72,6 +75,7 @@ func enregistrer(chemin: String) -> bool:
 	fichier.set_value(SECTION, "son", son)
 	fichier.set_value(SECTION, "volume_son", volume_son)
 	fichier.set_value(SECTION, "bande_masquee", bande_masquee)
+	fichier.set_value(SECTION, "flashs", flashs)
 	fichier.set_value(SECTION, "langue", langue)
 	fichier.set_value(SECTION, "vue", vue)
 	fichier.set_value(SECTION, "largeur", largeur)

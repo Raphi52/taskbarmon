@@ -880,6 +880,7 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 	var niveau: int = _niveau_sauvage
 	var stade: int = c.stade
 	var variante: int = c.variante
+	var surnom := ""
 	var vigoureuse: bool = c.sauvage and _jeu._sauvage_donnees.get("vigoureuse", false)
 	if not c.sauvage:
 		var creature: Dictionary = _jeu.partie.trouver(c.uid)
@@ -888,6 +889,7 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 		niveau = int(creature["niveau"])
 		stade = int(creature["stade"])
 		vigoureuse = creature.get("vigoureuse", false)
+		surnom = creature.get("surnom", "")
 	if _fenetre_infobulle == null:
 		_fenetre_infobulle = Window.new()
 		_fenetre_infobulle.name = "FenetreInfobulle"
@@ -898,7 +900,7 @@ func _montrer_infobulle(c: CreatureJeu) -> bool:
 		_infobulle = Infobulle.new()
 		_fenetre_infobulle.add_child(_infobulle)
 		add_child(_fenetre_infobulle)
-	_infobulle.montrer(fiche, niveau, stade, variante, c.sauvage, vigoureuse)
+	_infobulle.montrer(fiche, niveau, stade, variante, c.sauvage, vigoureuse, surnom)
 	_fenetre_infobulle.size = Vector2i(_infobulle.get_combined_minimum_size().ceil())
 	_placer_infobulle()
 	_fenetre_infobulle.show()

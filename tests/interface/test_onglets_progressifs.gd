@@ -67,6 +67,13 @@ func _visibles(vue: Panneau) -> Array[String]:
 	return liste
 
 
+func _survoler(cas: Souris, place: Vector2) -> void:
+	var souris := InputEventMouseMotion.new()
+	souris.position = place
+	souris.global_position = place
+	cas.vue.push_input(souris)
+
+
 func _attendre(vue: Panneau, secondes: float) -> void:
 	for i: int in roundi(secondes / IMAGE):
 		vue.pancarte._process(IMAGE)
@@ -143,10 +150,17 @@ func test_rail_court_puis_complet_a_hauteur_egale() -> void:
 		Langues.choisir(code)
 		vue.rafraichir()
 		cas._disposer(vue)
-		for bouton: Button in [vue._direct] + vue._boutons_onglets:
-			verifier(Panneau.ZONE_RAIL.encloses(bouton.get_global_rect()), "%s dans le rail en %s" % [bouton.text, code])
-			var largeur := bouton.get_theme_font("font").get_string_size(bouton.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-			verifier(largeur <= bouton.size.x and bouton.icon != null, "« %s » entier sous son icône en %s" % [bouton.text, code])
+		for bouton: Node in vue._rail.get_children():
+			if bouton is not Panneau.OngletRail:
+				continue
+			verifier(Panneau.ZONE_RAIL.encloses(bouton.get_global_rect()) and bouton.icon != null, "%s dans le rail en %s" % [bouton.nom, code])
+			verifier(bouton.nom != "" and bouton.accessibility_name == bouton.nom, "l'icône garde un nom en " + code)
+			verifier(not bouton.etiquette.visible, "nom caché sans survol")
+			_survoler(cas, bouton.get_global_rect().get_center())
+			var place: Rect2 = bouton.etiquette.get_global_rect()
+			verifier(bouton.etiquette.is_visible_in_tree() and place.position.x >= Panneau.ZONE_RAIL.end.x
+				and place.size.x >= bouton.etiquette.get_minimum_size().x, "« %s » entier à côté de son icône au survol en %s" % [bouton.nom, code])
+			_survoler(cas, Vector2(600, 5))
 	Langues.choisir(langue)
 	cas._demonter()
 
@@ -159,8 +173,8 @@ func test_les_fleches_parcourent_le_rail_et_tab_y_fait_un_seul_arret() -> void:
 	vue._direct.grab_focus()
 	for etape: Array in [[KEY_DOWN, equipe], [KEY_DOWN, reglages], [KEY_DOWN, vue._direct], [KEY_UP, reglages], [KEY_UP, equipe]]:
 		cas._touche(etape[0])
-		var attendu := etape[1] as Button
-		verifier(attendu.has_focus() and attendu.button_pressed, "flèche jusqu'à %s, page ouverte" % attendu.text)
+		var attendu := etape[1] as Panneau.OngletRail
+		verifier(attendu.has_focus() and attendu.button_pressed, "flèche jusqu'à %s, page ouverte" % attendu.nom)
 		var arrets := vue._rail.get_children().filter(func(n: Node) -> bool: return n is Button and n.focus_mode == Control.FOCUS_ALL)
 		verifier_egal(arrets, [attendu], "un seul arrêt de Tab dans le rail")
 	cas._touche(KEY_TAB)
@@ -194,7 +208,7 @@ func test_le_premier_boss_accroche_la_pancarte_du_village() -> void:
 	var village := vue._boutons_onglets[Onglet.VILLAGE]
 	verifier(village.is_visible_in_tree() and vue._anneaux.village.visible, "l'onglet arrive, cerclé de vert, panneau ouvert")
 	verifier(vue.pancarte.is_visible_in_tree(), "la pancarte descend")
-	for cas_langue: Array in [["fr", "Village", "Tricopaga vient d’y emménager"], ["en", "Village", "Knitpaca just moved in"],
+	for cas_langue: Array in [["fr", "Village", "Knitpaca vient d’y emménager"], ["en", "Village", "Knitpaca just moved in"],
 			["zh_CN", "村庄", "刚刚搬进来了"]]:
 		Langues.choisir(cas_langue[0])
 		vue.rafraichir()

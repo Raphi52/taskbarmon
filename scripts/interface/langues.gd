@@ -127,6 +127,11 @@ static func nom_espece(fiche: Dictionary, stade: int = 1) -> String:
 	return nom if nom != "" else str(fiche.get("id", "?"))
 
 
+## Le petit nom donné au Mon par le joueur, sinon celui de son espèce.
+static func nom_mon(fiche: Dictionary, creature: Dictionary) -> String:
+	return str(creature.surnom) if creature.has("surnom") else nom_espece(fiche, creature.get("stade", 1))
+
+
 ## Nom du métier traduit (« mine » → Mineur…).
 static func metier(metier_id: String) -> String:
 	return str(TranslationServer.translate(CLES_METIERS.get(metier_id, metier_id)))

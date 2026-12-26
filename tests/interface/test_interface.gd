@@ -286,7 +286,7 @@ func test_l_infobulle_dit_nom_niveau_et_metier() -> void:
 		sauvage.position.x = 300.0  # elle entre par la gauche, hors de la bande : on la prend en chemin
 		interface.survoler(sauvage.global_position)
 		var lignes: Array[String] = interface.infobulle().lignes()
-		verifier_egal(lignes, ["Ornisoc", "Niveau 3 · Fermier", "Sauvage"], "infobulle de la sauvage")
+		verifier_egal(lignes, ["Plowpus", "Niveau 3 · Fermier", "Sauvage"], "infobulle de la sauvage")
 	_demonter()
 
 
@@ -523,12 +523,12 @@ func test_reglages_par_defaut_son_coupe_et_langue_enregistree() -> void:
 	interface.ouvrir_panneau()
 	var panneau: Panneau = interface.panneau()
 	panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
-	verifier_egal(panneau._boutons_onglets[Panneau.Onglet.REGLAGES].text, "Settings", "réglages en anglais")
+	verifier_egal(panneau._boutons_onglets[Panneau.Onglet.REGLAGES].nom, "Settings", "réglages en anglais")
 	panneau._case_son.button_pressed = true
 	verifier(not AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Master")), "son remis")
 	(panneau._boutons_langues["zh_CN"] as Button).emit_signal("pressed")
 	verifier_egal(TranslationServer.get_locale(), "zh_CN", "chinois choisi")
-	verifier_egal(panneau._boutons_onglets[0].text, "图鉴", "le panneau se retraduit aussitôt")
+	verifier_egal(panneau._boutons_onglets[0].nom, "图鉴", "le panneau se retraduit aussitôt")
 	var relus: Reglages = Reglages.new()
 	relus.charger("user://tests/reglages.cfg")
 	verifier(relus.son and relus.langue == "zh_CN", "réglages enregistrés à côté de la partie")

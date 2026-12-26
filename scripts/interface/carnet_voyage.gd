@@ -415,7 +415,7 @@ func _suggestion(essai: Dictionary, recolte: bool, niveau: Dictionary) -> String
 		if not meilleur.defaite and (autre.recolte_parcours <= meilleur.recolte_parcours if recolte else autre.duree >= meilleur.duree):
 			continue
 		meilleur = autre
-		var nom := Langues.nom_espece(_partie.especes[mon.espece], mon.stade)
+		var nom := Langues.nom_mon(_partie.especes[mon.espece], mon)
 		var priorite := Langues.texte("EXP_COMBAT" if role == "combat" else "EXP_RECOLTE")
 		var resultat := "%s → %s" % [Village.temps(essai.duree), Village.temps(autre.duree)]
 		if recolte:

@@ -104,7 +104,7 @@ func test_nom_du_parent_evolue_et_espece_du_bebe() -> void:
 	var nurserie := cas.panneau.nurserie
 	cas.panneau.montrer_collection(Panneau.Vue.NURSERIE)
 	nurserie.basculer(parent.uid)
-	verifier(nurserie.places[0].tooltip_text.contains("Alpacardigan"), "le nom du parent correspond à son stade")
+	verifier(nurserie.places[0].tooltip_text.contains("Llamacrame"), "le nom du parent correspond à son stade")
 	verifier(nurserie.regle.text.contains("Knitpaca"), "le bébé garde le nom du premier stade")
 	cas._demonter()
 	TranslationServer.set_locale(langue)
@@ -176,10 +176,15 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 	verifier(v.gisement.visible and not v.adversaire.visible and v.gisement.texture == load(
 		"res://assets/caravane/%s.png" % a.cible.poste), "bon poste")
 	verifier_egal(v.gain, Panneau.Langues.texte("AVENTURE_SANS_GAIN"), "première étape sans butin")
-	var x := v.equipe[0].position.x
-	p.avancer(a.secondes_par_coup - 0.15, true)
+	var x := v.equipe.map(func(m: Node2D) -> float: return m.position.x)
+	p.avancer(a.secondes_par_coup - 0.05, true)
 	v._process(0.1)
-	verifier(v.equipe[0].position.x > x and v.degats == 0, "charge avant le coup")
+	for i: int in v.equipe.size():
+		if v.equipe[i].uid == v.combat.suite[0].porteur:
+			verifier(v.equipe[i].position.x > x[i] + 20, "charge avant le coup")
+		else:
+			verifier(absf(v.equipe[i].position.x - x[i]) < 1, "les autres attendent leur tour")
+	verifier_egal(v.degats, 0, "aucun chiffre avant le coup")
 	var tous := {}
 	for i: int in 120:
 		var restant := a.restant
@@ -195,13 +200,13 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 			break
 		verifier_egal([v.niveau, v.etape, v.vie, v.restant, v.total], [a.niveau, a.etape, a.vie, a.restant, a.cible.total], "deux jauges et niveau")
 		if a.etape == 4:
-			verifier_egal(v.titre, "Boss · Râtelou", "boss du niveau 6")
+			verifier_egal(v.titre, "Boss · Pandarine", "boss du niveau 6")
 			verifier_egal(v.gain, "+%d Récolte · %s" % [a.dernier_gain.credite, Panneau.Langues.texte("AVENTURE_XP",
 				[a.dernier_gain.xp])], "crédit du gisement et XP")
-		v._process(v.DUREE_IMPACT + 0.01)
+		v._process(v.Combat.DUREE_CHIFFRE + 0.01)
 		verifier_egal(v.degats, 0, "éclat éteint entre deux coups")
 	verifier(tous.size() == 2 and a.repos > 0 and a.dernier_gain.get("capture", false), "capture après le filon et le boss")
-	verifier_egal(v.titre, "Râtelou capturé !", "capture pendant le repos")
+	verifier_egal(v.titre, "Pandarine capturé !", "capture pendant le repos")
 	verifier_egal([v.vie, v.restant], [a.dernier_gain.vie, 0], "bilan du combat terminé")
 	p.avancer(a.repos, true)
 	v._process(1)
@@ -427,11 +432,11 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 	verifier_egal(vue._selection, "tricopaga", "survol agrandi")
 	var mon := vue._portrait._creature
 	verifier_egal([mon.uid, mon.stade, mon.variante], [rare.uid, rare.stade, rare.variante], "exemplaire sélectionné en grand")
-	verifier_egal(vue._grille.columns, 5, "cinq colonnes")
+	verifier_egal(vue._grille.columns, 4, "quatre colonnes")
 	var cadre := vue._grille.get_parent() as ScrollContainer
 	verifier_egal(vue._grille.get_child_count(), 40, "quatre séries")
-	for vignette: Control in vue._grille.get_children().slice(0, 10):
-		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les dix premières cartes visibles")
+	for vignette: Control in vue._grille.get_children().slice(0, 8):
+		verifier(cadre.get_global_rect().encloses(vignette.get_global_rect()), "les huit premières cartes visibles")
 	cas._cliquer(vue._portrait)
 	verifier_egal(vue.fiche_mon.uid, rare.uid, "le grand portrait ouvre la fiche correspondante")
 	for code: String in Panneau.Langues.CODES:
@@ -439,7 +444,7 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 		vue.rafraichir()
 		cas._disposer(vue)
 		cas._cliquer(vue._direct)
-		verifier(vue.aventure.visible and vue._direct.text == Panneau.Langues.texte("BANDE_AVENTURE"), "direct traduit " + code)
+		verifier(vue.aventure.visible and vue._direct.nom == Panneau.Langues.texte("BANDE_AVENTURE"), "direct traduit " + code)
 		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.RESSOURCES])
 		p.crediter("minerai", 2)
 		vue._process(1)
@@ -453,7 +458,7 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 		for i: int in vue._vues.size():
 			cas._cliquer(vue._vues[i])
 			verifier_egal(vue.reglages.vue, Panneau.Reglages.VUES[i], "changer la bande")
-		for c: Control in [vue._case_son, vue._case_masquer, vue._case_dessus, vue._case_demarrage, vue._boutons_langues[code], vue._fermer]:
+		for c: Control in [vue._case_son, vue._case_masquer, vue._case_dessus, vue._case_demarrage, vue._case_flashs, vue._boutons_langues[code], vue._fermer]:
 			verifier(c.is_visible_in_tree() and vue.get_global_rect().encloses(c.get_global_rect()), "option visible en %s · %s %s" % [code, c.name, c.get_global_rect()])
 		var son := vue.reglages.son
 		cas._cliquer(vue._case_son)

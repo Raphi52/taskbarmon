@@ -62,7 +62,7 @@ func test_clic_sur_les_facades_depot_sur_les_ouvriers_et_previsions() -> void:
 	for id: String in ["mine", "cuisine", "atelier", "ferme"]:
 		var cible: Button = v.cibles[id]
 		var facade := cible.get_node("Facade") as TextureRect
-		verifier(facade.is_visible_in_tree() and facade.texture == Village.Style.illustration(id), "illustration " + id)
+		verifier(facade.is_visible_in_tree() and facade.texture == Village.Paysage.Decoration.batiment(id, 1), "illustration " + id)
 		cas._cliquer(facade)
 		verifier_egal(p.trouver(4).poste, id, "clic sur le bâtiment " + id)
 		_verifier_effectifs()
@@ -244,4 +244,94 @@ func test_cinq_ouvriers_et_sortie_vers_un_poste_vide() -> void:
 	cas._cliquer(v.cibles.ferme.get_node("Enseigne"))
 	verifier_egal(p.trouver(4).poste, "ferme", "un clic sur l’enseigne du poste vide l’affecte")
 	_verifier_effectifs()
+	_fermer()
+
+
+func test_trois_apparences_niveau_ecrit_et_fete() -> void:
+	_ouvrir()
+	for poste: Dictionary in p.postes():
+		p.crediter(poste.ressource, p.reglages.plafond_stock)
+	var mine: Button = v.cibles.mine
+	var facade := mine.get_node("Facade") as TextureRect
+	var vues := {}
+	for niveau: int in range(1, 11):
+		p.village.niveaux.mine = niveau
+		vue.rafraichir()
+		cas._disposer(vue)
+		vues[facade.texture] = vues.get(facade.texture, 0) + 1
+		var plaque := mine.get_node("Enseigne") as Panel
+		var ecrit := plaque.get_node("Niveau") as Label
+		verifier_egal(ecrit.text, Langues.texte("FICHE_NIVEAU", [niveau]), "niveau écrit sur la pancarte")
+		verifier(plaque.get_global_rect().encloses(ecrit.get_global_rect()), "niveau %d dans la pancarte" % niveau)
+	verifier_egal(vues.values(), [3, 4, 3], "trois apparences : niveaux 1 à 3, 4 à 7, 8 à 10")
+	p.village.niveaux.mine = 1
+	vue.rafraichir()
+	cas._cliquer(mine)
+	cas._cliquer(v.lignes.mine.hausse)
+	verifier_egal([p.village.niveaux.mine, v.paysage._fete], [2, "mine"], "l’amélioration payée se fête")
+	for i: int in 45:
+		v.paysage._process(1.0 / 30)
+	verifier(v.paysage._fete.is_empty(), "la fête s’arrête seule")
+	_fermer()
+
+
+func test_pancartes_separees_et_page_cachee_sans_images() -> void:
+	_ouvrir()
+	var paysage := v.paysage
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		cas._disposer(vue)
+		var cadres: Array[Rect2] = [paysage.couveuse.get_global_rect()]
+		for id: String in p.village.niveaux:
+			var plaque := v.cibles[id].get_node("Enseigne") as Control
+			for autre: Rect2 in cadres:
+				verifier(not autre.intersects(plaque.get_global_rect()), "pancarte dégagée %s %s" % [code, id])
+			cadres.append(plaque.get_global_rect())
+			# Les ouvriers sont peints avant la pancarte : aucun ne la cache.
+			verifier(plaque.get_index() > v.lignes[id].equipe.get_index(), "pancarte devant l’équipe " + id)
+	var facade := v.cibles.mine.get_node("Facade") as TextureRect
+	verifier(facade.texture != null and paysage._ailes != null, "images chargées page ouverte")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
+	verifier(facade.texture == null and paysage._ailes == null and paysage._nid == null, "images relâchées page cachée")
+	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.VILLAGE])
+	verifier(facade.texture != null, "images de retour")
+	_fermer()
+
+
+func test_un_ouvrier_a_la_fois_part_et_revient_sans_passer_sous_une_pancarte() -> void:
+	_ouvrir()
+	var equipe: Node2D = v.lignes.ferme.equipe
+	verifier_egal(equipe.get_child_count(), 2, "deux ouvriers à la ferme")
+	var sortis := {}
+	var loin := 0.0
+	for i: int in 2000:
+		v.paysage._process(1.0 / 30)
+		var croises := 0
+		for id: String in ["mine", "ferme"]:
+			for mon: Node2D in v.lignes[id].equipe.get_children():
+				croises += int(mon.global_position.y - v.paysage.global_position.y > 200)
+		verifier(croises <= 1, "jamais deux Mons au même endroit du carrefour")
+		var dehors := 0
+		for j: int in 2:
+			var ecart := (equipe.get_child(j) as Node2D).position.distance_to(v.paysage._place("ferme", j))
+			loin = maxf(loin, ecart)
+			if ecart > 1.0:
+				dehors += 1
+				sortis[j] = true
+		verifier(dehors <= 1, "un seul ouvrier dehors")
+	verifier(sortis.size() == 2 and loin > 60, "chacun son tour jusqu’au bout du chemin")
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		vue.rafraichir()
+		cas._disposer(vue)
+		for id: String in p.village.niveaux:
+			var trajet := v.paysage._trajet(id, 0)
+			for pas: int in 60:
+				var pied: Vector2 = Village.Paysage._sur(trajet, pas * 4.0)
+				var corps := Rect2(pied - Vector2(18, 46), Vector2(36, 46))
+				for autre: String in p.village.niveaux:
+					var plaque := (v.cibles[autre].get_node("Enseigne") as Control).get_global_rect()
+					plaque.position -= v.paysage.global_position
+					verifier(not corps.intersects(plaque), "%s : le Mon de %s visible devant %s" % [code, id, autre])
 	_fermer()

@@ -92,6 +92,12 @@ func _process(delta: float) -> void:
 	_placer()
 
 
+## Tout est déjà en place : une image arrêtée ne montre ni l'œuf ni l'arrivée.
+func passer_l_arrivee() -> void:
+	reste = true
+	_temps = DUREE
+
+
 ## Dépasse un peu la cible avant de s'y poser.
 static func _rebond(t: float) -> float:
 	var u := clampf(t, 0.0, 1.0) - 1.0

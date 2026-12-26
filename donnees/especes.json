@@ -11,13 +11,13 @@
       "id": "bouloche",
       "noms": {
         "en": "Amewthyst",
-        "fr": "Bouloche",
-        "zh": "毛绒球"
+        "fr": "Amewthyst",
+        "zh": "Amewthyst"
       },
       "noms_stade2": {
-        "en": "Fuzzdozer",
-        "fr": "Boulodozer",
-        "zh": "毛球挖机"
+        "en": "Geolynx",
+        "fr": "Geolynx",
+        "zh": "Geolynx"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -28,22 +28,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "jaune",
           "brillante": false,
+          "teinte": "vert",
           "stade1": "res://assets/creatures/bouloche/stade1-v1.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "turquoise",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/bouloche/stade1-v2.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "platine",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/bouloche/stade1-v3.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v3.png"
         }
@@ -53,13 +53,13 @@
       "id": "escarwagon",
       "noms": {
         "en": "Snailway",
-        "fr": "Escarwagon",
-        "zh": "矿车蜗"
+        "fr": "Snailway",
+        "zh": "Snailway"
       },
       "noms_stade2": {
-        "en": "Shelloader",
-        "fr": "Escargemme",
-        "zh": "宝石矿车蜗"
+        "en": "Locoshell",
+        "fr": "Locoshell",
+        "zh": "Locoshell"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -95,13 +95,13 @@
       "id": "capioche",
       "noms": {
         "en": "Capycarat",
-        "fr": "Capioche",
-        "zh": "水豚镐"
+        "fr": "Capycarat",
+        "zh": "Capycarat"
       },
       "noms_stade2": {
-        "en": "Capybarrow",
-        "fr": "Capiqueur",
-        "zh": "水豚钻"
+        "en": "Capyburrow",
+        "fr": "Capyburrow",
+        "zh": "Capyburrow"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -137,13 +137,13 @@
       "id": "patatou",
       "noms": {
         "en": "Spudbud",
-        "fr": "Patatou",
-        "zh": "土豆豆"
+        "fr": "Spudbud",
+        "zh": "Spudbud"
       },
       "noms_stade2": {
-        "en": "Tractater",
-        "fr": "Tractatou",
-        "zh": "土豆拖拉机"
+        "en": "Tatersaurus",
+        "fr": "Tatersaurus",
+        "zh": "Tatersaurus"
       },
       "metier": "ferme",
       "habitat": "hauteurs",
@@ -179,13 +179,13 @@
       "id": "ornisoc",
       "noms": {
         "en": "Plowpus",
-        "fr": "Ornisoc",
-        "zh": "鸭嘴犁"
+        "fr": "Plowpus",
+        "zh": "Plowpus"
       },
       "noms_stade2": {
         "en": "Platyplow",
-        "fr": "Ornilabour",
-        "zh": "大鸭嘴犁"
+        "fr": "Platyplow",
+        "zh": "Platyplow"
       },
       "metier": "ferme",
       "habitat": "rivages",
@@ -221,13 +221,13 @@
       "id": "ratelou",
       "noms": {
         "en": "Pandarine",
-        "fr": "Râtelou",
-        "zh": "耙耙熊"
+        "fr": "Pandarine",
+        "zh": "Pandarine"
       },
       "noms_stade2": {
-        "en": "Harvestail",
-        "fr": "Moissoulou",
-        "zh": "收割熊"
+        "en": "Citrupanda",
+        "fr": "Citrupanda",
+        "zh": "Citrupanda"
       },
       "metier": "ferme",
       "habitat": "hauteurs",
@@ -263,13 +263,13 @@
       "id": "tricopaga",
       "noms": {
         "en": "Knitpaca",
-        "fr": "Tricopaga",
-        "zh": "织织驼"
+        "fr": "Knitpaca",
+        "zh": "Knitpaca"
       },
       "noms_stade2": {
-        "en": "Alpacardigan",
-        "fr": "Couturpaga",
-        "zh": "缝纫驼"
+        "en": "Llamacrame",
+        "fr": "Llamacrame",
+        "zh": "Llamacrame"
       },
       "metier": "atelier",
       "habitat": "hauteurs",
@@ -305,13 +305,13 @@
       "id": "bricolin",
       "noms": {
         "en": "Gearbil",
-        "fr": "Bricolin",
-        "zh": "修修鼠"
+        "fr": "Gearbil",
+        "zh": "Gearbil"
       },
       "noms_stade2": {
-        "en": "Mechamouse",
-        "fr": "Soudolin",
-        "zh": "焊工鼠"
+        "en": "Gearbarian",
+        "fr": "Gearbarian",
+        "zh": "Gearbarian"
       },
       "metier": "atelier",
       "habitat": "souterrains",
@@ -347,13 +347,13 @@
       "id": "baobo",
       "noms": {
         "en": "Bunfu",
-        "fr": "Baobo",
-        "zh": "包包"
+        "fr": "Bunfu",
+        "zh": "Bunfu"
       },
       "noms_stade2": {
-        "en": "Wokstar",
-        "fr": "Wokbao",
-        "zh": "炒锅包"
+        "en": "Kungbao",
+        "fr": "Kungbao",
+        "zh": "Kungbao"
       },
       "metier": "cuisine",
       "habitat": "rivages",
@@ -389,13 +389,13 @@
       "id": "poelpe",
       "noms": {
         "en": "Eggtopus",
-        "fr": "Poêlpe",
-        "zh": "平底章"
+        "fr": "Eggtopus",
+        "zh": "Eggtopus"
       },
       "noms_stade2": {
-        "en": "Tentachef",
-        "fr": "Octopoêle",
-        "zh": "章鱼大厨"
+        "en": "Wokraken",
+        "fr": "Wokraken",
+        "zh": "Wokraken"
       },
       "metier": "cuisine",
       "habitat": "rivages",
@@ -406,22 +406,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/poelpe/stade1-v1.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "bleu",
           "brillante": false,
+          "teinte": "violet",
           "stade1": "res://assets/creatures/poelpe/stade1-v2.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "or",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/poelpe/stade1-v3.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v3.png"
         }
@@ -430,14 +430,14 @@
     {
       "id": "mirelou",
       "noms": {
-        "en": "Tapemole",
-        "fr": "Mirelou",
-        "zh": "尺尺鼹"
+        "en": "Drillet",
+        "fr": "Drillet",
+        "zh": "Drillet"
       },
       "noms_stade2": {
-        "en": "Scopemole",
-        "fr": "Mirelong",
-        "zh": "望远鼹"
+        "en": "Colossamole",
+        "fr": "Colossamole",
+        "zh": "Colossamole"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -472,14 +472,14 @@
     {
       "id": "geobon",
       "noms": {
-        "en": "Geobob",
-        "fr": "Géobon",
-        "zh": "弹晶球"
+        "en": "Hatchrystal",
+        "fr": "Hatchrystal",
+        "zh": "Hatchrystal"
       },
       "noms_stade2": {
-        "en": "Siftking",
-        "fr": "Géoroi",
-        "zh": "筛晶王"
+        "en": "Geodrake",
+        "fr": "Geodrake",
+        "zh": "Geodrake"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -515,13 +515,13 @@
       "id": "boulot",
       "noms": {
         "en": "Orebug",
-        "fr": "Boulot",
-        "zh": "滚球甲"
+        "fr": "Orebug",
+        "zh": "Orebug"
       },
       "noms_stade2": {
-        "en": "Rollore",
-        "fr": "Roulodor",
-        "zh": "碾矿甲"
+        "en": "Goliathore",
+        "fr": "Goliathore",
+        "zh": "Goliathore"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -556,14 +556,14 @@
     {
       "id": "goutyl",
       "noms": {
-        "en": "Driplet",
-        "fr": "Goutyl",
-        "zh": "滴尾螈"
+        "en": "Axospout",
+        "fr": "Axospout",
+        "zh": "Axospout"
       },
       "noms_stade2": {
-        "en": "Pumpuddle",
-        "fr": "Pompyl",
-        "zh": "泵泉螈"
+        "en": "Geysolotl",
+        "fr": "Geysolotl",
+        "zh": "Geysolotl"
       },
       "metier": "mine",
       "habitat": "souterrains",
@@ -598,14 +598,14 @@
     {
       "id": "vrilli",
       "noms": {
-        "en": "Yamloop",
-        "fr": "Vrilli",
-        "zh": "卷卷薯"
+        "en": "Yamling",
+        "fr": "Yamling",
+        "zh": "Yamling"
       },
       "noms_stade2": {
-        "en": "Yamjet",
-        "fr": "Vrillose",
-        "zh": "喷泉薯"
+        "en": "Yammoth",
+        "fr": "Yammoth",
+        "zh": "Yammoth"
       },
       "metier": "ferme",
       "habitat": "souterrains",
@@ -640,14 +640,14 @@
     {
       "id": "serrile",
       "noms": {
-        "en": "Budglass",
-        "fr": "Serrile",
-        "zh": "花罩虫"
+        "en": "Terrapod",
+        "fr": "Terrapod",
+        "zh": "Terrapod"
       },
       "noms_stade2": {
-        "en": "Bloomdome",
-        "fr": "Serrarium",
-        "zh": "花房甲"
+        "en": "Terradome",
+        "fr": "Terradome",
+        "zh": "Terradome"
       },
       "metier": "ferme",
       "habitat": "souterrains",
@@ -683,13 +683,13 @@
       "id": "blairelle",
       "noms": {
         "en": "Claycub",
-        "fr": "Blairelle",
-        "zh": "泥陶獾"
+        "fr": "Claycub",
+        "zh": "Claycub"
       },
       "noms_stade2": {
-        "en": "Kilnkin",
-        "fr": "Blairgile",
-        "zh": "旋陶獾"
+        "en": "Kilnossus",
+        "fr": "Kilnossus",
+        "zh": "Kilnossus"
       },
       "metier": "atelier",
       "habitat": "souterrains",
@@ -700,22 +700,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "orange",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/blairelle/stade1-v1.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "rose",
           "stade1": "res://assets/creatures/blairelle/stade1-v2.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "or",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/blairelle/stade1-v3.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v3.png"
         }
@@ -725,13 +725,13 @@
       "id": "pliato",
       "noms": {
         "en": "Foldillo",
-        "fr": "Pliato",
-        "zh": "叠甲犰"
+        "fr": "Foldillo",
+        "zh": "Foldillo"
       },
       "noms_stade2": {
-        "en": "Bellodillo",
-        "fr": "Plisson",
-        "zh": "风琴犰"
+        "en": "Armadillorge",
+        "fr": "Armadillorge",
+        "zh": "Armadillorge"
       },
       "metier": "atelier",
       "habitat": "souterrains",
@@ -767,13 +767,13 @@
       "id": "trufine",
       "noms": {
         "en": "Trufflet",
-        "fr": "Trufine",
-        "zh": "松露仔"
+        "fr": "Trufflet",
+        "zh": "Trufflet"
       },
       "noms_stade2": {
-        "en": "Trufftart",
-        "fr": "Trufondue",
-        "zh": "酱心露"
+        "en": "Trufflehound",
+        "fr": "Trufflehound",
+        "zh": "Trufflehound"
       },
       "metier": "cuisine",
       "habitat": "souterrains",
@@ -809,13 +809,13 @@
       "id": "cricuit",
       "noms": {
         "en": "Chirpuff",
-        "fr": "Cricuit",
-        "zh": "面包蟋"
+        "fr": "Chirpuff",
+        "zh": "Chirpuff"
       },
       "noms_stade2": {
-        "en": "Chirproll",
-        "fr": "Cricroûte",
-        "zh": "擀面蟋"
+        "en": "Crepicada",
+        "fr": "Crepicada",
+        "zh": "Crepicada"
       },
       "metier": "cuisine",
       "habitat": "souterrains",
@@ -850,14 +850,14 @@
     {
       "id": "poulio",
       "noms": {
-        "en": "Reelio",
-        "fr": "Poulio",
-        "zh": "轮轮蟹"
+        "en": "Winchling",
+        "fr": "Winchling",
+        "zh": "Winchling"
       },
       "noms_stade2": {
-        "en": "Crankrab",
-        "fr": "Treuilou",
-        "zh": "吊斗蟹"
+        "en": "Winchermit",
+        "fr": "Winchermit",
+        "zh": "Winchermit"
       },
       "metier": "mine",
       "habitat": "rivages",
@@ -892,14 +892,14 @@
     {
       "id": "oursel",
       "noms": {
-        "en": "Brinip",
-        "fr": "Oursel",
-        "zh": "盐球球"
+        "en": "Urchip",
+        "fr": "Urchip",
+        "zh": "Urchip"
       },
       "noms_stade2": {
-        "en": "Siftkin",
-        "fr": "Tamisel",
-        "zh": "筛盐星"
+        "en": "Urchisel",
+        "fr": "Urchisel",
+        "zh": "Urchisel"
       },
       "metier": "mine",
       "habitat": "rivages",
@@ -935,13 +935,13 @@
       "id": "raizo",
       "noms": {
         "en": "Sowray",
-        "fr": "Raizo",
-        "zh": "芽芽鳐"
+        "fr": "Sowray",
+        "zh": "Sowray"
       },
       "noms_stade2": {
-        "en": "Sprinkray",
-        "fr": "Serraie",
-        "zh": "温室鳐"
+        "en": "Monsoray",
+        "fr": "Monsoray",
+        "zh": "Monsoray"
       },
       "metier": "ferme",
       "habitat": "rivages",
@@ -977,13 +977,13 @@
       "id": "loutis",
       "noms": {
         "en": "Ottermel",
-        "fr": "Loutis",
-        "zh": "瓜獭"
+        "fr": "Ottermel",
+        "zh": "Ottermel"
       },
       "noms_stade2": {
-        "en": "Melonroll",
-        "fr": "Meloutre",
-        "zh": "推瓜獭"
+        "en": "Ottermelord",
+        "fr": "Ottermelord",
+        "zh": "Ottermelord"
       },
       "metier": "ferme",
       "habitat": "rivages",
@@ -1019,13 +1019,13 @@
       "id": "heriz",
       "noms": {
         "en": "Ricelet",
-        "fr": "Hériz",
-        "zh": "秧鹭"
+        "fr": "Ricelet",
+        "zh": "Ricelet"
       },
       "noms_stade2": {
-        "en": "Paddyplume",
-        "fr": "Riziplume",
-        "zh": "挑秧鹭"
+        "en": "Paddycrane",
+        "fr": "Paddycrane",
+        "zh": "Paddycrane"
       },
       "metier": "ferme",
       "habitat": "rivages",
@@ -1061,13 +1061,13 @@
       "id": "nacline",
       "noms": {
         "en": "Perlil",
-        "fr": "Nacline",
-        "zh": "珠贝贝"
+        "fr": "Perlil",
+        "zh": "Perlil"
       },
       "noms_stade2": {
-        "en": "Lustrella",
-        "fr": "Nacréole",
-        "zh": "琢珠贝"
+        "en": "Nacrelot",
+        "fr": "Nacrelot",
+        "zh": "Nacrelot"
       },
       "metier": "atelier",
       "habitat": "rivages",
@@ -1103,13 +1103,13 @@
       "id": "craboc",
       "noms": {
         "en": "Clampip",
-        "fr": "Craboc",
-        "zh": "木钳蟹"
+        "fr": "Clampip",
+        "zh": "Clampip"
       },
       "noms_stade2": {
-        "en": "Viseclaw",
-        "fr": "Serracrabe",
-        "zh": "台钳蟹"
+        "en": "Crabvise",
+        "fr": "Crabvise",
+        "zh": "Crabvise"
       },
       "metier": "atelier",
       "habitat": "rivages",
@@ -1145,13 +1145,13 @@
       "id": "pelou",
       "noms": {
         "en": "Soupeep",
-        "fr": "Pélou",
-        "zh": "汤嘴鹈"
+        "fr": "Soupeep",
+        "zh": "Soupeep"
       },
       "noms_stade2": {
-        "en": "Ladlebeak",
-        "fr": "Pélouche",
-        "zh": "大勺鹈"
+        "en": "Pelicauldron",
+        "fr": "Pelicauldron",
+        "zh": "Pelicauldron"
       },
       "metier": "cuisine",
       "habitat": "rivages",
@@ -1187,13 +1187,13 @@
       "id": "macrou",
       "noms": {
         "en": "Puffbun",
-        "fr": "Macrou",
-        "zh": "酥嘴雀"
+        "fr": "Puffbun",
+        "zh": "Puffbun"
       },
       "noms_stade2": {
-        "en": "Bakerfin",
-        "fr": "Briochou",
-        "zh": "面包海雀"
+        "en": "Muffinix",
+        "fr": "Muffinix",
+        "zh": "Muffinix"
       },
       "metier": "cuisine",
       "habitat": "rivages",
@@ -1228,14 +1228,14 @@
     {
       "id": "algumi",
       "noms": {
-        "en": "Kelpli",
-        "fr": "Algumi",
-        "zh": "海带芽"
+        "en": "Noodlit",
+        "fr": "Noodlit",
+        "zh": "Noodlit"
       },
       "noms_stade2": {
-        "en": "Noodleaf",
-        "fr": "Algamaki",
-        "zh": "卷面藻"
+        "en": "Udragon",
+        "fr": "Udragon",
+        "zh": "Udragon"
       },
       "metier": "cuisine",
       "habitat": "rivages",
@@ -1270,14 +1270,14 @@
     {
       "id": "tamisou",
       "noms": {
-        "en": "Siftip",
-        "fr": "Tamisou",
-        "zh": "筛砂跳鼠"
+        "en": "Jerbump",
+        "fr": "Jerbump",
+        "zh": "Jerbump"
       },
       "noms_stade2": {
-        "en": "Jiggem",
-        "fr": "Criblou",
-        "zh": "摇筛跳鼠"
+        "en": "Jerboulder",
+        "fr": "Jerboulder",
+        "zh": "Jerboulder"
       },
       "metier": "mine",
       "habitat": "hauteurs",
@@ -1312,14 +1312,14 @@
     {
       "id": "mottine",
       "noms": {
-        "en": "Rootlet",
-        "fr": "Mottine",
-        "zh": "萝卜旱獭"
+        "en": "Beetlet",
+        "fr": "Beetlet",
+        "zh": "Beetlet"
       },
       "noms_stade2": {
-        "en": "Sowburrow",
-        "fr": "Semotte",
-        "zh": "播种旱獭"
+        "en": "Rootusk",
+        "fr": "Rootusk",
+        "zh": "Rootusk"
       },
       "metier": "ferme",
       "habitat": "hauteurs",
@@ -1354,14 +1354,14 @@
     {
       "id": "arroki",
       "noms": {
-        "en": "Dripkid",
-        "fr": "Arroki",
-        "zh": "滴水岩羊"
+        "en": "Fawnsprout",
+        "fr": "Fawnsprout",
+        "zh": "Fawnsprout"
       },
       "noms_stade2": {
-        "en": "Caskade",
-        "fr": "Cornaverse",
-        "zh": "飞瀑岩羊"
+        "en": "Cervest",
+        "fr": "Cervest",
+        "zh": "Cervest"
       },
       "metier": "ferme",
       "habitat": "hauteurs",
@@ -1372,22 +1372,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "orange",
           "brillante": false,
+          "teinte": "violet",
           "stade1": "res://assets/creatures/arroki/stade1-v1.png",
           "stade2": "res://assets/creatures/arroki/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "bleu",
           "stade1": "res://assets/creatures/arroki/stade1-v2.png",
           "stade2": "res://assets/creatures/arroki/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "platine",
           "brillante": true,
+          "teinte": "platine",
           "stade1": "res://assets/creatures/arroki/stade1-v3.png",
           "stade2": "res://assets/creatures/arroki/stade2-v3.png"
         }
@@ -1396,14 +1396,14 @@
     {
       "id": "plumail",
       "noms": {
-        "en": "Stampjay",
-        "fr": "Plumail",
-        "zh": "印章蓝鸦"
+        "en": "Stampip",
+        "fr": "Stampip",
+        "zh": "Stampip"
       },
       "noms_stade2": {
-        "en": "Postwing",
-        "fr": "Timbray",
-        "zh": "邮差蓝鸦"
+        "en": "Mailbatross",
+        "fr": "Mailbatross",
+        "zh": "Mailbatross"
       },
       "metier": "atelier",
       "habitat": "hauteurs",
@@ -1438,14 +1438,14 @@
     {
       "id": "volin",
       "noms": {
-        "en": "Foldit",
-        "fr": "Volin",
-        "zh": "纸翼鼯鼠"
+        "en": "Squirrigami",
+        "fr": "Squirrigami",
+        "zh": "Squirrigami"
       },
       "noms_stade2": {
-        "en": "Kitesail",
-        "fr": "Pliavol",
-        "zh": "风筝鼯鼠"
+        "en": "Origlider",
+        "fr": "Origlider",
+        "zh": "Origlider"
       },
       "metier": "atelier",
       "habitat": "hauteurs",
@@ -1481,13 +1481,13 @@
       "id": "lumite",
       "noms": {
         "en": "Wicklet",
-        "fr": "Lumite",
-        "zh": "灯芯绒蛾"
+        "fr": "Wicklet",
+        "zh": "Wicklet"
       },
       "noms_stade2": {
-        "en": "Glowloom",
-        "fr": "Luméole",
-        "zh": "提灯绒蛾"
+        "en": "Lanternoth",
+        "fr": "Lanternoth",
+        "zh": "Lanternoth"
       },
       "metier": "atelier",
       "habitat": "hauteurs",
@@ -1523,13 +1523,13 @@
       "id": "filili",
       "noms": {
         "en": "Spooly",
-        "fr": "Filili",
-        "zh": "线团蛛"
+        "fr": "Spooly",
+        "zh": "Spooly"
       },
       "noms_stade2": {
-        "en": "Weavlet",
-        "fr": "Tisseline",
-        "zh": "织带蛛"
+        "en": "Arachknit",
+        "fr": "Arachknit",
+        "zh": "Arachknit"
       },
       "metier": "atelier",
       "habitat": "hauteurs",
@@ -1564,14 +1564,14 @@
     {
       "id": "pistoupi",
       "noms": {
-        "en": "Pestlepip",
-        "fr": "Pistoupi",
-        "zh": "捣香栗鼠"
+        "en": "Chinchili",
+        "fr": "Chinchili",
+        "zh": "Chinchili"
       },
       "noms_stade2": {
-        "en": "Millchill",
-        "fr": "Moulinou",
-        "zh": "风磨栗鼠"
+        "en": "Chinchinferno",
+        "fr": "Chinchinferno",
+        "zh": "Chinchinferno"
       },
       "metier": "cuisine",
       "habitat": "hauteurs",
@@ -1606,14 +1606,14 @@
     {
       "id": "edelune",
       "noms": {
-        "en": "Budbrew",
-        "fr": "Édelune",
-        "zh": "雪绒茶芽"
+        "en": "Teacub",
+        "fr": "Teacub",
+        "zh": "Teacub"
       },
       "noms_stade2": {
-        "en": "Steepstar",
-        "fr": "Infuselle",
-        "zh": "雪绒茶壶"
+        "en": "Teanuki",
+        "fr": "Teanuki",
+        "zh": "Teanuki"
       },
       "metier": "cuisine",
       "habitat": "hauteurs",
@@ -1648,14 +1648,14 @@
     {
       "id": "moussel",
       "noms": {
-        "en": "Puffip",
-        "fr": "Moussel",
-        "zh": "奶霜云"
+        "en": "Whisklet",
+        "fr": "Whisklet",
+        "zh": "Whisklet"
       },
       "noms_stade2": {
-        "en": "Whiskulus",
-        "fr": "Fouettine",
-        "zh": "打蛋云"
+        "en": "Meringoat",
+        "fr": "Meringoat",
+        "zh": "Meringoat"
       },
       "metier": "cuisine",
       "habitat": "hauteurs",

@@ -20,7 +20,7 @@ func test_onglet_apres_aventure_dans_les_trois_langues() -> void:
 		vue.rafraichir()
 		cas._disposer(vue)
 		var onglet := entete.get_child(1) as Button
-		verifier_egal(onglet.text, titres[code], "deuxième onglet")
+		verifier_egal(onglet.nom, titres[code], "deuxième onglet")
 		verifier(entete.get_child(2) == vue._boutons_onglets[Panneau.Onglet.INVENTAIRE], "puis Inventaire")
 		verifier(entete.get_child(3) == vue._boutons_onglets[Panneau.Onglet.EXPEDITION], "puis Expédition")
 		cas._cliquer(onglet)

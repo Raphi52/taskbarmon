@@ -1,4 +1,4 @@
-## Vue temporaire de la fiche. Seuls les cinq boutons visibles gardent une texture.
+## Vue temporaire de la fiche : le Mon en grand entre ses deux attaques, ses trois passifs dessous. Seuls les cinq boutons visibles gardent une texture.
 extends Control
 
 signal modification
@@ -6,9 +6,13 @@ signal modification
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
+const CarteMon := preload("res://scripts/interface/carte_mon.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 ## Les deux attaques sur le rouge du combat, chaque passif sur la couleur d'un métier.
 const COULEURS := [Style.COMBAT, Style.COMBAT, Style.METIERS.ferme, Style.INFO, Style.METIERS.mine]
+
+## Le fond du Mon au milieu, en haut ; il en déborde.
+const VEDETTE := Vector2(256, 252)
 
 var partie: Partie
 var uid: int
@@ -16,6 +20,9 @@ var boutons: Array[Competence] = []
 var automatique := Button.new()
 var reinitialiser := Button.new()
 var _aide := Label.new()
+var _fond := Style.Vedette.new(26.0)
+var _medaille := Style.Medaille.new(46.0)
+var _mon := CarteMon.Vignette.new()
 
 
 class Competence extends Button:
@@ -120,6 +127,14 @@ func _init(p: Partie) -> void:
 	partie = p
 	size_flags_vertical = SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(830, 370)
+	_fond.size = VEDETTE
+	_fond.poser(Vector2(VEDETTE.x * 0.5, VEDETTE.y - 20), 82)
+	add_child(_fond)
+	_mon.avec_ombre = false
+	_mon.cadrer(262, Vector2(VEDETTE.x * 0.5, VEDETTE.y - 14))
+	_fond.add_child(_mon)
+	_medaille.position = Vector2(VEDETTE.x - 54, 10)
+	_fond.add_child(_medaille)
 	for teinte: Color in COULEURS:
 		var bouton := Competence.new(teinte)
 		bouton.pressed.connect(_placer.bind(bouton))
@@ -156,6 +171,14 @@ func actualiser(id: int) -> void:
 	var mon := partie.trouver(uid)
 	var c := partie.competences
 	var fiches := c.arbre(mon.espece)
+	var espece: Dictionary = partie.especes[mon.espece]
+	var visage := partie.steam.portrait(mon)
+	var montre := espece.duplicate()
+	montre.portrait = {"uid": uid, "stade": mon.stade, "variante": visage.variante,
+		"decalage_teinte": partie.decalage_teinte(espece, visage.variante)}
+	_mon.montrer(montre, CarteMon.Etat.OBTENUE)
+	_medaille.variante = visage.variante
+	_fond.montrer(partie.metier(mon), visage.variante)
 	for i: int in fiches.size():
 		var f: Dictionary = fiches[i]
 		# fix-ok: avec mon.stade lu dans un Dictionary, Godot 4.7.2 ne déduit pas le type de verrou avec :=.
@@ -192,9 +215,10 @@ func _mode(auto: bool) -> void:
 
 func _disposer() -> void:
 	for i: int in boutons.size():
-		var x: float = [0.33, 0.67, 0.165, 0.5, 0.835][i]
-		var y := 72.0 if i < 2 else size.y - 138.0
+		var x: float = [0.165, 0.835, 0.165, 0.5, 0.835][i]
+		var y := 128.0 if i < 2 else size.y - 138.0
 		boutons[i].position = (Vector2(size.x * x, y) - boutons[i].size * 0.5).round()
+	_fond.position = Vector2((size.x - VEDETTE.x) * 0.5, 6).round()
 	queue_redraw()
 
 
@@ -215,11 +239,12 @@ func _feuille(base: Vector2, axe: Vector2) -> void:
 
 func _draw() -> void:
 	# Une branche claire part du cœur vers les cinq cartes ; celle d'une compétence verrouillée est en pointillés.
-	var coeur := Vector2(size.x * 0.5, (size.y - 66) * 0.5)
+	var coeur := Vector2(size.x * 0.5, 6 + VEDETTE.y * 0.5)
 	for bouton: Competence in boutons:
 		var fin := bouton.get_rect().get_center()
 		var courbe := PackedVector2Array()
-		var coude := Vector2(fin.x, coeur.y)
+		# Vers une attaque, à la hauteur du Mon, la branche va droit ; vers un passif, elle s'arrondit.
+		var coude := Vector2(fin.x, fin.y if absf(fin.y - coeur.y) < 40.0 else coeur.y + 50.0)
 		for i: int in 41:
 			courbe.append(coeur.bezier_interpolate(coeur.lerp(coude, 0.4), coude, fin, i / 40.0))
 		if bouton.verrou:
@@ -229,9 +254,6 @@ func _draw() -> void:
 			Lisse.polyligne(self, courbe, Style.BLANC, 13)
 			Lisse.polyligne(self, courbe, Style.BRANCHE, 7)
 	for cote: int in [-1, 1]:
-		_feuille(coeur, Vector2(cote * 38, -30))
-		var pousse := coeur + Vector2(cote * size.x * 0.24, 10)
+		var pousse := coeur + Vector2(cote * (VEDETTE.x * 0.5 + 24), 112)
 		_feuille(pousse, Vector2(9 * cote, -36))
 		_feuille(pousse, Vector2(40 * cote, -14))
-	Lisse.cercle(self, coeur, 13, Style.BLANC)
-	Lisse.cercle(self, coeur, 9, Style.JAUNE)

@@ -1,49 +1,65 @@
-# Direction artistique — refonte du 25 décembre 2026
+# Direction artistique v2 — 3D cartoon à contour noir (26 décembre 2026)
 
-Décision de Raphaël : le style cartoon des 30 Mons des Souterrains, Rivages et Hauteurs s'applique **à tout le jeu**, avec
-une interface claire et très moderne, dans l'esprit d'Aniimo. On reprend la clarté d'Aniimo, jamais ses logos, icônes,
-textes ou personnages.
+Demande de Raphaël (conv-3229) : partir de ce que réussit Pixel Idle: Champion (combat au tour par tour, grand flash du
+Mon qui joue) et faire **beaucoup mieux**, sans le copier. **Rien de pixelisé.** Rendu **3D cartoon à bord noir**, façon
+Borderlands en bien plus doux : **seulement les contours**. Des créatures au dessin plus fort que tout ce qui existe.
+Remplace la v1 ([direction-artistique-v1.md](direction-artistique-v1.md)) pour les Mons, objets, bâtiments et décors.
+De la v1 on garde la mise en page, la police Nunito et les composants de `scripts/interface/style.gd`.
 
-## Images cibles
+## Images cibles (`art/cible/v2/`) : le niveau minimum
 | Fichier | Ce qu'il fixe |
 |---|---|
-| [cible/collection.png](cible/collection.png) ([source](cible/collection.html)) | Panneau, rail d'onglets, cartes de Mon, fiche, barres, boutons |
-| [cible/aventure.png](cible/aventure.png) ([source](cible/aventure.html)) | Scène, cartes d'information posées sur un paysage, barres de vie |
-| [cible/famille.png](cible/famille.png) | Un Mon redessiné (3e) à côté de trois Mons de référence, en grand et à 48 px |
-| [cible/bouloche-stade1.svg](cible/bouloche-stade1.svg) | Modèle de trait à suivre pour tout dessin |
+| `geolynx.png`, `cervest.png`, `wokraken.png`, `kilnossus.png` | Rendu et force d'un adulte |
+| `amewthyst.png` | Rendu et charme d'un bébé |
+| `combat.html` (à ouvrir : animé), `combat-repos.png`, `combat-flash.png`, `combat-impact.png` | Combat, flash, impact |
+| `decor-combat.png` | Décor : le bas de l'image reste vide et calme |
+| `village.png` | Accueil et objets du monde |
 
-Mise en page, couleurs, formes et police se suivent. Les Mons d'exemple changent selon la partie. Le paysage d'Aventure
-est une esquisse : le vrai doit être plus riche, dans le même trait.
+## Rendu
+- Volumes sculptés, formes simples de jouet, grosses mèches, ombres douces en 2 ou 3 paliers, lumière de bord.
+- Contour noir net sur la silhouette et les grandes formes. **Jamais** de hachures, griffures, crasse, texture de croquis,
+  fourrure réaliste, dessin plat ni pixels.
+- Trois couleurs dominantes par Mon. Lisible à **40 px** : on reconnaît sa silhouette sur la barre.
+- Décors : même rendu, contour plus fin, plus clair au loin, sans personnage ni texte.
 
-## Interface
-| Élément | Règle |
-|---|---|
-| Police | **Nunito** (OFL, `cible/Nunito.ttf`), embarquée dans `assets/polices/`. Repli Noto Sans SC pour le chinois. Plus de Georgia. Titres 800, libellés 700, texte 600, rien sous 11 px |
-| Encre | `#2f3142`. Texte secondaire `#666b85` sur blanc. Blanc sur fond bleu ou rail |
-| Fond du panneau | Dégradé vertical `#7197ea` → `#a5b1f3` (52 %) → `#dcd8f9`, coins de 26 px |
-| Carte | Blanc → `#f3f5ff`, rayon 20 px, **aucun bord sombre, aucun filet doré** |
-| Rail d'onglets | Colonne verticale à gauche, `#34364a`, rayon 22 px, 84 px de large. Icône au trait et libellé de 11 px. Onglet ouvert : pastille blanche, encre. Onglet nouveau : repère vert |
-| Bouton principal | Jaune `#ffd93d`, encre, rayon 16 px. Un seul par zone |
-| Bouton secondaire | Blanc ou `#eceffb`, encre, rayon 14 px |
-| Choix entre vues | Capsule sombre `#34364a`, vue active en pastille blanche |
-| Sélection | Anneau jaune `#ffd93d` de 4 px |
-| Barre | 8 px, ronde, rail `#e6e9f7`. Vie : 18 px avec le chiffre dedans, vert `#2fbf7c` ou corail `#ff5f6d` |
-| États | Réussite `#2fbf7c`, manque ou danger `#ff5f6d`, information `#4c7dff` |
-| Métiers | Mine `#8b5cf6` / `#efe8ff`, Ferme `#2fae66` / `#e2f8ea`, Atelier `#f58a1f` / `#ffeedc`, Cuisine `#ef5a93` / `#ffe6ef` (vif : puce et barre ; pâle : fond de carte) |
-| Qualités | Les 5 couleurs habituelles, éclaircies pour des cases blanches |
-| Socle d'un Mon | Ovale blanc translucide et deux anneaux fins, plus l'îlot d'herbe |
+Texte de rendu à reprendre tel quel dans chaque demande d'image, avec une image cible en `--reference` :
 
-Les couleurs, polices et formes vivent dans `scripts/interface/style.gd`. Aucun autre script n'écrit une couleur
-d'habillage en dur. Le contraste d'un texte reste d'au moins 4,5:1. Mouvements courts (120 à 200 ms), sans horloge
-permanente : la bande reste sous 1 % de processeur et 150 Mo.
+> High-end stylised cartoon 3D character render, clearly sculpted three-dimensional volumes, smooth clean toy-like shapes,
+> chunky simplified fur clumps, big appealing eyes, soft cel shading in two or three broad light steps, gentle rim light,
+> saturated colours, and a clean bold black ink outline around the silhouette and the main shapes only (toon-shaded 3D
+> look). Absolutely no hatching, no scratches, no grime, no sketch texture, no pixel art, not a flat 2D drawing, not
+> realistic fur. No text, no ground, no shadow, transparent background, whole creature visible with a generous empty
+> margin on every side.
 
-## Dessins
-- **SVG écrit à la main**, repère de 512 × 512, source dans `art/sources/`, rendu PNG par script. Le jeu lit le PNG.
-- Trait extérieur `#2b2033` de 10 px, trait intérieur de 5 à 8 px, bouts et angles ronds.
-- Par couleur : un aplat, **une** ombre plus foncée, **un** reflet. Ni dégradé, ni lueur, ni mèche de poil, ni filigrane.
-- Mon : tête énorme, yeux noirs brillants à reflet blanc, joues roses, bouche souriante, pattes courtes, trois quarts
-  tourné vers la **droite**, fond transparent, pieds sur la ligne de base.
-- Une espèce redessinée garde ses couleurs, son métier et son signe distinctif, mais perd ses petits détails.
-- Preuve : le dessin posé à côté de trois Mons de référence (blairelle, volin, tamisou), en grand **et** à 48 px. S'il se
-  distingue des autres au premier coup d'œil, il est à refaire.
-- Ressemblance : règles de [ressemblance.md](ressemblance.md), inchangées.
+## Règles de création d'un Mon
+1. **L'outil pousse dans le corps.** Le métier n'est jamais un accessoire tenu : queue-pioche, bois-faux, tête-wok.
+2. **Une seule idée inoubliable**, visible en silhouette noire. Une idée de trop s'enlève.
+3. **Bébé et adulte racontent une histoire** : le bébé porte la même idée, trop grande ou trop lourde pour lui.
+4. **Une attitude** : fier, farceur, têtu, rêveur. Jamais inquiétant.
+5. Noms **anglais**, en jeu de mots, identiques dans toutes les langues. Voir [bible-des-mons.md](bible-des-mons.md).
+6. Ressemblance : [ressemblance.md](ressemblance.md) reste obligatoire. Un Mon douteux est refait. Jamais de nom de
+   licence dans une demande d'image.
+
+## Combat
+- Au tour par tour : à chaque coup, **un seul** Mon joue, chacun son tour, puis l'ennemi riposte. Les règles de force, de
+  durée et de butin ne changent pas : le coup de l'équipe est porté par le Mon dont c'est le tour.
+- **Flash** quand une attaque spéciale part : la scène s'assombrit, une bande oblique aux couleurs du Mon traverse l'écran,
+  le Mon surgit en très grand et déborde de la bande, son nom et celui de l'attaque claquent. Puis l'attaque, l'impact
+  (éclair blanc, secousse, éclats) et les dégâts en gros chiffres. Coup normal : élan court, sans flash.
+- Toujours automatique, aucun clic exigé. Un réglage coupe les flashs et les secousses.
+
+## Contraintes
+Moins de 1 % de processeur et 150 Mo (`mesurer-legerete.ps1`). Les grandes images se chargent au besoin et se libèrent.
+Aucune animation quand la fenêtre est cachée.
+
+## Interface (26 décembre 2026)
+
+Composants dans `scripts/interface/style.gd`, repris par toutes les pages.
+
+- **Le Mon est la vedette** : en grand sur la couleur de son métier (`Style.Vedette`), rayons derrière lui, ombre au sol ;
+  oreilles, cornes et outils débordent du cadre.
+- **Le cadre dit la rareté** : blanc pour un commun, or pour une Shiny I, glace pour une II, arc-en-ciel pour une III, avec
+  une étoile numérotée (`Style.Medaille`). Une espèce inconnue reste grise.
+- **Boutons épais** à contour noir, qui descendent sur leur tranche (`Style.relief`). Le jaune reste à l'action principale.
+- **Icônes d'onglets et de métiers** en 3D cartoon et en couleurs, jamais teintées (`outils-art/icones_interface.gd`).
+- Mouvements courts (0,2 s au plus), jamais en boucle.

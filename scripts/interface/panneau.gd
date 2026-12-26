@@ -9,7 +9,7 @@ signal fermeture_demandee
 signal quitter_demande
 signal retour_consulte
 signal revelation_lue(uid: int)
-## "son", "volume_son", "demarrage", "bande_masquee", "langue", "vue", "au_dessus" ou "objectif".
+## "son", "volume_son", "demarrage", "bande_masquee", "flashs", "langue", "vue", "au_dessus" ou "objectif".
 signal reglage_change(cle: String)
 signal son_demande(motif: String)
 
@@ -41,6 +41,8 @@ const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd"
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Carte := preload("res://scripts/interface/carte_mon.gd")
 const Vignette := Carte.Vignette
+const Rail := preload("res://scripts/interface/rail.gd")
+const OngletRail := Rail.OngletRail
 const Etoiles := Carte.Etoiles
 const Etat := Carte.Etat
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -48,13 +50,13 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 const TAILLE := Vector2i(1200, 602)
 ## Le rail d'onglets, à gauche sur toute la hauteur.
-const ZONE_RAIL := Rect2(12, 12, 84, 578)
+const ZONE_RAIL := Rect2(26, 12, 60, 578)
 ## La place d'une page, à droite du rail. Chaque page reçoit le panneau entier (1200 × 602, repère des images cibles)
 ## et pose son contenu ici.
 const ZONE_PAGE := Rect2(112, 12, 1074, 578)
 ## « ? » et « × » : aucune page n'y pose rien.
 const ZONE_BOUTONS := Rect2(1098, 14, 88, 36)
-const COLONNES := 5
+const COLONNES := 4
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
@@ -93,15 +95,18 @@ var revelation: RevelationRare
 var _fond: StyleBoxTexture = Style.fond_panneau().duplicate()
 var _contenu := Control.new()
 var _zone_pages := Control.new()
-var _rail := VBoxContainer.new()
+var _glissement: Tween
+var _rail := Rail.new()
 var _repere_retour: Panel
 
-var _direct := Button.new()
+var _direct := OngletRail.new()
 var _aide := Button.new()
 var _guide: Guide
 var _focus_avant_guide: Control
 var _titres: Dictionary = {}
-var _boutons_onglets: Array[Button] = []
+var _boutons_onglets: Array[OngletRail] = []
+## Point rouge sur Réglages : la sauvegarde demande un regard.
+var _alerte: Panel
 ## Anneau vert de chaque onglet ouvert mais jamais visité, par nom d'onglet.
 var _anneaux: Dictionary[String, Panel] = {}
 ## Tient la place des onglets encore fermés : Réglages reste en bas du rail.
@@ -131,6 +136,8 @@ var _cadre_nurserie := Control.new()
 var _machine: CadreCollection
 var _vues_collection: Array[Button] = []
 var _portrait := Vignette.new()
+var _vedette_collection := Style.Vedette.new(26.0)
+var _medaille_collection := Style.Medaille.new(54.0)
 var _stats_collection := Control.new()
 var _nom := Label.new()
 var _puce := Style.Puce.new("", 30)
@@ -168,6 +175,7 @@ var _curseur_volume := HSlider.new()
 var _volume_plus := Button.new()
 var _valeur_volume := Label.new()
 var _case_demarrage: CheckButton = null
+var _case_flashs := CheckButton.new()
 var _case_masquer: CheckButton = null
 var _case_dessus := CheckButton.new()
 var _vues: Array[Button] = []
@@ -221,6 +229,7 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	if duels != null:
 		duels.set_process(false)
 		duels.hide()
+	var avant := [onglet, aventure.visible]
 	onglet = nouvel_onglet
 	aventure.visible = direct and onglet == Onglet.EXPEDITION
 	_direct.set_pressed_no_signal(aventure.visible)
@@ -244,6 +253,22 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	_charger_cartes()
 	if onglet == Onglet.COLLECTION:
 		_faire_arriver()
+	if avant != [onglet, aventure.visible]:
+		_faire_glisser()
+
+
+## La nouvelle page entre d'un petit glissement. Elle part invisible : sa place, elle, est juste dès le clic.
+func _faire_glisser() -> void:
+	if not is_visible_in_tree():
+		return
+	if _glissement != null:
+		_glissement.kill()
+	_zone_pages.modulate.a = 0.0
+	_glissement = create_tween()
+	_glissement.tween_method(func(avance: float) -> void:
+		_zone_pages.modulate.a = avance
+		_zone_pages.position.x = 18.0 * (1.0 - avance), 0.0, 1.0, Style.DUREE_PAGE) \
+		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 
 func montrer_collection(vue: Vue) -> void:
@@ -341,6 +366,8 @@ func reveler(decouverte: RevelationRare.Decouverte) -> void:
 	_marger(12, 10)
 	revelation = RevelationRare.new(partie, decouverte)
 	revelation.lue.connect(_revelation_lue)
+	# L'image s'ouvre dans une autre fenêtre, que ce panneau toujours au-dessus cacherait.
+	revelation.image_ouverte.connect(fermeture_demandee.emit)
 	add_child(revelation)
 
 
@@ -392,11 +419,11 @@ func _voir_batiment(poste: String) -> void:
 func rafraichir(reprise := false) -> void:
 	if _grille == null:
 		return
-	_direct.text = Langues.texte("BANDE_AVENTURE")
+	_direct.nom = Langues.texte("BANDE_AVENTURE")
 	for i: int in _boutons_onglets.size():
-		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
+		_boutons_onglets[i].nom = Langues.texte(CLES_ONGLETS[i])
 		if _titres.has(i):
-			_titres[i].text = _boutons_onglets[i].text
+			_titres[i].text = _boutons_onglets[i].nom
 	_ecrire_pancarte()
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
 	_aide.tooltip_text = Langues.texte("GUIDE_AIDE") + " (F1)"
@@ -405,7 +432,7 @@ func rafraichir(reprise := false) -> void:
 		_guide.actualiser(partie, reglages.objectif)
 	if bilan_retour != null:
 		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
-		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
+		_boutons_onglets[Onglet.RESSOURCES].precision = Langues.texte("RETOUR_TITRE")
 		bilan_retour.traduire()
 	for i: int in _vues_collection.size():
 		_vues_collection[i].text = Langues.texte(CLES_COLLECTION[i])
@@ -415,6 +442,7 @@ func rafraichir(reprise := false) -> void:
 		(_stats_collection.get_node("Nom_" + cle) as Label).text = FicheMon.Village.nom(cle)
 	_remplir_collection()
 	_remplir_ressources()
+	aventure.combat.flashs = reglages.flashs
 	if aventure.visible:
 		aventure.actualiser(reprise)
 	if mon_equipe != null and mon_equipe.visible:
@@ -431,6 +459,8 @@ func rafraichir(reprise := false) -> void:
 	_case_son.set_pressed_no_signal(reglages.son)
 	_actualiser_volume()
 	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
+	_case_flashs.text = Langues.texte("REGLAGE_FLASHS")
+	_case_flashs.set_pressed_no_signal(reglages.flashs)
 	_case_masquer.text = Langues.texte("REGLAGE_MASQUER")
 	_case_masquer.set_pressed_no_signal(reglages.bande_masquee)
 	for i: int in _vues.size():
@@ -557,14 +587,13 @@ func _construire_rail() -> void:
 	fond.size = ZONE_RAIL.size
 	fond.add_theme_stylebox_override("panel", Style.rail())
 	_contenu.add_child(fond)
-	_rail.position = Vector2(5, 5)
-	_rail.size = ZONE_RAIL.size - Vector2(10, 10)
-	_rail.add_theme_constant_override("separation", 1)
+	_rail.position = Vector2(2, 2)
+	_rail.size = ZONE_RAIL.size - Vector2(4, 4)
 	fond.add_child(_rail)
 	var groupe := ButtonGroup.new()
 	_ajouter_onglet(_direct, "aventure", groupe, montrer_onglet.bind(Onglet.EXPEDITION, true))
 	for i: int in CLES_ONGLETS.size():
-		var bouton := Button.new()
+		var bouton := OngletRail.new()
 		_ajouter_onglet(bouton, _nom_onglet(i), groupe, montrer_onglet.bind(i))
 		_boutons_onglets.append(bouton)
 	_rail.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
@@ -579,11 +608,13 @@ func _construire_rail() -> void:
 		var bouton := _boutons_onglets[Onglet[nom.to_upper()]]
 		var anneau := Panel.new()
 		anneau.mouse_filter = MOUSE_FILTER_IGNORE
-		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.REUSSITE, 3, 17, 0, 0))
+		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.REUSSITE, 3, 28, 0, 0))
 		bouton.add_child(anneau)
 		anneau.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		_point_vert(anneau, 3)
+		_point(anneau)
 		_anneaux[nom] = anneau
+	_alerte = _point(_boutons_onglets[Onglet.REGLAGES], Style.DANGER)
+	_alerte.hide()
 	_fermer = Button.new()
 	_aide.name = "Guide"
 	_aide.text = "?"
@@ -600,10 +631,8 @@ func _construire_rail() -> void:
 		_contenu.add_child(bouton)
 
 
-func _ajouter_onglet(bouton: Button, icone: String, groupe: ButtonGroup, ouvrir: Callable) -> void:
-	Style.onglet_rail(bouton)
+func _ajouter_onglet(bouton: OngletRail, icone: String, groupe: ButtonGroup, ouvrir: Callable) -> void:
 	bouton.icon = Style.icone(icone)
-	bouton.custom_minimum_size = Vector2(74, 62)
 	bouton.focus_mode = Control.FOCUS_NONE
 	bouton.button_group = groupe
 	bouton.pressed.connect(func() -> void:
@@ -627,6 +656,7 @@ func _suivre_onglets() -> void:
 	tout_ouvrir.visible = _place_libre.visible
 	pancarte.annoncer(o.a_annoncer())
 	pancarte.visible = aventure.visible and not pancarte.noms.is_empty()
+	aventure.combat.gene = pancarte.visible
 	_ecrire_pancarte()
 
 
@@ -760,19 +790,21 @@ func _construire_fiche_collection() -> void:
 	_cadre_portrait.position = Vector2(824, 56)
 	_cadre_portrait.size = Vector2(364, 534)
 	_cadre_portrait.gui_input.connect(_clic_portrait)
-	var socle := Style.Socle.new()
-	socle.position = Vector2(10, 200)
-	socle.size = Vector2(352, 108)
-	_cadre_portrait.add_child(socle)
-	_portrait.position = Vector2(56, 6)
-	_portrait.size = Vector2(262, 262)
-	_portrait.pivot_offset = Vector2(131, 262)
-	_portrait.cadrer(262, Vector2(131, 262))
+	_vedette_collection.position = Vector2(12, 34)
+	_vedette_collection.size = Vector2(350, 262)
+	_vedette_collection.poser(Vector2(175, 238), 118)
+	_cadre_portrait.add_child(_vedette_collection)
+	_portrait.position = Vector2(37, -20)
+	_portrait.size = Vector2(300, 296)
+	_portrait.pivot_offset = Vector2(150, 296)
+	_portrait.cadrer(296, Vector2(150, 296))
 	_portrait.avec_ombre = false
 	_cadre_portrait.add_child(_portrait)
+	_medaille_collection.position = Vector2(298, 46)
+	_cadre_portrait.add_child(_medaille_collection)
 	var carte := Panel.new()
-	carte.position = Vector2(12, 290)
-	carte.size = Vector2(350, 242)
+	carte.position = Vector2(12, 304)
+	carte.size = Vector2(350, 228)
 	carte.mouse_filter = MOUSE_FILTER_IGNORE
 	carte.add_theme_stylebox_override("panel", Style.carte())
 	_cadre_portrait.add_child(carte)
@@ -795,7 +827,7 @@ func _construire_fiche_collection() -> void:
 	_etoiles_fiche.size = Vector2(38, 22)
 	carte.add_child(_etoiles_fiche)
 	_stats_collection.name = "StatsCollection"
-	_stats_collection.position = Vector2(18, 68)
+	_stats_collection.position = Vector2(18, 66)
 	_stats_collection.size = Vector2(314, 108)
 	_stats_collection.mouse_filter = MOUSE_FILTER_IGNORE
 	carte.add_child(_stats_collection)
@@ -815,28 +847,29 @@ func _construire_fiche_collection() -> void:
 	# Sans focus : le clavier reste sur la carte, où Entrée ouvre déjà la fiche.
 	_ouvrir.focus_mode = FOCUS_NONE
 	Style.bouton_principal(_ouvrir)
-	_ouvrir.position = Vector2(18, 183)
-	_ouvrir.size = Vector2(314, 38)
+	_ouvrir.position = Vector2(18, 177)
+	_ouvrir.size = Vector2(314, 42)
 	_ouvrir.pressed.connect(_ouvrir_active)
 	carte.add_child(_ouvrir)
 
 
 ## Le point est dans le bouton existant. Il ne prend ni place ni clic.
 func signaler_retour() -> void:
-	_repere_retour = _point_vert(_boutons_onglets[Onglet.RESSOURCES])
+	_repere_retour = _point(_boutons_onglets[Onglet.RESSOURCES])
 
 
 ## Dans le coin de l'onglet, à la même place pour un retour à lire et pour un onglet neuf.
-static func _point_vert(parent: Control, bord := 0) -> Panel:
+## Un repère posé au coin de l'icône d'un onglet.
+static func _point(parent: Control, couleur := Style.REUSSITE) -> Panel:
 	var point := Panel.new()
 	point.mouse_filter = MOUSE_FILTER_IGNORE
-	point.add_theme_stylebox_override("panel", Style.boite(Style.REUSSITE, Style.ENCRE, 1, 5, 0, 0))
+	point.add_theme_stylebox_override("panel", Style.boite(couleur, Style.RAIL, 2, 6, 0, 0))
 	parent.add_child(point)
 	point.set_anchors_preset(PRESET_TOP_RIGHT)
-	point.offset_left = -14 - bord
-	point.offset_right = -4 - bord
-	point.offset_top = 4 + bord
-	point.offset_bottom = 14 + bord
+	point.offset_left = -22
+	point.offset_right = -10
+	point.offset_top = 10
+	point.offset_bottom = 22
 	return point
 
 
@@ -887,6 +920,11 @@ func _page_reglages() -> Control:
 	Style.desactiver(_case_demarrage, demarrage == null or not DemarrageWindows.disponible())
 	_case_demarrage.toggled.connect(_sur_demarrage)
 	page.windows.add_child(_case_demarrage)
+	Style.interrupteur(_case_flashs)
+	_case_flashs.toggled.connect(_sur_flashs)
+	for option: CheckButton in [_case_demarrage, _case_flashs]:
+		option.custom_minimum_size.y = 36
+	page.windows.add_child(_case_flashs)
 	Style.texte_carte(_etat_sauvegarde, 14, 700)
 	_etat_sauvegarde.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_etat_sauvegarde.size = page.sauvegarde.size
@@ -986,7 +1024,7 @@ func etat_sauvegarde(echec: bool) -> void:
 	_etat_sauvegarde.add_theme_color_override("font_color", Style.DANGER_TEXTE if alerte else Style.SECONDAIRE)
 	_quitter.text = Langues.texte("JEU_QUITTER" if partie.sans_ecriture() else "JEU_SAUVER_QUITTER")
 	_licences.text = Langues.texte("JEU_LICENCES" if _options.visible else "CARNET_RETOUR")
-	_boutons_onglets[Onglet.REGLAGES].text = ("! " if alerte else "") + Langues.texte("ONGLET_REGLAGES")
+	_alerte.visible = alerte
 
 
 func _basculer_licences() -> void:
@@ -1102,7 +1140,7 @@ func _remplir_collection(reprendre_clavier := false) -> void:
 	# La consigne finit la ligne du titre, ou celle du retour qui le remplace dans une pile.
 	_retour_collection.reset_size()
 	var gauche := _retour_collection.position.x + _retour_collection.size.x + 16 if not _pile.is_empty() \
-		else 130 + Style.fonte(800).get_string_size(_titres[Onglet.COLLECTION].text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		else 130 + Style.fonte(900).get_string_size(_titres[Onglet.COLLECTION].text, HORIZONTAL_ALIGNMENT_LEFT, -1, Style.TAILLE_TITRE).x
 	_guide_collection.position = Vector2(gauche, 14)
 	_guide_collection.size = Vector2(798 - gauche, 32)
 	combinateur.espece = _pile
@@ -1209,6 +1247,9 @@ func _remplir_pile(exemplaires: Array) -> void:
 		var carte := _carte(collection.fiche_exemplaire(c), 1)
 		var aspect := partie.steam.liee(c.uid)
 		if not aspect:
+			if c.has("surnom"):
+				carte.titre = c.surnom
+				carte.nom.text = c.surnom
 			carte.titre += " #%d" % c.uid
 		carte.niveau = carte.etiqueter("", "Niveau")
 		if _machine != null:
@@ -1291,6 +1332,9 @@ func _agrandir(carte: Carte) -> void:
 	_selection = carte.fiche.id
 	carte.activer(true)
 	_portrait.montrer(carte.fiche, carte.etat)
+	var connue := carte.etat != Etat.INCONNUE
+	_medaille_collection.variante = carte.fiche.get("portrait", {}).get("variante", 0) if connue else 0
+	_vedette_collection.montrer(carte.fiche.metier if connue else "", _medaille_collection.variante)
 	_nom.text = carte.titre
 	_puce.metier = carte.fiche.metier if carte.etat != Etat.INCONNUE else ""
 	_ecrire_rang(carte)
@@ -1538,6 +1582,13 @@ func _sur_masquer(actif: bool) -> void:
 	_actualiser_aide_bande()
 	_son_clic()
 	reglage_change.emit("bande_masquee")
+
+
+func _sur_flashs(actif: bool) -> void:
+	reglages.flashs = actif
+	aventure.combat.flashs = actif
+	_son_clic()
+	reglage_change.emit("flashs")
 
 
 func _sur_langue(code: String) -> void:

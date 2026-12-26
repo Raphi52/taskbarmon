@@ -1,11 +1,10 @@
-"""Chaîne d'images des créatures (dessin lisse, 512 px) : demande à ChatGPT, nettoyage, variantes rares, planche.
+"""Fabrique d'images du jeu : les Mons (3D cartoon à contour noir), les icônes des compétences, l'équipement peint.
 
-Commandes (depuis la racine du dépôt) :
-  python outils-art/chaine.py generer [id...]    demande l'image de chaque espèce à ChatGPT -> art/sources/<id>.png
-  python outils-art/chaine.py nettoyer [id...]   art/sources/<id>.png -> assets/creatures/<id>/*.png (512² RGBA),
-                                                 chemins et teintes dans donnees/especes.json
-  python outils-art/chaine.py cartoon [id...]    art/sources/cartoon/<id>/stade{1,2}.svg -> les 8 PNG (voir cartoon.py)
-  python outils-art/chaine.py planche            écrit art/planche.png (toutes les créatures et leurs variantes)
+Mode d'emploi des Mons : outils-art/LISEZMOI.md. Commandes, depuis la racine du dépôt :
+  python outils-art/chaine.py mons <demandes.json> [id|id-stade...] [--refaire]
+                                                 demande à ChatGPT les dessins manquants, les contrôle, écrit les images
+                                                 du jeu et leurs rares, puis la planche art/planches/<demandes>.jpg
+  python outils-art/chaine.py planche <jpg> [id...]   la planche de contrôle des Mons déjà dans le jeu
   python outils-art/chaine.py verifier           contrôle especes.json, ses images et art/ressemblance.md (0 = bon)
 
 Icônes des compétences (donnees/competences.json, 5 par espèce) :
@@ -16,10 +15,8 @@ Icônes des compétences (donnees/competences.json, 5 par espèce) :
   python outils-art/chaine.py verifier-icones               une icône par id, 128² RGBA, fond transparent, même
                                                            cadrage, disque rond sous chaque passif (0 = bon)
 
-Une image source montre DEUX créatures de la même espèce : à gauche le stade 1, à droite le stade 2 (texte commun de
-art/fiche-de-style.md). Zéro pixel art : les couleurs et les bords lissés du dessin sont gardés ; le script ne fait que
-détourer, cadrer à 512 × 512 et changer la teinte du corps pour les variantes rares. La génération passe par ChatGPT
-(scripts/image-chatgpt.mjs d'Autowin) ; jamais par generer-image.mjs, payant.
+Équipement peint : nettoyer-equipements <dossier> [nom...] · planche-equipements <png> [nom...]
+La génération passe par ChatGPT (scripts/image-chatgpt.mjs d'Autowin) ; jamais par generer-image.mjs, payant.
 """
 from __future__ import annotations
 
@@ -27,8 +24,11 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -40,19 +40,30 @@ SCRIPT_IMAGE = Path(os.environ.get("IMAGE_CHATGPT", r"D:\AutoWinOS\scripts\image
 NOMS_INTERDITS = re.compile(r"pok[eé]mon|pok[eé][ -]?balls?|palworld|digimon|pikachu|\bpals?\b", re.IGNORECASE)
 METIERS = ["mine", "ferme", "atelier", "cuisine"]
 
-# --- Cadrage (art/fiche-de-style.md, « Rendu final ») -------------------------------------------------------------
+# --- Cadrage (outils-art/LISEZMOI.md) -------------------------------------------------------------
 TAILLE = 512  # côté de chaque image de créature
 MARGE = 8  # vide tout autour ; les pieds se posent sur la ligne TAILLE - MARGE
 ECHELLE_STADE = {1: 0.8, 2: 1.0}  # part de la case occupée : le stade 2 paraît plus grand
 SEUIL_ALPHA = 8  # sous ce seuil, un voile de transparence venu de l'outil d'image compte comme vide
 
-# --- Variantes rares (art/fiche-de-style.md, « Variantes rares ») -------------------------------------------------
-SOMBRE = (0.22, 0.38)  # clarté (V) : en dessous du 1er seuil, contour et pupilles ; au-dessus du 2e, couleurs
+# --- Contrôle d'une source -----------------------------------------------------------------------------------------
+POUSSIERE = 0.0002  # part du dessin : une tache détachée plus petite est effacée, une plus grande est un morceau flottant
+JOINT = 3  # px de la source : deux parties plus proches ne font qu'une (moustache dont la racine s'affine)
+COUPE_DROITE = 0.12  # part du dessin : un bout du dessin plat sur plus que ça a été coupé (le bas, lui, repose au sol)
+ENCRE = 90  # luminance (0-255) : en dessous, le bord du dessin est un trait noir
+BORD_CLAIR = 0.05  # part maximale du bord sans trait noir
+
+# --- Variantes rares (outils-art/LISEZMOI.md) ---------------------------------------------------------------------
+NOIR = (0.10, 0.20)  # clarté (V) : en dessous, contour et pupilles, jamais touchés ; au-dessus, la couleur
 PALE_S, PALE_V = 0.18, 0.70  # saturation basse et clarté haute : un corps blanc ou gris clair
-TEINTE_PROCHE = (20.0, 40.0)  # écart de teinte (°) au corps : changé en plein, puis de moins en moins, puis plus du tout
-OR, PLATINE, BRUN_CONTOUR = 45.0, 210.0, 28.0
-DORE = (30.0, 60.0)  # un corps déjà dans ces teintes fait une brillante platine plutôt qu'or
-TEINTES_PALE = {1: 205.0, 2: 335.0}  # un corps blanc est teinté bleu puis rose
+TEINTE_PROCHE = (20.0, 36.0)  # écart de teinte (°) au corps : changé en plein, puis de moins en moins, puis plus du tout
+OR, PLATINE = 46.0, 212.0
+DORE = (30.0, 60.0)  # un corps ou une rare déjà dans ces teintes fait une brillante platine plutôt qu'or
+TEINTES_PALE = (205.0, 335.0)  # un corps blanc est teinté bleu puis rose
+MODELE = 0.42  # contraste gardé, au moins, entre les ombres et les reflets d'un corps sombre éclairci
+CREME = 30.0  # teinte (°) des ventres et des ventouses
+CORPS_SOMBRE, GRAIN = 0.40, 2.0  # clarté sous laquelle un corps se confond avec le trait ; px de voisinage pour le lire
+CLARTE_RARE, CLARTE_OR, SATURATION_RARE = 0.80, 0.94, 0.84  # la couleur moyenne du corps d'une rare : franche, jamais ternie
 ECART_MINIMAL = 1.0  # écart moyen (0-255) en dessous duquel deux images comptent comme identiques
 PLAGES_TEINTE = [(15, "rouge"), (40, "orange"), (65, "jaune"), (160, "vert"), (200, "turquoise"), (250, "bleu"),
                  (290, "violet"), (345, "rose"), (360, "rouge")]
@@ -140,53 +151,66 @@ def sans_poussieres(masque: np.ndarray, part: float = 0.005) -> np.ndarray:
     return np.isin(etiquettes, gardees)
 
 
-def separer(masque: np.ndarray) -> list[tuple[int, int]]:
-    """Les colonnes [début, fin) du stade 1 (gauche) et du stade 2 (droite) : coupe au plus large couloir vide."""
-    colonnes = masque.any(0)
-    pleines = np.flatnonzero(colonnes)
-    if len(pleines) == 0:
-        raise ValueError("image vide après détourage")
-    debut, fin = pleines[0], pleines[-1] + 1
-    meilleur = None
-    x = debut
-    while x < fin:
-        if not colonnes[x]:
-            y = x
-            while y < fin and not colonnes[y]:
-                y += 1
-            if meilleur is None or y - x > meilleur[1] - meilleur[0]:
-                meilleur = (x, y)
-            x = y
-        else:
-            x += 1
-    if meilleur is None:
-        raise ValueError("pas deux créatures séparées par un couloir vide")
-    gauche, droite = masque[:, :meilleur[0]].sum(), masque[:, meilleur[1]:].sum()
-    if min(gauche, droite) < 0.05 * (gauche + droite):
-        raise ValueError("la coupe laisse un côté presque vide : pas deux créatures")
-    return [(int(debut), int(meilleur[0])), (int(meilleur[1]), int(fin))]
+def adoucir_bord(rgba: np.ndarray) -> np.ndarray:
+    """Le bord d'un dessin détouré, sans ombre ni liseré : un voile à demi transparent loin du dessin opaque (ombre au
+    sol, halo) tombe, et un pixel du bord plus clair que le trait noir juste derrière lui en prend la couleur."""
+    rgba = rgba.copy()
+    alpha = rgba[..., 3]
+    opaque = alpha >= 230
+    voile = (alpha > 0) & (ndimage.distance_transform_edt(~opaque) > 3)
+    etiquettes, _ = ndimage.label(voile | (alpha == 0))
+    dehors = np.unique(etiquettes[alpha == 0])  # un vitrail entouré de dessin, lui, garde sa transparence
+    rgba[voile & np.isin(etiquettes, dehors[dehors > 0])] = 0
+    dessin = rgba[..., 3] > 0
+    plein = np.pad(rgba[..., 3] >= 128, 1)  # mesuré depuis le dessin : un reste d'ombre collé à lui n'en fait pas partie
+    ys, xs = np.nonzero(dessin & (ndimage.distance_transform_edt(plein)[1:-1, 1:-1] <= 3))
+    clair = rgba[..., :3].astype(int) @ [299, 587, 114] // 1000
+    choix, meilleur = np.stack([ys, xs]), clair[ys, xs].copy()
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            y, x = np.clip(ys + dy, 0, dessin.shape[0] - 1), np.clip(xs + dx, 0, dessin.shape[1] - 1)
+            mieux = (rgba[y, x, 3] >= 230) & (clair[y, x] < meilleur - 12)
+            choix[:, mieux], meilleur[mieux] = np.stack([y, x])[:, mieux], clair[y, x][mieux]
+    rgba[ys, xs, :3] = rgba[choix[0], choix[1], :3]
+    return rgba
 
 
-def decouper(rgba: np.ndarray, masque: np.ndarray) -> dict[int, np.ndarray]:
-    """{1: stade 1, 2: stade 2}, chacun seul sur une copie de l'image : coupe au milieu du couloir vide, pour garder
-    les bords lissés des deux côtés."""
-    (_, fin_gauche), (debut_droite, _) = separer(masque)
-    coupe = (fin_gauche + debut_droite) // 2
-    parts = {}
-    for stade, garde in ((1, slice(0, coupe)), (2, slice(coupe, None))):
-        part = np.zeros_like(rgba)
-        part[:, garde] = rgba[:, garde]
-        parts[stade] = part
-    return parts
+def controler_source(rgba: np.ndarray, flottants: int = 0) -> np.ndarray:
+    """Le dessin détouré sans ses poussières, ou ValueError qui dit pourquoi il est refusé : touche un bord, coupé net,
+    trop petit, plus de `flottants` morceaux détachés, bord sans trait noir."""
+    plein = rgba[..., 3] >= 128
+    if not plein.any():
+        raise ValueError("image vide")
+    if plein[:2].any() or plein[-2:].any() or plein[:, :2].any() or plein[:, -2:].any():
+        raise ValueError("le dessin touche un bord de l'image : il est peut-être coupé")
+    joints = ndimage.distance_transform_edt(~plein) <= JOINT / 2
+    etiquettes, n = ndimage.label(joints, structure=np.ones((3, 3)))
+    surfaces = ndimage.sum(plein, etiquettes, range(1, n + 1))
+    morceaux = np.flatnonzero(surfaces >= POUSSIERE * plein.sum()) + 1
+    if len(morceaux) - 1 > flottants:
+        raise ValueError(f"{len(morceaux) - 1} morceau(x) flottant(s) au lieu de {flottants} au plus")
+    propre = rgba.copy()
+    propre[~ndimage.binary_dilation(np.isin(etiquettes, morceaux), iterations=2)] = 0
+    plein = propre[..., 3] >= 128
+    haut, bas, gauche, droite = boite(plein)
+    cote = max(bas - haut, droite - gauche)
+    if cote < TAILLE - 2 * MARGE:
+        raise ValueError(f"dessin de {cote} px : trop petit pour {TAILLE} px")
+    for nom, ligne in (("haut", plein[haut]), ("gauche", plein[:, gauche]), ("droite", plein[:, droite - 1])):
+        if ligne.sum() > COUPE_DROITE * cote:
+            raise ValueError(f"le dessin est coupé net à {nom}")
+    ys, xs = np.nonzero(plein & (ndimage.distance_transform_edt(plein) <= 3))
+    clair = (propre[ys, xs, :3].astype(int) @ [299, 587, 114] // 1000 > ENCRE).mean()
+    if clair > BORD_CLAIR:
+        raise ValueError(f"bord sans trait noir ou liseré clair sur {clair:.0%} du contour")
+    return propre
 
 
 # --- Cadrage -----------------------------------------------------------------------------------------------------
-def cadrer(rgba: np.ndarray, stade: int, taille: int = TAILLE, marge: int = MARGE,
-           repere: np.ndarray | None = None) -> np.ndarray:
+def cadrer(rgba: np.ndarray, stade: int, taille: int = TAILLE, marge: int = MARGE) -> np.ndarray:
     """Une créature détourée -> carré taille² RGBA : réduite (ou agrandie) en douceur pour tenir dans la part de la
-    case de son stade, pieds sur la ligne de base, centrée en largeur ; aucune couleur sous la transparence.
-    `repere` : le dessin dont on garde le cadre, quand `rgba` en est une partie."""
-    plein = (rgba if repere is None else repere)[..., 3] > 0
+    case de son stade, pieds sur la ligne de base, centrée en largeur ; aucune couleur sous la transparence."""
+    plein = rgba[..., 3] >= SEUIL_ALPHA
     if not plein.any():
         raise ValueError(f"stade {stade} vide")
     lignes, colonnes = np.flatnonzero(plein.any(1)), np.flatnonzero(plein.any(0))
@@ -205,43 +229,56 @@ def cadrer(rgba: np.ndarray, stade: int, taille: int = TAILLE, marge: int = MARG
 
 
 # --- Variantes rares ---------------------------------------------------------------------------------------------
-def analyser_corps(rgba: np.ndarray) -> dict:
-    """La couleur du corps : {"genre": "pale"} pour un corps blanc ou gris clair, sinon {"genre": "colore",
-    "teinte": degrés} — la teinte qui couvre le plus de la créature, contour, yeux et métal gris mis à part."""
+def analyser_corps(rgba: np.ndarray, reglages: dict | None = None) -> dict:
+    """La couleur du corps et celles de ses rares. Teinte = celle qui couvre le plus du Mon, contour noir et gris mis à
+    part ; None pour un corps blanc. `reglages` : clés facultatives d'une demande (`teinte_corps`, `tolerance`,
+    `rares`), pour un Mon dont la bonne couleur n'est pas la plus étendue."""
+    reglages = reglages or {}
     h, s, v = rgb_vers_hsv(rgba[..., :3].astype(np.float32) / 255.0)
-    utile = (rgba[..., 3] >= 128) & (v >= SOMBRE[1])
+    utile = (rgba[..., 3] >= 128) & (v >= NOIR[1])
     pale = utile & (s < PALE_S) & (v >= PALE_V)
-    colore = utile & (s >= PALE_S)
-    if pale.sum() > colore.sum():
-        return {"genre": "pale"}
-    if not colore.any():
-        raise ValueError("ni couleur ni blanc : corps introuvable")
-    histo = np.bincount((h[colore] // 10).astype(int) % 36, minlength=36).astype(float)
-    pic = (np.argmax(histo + 0.5 * (np.roll(histo, 1) + np.roll(histo, -1))) * 10 + 5) % 360
-    autour = colore & (np.abs(ecart(h, pic)) <= TEINTE_PROCHE[0])
-    angles = np.radians(h[autour])
-    teinte = float(np.degrees(np.arctan2(np.sin(angles).mean(), np.cos(angles).mean())) % 360)
-    return {"genre": "colore", "teinte": teinte}
+    colore = utile & (s >= 0.35)
+    teinte = reglages.get("teinte_corps")
+    if teinte is None and pale.sum() <= colore.sum():
+        if not colore.any():
+            raise ValueError("ni couleur ni blanc : corps introuvable")
+        histo = np.bincount((h[colore] // 10).astype(int) % 36, minlength=36).astype(float)
+        pic = (np.argmax(histo + 0.5 * (np.roll(histo, 1) + np.roll(histo, -1))) * 10 + 5) % 360
+        angles = np.radians(h[colore & (np.abs(ecart(h, pic)) <= TEINTE_PROCHE[0])])
+        teinte = float(np.degrees(np.arctan2(np.sin(angles).mean(), np.cos(angles).mean())) % 360)
+    rares = reglages.get("rares") or (TEINTES_PALE if teinte is None else [(teinte + d) % 360 for d in (120, 240)])
+    return {"teinte": teinte, "tolerance": reglages.get("tolerance", TEINTE_PROCHE), "rares": list(rares)}
 
 
 def nom_variante(corps: dict, rang: int) -> str:
     """Nom de la teinte de la variante `rang` (1, 2 : teintes rares ; 3 : brillante), écrit dans especes.json."""
-    if rang == 3:
-        dore = corps["genre"] == "colore" and DORE[0] <= corps["teinte"] <= DORE[1]
-        # Un violet ou un turquoise tourne déjà au jaune au rang I ou II. Distinguer sa brillante aussi.
-        jaune = corps["genre"] == "colore" and any(
-            DORE[0] <= (corps["teinte"] + 120 * r) % 360 <= DORE[1] for r in (1, 2))
-        return "platine" if dore or jaune else "or"
-    if corps["genre"] == "pale":
-        return nom_teinte(TEINTES_PALE[rang])
-    return nom_teinte(corps["teinte"] + 120 * rang)
+    if rang < 3:
+        return nom_teinte(corps["rares"][rang - 1])
+    jaunes = [t for t in (corps["teinte"], *corps["rares"]) if t is not None and DORE[0] <= t <= DORE[1]]
+    return "platine" if jaunes else "or"
 
 
 def poids_corps(rgba: np.ndarray, corps: dict, h: np.ndarray, s: np.ndarray, v: np.ndarray) -> np.ndarray:
     """0-1 par pixel : à quel point il appartient au corps (1 = corps, 0 = contour, yeux, métal, autre couleur)."""
-    if corps["genre"] == "colore":
-        proche = 1 - rampe(np.abs(ecart(h, corps["teinte"])), *TEINTE_PROCHE)
-        return proche * rampe(s, 0.10, PALE_S + 0.04) * rampe(v, *SOMBRE) * (rgba[..., 3] > 0)
+    if corps["teinte"] is not None:
+        def part(h: np.ndarray, s: np.ndarray, v: np.ndarray, noir: tuple[float, float]) -> np.ndarray:
+            proche = 1 - rampe(np.abs(ecart(h, corps["teinte"])), *corps["tolerance"])
+            # Un poil crème a la teinte d'un corps chaud, en bien moins vif : lui ne change pas.
+            vif = (0.32, 0.48) if abs(ecart(CREME, corps["teinte"])) <= corps["tolerance"][1] else (0.12, 0.30)
+            return proche * rampe(s, *vif) * rampe(v, *noir) * (rgba[..., 3] > 0)
+
+        poids = part(h, s, v, NOIR)
+        coeur = poids > 0.6
+        clarte = float(np.median(v[coeur])) if coeur.any() else 1.0
+        if clarte > CORPS_SOMBRE:
+            return poids
+        # Un corps bleu nuit descend presque aussi bas que le trait : son seuil aussi. Dans ces ombres la teinte n'est
+        # que du grain ; lue sur un voisinage, elle ne change plus d'un point à l'autre.
+        plein = (rgba[..., 3] > 0).astype(np.float32)
+        somme = np.maximum(ndimage.gaussian_filter(plein, GRAIN), 1e-3)
+        flou = [ndimage.gaussian_filter(rgba[..., k] / 255.0 * plein, GRAIN) / somme for k in range(3)]
+        doux = part(*rgb_vers_hsv(np.stack(flou, -1)), (0.05, 0.13))
+        return np.maximum(poids, doux * rampe(v, 0.015, 0.06))
     # Corps blanc : la ou les grandes taches blanches seulement ; le blanc des yeux, petit et cerné, ne bouge pas.
     dur = (rgba[..., 3] >= 128) & (s < PALE_S - 0.02) & (v >= PALE_V)
     etiquettes, n = ndimage.label(dur, structure=np.ones((3, 3)))
@@ -253,36 +290,41 @@ def poids_corps(rgba: np.ndarray, corps: dict, h: np.ndarray, s: np.ndarray, v: 
     return grandes * (1 - rampe(s, 0.10, PALE_S + 0.04)) * rampe(v, PALE_V - 0.1, PALE_V + 0.05)
 
 
-def variante(rgba: np.ndarray, corps: dict, rang: int) -> np.ndarray:
-    """La variante `rang` d'une image lisse : 1, 2 = teinte du corps tournée de 120° / 240° (corps blanc : teinté bleu
-    / rose) ; 3 = brillante, corps or et contour brun (platine si le corps est déjà doré). Même silhouette."""
+def variante(rgba: np.ndarray, corps: dict, rang: int, proteger: list | None = None) -> np.ndarray:
+    """La variante `rang` d'un dessin : le corps change de teinte (3 = or, ou platine), son modelé reste. Un corps sombre
+    est éclairci pour que la rare brille. Contour noir, yeux, métal et silhouette ne bougent pas. `proteger` :
+    rectangles [gauche, haut, droite, bas] en parts de l'image à laisser tels quels (yeux de la couleur du corps)."""
     rgb = rgba[..., :3].astype(np.float32) / 255.0
     h, s, v = rgb_vers_hsv(rgb)
     poids = poids_corps(rgba, corps, h, s, v)
-    nom = nom_variante(corps, rang)
-    if rang in (1, 2):
-        if corps["genre"] == "pale":
-            neuf = hsv_vers_rgb(np.full_like(h, TEINTES_PALE[rang]), np.clip(s + 0.38, 0, 1), v)
-        else:
-            neuf = hsv_vers_rgb(h + 120 * rang, s, v)
-    elif nom == "platine":
-        neuf = hsv_vers_rgb(np.full_like(h, PLATINE), 0.10 + 0.15 * s, np.clip(0.25 + 0.8 * v, 0, 1))
-    else:
-        if corps["genre"] == "pale":
-            neuf = hsv_vers_rgb(np.full_like(h, OR), np.full_like(s, 0.6), v * 0.98)
-        else:
-            neuf = hsv_vers_rgb(OR + 0.35 * ecart(h, corps["teinte"]), np.clip(0.45 + 0.5 * s, 0, 0.95),
-                                np.clip(0.12 + 0.95 * v, 0, 1))
-    if nom == "or":
-        sombre = (1 - rampe(v, *SOMBRE)) * (rgba[..., 3] > 0)
-        brun = hsv_vers_rgb(np.full_like(h, BRUN_CONTOUR), np.maximum(s, 0.6), v)
-        neuf = neuf * poids[..., None] + brun * sombre[..., None]
-        poids = np.clip(poids + sombre, 0, 1)
-        neuf = np.where(poids[..., None] > 0, neuf / np.maximum(poids, 1e-6)[..., None], rgb)
-    sortie = rgba.copy()
+    for g, ht, d, b in proteger or []:
+        cote = rgba.shape[0]
+        poids[round(ht * cote):round(b * cote), round(g * cote):round(d * cote)] = 0
     touche = poids > 0
-    melange = rgb[touche] * (1 - poids[touche, None]) + neuf[touche] * poids[touche, None]
-    sortie[touche, :3] = np.clip(np.rint(melange * 255), 0, 255).astype(np.uint8)
+    nom = nom_variante(corps, rang)
+    h, s, v, p = h[touche], s[touche], v[touche], poids[touche, None]
+    cible = {"or": OR, "platine": PLATINE}.get(nom, corps["rares"][min(rang, 2) - 1])
+    if corps["teinte"] is None:
+        neuf_h, neuf_s, neuf_v = np.full_like(h, cible), np.clip(s + (0.55 if nom != "platine" else 0.12), 0, 0.9), v
+    else:
+        coeur = p[:, 0] > 0.6
+        v_moyen, s_moyen = np.median(v[coeur]), np.median(s[coeur])
+        # Une seule courbe pour tout le corps : ses ombres et ses reflets gardent leur ordre.
+        clarte = CLARTE_OR if nom == "or" else CLARTE_RARE
+        if v_moyen >= clarte:
+            neuf_v = v
+        else:
+            pente = max(MODELE, np.log(clarte) / np.log(v_moyen))
+            neuf_v = np.minimum(clarte * (v / v_moyen) ** pente, 1.0)
+        neuf_s = np.clip(SATURATION_RARE * (s / s_moyen) ** 0.8, 0, 0.95)
+        neuf_h = cible + 0.4 * ecart(h, corps["teinte"])
+        if nom == "or":
+            neuf_h = cible - 45 * (1 - neuf_v)  # l'or tire vers l'ambre dans ses ombres, jamais vers le kaki
+        elif nom == "platine":
+            neuf_s, neuf_v = 0.22 * neuf_s, np.clip(0.12 + 0.95 * neuf_v, 0, 1)
+    neuf = hsv_vers_rgb(neuf_h, neuf_s, neuf_v)
+    sortie = rgba.copy()
+    sortie[touche, :3] = np.clip(np.rint((rgb[touche] * (1 - p) + neuf * p) * 255), 0, 255).astype(np.uint8)
     return sortie
 
 
@@ -303,50 +345,56 @@ def vers_fichier(racine: Path, res: str) -> Path:
     return racine / res.removeprefix("res://")
 
 
-def nettoyer_espece(source: Path, espece: str, racine: Path = RACINE) -> dict:
-    """art/sources/<id>.png -> les 8 PNG 512² de l'espèce ; rend les champs images/variantes de especes.json."""
-    with Image.open(source) as image:
-        rgba, masque = detourer(image)
-    stades = {stade: cadrer(part, stade) for stade, part in decouper(rgba, masque).items()}
+def nom_mon(demande: dict) -> str:
+    return f"{demande['id']}-stade{demande['stade']}"
+
+
+def fichier_source(demande: dict, racine: Path) -> Path:
+    """Le dessin en haute définition, tel que ChatGPT l'a rendu."""
+    return racine / "art" / "sources" / "mons" / f"{nom_mon(demande)}.png"
+
+
+def preparer_source(chemin: Path, demande: dict) -> np.ndarray:
+    """Le dessin d'une source : détouré, bord propre, contrôlé, tourné vers la droite. ValueError = refusé."""
+    with Image.open(chemin) as image:
+        rgba, _ = detourer(image, poussieres=0.0)
+    rgba = controler_source(adoucir_bord(rgba), demande.get("flottants", 0))
+    return rgba[:, ::-1].copy() if demande.get("miroir") else rgba
+
+
+def traiter_espece(espece: str, demandes: list[dict], racine: Path = RACINE) -> dict:
+    """Les sources d'une espèce -> ses images 512² et leurs rares ; rend les champs images/variantes de especes.json.
+    Les deux stades partagent les teintes de leurs rares : celles du bébé, ou celles écrites dans une demande."""
+    demandes = sorted(demandes, key=lambda d: d["stade"])
+    images = {d["stade"]: cadrer(preparer_source(fichier_source(d, racine), d), d["stade"]) for d in demandes}
+    premiere = demandes[0]
+    rares = next((d["rares"] for d in demandes if "rares" in d), None) or analyser_corps(
+        images[premiere["stade"]], premiere)["rares"]
     dossier = racine / "assets" / "creatures" / espece
     dossier.mkdir(parents=True, exist_ok=True)
-    for stade, image in stades.items():
-        Image.fromarray(image, "RGBA").save(dossier / f"stade{stade}.png")
-    return ecrire_variantes(espece, stades, racine)
+    variantes = [{"indice": r, "brillante": r == 3} for r in (1, 2, 3)]
+    for d in demandes:
+        stade = f"stade{d['stade']}"
+        corps = analyser_corps(images[d["stade"]], {**d, "rares": rares})
+        for fiche in variantes:
+            r = fiche["indice"]
+            fiche.setdefault("teinte", nom_variante(corps, r))
+            fiche[stade] = chemin_res(espece, f"{stade}-v{r}")
+            peinte = variante(images[d["stade"]], corps, r, d.get("proteger"))
+            Image.fromarray(peinte, "RGBA").save(vers_fichier(racine, fiche[stade]))
+        Image.fromarray(images[d["stade"]], "RGBA").save(dossier / f"{stade}.png")
+        for vieux in dossier.glob(f"{stade}*-nu.png*"):  # l'ancien dessin sans son chapeau, au profil d'avant
+            vieux.unlink()
+    return {"images": {f"stade{d['stade']}": chemin_res(espece, f"stade{d['stade']}") for d in demandes},
+            "variantes": variantes}
 
 
-def nettoyer_stade2_fichier(source: Path, espece: str, racine: Path = RACINE) -> Path:
-    """Une source stade 2 seule -> assets/creatures/<id>/stade2.png (512² RGBA, pieds sur la ligne de base)."""
-    with Image.open(source) as image:
-        rgba, _ = detourer(image)
-    cadree = cadrer(rgba, 2)
-    cible = vers_fichier(racine, chemin_res(espece, "stade2"))
-    cible.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(cadree, "RGBA").save(cible)
-    return cible
-
-
-def ecrire_variantes(espece: str, stades: dict[int, np.ndarray], racine: Path) -> dict:
-    corps = analyser_corps(stades[min(stades)])
-    images = {f"stade{s}": chemin_res(espece, f"stade{s}") for s in stades}
-    variantes = []
-    for rang in (1, 2, 3):
-        fiche = {"indice": rang, "teinte": nom_variante(corps, rang), "brillante": rang == 3}
-        for stade, image in stades.items():
-            nom = f"stade{stade}-v{rang}"
-            Image.fromarray(variante(image, corps, rang)).save(vers_fichier(racine, chemin_res(espece, nom)))
-            fiche[f"stade{stade}"] = chemin_res(espece, nom)
-        variantes.append(fiche)
-    return {"images": images, "variantes": variantes}
-
-
-def verifier_eclat(racine: Path = RACINE, stades: tuple[int, ...] = (1, 2)) -> list[str]:
+def verifier_eclat(especes: list[dict], racine: Path = RACINE) -> list[str]:
     """Contrôle d'éclat des rares peintes (même mesure que tests/jeu/test_variantes_rares.gd)."""
     problemes = []
-    donnees = lire_especes(racine)
-    for e in donnees.get("especes", []):
+    for e in especes:
         nom = e["id"]
-        for stade in stades:
+        for stade in (1, 2):
             cle = f"stade{stade}"
             base_res = (e.get("images") or {}).get(cle)
             if not base_res or not vers_fichier(racine, base_res).exists():
@@ -435,26 +483,9 @@ def ecrire_especes(donnees: dict, racine: Path = RACINE) -> None:
     chemin.write_text(json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
-def nettoyer(ids: list[str], racine: Path = RACINE) -> int:
-    donnees = lire_especes(racine)
-    echecs = 0
-    for espece in donnees["especes"]:
-        if ids and espece["id"] not in ids:
-            continue
-        source = racine / "art" / "sources" / f"{espece['id']}.png"
-        try:
-            espece.update(nettoyer_espece(source, espece["id"], racine))
-            print(f"{espece['id']}: ok")
-        except (OSError, ValueError) as e:
-            echecs += 1
-            print(f"{espece['id']}: échec — {e}")
-    ecrire_especes(donnees, racine)
-    return 1 if echecs else 0
-
-
 # --- Planche -----------------------------------------------------------------------------------------------------
-PLANCHE_NOMS, PLANCHE_BARRE, PLANCHE_CASE, PLANCHE_ENTETE = 190, 120, 140, 28
-PLANCHE_SPRITE, PLANCHE_EMOJI = 128, 48  # vue « en grand » et vue sur la barre des tâches
+PLANCHE_GRAND, PLANCHE_CASE, PLANCHE_BARRE, PLANCHE_ENTETE = 512, 300, 190, 30  # 512 px, rares, barre, titre
+PLANCHE_PETIT = 40  # px : la taille d'un Mon sur la barre des tâches
 
 
 def police_planche(taille: int) -> ImageFont.FreeTypeFont:
@@ -462,45 +493,42 @@ def police_planche(taille: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(RACINE / "assets/polices/NotoSansSC-Regular.otf"), taille)
 
 
-def planche(racine: Path = RACINE, sortie: Path | None = None) -> Path:
-    """Toutes les espèces : stade 1 et stade 2 sur une barre sombre à 48 px (la taille du jeu), puis stade 1 et ses 3
-    variantes, stade 2 et les siennes, en grand (128 px), même réduction lissée pour toutes."""
-    donnees = lire_especes(racine)
-    especes = donnees["especes"]
-    case = PLANCHE_CASE
-    largeur, hauteur = PLANCHE_NOMS + PLANCHE_BARRE + 8 * case, PLANCHE_ENTETE + len(especes) * case
-    image = Image.new("RGB", (largeur, hauteur), (0x7a, 0x80, 0x96))
-    dessin = ImageDraw.Draw(image)
-    police = police_planche(14)
-    dessin.text((PLANCHE_NOMS + 6, 6), "barre 48 px", fill=(255, 255, 255), font=police)
-    titres = ["stade 1", "rare 1", "rare 2", "brillante", "stade 2", "rare 1", "rare 2", "brillante"]
-    x0 = PLANCHE_NOMS + PLANCHE_BARRE
-    for k, titre in enumerate(titres):
-        dessin.text((x0 + k * case + 6, 6), titre, fill=(255, 255, 255), font=police)
-
-    def reduire(res: str, cote: int) -> Image.Image:
-        with Image.open(vers_fichier(racine, res)) as sprite:
-            return sprite.convert("RGBA").resize((cote, cote), Image.LANCZOS)
-
-    for ligne, espece in enumerate(especes):
-        y = PLANCHE_ENTETE + ligne * case
-        dessin.text((8, y + 8), espece["noms"]["fr"], fill=(255, 255, 255), font=police)
-        dessin.text((8, y + 28), espece["noms_stade2"]["fr"], fill=(235, 235, 245), font=police)
-        dessin.text((8, y + 48), f"{espece['id']} · {espece['metier']}", fill=(220, 225, 235), font=police)
-        bas = y + case - 6
-        dessin.rectangle((PLANCHE_NOMS, bas - PLANCHE_EMOJI - 4, PLANCHE_NOMS + PLANCHE_BARRE - 8, bas),
-                         fill=(0x20, 0x20, 0x28))
-        for k, stade in enumerate(("stade1", "stade2")):
-            emoji = reduire(espece["images"][stade], PLANCHE_EMOJI)
-            image.paste(emoji, (PLANCHE_NOMS + 6 + k * (PLANCHE_EMOJI + 8), bas - PLANCHE_EMOJI), emoji)
-        chemins = [espece["images"]["stade1"]] + [v["stade1"] for v in espece["variantes"]] \
-            + [espece["images"]["stade2"]] + [v["stade2"] for v in espece["variantes"]]
-        for k, res in enumerate(chemins):
-            sprite = reduire(res, PLANCHE_SPRITE)
-            image.paste(sprite, (x0 + k * case + (case - PLANCHE_SPRITE) // 2, bas - PLANCHE_SPRITE), sprite)
-    sortie = sortie or (racine / "art" / "planche.png")
+def planche(sortie: Path, mons: list[tuple[str, int]], racine: Path = RACINE) -> Path:
+    """Une ligne par Mon (espèce, stade) : l'image à 512 px, sa silhouette noire, à 40 px sur une barre sombre et une
+    claire (avec ses rares), puis ses trois rares."""
+    fiches = {e["id"]: e for e in lire_especes(racine)["especes"]}
+    haut = PLANCHE_GRAND + PLANCHE_ENTETE
+    image = Image.new("RGB", (PLANCHE_GRAND + 4 * PLANCHE_CASE + PLANCHE_BARRE, len(mons) * haut), (0xB9, 0xC4, 0xD6))
+    dessin, police = ImageDraw.Draw(image), police_planche(16)
+    for ligne, (espece, stade) in enumerate(mons):
+        y, bas = ligne * haut, (ligne + 1) * haut
+        fiche, cle = fiches[espece], f"stade{stade}"
+        nom = fiche["noms" if stade == 1 else "noms_stade2"]["en"]
+        dessin.rectangle((0, y, image.width, y + PLANCHE_ENTETE), fill=(0x2B, 0x2E, 0x3E))
+        dessin.text((8, y + 3), f"{espece} · {cle} · {nom}", fill="white", font=police)
+        vues = []
+        for res in [fiche["images"][cle]] + [v[cle] for v in fiche["variantes"]]:
+            with Image.open(vers_fichier(racine, res)) as vue:
+                vues.append(vue.convert("RGBA"))
+        image.paste(vues[0], (0, y + PLANCHE_ENTETE), vues[0])
+        ombre = Image.new("RGBA", vues[0].size, "black")
+        ombre.putalpha(vues[0].getchannel("A"))
+        for k, (titre, vue) in enumerate([("silhouette", ombre)] + [
+                (f"rare {v['indice']} : {v['teinte']}", vue) for v, vue in zip(fiche["variantes"], vues[1:])]):
+            x = PLANCHE_GRAND + k * PLANCHE_CASE
+            vue = vue.resize((PLANCHE_CASE, PLANCHE_CASE), Image.LANCZOS)
+            image.paste(vue, (x, bas - PLANCHE_CASE - 8), vue)
+            dessin.text((x + 8, y + 3), titre, fill="white", font=police)
+        x = PLANCHE_GRAND + 4 * PLANCHE_CASE
+        for k, fond in enumerate(((0x1B, 0x1D, 0x26), (0xEE, 0xF1, 0xF7))):
+            milieu = y + PLANCHE_ENTETE + 120 + k * 100
+            dessin.rectangle((x, milieu, x + PLANCHE_BARRE, milieu + 48), fill=fond)
+            for j, vue in enumerate([vues[0], ombre if k else vues[1], vues[2], vues[3]]):
+                petit = vue.resize((PLANCHE_PETIT, PLANCHE_PETIT), Image.LANCZOS)
+                image.paste(petit, (x + 6 + j * (PLANCHE_PETIT + 5), milieu + 4), petit)
+        dessin.text((x + 8, y + 3), "barre, 40 px", fill="white", font=police)
     sortie.parent.mkdir(parents=True, exist_ok=True)
-    image.save(sortie)
+    image.save(sortie, quality=90)
     return sortie
 
 
@@ -572,48 +600,144 @@ def verifier(racine: Path = RACINE, nombre: int = 40) -> list[str]:
     return problemes
 
 
-# --- Génération par ChatGPT --------------------------------------------------------------------------------------
-def texte_commun(fiche: Path = RACINE / "art" / "fiche-de-style.md", balise: str = "texte-commun") -> str:
-    """Un texte commun des demandes, pris dans la fiche de style entre ses deux balises (`texte-commun` pour les
-    créatures, `texte-icones` pour les icônes des compétences)."""
-    m = re.search(rf"<!-- debut-{balise} -->\s*(.*?)\s*<!-- fin-{balise} -->", fiche.read_text("utf-8"), re.S)
-    if not m:
-        raise ValueError(f"texte commun « {balise} » introuvable dans {fiche}")
-    return m.group(1).strip()
+# --- Les Mons, d'un fichier de demandes au jeu --------------------------------------------------------------------
+CLES_DEMANDE = {"id", "stade", "description", "reference", "source", "miroir", "flottants", "teinte_corps", "tolerance",
+                "rares", "proteger"}
+VUE = ("Full body, three-quarter view, body and face turned toward the RIGHT edge of the picture, both eyes visible. "
+       "One single creature, every part attached to it, nothing floating around it, not touching any edge. It must stay "
+       "recognisable by its silhouette alone when shrunk to 40 pixels.")
+ESSAIS = 3  # dessins demandés au plus pour un Mon : un refusé est redemandé
+ENSEMBLE = 2  # demandes à ChatGPT en même temps : le compte est partagé
+LIMITE_CHATGPT = 6  # code de image-chatgpt.mjs : limite d'usage du compte atteinte
 
 
-def demandes_especes(demandes: dict) -> dict[str, str]:
-    """Les demandes des créatures dans art/demandes.json : une chaîne par espèce (ni `_lisez_moi`, ni la clé
-    `competences` des icônes)."""
-    return {k: v for k, v in demandes.items() if not k.startswith("_") and isinstance(v, str)}
-
-
-def demande_complete(espece: str, demandes: dict, commun: str) -> str:
-    """Texte commun + description de l'espèce ; refuse un nom de franchise dans la demande."""
-    texte = f"{commun}\n\nThe species:\n{demandes[espece]}"
-    if NOMS_INTERDITS.search(texte):
-        raise ValueError(f"{espece} : la demande cite une franchise interdite")
+def texte_de_rendu(racine: Path = RACINE) -> str:
+    """Le texte de rendu commun : la citation de art/direction-artistique.md, sa seule source."""
+    lignes = (racine / "art" / "direction-artistique.md").read_text("utf-8").splitlines()
+    texte = " ".join(l[1:].strip() for l in lignes if l.startswith(">"))
+    if "outline" not in texte:
+        raise ValueError("texte de rendu introuvable dans art/direction-artistique.md")
     return texte
 
 
-def generer(ids: list[str], racine: Path = RACINE) -> int:
-    demandes = demandes_especes(json.loads((racine / "art" / "demandes.json").read_text("utf-8")))
-    commun = texte_commun(racine / "art" / "fiche-de-style.md")
-    (racine / "art" / "sources").mkdir(parents=True, exist_ok=True)
-    echecs = 0
-    for espece in ids or list(demandes):
-        sortie = racine / "art" / "sources" / f"{espece}.png"
-        code = demander_image(espece, demande_complete(espece, demandes, commun), sortie, "3:2")
-        if code == 6:  # limite d'usage du compte ChatGPT : inutile d'insister
-            return 6
-        echecs += code != 0
-    return 1 if echecs else 0
+def lire_demandes(fichier: Path, racine: Path = RACINE) -> list[dict]:
+    """Les demandes d'un fichier, contrôlées avant toute image : espèce connue, une seule par stade, une source ou une
+    référence qui existe, aucune clé inconnue, aucun nom de franchise."""
+    demandes = json.loads(fichier.read_text("utf-8"))["mons"]
+    connues = {e["id"] for e in lire_especes(racine)["especes"]}
+    a_venir = {fichier_source(d, racine) for d in demandes}  # un bébé peut suivre un adulte du même fichier
+    vues = set()
+    for d in demandes:
+        nom = nom_mon(d)
+        image = d.get("source") or d.get("reference")
+        defauts = [f"clé inconnue {c}" for c in sorted(set(d) - CLES_DEMANDE)]
+        defauts += ["espèce inconnue"] * (d["id"] not in connues) + ["stade 1 ou 2 attendu"] * (d["stade"] not in (1, 2))
+        defauts += ["demandé deux fois"] * (nom in vues) + ["description vide"] * (not d.get("description", "").strip())
+        defauts += [f"image absente : {image}"] * (
+            not image or not ((racine / image).is_file() or racine / image in a_venir - {fichier_source(d, racine)}))
+        defauts += ["la demande cite une franchise interdite"] * bool(NOMS_INTERDITS.search(d.get("description", "")))
+        if defauts:
+            raise ValueError(f"{nom} : {', '.join(defauts)}")
+        vues.add(nom)
+    return demandes
 
 
-def demander_image(nom: str, texte: str, sortie: Path, ratio: str) -> int:
+def obtenir_source(demande: dict, racine: Path, refaire: bool = False) -> int:
+    """La source d'un Mon, déjà là (on reprend où on s'était arrêté), copiée, ou dessinée par ChatGPT. Un dessin refusé
+    part dans .autowin-tmp/refusees/ et est redemandé. 0 = bonne source en place."""
+    nom, chemin = nom_mon(demande), fichier_source(demande, racine)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+
+    def ecarter(motif: str) -> None:
+        refusees = racine / ".autowin-tmp" / "refusees"
+        refusees.mkdir(parents=True, exist_ok=True)
+        rang = len(list(refusees.glob(f"{nom}-*.png"))) + 1
+        shutil.move(chemin, refusees / f"{nom}-{rang}.png")
+        print(f"{nom}: {motif} -> .autowin-tmp/refusees/{nom}-{rang}.png", flush=True)
+
+    if "source" in demande:
+        shutil.copyfile(racine / demande["source"], chemin)
+    elif refaire and chemin.exists():
+        ecarter("à refaire")
+    for essai in range(ESSAIS + 1):
+        if chemin.exists():
+            try:
+                preparer_source(chemin, demande)
+                print(f"{nom}: source bonne", flush=True)
+                return 0
+            except (OSError, ValueError) as motif:
+                if "source" in demande:
+                    print(f"{nom}: source refusée — {motif}", flush=True)
+                    return 1
+                ecarter(f"refusée — {motif}")
+        if essai == ESSAIS:
+            break
+        texte = f"{demande['description']}\n\n{VUE}\n\n{texte_de_rendu(racine)}"
+        code = demander_image(nom, texte, chemin, "1:1", racine / demande["reference"])
+        if code:
+            return code
+    return 1
+
+
+def mons(fichier: Path, filtre: list[str], refaire: bool = False, racine: Path = RACINE) -> int:
+    """D'un fichier de demandes aux images du jeu et à leur planche. Relancer reprend : seuls les dessins manquants sont
+    demandés. 0 = tout est en place ; 1 = au moins un Mon refusé ; 6 = limite de ChatGPT, à relancer plus tard."""
+    toutes = lire_demandes(fichier, racine)
+    choisies = [d for d in toutes if not filtre or d["id"] in filtre or nom_mon(d) in filtre]
+    if not choisies:
+        raise ValueError(f"aucune demande pour {', '.join(filtre)}")
+    limite = threading.Event()
+
+    def obtenir(demande: dict) -> int:
+        if "source" not in demande and not (racine / demande["reference"]).is_file():
+            print(f"{nom_mon(demande)}: attend {demande['reference']}", flush=True)
+            return LIMITE_CHATGPT if limite.is_set() else 1
+        a_dessiner = "source" not in demande and (refaire or not fichier_source(demande, racine).exists())
+        if a_dessiner and limite.is_set():
+            return LIMITE_CHATGPT
+        code = obtenir_source(demande, racine, refaire)
+        if code == LIMITE_CHATGPT:
+            limite.set()
+        return code
+
+    # D'abord les Mons dont l'image de référence est là, puis ceux qui se dessinent d'après eux.
+    prets = [d for d in choisies if (racine / (d.get("source") or d["reference"])).is_file()]
+    with ThreadPoolExecutor(ENSEMBLE) as fils:
+        codes = list(fils.map(obtenir, prets))
+        codes += fils.map(obtenir, [d for d in choisies if d not in prets])
+    especes = lire_especes(racine)
+    faits, echecs = [], sum(c != 0 for c in codes)
+    for fiche in especes["especes"]:
+        nom = fiche["id"]
+        if nom not in {d["id"] for d in choisies}:
+            continue
+        # Les deux stades ensemble, même si un seul est demandé : ils partagent leurs rares.
+        paire = [d for d in toutes if d["id"] == nom]
+        absents = [nom_mon(d) for d in paire if not fichier_source(d, racine).exists()]
+        if absents or len(paire) != 2:
+            echecs += not absents
+            print(f"{nom}: en attente — {', '.join(absents) or 'il faut une demande par stade'}")
+            continue
+        try:
+            fiche.update(traiter_espece(nom, paire, racine))
+        except (OSError, ValueError) as motif:
+            echecs += 1
+            print(f"{nom}: échec — {motif}")
+            continue
+        problemes = verifier_eclat([fiche], racine)
+        echecs += bool(problemes)
+        print(f"{nom}: {'; '.join(problemes) or 'dans le jeu'}")
+        faits += [(nom, 1), (nom, 2)]
+    if faits:
+        ecrire_especes(especes, racine)
+        print(planche(racine / "art" / "planches" / f"{fichier.stem}.jpg", faits, racine))
+    return LIMITE_CHATGPT if limite.is_set() else int(echecs > 0)
+
+
+def demander_image(nom: str, texte: str, sortie: Path, ratio: str, reference: Path | None = None) -> int:
     """Une image à fond transparent demandée à ChatGPT (scripts/image-chatgpt.mjs, gratuit) ; rend son code."""
     cmd = ["node", str(SCRIPT_IMAGE), "--prompt", texte, "--sortie", str(sortie), "--fond", "transparent",
-           "--ratio", ratio]
+           "--ratio", ratio] + (["--reference", str(reference)] if reference else [])
     r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     code = r.returncode if r.returncode or sortie.exists() else 4
     print(f"{nom}: {'ok' if code == 0 else f'échec {code}'} {r.stdout.strip()[:300]} {r.stderr.strip()[:300]}",
@@ -631,6 +755,14 @@ ATTACHE = 0.06  # part du petit côté : un éclat plus proche d'une icône lui 
 DISQUE_COUVERT = 0.85  # part minimale du cercle inscrit couverte par un passif : son disque rond
 RANGEE_SEULE = "Layout: exactly ONE icon, centered on a square transparent canvas, filling about 80% of it, not " \
                "touching the edge.\nNothing else in the picture."
+
+
+def texte_icones(fiche: Path = RACINE / "art" / "fiche-de-style.md") -> str:
+    """Le texte commun des demandes d'icônes, pris dans la fiche de style entre ses deux balises."""
+    m = re.search(r"<!-- debut-texte-icones -->\s*(.*?)\s*<!-- fin-texte-icones -->", fiche.read_text("utf-8"), re.S)
+    if not m:
+        raise ValueError(f"texte commun des icônes introuvable dans {fiche}")
+    return m.group(1).strip()
 
 
 def lire_competences(racine: Path = RACINE) -> dict[str, dict[str, str]]:
@@ -655,7 +787,7 @@ def generer_icones(cles: list[str], racine: Path = RACINE) -> int:
     """Planche de chaque espèce (ou icône seule) -> art/sources/competences/<clé>.png."""
     icones = {k: v for k, v in json.loads((racine / "art" / "demandes.json").read_text("utf-8"))["competences"].items()
               if not k.startswith("_")}
-    commun = texte_commun(racine / "art" / "fiche-de-style.md", "texte-icones")
+    commun = texte_icones(racine / "art" / "fiche-de-style.md")
     dossier = racine / "art" / "sources" / "competences"
     dossier.mkdir(parents=True, exist_ok=True)
     echecs = 0
@@ -794,15 +926,15 @@ def verifier_fichiers(dossier: Path, attendus: set[Path]) -> list[str]:
 
 
 def images_attendues(racine: Path = RACINE) -> set[Path]:
-    """Quatre images par stade et par espèce, plus leurs quatre « -nu » quand le SVG marque une coiffe (cartoon.py)."""
-    import cartoon
+    """Quatre images par stade et par espèce. Un ancien dessin à grand chapeau en a quatre de plus, « -nu », sans lui :
+    elles partent quand la commande « mons » le redessine."""
     attendus = set()
     for e in lire_especes(racine)["especes"]:
+        dossier = racine / "assets/creatures" / e["id"]
         for stade in (1, 2):
-            source = cartoon.dossier_sources(racine) / e["id"] / f"stade{stade}.svg"
-            coiffe = source.exists() and cartoon.COIFFE in source.read_text("utf-8")
-            attendus |= {racine / "assets/creatures" / e["id"] / f"stade{stade}{suffixe}{nu}.png"
-                         for suffixe in cartoon.SUFFIXES for nu in (("", "-nu") if coiffe else ("",))}
+            coiffe = (dossier / f"stade{stade}-nu.png").exists()
+            attendus |= {dossier / f"stade{stade}{suffixe}{nu}.png" for suffixe in ("", "-v1", "-v2", "-v3")
+                         for nu in (("", "-nu") if coiffe else ("",))}
     return attendus
 
 
@@ -876,25 +1008,14 @@ def planche_icones(sortie: Path, filtre: list[str] | None = None, racine: Path =
 
 def principal(argv: list[str]) -> int:
     commande, ids = (argv[0], argv[1:]) if argv else ("", [])
-    if commande == "generer":
-        return generer(ids)
-    if commande == "nettoyer":
-        return nettoyer(ids)
-    if commande == "cartoon":
-        import cartoon
-        return cartoon.cartoon(ids)
-    if commande == "nettoyer-stade2" and ids:
-        dossier = Path(ids[0])
-        cibles = ids[1:] or [e["id"] for e in lire_especes()["especes"]]
-        echecs = 0
-        for nom in cibles:
-            try:
-                nettoyer_stade2_fichier(dossier / f"{nom}.png", nom)
-                print(f"{nom} stade2: ok")
-            except (OSError, ValueError) as e:
-                echecs += 1
-                print(f"{nom} stade2: échec — {e}")
-        return 1 if echecs else 0
+    if commande == "mons" and ids:
+        refaire = "--refaire" in ids
+        fichier, *filtre = [i for i in ids if i != "--refaire"]
+        try:
+            return mons(Path(fichier).resolve(), filtre, refaire)
+        except (OSError, KeyError, ValueError) as motif:
+            print(f"demandes refusées — {motif}")
+            return 2
     if commande == "nettoyer-equipements" and ids:
         dossier = Path(ids[0])
         cibles = ids[1:] or [n for n in EQUIPEMENTS_PEINTS if n not in ("brassard", "casque")]
@@ -907,8 +1028,9 @@ def principal(argv: list[str]) -> int:
                 echecs += 1
                 print(f"{nom}: échec — {e}")
         return 1 if echecs else 0
-    if commande == "planche":
-        print(planche(sortie=Path(ids[0]) if ids else None))
+    if commande == "planche" and ids:
+        choix = [e["id"] for e in lire_especes()["especes"] if not ids[1:] or e["id"] in ids[1:]]
+        print(planche(Path(ids[0]), [(i, stade) for i in choix for stade in (1, 2)]))
         return 0
     if commande == "planche-equipements" and ids:
         print(planche_equipements(Path(ids[0]), ids[1:] or None))
@@ -918,10 +1040,6 @@ def principal(argv: list[str]) -> int:
         if not problemes:
             problemes += verifier_fichiers(RACINE / "assets/creatures", images_attendues())
         print("\n".join(problemes) or "tout est en ordre")
-        return 1 if problemes else 0
-    if commande == "verifier-eclat":
-        problemes = verifier_eclat()
-        print("\n".join(problemes) or "éclat des rares en ordre")
         return 1 if problemes else 0
     if commande == "generer-icones":
         return generer_icones(ids)

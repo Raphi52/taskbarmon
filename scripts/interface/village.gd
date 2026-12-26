@@ -245,7 +245,7 @@ func _batiment(fond: PanelContainer, id: String) -> void:
 	identite.add_child(titre)
 	identite.add_child(etat)
 	detail.add_child(identite)
-	# Au milieu, sous la place du puits : la souris y arrive sans traverser un autre toit.
+	# Au milieu, sous la place de la couveuse : la souris y arrive sans traverser un autre toit.
 	var hausse := Button.new()
 	hausse.custom_minimum_size = Vector2(286, 48)
 	hausse.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -383,6 +383,7 @@ func _ameliorer(id: String) -> void:
 		objectif = id
 		_dernier_achat = id
 		_achat = [places, v.places(id), bonus, roundi(v.bonus(id) * 100)]
+		paysage.feter(id)
 		modification.emit()
 
 
@@ -434,6 +435,7 @@ func actualiser(id_mon: int) -> void:
 		_ouvriers(id, affectes)
 		var niveau := Langues.texte("VILLAGE_NIVEAU", [village.niveaux[id], village.niveau_max()])
 		cibles[id].text = nom(id)
+		paysage.montrer_niveau(id, village.niveaux[id])
 		cibles[id].tooltip_text = Langues.texte("VILLAGE_BOSS", [roundi(village.bonus_boss(id) * 100)])
 		var ressource := Langues.ressource(poste.ressource)
 		var gain := Langues.taux(float(taux[id]))

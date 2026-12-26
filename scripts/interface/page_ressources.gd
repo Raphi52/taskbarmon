@@ -104,15 +104,15 @@ func _carte_ressource(poste: Dictionary, cadre: Rect2) -> Dictionary:
 	carte.size = cadre.size
 	carte.add_theme_stylebox_override("panel", Style.carte())
 	add_child(carte)
-	# Le bâtiment sur la couleur pâle de son métier : en grand au-dessus des chiffres, ou à leur droite.
+	# Le bâtiment sur la couleur de son métier : en grand au-dessus des chiffres, ou à leur droite.
 	var vitrine := Rect2(cadre.size.x - 108, 10, 98, 74) if _serre else Rect2(10, 10, cadre.size.x - 20, 116)
-	var fond := Panel.new()
+	var fond := Style.Vedette.new(16.0)
 	fond.position = vitrine.position
 	fond.size = vitrine.size
-	fond.mouse_filter = MOUSE_FILTER_IGNORE
-	fond.add_theme_stylebox_override("panel", Style.boite(Style.METIERS_PALES[id], Color.TRANSPARENT, 0, 14, 0, 0))
+	fond.montrer(id)
+	fond.poser(Vector2(vitrine.size.x * 0.5, vitrine.size.y - 14), vitrine.size.y * 0.5)
 	carte.add_child(fond)
-	Pose.image(fond, Rect2(Vector2(4, 4), vitrine.size - Vector2(8, 8)), Style.illustration(id))
+	Pose.image(fond, Rect2(Vector2(0, -4), vitrine.size), Style.illustration(id))
 	var colonne := _colonne(carte, 2)
 	colonne.position = Vector2(16, 8 if _serre else 132)
 	colonne.size = Vector2(cadre.size.x - 32, cadre.size.y - colonne.position.y - (8 if _serre else 10))

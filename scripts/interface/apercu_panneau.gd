@@ -22,6 +22,12 @@
 ## Avec --png, « --onglet » et « --langue » acceptent une liste (« collection,village ») ou « tout » : une image par vue
 ## et par langue, en un lancement. <dossier>/page.png donne alors <dossier>/page-<onglet>-<langue>.png.
 ## Tous les écrans dans les trois langues : --onglet tout --langue tout --png <dossier>/page.png
+##
+## « --niveaux 5 » met les quatre bâtiments du village à ce niveau ; avec « --peupler », chaque poste est plein.
+## « --survol mine » vise ce bâtiment comme sous la souris ; « --ameliorer mine » le photographie en pleine fête.
+##
+## « --rare capioche:2 » ouvre la découverte d'une rare ; avec « --carte », la photo est l'image à partager.
+## « --surnom Rex » nomme tous les Mons ; avec « --nommer », le champ du petit nom est ouvert dans la fiche.
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -30,6 +36,7 @@ const Infobulle := preload("res://scripts/interface/infobulle.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
+const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 ## Les écrans qui s'ouvrent d'un clic depuis un onglet.
 const ECRANS: Array[String] = ["fiche", "competences", "talents", "duels", "carnet", "succes", "guide", "licences"]
@@ -84,9 +91,27 @@ func _photographier(langue: String, onglet: String, debut: int, png: String) -> 
 	add_child(cadre)
 	cadre.add_child(panneau)
 	montrer_vue(panneau, onglet)
+	var arguments: PackedStringArray = OS.get_cmdline_user_args()
+	if arguments.has("--nommer"):
+		panneau.fiche_mon.detaillee.renommer.pressed.emit()
+	var rare := _option(arguments, "--rare", "")
+	if not rare.is_empty():
+		var decouverte := RevelationRare.Decouverte.new()
+		decouverte.espece = rare.get_slice(":", 0)
+		decouverte.variante = int(rare.get_slice(":", 1))
+		panneau.reveler(decouverte)
+		if arguments.has("--carte"):
+			cadre.queue_free()
+			cadre = panneau.revelation.composer_carte()
+			add_child(cadre)
+	_preparer_village(panneau, arguments)
 	_annoncer(onglet)
 	# Assez d'images pour que la pancarte soit descendue.
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(float(_option(arguments, "--attente", "1.5"))).timeout
+	var ameliore := _option(arguments, "--ameliorer", "")
+	if not ameliore.is_empty():
+		panneau.fiche_mon.village._ameliorer(ameliore)
+		await get_tree().create_timer(0.45).timeout
 	await RenderingServer.frame_post_draw
 	var echec := cadre.get_texture().get_image().save_png(png)
 	cadre.queue_free()
@@ -94,11 +119,34 @@ func _photographier(langue: String, onglet: String, debut: int, png: String) -> 
 	return echec
 
 
+## Un village de démonstration à un autre moment de la partie, pour relire les trois apparences de chaque bâtiment.
+static func _preparer_village(panneau: Panneau, arguments: PackedStringArray) -> void:
+	var partie := panneau.partie
+	var niveau := int(_option(arguments, "--niveaux", "0"))
+	var especes: Array = partie.especes.keys()
+	for poste: Dictionary in partie.postes():
+		if niveau > 0:
+			partie.village.niveaux[poste.id] = clampi(niveau, 1, partie.village.niveau_max())
+		if arguments.has("--ameliorer"):
+			partie.ressources[poste.ressource] = partie.plafond_ressource(poste.ressource)
+		if arguments.has("--peupler"):
+			while partie.creatures.filter(func(c: Dictionary) -> bool: return c.poste == poste.id).size() < partie.village.places(poste.id):
+				partie.deplacer(partie.ajouter_creature(especes.pop_front(), 12, 0, "capture").uid, poste.id)
+	if arguments.has("--niveaux") or arguments.has("--peupler"):
+		panneau.rafraichir()
+	var survol := _option(arguments, "--survol", "")
+	if not survol.is_empty():
+		panneau.fiche_mon.village._previsualiser(survol)
+
+
 func _panneau(langue: String, debut: int) -> Panneau:
 	var reglages: Reglages = Reglages.new()
 	reglages.langue = langue
 	Langues.choisir(langue)
 	var partie: Partie = _partie_de_demo() if debut < 0 else _partie_neuve(debut)
+	var petit_nom := _option(OS.get_cmdline_user_args(), "--surnom", "")
+	for c: Dictionary in partie.creatures:
+		partie.surnommer(c.uid, petit_nom)
 	var collection: Collection = Collection.new()
 	collection.suivre(partie)
 	if debut < 0:

@@ -38,7 +38,8 @@ func test_verger_et_illustrations_des_pages_metier() -> void:
 			if image != null and enfant.size.y >= 90:
 				images.append(image.resource_path)
 		for id: String in attendu[onglet]:
-			verifier(images.has("res://assets/caravane/%s.png" % id), "illustration visible " + id)
+			var fichier := "village/%s1" if onglet == Onglet.VILLAGE else "caravane/%s"
+			verifier(images.has("res://assets/%s.png" % (fichier % id)), "illustration visible " + id)
 	cas._cliquer(vue._boutons_onglets[Onglet.EXPEDITION])
 	verifier(vue.expedition.is_visible_in_tree(), "la préparation occupe le panneau entier")
 	cas._demonter()

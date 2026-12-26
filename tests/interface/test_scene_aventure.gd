@@ -239,8 +239,13 @@ func test_dix_decors_dessines() -> void:
 			decor.size = taille
 			decor.ouvrir(carte.nom)
 			images[decor._decor.texture.resource_path] = true
-			for couche: TextureRect in [decor._ciel, decor._decor]:
-				verifier_egal(couche.texture.get_size(), Paysage.CADRE, "cotes de " + couche.texture.resource_path)
+			var cotes := decor._decor.texture.get_size()
+			verifier(cotes.x >= Paysage.CADRE.x and absf(cotes.aspect() / Paysage.CADRE.aspect() - 1) < 0.005,
+				"net et sans déformation : " + decor._decor.texture.resource_path)
+			for i: int in 2:
+				var voisin := decor._voisins[i]
+				verifier(voisin.flip_h and voisin.texture == decor._decor.texture and voisin.size == Paysage.CADRE
+					and voisin.position == Vector2(Paysage.CADRE.x * (2 * i - 1), 0), "bord prolongé en miroir : " + carte.nom)
 			verifier(decor._scene.scale.x == decor._scene.scale.y and Rect2(decor._scene.position, decor._scene.size * decor._scene.scale)
 				.grow(0.1).encloses(Rect2(Vector2.ZERO, taille)), "%s couvre %s" % [carte.nom, taille])
 	verifier_egal(images.size(), 10, "dix dessins différents")

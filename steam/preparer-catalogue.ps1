@@ -57,7 +57,7 @@ function Assert-TextesCatalogue($Item, $Fiche) {
     if (!$Fiche) { return }
     $n = $Fiche.noms
     if ($Item.type -ceq 'playtimegenerator') {
-        $francais = if ($n.fr -match '^[aeiouyéèêëàâôîïùû]') { "Tirage d’$($n.fr)" } else { "Tirage de $($n.fr)" }
+        $francais = if ($n.fr -match '^[aeiou]') { "Tirage d’$($n.fr)" } else { "Tirage de $($n.fr)" }
         if ($Item.name -cne "$($n.en) drop" -or $Item.name_french -cne $francais -or
             $Item.name_schinese -cne "$($n.zh)掉落") { throw "Traduction du générateur $($Item.itemdefid)" }
         return

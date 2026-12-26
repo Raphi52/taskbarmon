@@ -409,7 +409,7 @@ func test_anglais_renfort_evolue_et_atelier() -> void:
 	_clic("modifier")
 	var premier: Button = vue.mon_equipe._boutons.candidat0
 	var second: Button = vue.mon_equipe._boutons.candidat1
-	verifier(premier.accessibility_name.contains("Alpacardigan") and premier.accessibility_name.contains("Workshop"), "nom et spécialité")
+	verifier(premier.accessibility_name.contains("Llamacrame") and premier.accessibility_name.contains("Workshop"), "nom et spécialité")
 	for ligne: Label in premier.find_children("*", "Label", true, false):
 		verifier(ligne.get_minimum_size().x <= ligne.size.x, "texte entier du renfort : %s" % ligne.text)
 		verifier(ligne.global_position.x + ligne.size.x <= second.global_position.x + second.size.x, "dans la largeur d’une carte : %s" % ligne.text)
@@ -537,7 +537,7 @@ func test_reprendre_le_filon_apres_une_boucle_et_compter_un_seul_gain() -> void:
 		p.avancer(1, true)
 	vue._process(1.0)
 	verifier_egal(p.ressources.minerai - stock, a.dernier_gain.credite, "un seul crédit")
-	verifier(e._textes.actuel.text.contains("Capioche") and e._textes.gain.text.begins_with("Reçu +%d Minerai" % a.dernier_gain.quantite),
+	verifier(e._textes.actuel.text.contains("Capycarat") and e._textes.gain.text.begins_with("Reçu +%d Minerai" % a.dernier_gain.quantite),
 		"nouvelle cible et reçu séparés")
 	_fin()
 

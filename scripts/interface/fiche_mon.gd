@@ -19,7 +19,7 @@ const FicheDetaillee := preload("res://scripts/interface/fiche_detaillee.gd")
 const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const LIGNES := 7
 ## Le grand portrait de la fiche détaillée.
-const HAUTEUR_APERCU := 212.0
+const HAUTEUR_APERCU := 288.0
 const HAUTEUR_LIGNE := 59
 const INTERLIGNE := 2
 ## La zone à droite de la colonne des Mons (x 342 à 1186).
@@ -83,7 +83,7 @@ func _init(p: Partie) -> void:
 		add_theme_constant_override("margin_" + bord, marges[bord])
 	draw.connect(_peindre_village)
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 6)
+	page.add_theme_constant_override("separation", 2)
 	add_child(page)
 	village = Village.new(p)
 	_construire_bandeau()
@@ -164,6 +164,7 @@ func _init(p: Partie) -> void:
 	detaillee = FicheDetaillee.new(p, _apercu, informations)
 	detaillee.voir_inventaire.connect(voir_inventaire.emit)
 	detaillee.voir_competences.connect(_ouvrir_competences)
+	detaillee.modification.connect(_apres_action)
 	_commerce.add_child(detaillee)
 	statut.add_theme_font_override("font", Style.fonte(800))
 	_usage.add_theme_stylebox_override("normal", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 10, 5))
@@ -283,7 +284,10 @@ func _construire_bandeau() -> void:
 	var ligne := HBoxContainer.new()
 	ligne.add_theme_constant_override("separation", 8)
 	marge.add_child(ligne)
-	Style.texte_clair(_page, 26, 800)
+	Style.texte_clair(_page, Style.TAILLE_TITRE)
+	# Le titre du Village se pose sur les feuilles du décor.
+	_page.add_theme_constant_override("outline_size", 7)
+	_page.add_theme_color_override("font_outline_color", Style.TRAIT)
 	_page.custom_minimum_size.x = 222
 	ligne.add_child(_page)
 	Style.pastille_sombre(_portee, 13)
@@ -383,7 +387,7 @@ func _pages() -> void:
 	_comparer.visible = not _commerce.visible and _entete.visible
 	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
 	# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage. Relâchée hors du village.
-	_decor = Style.illustration("village") if village.visible and is_visible_in_tree() else null
+	_decor = Village.Paysage.Decoration.image("fond") if village.visible and is_visible_in_tree() else null
 	queue_redraw()
 	competences.visible = arbre_talents == null and not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_MON")
@@ -616,7 +620,7 @@ func _type(c: Dictionary) -> String:
 func _nom(c: Dictionary) -> String:
 	if partie.steam.liee(c.uid):
 		return "%s · %s" % [Langues.nom_espece(partie.especes[c.espece]), _type(c)]
-	return "%s #%d" % [Langues.nom_espece(partie.especes[c.espece], c.stade), c.uid]
+	return "%s #%d" % [Langues.nom_mon(partie.especes[c.espece], c), c.uid]
 
 
 func _role(c: Dictionary) -> String:
@@ -670,9 +674,13 @@ func _relire_liste() -> void:
 		var portrait := bouton.get_node("Portrait") as Portrait
 		Village.portrait(partie, portrait, c, 46)
 		bouton.text = "%s\n%s" % [_nom(c), _role(c)]
+		# Un nom d'espèce tient toujours entier ; un petit nom peut finir par « … ».
+		bouton.clip_text = c.has("surnom")
+		bouton.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if bouton.clip_text else TextServer.OVERRUN_NO_TRIMMING
 		(bouton.get_node("Puce") as Style.Puce).metier = c.get("poste", "")
 		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else "%s · %s" % [
-			_nom(c), Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
+			_nom(c) if not c.has("surnom") else _nom(c) + " · " + Langues.nom_espece(partie.especes[c.espece], c.stade),
+			Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
 		bouton.set_pressed_no_signal(c.uid == uid)
 	for id: int in _boutons.keys():
 		if not presents.has(id):

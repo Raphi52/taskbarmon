@@ -108,7 +108,7 @@ func test_les_noms_tiennent_dans_les_cartes_et_le_flash() -> void:
 	var place := CarteMon.FACE.size.x - 8.0
 	for espece: String in p.especes:
 		for nom: String in [p.especes[espece].noms.en, p.especes[espece].noms_stade2.en]:
-			var carte := Style.fonte(800).get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			var carte := Style.fonte(800).get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			verifier(carte <= place, "%s : %d px dans une carte de %d" % [nom, carte, place])
 			var flash := Style.fonte(900).get_string_size(nom.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			verifier(flash <= FLASH, "%s : %d px dans le flash" % [nom, flash])

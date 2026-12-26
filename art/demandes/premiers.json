@@ -1,0 +1,36 @@
+{
+  "mons": [
+    {
+      "id": "bouloche", "stade": 1, "source": "art/cible/v2/amewthyst.png",
+      "description": "Lynx kitten, violet and cream, amethyst ear tips, a tiny amethyst pickaxe blade growing at the end of its tail."
+    },
+    {
+      "id": "bouloche", "stade": 2, "source": "art/cible/v2/geolynx.png",
+      "description": "Prowling adult lynx, violet and cream, whose tail ends in a giant amethyst pickaxe."
+    },
+    {
+      "id": "poelpe", "stade": 1, "tolerance": [9, 18], "rares": [165, 265], "proteger": [[0.6, 0.2, 0.82, 0.4]], "reference": "art/cible/v2/wokraken.png",
+      "description": "The reference shows the ADULT; draw its BABY form as a new pose, clearly the same family. A tiny chubby coral-red octopus hatchling with a huge round head and six short stubby curled tentacles with cream suckers. The top of its head IS a small black cast-iron frying pan (rim, two rivets, one short handle sticking out behind), far too big and heavy for it, tilted over one eye, with one big glossy sunny-side-up egg sizzling in it and one small orange flame licking the rim. A little navy neckerchief. No knives, no apron, no skirt. Attitude: tiny proud show-off chef, cheeky open smile, one tentacle raised as if presenting the dish. Big golden eyes. Three main colours: coral red, cast-iron black, egg yellow and white."
+    },
+    {
+      "id": "poelpe", "stade": 2, "tolerance": [9, 18], "proteger": [[0.26, 0.0, 0.8, 0.2], [0.58, 0.2, 0.74, 0.25]], "source": "art/cible/v2/wokraken.png", "flottants": 3,
+      "description": "Adult octopus chef whose head is a flaming wok, juggling a ball of fire."
+    },
+    {
+      "id": "arroki", "stade": 1, "teinte_corps": 42, "tolerance": [14, 22], "rares": [275, 200], "reference": "art/cible/v2/cervest.png",
+      "description": "The reference shows the ADULT; draw its BABY form as a new pose, clearly the same family. A tiny chubby fawn, deep forest green coat with cream chest, belly and muzzle, golden leaf-shaped spots on the flank, big round head, very short legs with chunky brown hooves wrapped in a few green sprouts. Its two first antlers are just two small thick golden sickle blades, curved like a crescent, each with a single plump golden wheat ear growing from its base; they are too heavy, so its head tips a little and its front legs splay apart. A short fluffy tuft of golden mane on the head and chest, a fluffy golden tail. Attitude: wobbly but determined, curious dreamer. Very big turquoise eyes. Three main colours: forest green, gold, cream."
+    },
+    {
+      "id": "arroki", "stade": 2, "teinte_corps": 42, "tolerance": [14, 22], "source": "art/cible/v2/cervest.png",
+      "description": "Adult stag whose antlers are golden scythes where wheat grows."
+    },
+    {
+      "id": "blairelle", "stade": 1, "teinte_corps": 252, "tolerance": [35, 60], "rares": [180, 325], "reference": "art/cible/v2/kilnossus.png",
+      "description": "The reference shows the ADULT (facing left); draw its BABY form as a new pose, facing RIGHT, clearly the same family. A tiny chubby honey badger cub, midnight blue fur, porcelain-white cap from forehead to tail with a few thin golden cracks, big round head, stubby paws with small cream claws. Out of its back grows a small round red-brick kiln, as big as its body and too heavy for it: arched opening with a warm glowing fire, one single stubby terracotta chimney with one small round puff of cream smoke attached to it. One oversized terracotta cuff slipping down a front paw. Attitude: stubborn little tough guy puffing its cheeks, tiny confident smirk, legs braced under the weight. Big amber eyes. Three main colours: midnight blue, porcelain white, brick orange."
+    },
+    {
+      "id": "blairelle", "stade": 2, "teinte_corps": 252, "tolerance": [35, 60], "source": "art/cible/v2/kilnossus.png", "miroir": true,
+      "description": "Adult honey badger carrying a living brick kiln on its back."
+    }
+  ]
+}

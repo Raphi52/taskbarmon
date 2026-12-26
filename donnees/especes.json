@@ -28,22 +28,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "jaune",
           "brillante": false,
+          "teinte": "vert",
           "stade1": "res://assets/creatures/bouloche/stade1-v1.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "turquoise",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/bouloche/stade1-v2.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "platine",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/bouloche/stade1-v3.png",
           "stade2": "res://assets/creatures/bouloche/stade2-v3.png"
         }
@@ -406,22 +406,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/poelpe/stade1-v1.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "bleu",
           "brillante": false,
+          "teinte": "violet",
           "stade1": "res://assets/creatures/poelpe/stade1-v2.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "or",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/poelpe/stade1-v3.png",
           "stade2": "res://assets/creatures/poelpe/stade2-v3.png"
         }
@@ -700,22 +700,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "orange",
           "brillante": false,
+          "teinte": "turquoise",
           "stade1": "res://assets/creatures/blairelle/stade1-v1.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "rose",
           "stade1": "res://assets/creatures/blairelle/stade1-v2.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "or",
           "brillante": true,
+          "teinte": "or",
           "stade1": "res://assets/creatures/blairelle/stade1-v3.png",
           "stade2": "res://assets/creatures/blairelle/stade2-v3.png"
         }
@@ -1372,22 +1372,22 @@
       "variantes": [
         {
           "indice": 1,
-          "teinte": "orange",
           "brillante": false,
+          "teinte": "violet",
           "stade1": "res://assets/creatures/arroki/stade1-v1.png",
           "stade2": "res://assets/creatures/arroki/stade2-v1.png"
         },
         {
           "indice": 2,
-          "teinte": "vert",
           "brillante": false,
+          "teinte": "bleu",
           "stade1": "res://assets/creatures/arroki/stade1-v2.png",
           "stade2": "res://assets/creatures/arroki/stade2-v2.png"
         },
         {
           "indice": 3,
-          "teinte": "platine",
           "brillante": true,
+          "teinte": "platine",
           "stade1": "res://assets/creatures/arroki/stade1-v3.png",
           "stade2": "res://assets/creatures/arroki/stade2-v3.png"
         }

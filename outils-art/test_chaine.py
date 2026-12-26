@@ -39,27 +39,35 @@ def creature(dessin: ImageDraw.ImageDraw, cx: int, cy: int, r: int, outil: bool,
                    fill=CONTOUR_IA)
 
 
-def source(fond: str = "uni", corps=ORANGE_IA) -> Image.Image:
-    """Image comme celles de ChatGPT : stade 1 à gauche, stade 2 (plus grand, outillé) à droite."""
-    if fond == "transparent":
-        image = Image.new("RGBA", (600, 400), (0, 0, 0, 0))
-    else:
-        image = Image.new("RGBA", (600, 400), (252, 252, 250, 255))
+def fond_dessine(fond: str, taille: tuple[int, int]) -> Image.Image:
+    image = Image.new("RGBA", taille, (0, 0, 0, 0) if fond == "transparent" else (252, 252, 250, 255))
     if fond == "damier":
         d = ImageDraw.Draw(image)
-        for y in range(0, 400, 20):
-            for x in range(0, 600, 20):
+        for y in range(0, taille[1], 20):
+            for x in range(0, taille[0], 20):
                 if (x // 20 + y // 20) % 2:
                     d.rectangle((x, y, x + 19, y + 19), fill=(204, 204, 204, 255))
+    return image
+
+
+def source(fond: str = "uni", corps=ORANGE_IA) -> Image.Image:
+    """Deux créatures d'essai sur le même fond, un petit rond et un grand outillé."""
+    image = fond_dessine(fond, (600, 400))
     d = ImageDraw.Draw(image)
     creature(d, 140, 300, 60, outil=False, corps=corps)
     creature(d, 420, 270, 95, outil=True, corps=corps)
     return image
 
 
+def dessin_ia(corps=ORANGE_IA, fond: str = "transparent", outil: bool = True) -> Image.Image:
+    """Une source bonne pour le jeu : un seul Mon, loin des bords, cerné de noir."""
+    image = fond_dessine(fond, (800, 800))
+    creature(ImageDraw.Draw(image), 390, 400, 290, outil=outil, corps=corps)
+    return image
+
+
 def stades(corps=ORANGE_IA, fond: str = "uni") -> dict[int, np.ndarray]:
-    rgba, masque = chaine.detourer(source(fond, corps))
-    return {s: chaine.cadrer(r, s) for s, r in chaine.decouper(rgba, masque).items()}
+    return {s: chaine.cadrer(chaine.detourer(dessin_ia(corps, fond, outil=s == 2))[0], s) for s in (1, 2)}
 
 
 def couleur_majoritaire(rgba: np.ndarray) -> np.ndarray:
@@ -77,33 +85,11 @@ def ecart_teinte(a: float, b: float) -> float:
     return abs((a - b + 180) % 360 - 180)
 
 
-class Demandes(unittest.TestCase):
-    def test_texte_commun_lu_dans_la_fiche(self):
-        texte = chaine.texte_commun()
-        self.assertIn("facing RIGHT", texte)
-        self.assertIn("transparent", texte)
-
-    def test_texte_commun_dessin_lisse_lisible_a_48_px(self):
-        texte = chaine.texte_commun()
-        self.assertIn("NOT pixel art", texte)
-        self.assertIn("48 pixels", texte)
-        self.assertIn("Thick, bold", texte)
-
-    def test_refuse_un_nom_de_franchise(self):
-        with self.assertRaises(ValueError):
-            chaine.demande_complete("x", {"x": "a cute pokemon-like mouse"}, "commun")
-        with self.assertRaises(ValueError):
-            chaine.demande_complete("x", {"x": "like the Pals of that game"}, "commun")
-
-    def test_accepte_une_demande_propre(self):
-        texte = chaine.demande_complete("x", {"x": "a cute round potato with a straw hat"}, "commun")
-        self.assertTrue(texte.startswith("commun"))
-
+class Outils(unittest.TestCase):
     def test_legendes_accentuees(self):
         police = chaine.police_planche(14)
         absent = bytes(police.getmask("\uffff"))
         for nom in ("Géobon", "Cricroûte", "Luméole", "Édelune"):
-            self.assertLess(police.getlength(nom) + 8, chaine.PLANCHE_NOMS)
             for lettre in nom:
                 self.assertNotEqual(bytes(police.getmask(lettre)), absent, nom)
 
@@ -116,22 +102,29 @@ class Demandes(unittest.TestCase):
             self.assertIn("mêmes pixels", chaine.verifier_fichiers(dossier, {a, b})[0])
             self.assertIn("inattendu", chaine.verifier_fichiers(dossier, {a})[0])
 
-    def test_image_sans_coiffe_attendue_seulement_quand_le_dessin_en_marque_une(self):
-        noms = {"/".join(p.parts[-2:]) for p in chaine.images_attendues()}
-        self.assertEqual(len(noms), 40 * 8 + 5 * 4)
-        self.assertIn("patatou/stade1-v2-nu.png", noms)
-        self.assertNotIn("bouloche/stade1-nu.png", noms)
+    def test_image_sans_coiffe_attendue_seulement_pour_un_ancien_dessin(self):
+        with tempfile.TemporaryDirectory() as temporaire:
+            racine = Path(temporaire)
+            (racine / "donnees").mkdir()
+            chaine.ecrire_especes({"especes": [{"id": "a"}, {"id": "b"}]}, racine)
+            nu = racine / "assets/creatures/a/stade1-nu.png"
+            nu.parent.mkdir(parents=True)
+            nu.touch()
+            noms = {"/".join(p.parts[-2:]) for p in chaine.images_attendues(racine)}
+        self.assertEqual(len(noms), 2 * 8 + 4)
+        self.assertIn("a/stade1-v2-nu.png", noms)
+        self.assertNotIn("a/stade2-nu.png", noms)
+
+    def test_texte_de_rendu_lu_dans_la_direction(self):
+        texte = chaine.texte_de_rendu()
+        for mot in ("black", "outline", "transparent", "no pixel art"):
+            self.assertIn(mot, texte.lower())
 
     def test_demandes_du_depot_propres(self):
-        demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
-        commun = chaine.texte_commun()
-        for espece in chaine.demandes_especes(demandes):
-            chaine.demande_complete(espece, demandes, commun)
-
-    def test_une_demande_par_espece(self):
-        demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
-        ids = [e["id"] for e in chaine.lire_especes()["especes"]]
-        self.assertEqual(sorted(chaine.demandes_especes(demandes)), sorted(ids))
+        fichiers = sorted((chaine.RACINE / "art/demandes").glob("*.json"))
+        self.assertTrue(fichiers)
+        for fichier in fichiers:
+            self.assertTrue(chaine.lire_demandes(fichier), fichier.name)
 
 
 class Detourage(unittest.TestCase):
@@ -165,25 +158,67 @@ class Detourage(unittest.TestCase):
         self.assertEqual(rgba[300 - 61, 140, 3], 100)
 
 
-class Decoupe(unittest.TestCase):
-    def test_deux_creatures(self):
-        (g0, g1), (d0, d1) = chaine.separer(chaine.detourer(source())[1])
-        self.assertLess(g1, d0)
-        self.assertTrue(g0 <= 140 < g1 and d0 <= 420 < d1)
+class ControleSource(unittest.TestCase):
+    """Ce qui entre dans le jeu et ce qui est refusé, sur un dessin de 800 px."""
 
-    def test_refuse_une_seule_creature(self):
-        image = Image.new("RGBA", (300, 300), (255, 255, 255, 255))
-        creature(ImageDraw.Draw(image), 150, 150, 80, outil=False)
-        with self.assertRaises(ValueError):
-            chaine.separer(chaine.detourer(image)[1])
+    def controler(self, image: Image.Image, flottants: int = 0) -> np.ndarray:
+        rgba, _ = chaine.detourer(image, poussieres=0.0)
+        return chaine.controler_source(chaine.adoucir_bord(rgba), flottants)
 
-    def test_chaque_stade_garde_sa_creature_seule(self):
-        rgba, masque = chaine.detourer(source())
-        parts = chaine.decouper(rgba, masque)
-        self.assertGreater(parts[1][300, 140, 3], 0)
-        self.assertEqual(parts[1][270, 420, 3], 0, "le stade 2 n'est pas dans l'image du stade 1")
-        self.assertEqual(parts[2][300, 140, 3], 0)
-        self.assertGreater(parts[2][270, 420, 3], 0)
+    def test_bonne_image_acceptee(self):
+        for fond in ("transparent", "uni", "damier"):
+            with self.subTest(fond=fond):
+                self.assertGreater(self.controler(dessin_ia(fond=fond))[400, 390, 3], 0)
+
+    def test_image_coupee_au_bord_refusee(self):
+        for nom, dx, dy in (("gauche", -150, 0), ("droite", 150, 0), ("haut", 0, -150), ("bas", 0, 150)):
+            with self.subTest(bord=nom):
+                image = Image.new("RGBA", (800, 800))
+                image.paste(dessin_ia(), (dx, dy))
+                with self.assertRaisesRegex(ValueError, "touche un bord"):
+                    self.controler(image)
+
+    def test_dessin_coupe_net_dans_l_image_refuse(self):
+        image = dessin_ia()
+        image.paste((0, 0, 0, 0), (0, 0, 180, 800))
+        with self.assertRaisesRegex(ValueError, "coupé net à gauche"):
+            self.controler(image)
+
+    def test_morceau_flottant_refuse_sauf_s_il_est_voulu(self):
+        image = dessin_ia()
+        ImageDraw.Draw(image).ellipse((40, 40, 90, 90), fill=CONTOUR_IA)
+        with self.assertRaisesRegex(ValueError, "1 morceau"):
+            self.controler(image)
+        self.assertGreater(self.controler(image, flottants=1)[65, 65, 3], 0, "voulu, il reste")
+
+    def test_poussiere_effacee(self):
+        image = dessin_ia()
+        image.putpixel((40, 40), (0, 0, 0, 255))
+        self.assertEqual(self.controler(image)[40, 40, 3], 0)
+
+    def test_dessin_trop_petit_refuse(self):
+        image = Image.new("RGBA", (800, 800))
+        creature(ImageDraw.Draw(image), 400, 400, 100, outil=False)
+        with self.assertRaisesRegex(ValueError, "trop petit"):
+            self.controler(image)
+
+    def test_dessin_sans_trait_noir_refuse(self):
+        image = Image.new("RGBA", (800, 800))
+        ImageDraw.Draw(image).ellipse((100, 100, 700, 700), fill=ORANGE_IA)
+        with self.assertRaisesRegex(ValueError, "sans trait noir"):
+            self.controler(image)
+
+    def test_ombre_au_sol_et_lisere_clair_retires(self):
+        dessin = dessin_ia(outil=False)
+        image = Image.new("RGBA", (800, 800))
+        d = ImageDraw.Draw(image)
+        d.ellipse((150, 650, 640, 730), fill=(0, 0, 0, 70))  # ombre
+        d.ellipse((98, 108, 682, 692), fill=(255, 255, 255, 255))  # liseré blanc de 2 px
+        image.alpha_composite(dessin)
+        propre = self.controler(image)
+        self.assertEqual(propre[720, 390, 3], 0, "l'ombre part")
+        bord = propre[400, np.flatnonzero(propre[400, :, 3])[0], :3]
+        self.assertLess(bord.max(), 80, f"le bord est noir, obtenu {bord}")
 
 
 class Cadrage(unittest.TestCase):
@@ -251,7 +286,6 @@ class Variantes(unittest.TestCase):
 
     def test_corps_orange_trouve(self):
         corps = chaine.analyser_corps(self.orange[1])
-        self.assertEqual(corps["genre"], "colore")
         self.assertLess(ecart_teinte(corps["teinte"], teinte_de(ORANGE_IA)), 3)
 
     def test_rares_tournent_la_teinte_du_corps(self):
@@ -270,13 +304,13 @@ class Variantes(unittest.TestCase):
                 np.testing.assert_array_equal(v[sombre_px], base[sombre_px], "le contour ne change pas")
                 np.testing.assert_array_equal(v[metal_px], base[metal_px], "le métal gris ne change pas")
 
-    def test_brillante_doree_contour_brun(self):
+    def test_brillante_doree_contour_noir_garde(self):
         corps = chaine.analyser_corps(self.orange[1])
         base = self.orange[2]
         v = chaine.variante(base, corps, 3)
         self.assertLess(ecart_teinte(teinte_de(np.median(v[self.masque(base, ORANGE_IA)][:, :3], 0)), 45), 6)
-        contour = np.median(v[self.masque(base, CONTOUR_IA, 4)][:, :3], 0)
-        self.assertTrue(15 <= teinte_de(contour) <= 40, f"contour brun, obtenu {contour}")
+        contour = self.masque(base, CONTOUR_IA, 4)
+        np.testing.assert_array_equal(v[contour], base[contour], "le contour noir ne change pas")
         np.testing.assert_array_equal(v[..., 3], base[..., 3])
 
     def test_noms_des_teintes(self):
@@ -285,7 +319,7 @@ class Variantes(unittest.TestCase):
 
     def test_corps_blanc_teinte_bleu_et_rose_yeux_intacts(self):
         corps = chaine.analyser_corps(self.blanc[1])
-        self.assertEqual(corps["genre"], "pale")
+        self.assertIsNone(corps["teinte"], "un corps blanc n'a pas de teinte")
         self.assertEqual([chaine.nom_variante(corps, r) for r in (1, 2, 3)], ["bleu", "rose", "or"])
         base = self.blanc[2]
         # Le cœur du blanc de l'œil : l'agrandissement laisse aussi un mince liseré presque blanc dans le corps,
@@ -303,7 +337,6 @@ class Variantes(unittest.TestCase):
 
     def test_corps_deja_dore_brillante_platine(self):
         corps = chaine.analyser_corps(self.dore[1])
-        self.assertEqual(corps["genre"], "colore")
         self.assertEqual(chaine.nom_variante(corps, 3), "platine")
         base = self.dore[1]
         v = chaine.variante(base, corps, 3)
@@ -319,31 +352,42 @@ class Variantes(unittest.TestCase):
                 for j in range(i + 1, 4):
                     self.assertGreater(chaine.ecart_moyen(images[i], images[j]), chaine.ECART_MINIMAL, (i, j))
 
+    def test_zone_protegee_intacte(self):
+        corps = chaine.analyser_corps(self.orange[1])
+        v = chaine.variante(self.orange[1], corps, 1, proteger=[[0, 0, 1, 0.6]])
+        coupe = round(0.6 * chaine.TAILLE)
+        np.testing.assert_array_equal(v[:coupe], self.orange[1][:coupe])
+        self.assertTrue((v[coupe:] != self.orange[1][coupe:]).any())
+
     def test_noms_de_teinte_par_plage(self):
         self.assertEqual([chaine.nom_teinte(h) for h in (5, 30, 50, 120, 180, 220, 270, 320, 355)],
                          ["rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "rouge"])
 
 
 class ChaineComplete(unittest.TestCase):
-    """De l'image source à especes.json, la planche et le contrôle, dans un dépôt jetable (fait une fois)."""
+    """Du fichier de demandes à especes.json, la planche et le contrôle, dans un dépôt jetable (fait une fois)."""
 
     @classmethod
     def setUpClass(cls):
         cls.modele = Path(tempfile.mkdtemp())
-        (cls.modele / "art" / "sources").mkdir(parents=True)
+        (cls.modele / "art" / "dessins").mkdir(parents=True)
         (cls.modele / "donnees").mkdir()
-        especes, avis = [], ["# Ressemblance"]
+        especes, demandes, avis = [], [], ["# Ressemblance"]
         corps = [ORANGE_IA, BLANC_CORPS, DORE_IA, (90, 160, 230), (156, 106, 211)]
         for k in range(10):
             ident = f"essai{k}"
-            source(["uni", "damier", "transparent"][k % 3], corps[k % len(corps)]).save(
-                cls.modele / "art" / "sources" / f"{ident}.png")
+            for stade in (1, 2):
+                dessin = f"art/dessins/{ident}-{stade}.png"
+                dessin_ia(corps[k % len(corps)], ["uni", "damier", "transparent"][k % 3], outil=stade == 2).save(
+                    cls.modele / dessin)
+                demandes.append({"id": ident, "stade": stade, "description": "a round friend", "source": dessin})
             especes.append({"id": ident, "noms": {"en": "A", "fr": "B", "zh": "丙"},
                             "noms_stade2": {"en": "C", "fr": "D", "zh": "丁"}, "metier": "mine"})
             avis.append(f"## {ident}\n**Avis** : original.\n")
         chaine.ecrire_especes({"version": 1, "metiers": chaine.METIERS, "especes": especes}, cls.modele)
         (cls.modele / "art" / "ressemblance.md").write_text("\n".join(avis), "utf-8")
-        cls.code_nettoyer = chaine.nettoyer([], cls.modele)
+        (cls.modele / "art" / "essai.json").write_text(json.dumps({"mons": demandes}), "utf-8", newline="\n")
+        cls.code_mons = chaine.mons(cls.modele / "art" / "essai.json", [], racine=cls.modele)
 
     @classmethod
     def tearDownClass(cls):
@@ -360,7 +404,7 @@ class ChaineComplete(unittest.TestCase):
         return self.racine / "assets" / "creatures" / espece / f"{nom}.png"
 
     def test_bout_en_bout(self):
-        self.assertEqual(self.code_nettoyer, 0)
+        self.assertEqual(self.code_mons, 0)
         donnees = chaine.lire_especes(self.racine)
         e = donnees["especes"][0]
         self.assertEqual(e["images"], {"stade1": "res://assets/creatures/essai0/stade1.png",
@@ -374,10 +418,9 @@ class ChaineComplete(unittest.TestCase):
             with Image.open(png) as image:
                 self.assertEqual((image.size, image.mode), ((512, 512), "RGBA"), png.name)
         self.assertEqual(chaine.verifier(self.racine, nombre=10), [])
-        with Image.open(chaine.planche(self.racine)) as planche:
-            taille = planche.size
-        self.assertEqual(taille, (chaine.PLANCHE_NOMS + chaine.PLANCHE_BARRE + 8 * chaine.PLANCHE_CASE,
-                                        chaine.PLANCHE_ENTETE + 10 * chaine.PLANCHE_CASE))
+        with Image.open(self.racine / "art/planches/essai.jpg") as planche:
+            self.assertEqual(planche.height, 20 * (chaine.PLANCHE_GRAND + chaine.PLANCHE_ENTETE), "une ligne par Mon")
+        self.assertTrue((self.racine / "art/sources/mons/essai0-stade2.png").exists(), "source gardée")
 
     def test_controle_voit_une_image_manquante(self):
         self.image("essai3", "stade2-v2").unlink()
@@ -422,9 +465,93 @@ class ChaineComplete(unittest.TestCase):
         chemin.write_text(chemin.read_text("utf-8").replace("## essai7", "## autre"), "utf-8")
         self.assertIn("essai7 : pas d'avis dans art/ressemblance.md", chaine.verifier(self.racine, nombre=10))
 
-    def test_source_absente_signalee(self):
-        (self.racine / "art" / "sources" / "essai5.png").unlink()
-        self.assertEqual(chaine.nettoyer([], self.racine), 1)
+    def test_un_dessin_coupe_n_entre_pas_dans_le_jeu(self):
+        avant = self.image("essai5", "stade1").read_bytes()
+        with Image.open(self.racine / "art/dessins/essai5-1.png") as image:
+            image.crop((200, 0, 800, 800)).save(self.racine / "art/dessins/essai5-1.png")
+        self.assertEqual(chaine.mons(self.racine / "art/essai.json", ["essai5"], racine=self.racine), 1)
+        self.assertEqual(self.image("essai5", "stade1").read_bytes(), avant)
+
+
+class DemandesChatGPT(unittest.TestCase):
+    """Reprise, refus et limite, avec un faux ChatGPT."""
+
+    def setUp(self):
+        self.racine = Path(tempfile.mkdtemp())
+        for dossier in ("art", "donnees"):
+            (self.racine / dossier).mkdir()
+        shutil.copyfile(chaine.RACINE / "art/direction-artistique.md", self.racine / "art/direction-artistique.md")
+        noms = {"en": "A", "fr": "B", "zh": "丙"}
+        chaine.ecrire_especes({"especes": [{"id": "essai", "noms": noms, "noms_stade2": noms}]}, self.racine)
+        dessin_ia().save(self.racine / "art/modele.png")
+        self.demandes = [
+            {"id": "essai", "stade": 1, "description": "the baby", "reference": "art/sources/mons/essai-stade2.png"},
+            {"id": "essai", "stade": 2, "description": "the adult", "reference": "art/modele.png"}]
+        self.recues, self.reponses = [], []
+        self.vrai, chaine.demander_image = chaine.demander_image, self.repondre
+
+    def tearDown(self):
+        chaine.demander_image = self.vrai
+        shutil.rmtree(self.racine, ignore_errors=True)
+
+    def repondre(self, nom, texte, sortie, ratio, reference=None) -> int:
+        self.recues.append((nom, texte, reference))
+        reponse = self.reponses.pop(0) if self.reponses else dessin_ia()
+        if isinstance(reponse, int):
+            return reponse
+        reponse.save(sortie)
+        return 0
+
+    def lancer(self, *filtre, refaire=False) -> int:
+        fichier = self.racine / "art/lot.json"
+        fichier.write_text(json.dumps({"mons": self.demandes}), "utf-8", newline="\n")
+        return chaine.mons(fichier, list(filtre), refaire, self.racine)
+
+    def noms(self) -> list[str]:
+        return [r[0] for r in self.recues]
+
+    def test_adulte_puis_bebe_d_apres_lui_puis_rien_a_redemander(self):
+        self.assertEqual(self.lancer(), 0)
+        self.assertEqual(self.noms(), ["essai-stade2", "essai-stade1"])
+        self.assertEqual(self.recues[1][2], self.racine / "art/sources/mons/essai-stade2.png")
+        self.assertIn("the baby", self.recues[1][1])
+        self.assertIn(chaine.texte_de_rendu(), self.recues[1][1])
+        self.assertEqual(self.lancer(), 0)
+        self.assertEqual(len(self.recues), 2, "la reprise ne redemande rien")
+        self.assertEqual(self.lancer("essai-stade1", refaire=True), 0)
+        self.assertEqual(self.noms()[2:], ["essai-stade1"], "seul le Mon à refaire est redemandé")
+
+    def test_dessin_coupe_redemande(self):
+        coupe = Image.new("RGBA", (800, 800))
+        coupe.paste(dessin_ia(), (150, 0))
+        self.reponses = [coupe]
+        self.assertEqual(self.lancer(), 0)
+        self.assertEqual(self.noms(), ["essai-stade2", "essai-stade2", "essai-stade1"])
+        self.assertTrue((self.racine / ".autowin-tmp/refusees/essai-stade2-1.png").exists(), "le refusé reste visible")
+
+    def test_limite_atteinte_puis_reprise(self):
+        self.reponses = [dessin_ia(), chaine.LIMITE_CHATGPT]
+        self.assertEqual(self.lancer(), chaine.LIMITE_CHATGPT)
+        self.assertFalse((self.racine / "assets").exists(), "rien d'incomplet dans le jeu")
+        self.assertEqual(self.lancer(), 0)
+        self.assertEqual(self.noms(), ["essai-stade2", "essai-stade1", "essai-stade1"])
+
+    def test_refuse_une_demande_mal_ecrite(self):
+        bonne = self.demandes[1]
+        for champ, valeur, motif in (("description", "a cute pokemon-like mouse", "franchise"),
+                                     ("reference", "art/absente.png", "image absente"), ("id", "inconnu", "espèce inconnue"),
+                                     ("miror", True, "clé inconnue"), ("stade", 1, "demandé deux fois")):
+            with self.subTest(champ=champ):
+                self.demandes = [{**bonne, "stade": 1}, {**bonne, champ: valeur}]
+                with self.assertRaisesRegex(ValueError, motif):
+                    self.lancer()
+        self.assertEqual(self.recues, [])
+
+    def test_miroir(self):
+        self.demandes[1]["miroir"] = True
+        self.assertEqual(self.lancer(), 0)
+        droit, retourne = (chaine.preparer_source(self.racine / "art/modele.png", d) for d in ({}, {"miroir": True}))
+        np.testing.assert_array_equal(droit[:, ::-1], retourne)
 
 
 # --- Icônes des compétences ------------------------------------------------------------------------------------------
@@ -456,7 +583,7 @@ def icone_seule() -> Image.Image:
 
 class DemandesIcones(unittest.TestCase):
     def test_texte_des_icones_lu_dans_la_fiche(self):
-        texte = chaine.texte_commun(balise="texte-icones")
+        texte = chaine.texte_icones()
         for attendu in ("NOT pixel art", "40 pixels", "#2b2033", "ROUND colored disc", "FIVE", "transparent"):
             self.assertIn(attendu, texte)
 
@@ -464,13 +591,13 @@ class DemandesIcones(unittest.TestCase):
         icones = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))["competences"]
         self.assertEqual(sorted(k for k in icones if not k.startswith("_") and "_" not in k),
                          sorted(chaine.lire_competences()))
-        commun = chaine.texte_commun(balise="texte-icones")
+        commun = chaine.texte_icones()
         for cle in (k for k in icones if not k.startswith("_")):
             texte = chaine.demande_icones(cle, icones, commun)
             self.assertTrue(texte.startswith(commun.split("\nLayout:")[0]), cle)
 
     def test_icone_seule_dessinee_au_centre(self):
-        commun = chaine.texte_commun(balise="texte-icones")
+        commun = chaine.texte_icones()
         texte = chaine.demande_icones("essai_p1", {"essai_p1": "PASSIVE: a hay bale"}, commun)
         self.assertIn("exactly ONE icon", texte)
         self.assertNotIn("FIVE", texte)
@@ -538,7 +665,7 @@ class DecoupeIcones(unittest.TestCase):
 
 
 class Originaux(unittest.TestCase):
-    """Les trois séries archivées et leurs planches doivent redonner les PNG distribués."""
+    """Les icônes archivées et leurs planches doivent redonner les PNG distribués."""
 
     sources = chaine.RACINE / "art" / "sources"
     series = ("souterrains", "rivages", "hauteurs")
@@ -561,14 +688,12 @@ class Originaux(unittest.TestCase):
             with self.subTest(serie=serie):
                 dossier = self.sources / serie
                 ids = self.especes(serie)
-                portraits = {f"creatures/{e}/stade{s}{v}.png" for e in ids
-                             for s in (1, 2) for v in ("", "-v1", "-v2", "-v3")}
                 icones = {f"icones/{i}.png" for e in ids for i in competences[e].values()}
                 self.assertEqual(len(icones), 50)
                 documents = {"especes.json", "competences.json", "demandes.json", "ressemblance.md"}
                 fichiers = {p.relative_to(dossier).as_posix() for p in dossier.rglob("*") if p.is_file()}
-                self.assertEqual(fichiers, documents | portraits | icones)
-                for nom in sorted(portraits | icones):
+                self.assertEqual(fichiers, documents | icones)
+                for nom in sorted(icones):
                     self.comparer_png(dossier / nom, nom.replace("icones/", "competences/"))
 
     def test_planches_reproduisent_les_150_icones(self):

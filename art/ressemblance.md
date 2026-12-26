@@ -11,9 +11,7 @@ Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet 
 
 [Pokédex 703](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/703.png) et [Tukaimon](https://digimon.net/reference_en/detail.php?directory_name=tukaimon)
 
-**Avis** — Cristaux et oreilles pointues en commun. La queue en éventail incrustée d’améthystes, le casque à lampe et la course à quatre pattes donnent un profil distinct.
-
-**Redessin cartoon · 25 décembre 2026** — Comparé aussi aux [Pokédex 702](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/702.png), [Pokédex 763](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/763.png). Oreilles à gland de cristal, casque jaune à lampe, foulard rouge et grosse queue de fourrure à cristaux groupés. Le 703 est un rocher flottant sans pattes et Tukaimon une chauve-souris : aucune forme commune.
+**Avis** — Redessin 3D du 26 décembre 2026. Comparé, images côte à côte, aux [Pokédex 510](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/510.png), [Pokédex 405](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/405.png), [Pokédex 677](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/677.png), [Pokédex 678](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/678.png), [Pokédex 702](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/702.png), [Pokédex 703](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/703.png). Le plus proche est le 510, félin violet à queue courbe. Ici : lynx massif à crinière et ventre crème, pinceaux d’oreilles, plaques et lame de queue en améthyste facettée, grosses pattes ; ni taches jaunes, ni corps fin.
 
 ## escarwagon · Snailway > Locoshell · i3
 
@@ -75,7 +73,7 @@ Les dix évolutions stade 2 (ajoutées le 17 décembre 2026) ont fait l’objet 
 
 [Pokédex 224](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/224.png) et [Octomon](https://digimon.net/reference_en/detail.php?directory_name=octmon)
 
-**Avis** — Les tentacules sont le point commun. La tête ronde et rose, la bouche souriante et la petite poêle à l’œuf n’ont ni la bouche en tuyau du premier, ni le crâne armé du second.
+**Avis** — Redessin 3D du 26 décembre 2026. Comparé, images côte à côte, aux [Pokédex 224](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/224.png), [Pokédex 852](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/852.png), [Pokédex 853](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/853.png). Le 224 est aussi un poulpe rouge à ventouses claires, mais sans vêtement, à bouche en tuyau et yeux blancs. Ici : poêle à l’œuf ou wok en flammes sur la tête, foulard, tablier de cuisinier.
 
 # Icônes des compétences — contrôle du 14 décembre 2026
 
@@ -179,7 +177,7 @@ Découpage, cadrage et variantes avec `outils-art/chaine.py` dans une racine tem
 
 [Pokédex 264](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/264.png) · [Pokédex 862](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/862.png) · [Bearmon](https://digimon.net/reference_en/detail.php?directory_name=bearmon)
 
-**Avis** — Même idée de masque rayé et de petites oreilles rondes. Les nº 264 et 862 sont respectivement allongé et anguleux, Bearmon porte une casquette et des sangles. Claycub est assise, pot serré entre les pattes et queue à pointe blanche. La collerette en éventail de Kilnossus surplombe un tablier et un tour à pédale. Ratelou a une grande queue annelée et avance à quatre pattes.
+**Avis** — Redessin 3D du 26 décembre 2026. Comparé, images côte à côte, aux [Pokédex 862](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/862.png), [Pokédex 157](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/157.png), [Pokédex 323](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/323.png), [Pokédex 324](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/324.png). Le 862 est debout, gris et blanc ; le 323 porte des volcans, le 324 fume. Ici : ratel à quatre pattes portant un four à briques et ses cheminées, manteau crème veiné d’or, brassards de terre cuite.
 
 ## pliato · Foldillo > Armadillorge
 
@@ -308,7 +306,7 @@ Lecture des planches de contrôle — « barre 48 px », « stade 1 », « rare 
 
 [Pokédex 672](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/672.png) · [Pokédex 673](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/673.png) · [Pokédex 832](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/832.png) · [Goatmon](https://digimon.net/reference_en/detail.php?directory_name=goatmon)
 
-**Avis** — Les cornes et les sabots sont communs aux caprins. Les 672 et 673 ont une masse de feuilles et le 832 une épaisse toison. Goatmon a des cornes en arc et une tête cuirassée. Ici les cornes du petit finissent en pommes d’arrosoir. Chez l’adulte, les deux grandes arches partent du tonneau, au-dessus des petites cornes. Les gouttelettes détachées du dessin brut ont disparu au nettoyage. Le centre de teinte du violet a été fixé à 270° pour que la brillante soit platine et se distingue de la rare orange.
+**Avis** — Redessin 3D du 26 décembre 2026. Comparé, images côte à côte, aux [Pokédex 585](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/585.png), [Pokédex 586](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/586.png), [Pokédex 672](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/672.png), [Pokédex 716](https://www.pokemon.com/static-assets/content-assets/cms2/img/pokedex/full/716.png). Des cervidés aussi, dont les bois portent fleurs, branches ou couleurs. Ici : bois en lames de faux dorées, crinière en épis de blé, pelage vert sombre à feuilles d’or.
 
 ## plumail · Stampip > Mailbatross
 

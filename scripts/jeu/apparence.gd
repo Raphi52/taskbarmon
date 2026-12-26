@@ -1,6 +1,6 @@
 ## Allure provisoire des espèces, dessinées par le code tant que leurs images IA n'existent pas (règle de coupe du
-## plan : aucun lot n'attend les images). Couleurs et forme reprises de art/demandes.json (« Main colors »,
-## « Readable shape ») : quand l'image arrive, la créature garde la même identité.
+## plan : aucun lot n'attend les images). Couleurs et forme principales de chaque espèce :
+## quand l'image arrive, la créature garde la même identité.
 extends RefCounted
 
 const CreatureProvisoire := preload("res://scripts/creature_provisoire.gd")

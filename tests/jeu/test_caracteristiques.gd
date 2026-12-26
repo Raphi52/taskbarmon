@@ -27,6 +27,29 @@ func test_potentiel_individuel_stable_borne_hors_niveau_et_variante() -> void:
 	verifier_egal(c.potentiel, inne, "le potentiel ne monte pas avec le niveau")
 
 
+## La production ne lit que l'aptitude de son poste et le passif de métier : les mêmes chiffres que la fiche complète.
+func test_la_lecture_courte_de_la_production_vaut_la_fiche_complete() -> void:
+	var p := Partie.new()
+	DepartTrio.nouvelle(p)
+	var piece := 1
+	for espece: String in p.especes:
+		for niveau: int in [1, 30]:
+			var c: Dictionary = p.trouver(p.ajouter_creature(espece, niveau, 0, "capture").uid)
+			c.boss = niveau == 30
+			for recette: String in p.atelier.recettes:
+				p.atelier._livrer(piece, recette, piece % 5)
+				c.equipements[p.atelier.emplacement(piece)] = piece
+				piece += 1
+				if piece % 7 == 0:
+					break
+			var fiche: Dictionary = p.stats(c)
+			for cle: String in Caracteristiques.APTITUDES:
+				verifier_egal(p._stat(c, cle), fiche[cle], "%s %d, %s" % [espece, niveau, cle])
+			var bonus: Dictionary = p.competences.bonus(c)
+			for effet: String in ["force", "recolte", "riposte", "xp", "metier"]:
+				verifier_egal(p.competences.passif(c, effet), bonus[effet], "%s %d, passif %s" % [espece, niveau, effet])
+
+
 func _premier_coup(combat: int, mine: int, etape: int) -> int:
 	var p := Partie.new()
 	DepartTrio.nouvelle(p)

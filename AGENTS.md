@@ -68,8 +68,8 @@ jour ; on ne retarde pas le reste pour lui.
   `git add -A`, de `reset --hard`, de `stash` ni de `checkout --` sur le travail des autres.
 - Chaque fonctionnalité a un test qui tourne sans écran (`--headless`) ; une modification d'écran se prouve par une
   capture lue.
-- La suite entière (`lancer-tests.ps1` sans `-Cible`) attend son tour : une à la fois sur le poste. Pendant le travail,
-  jouer `-Cible <test>`, qui part tout de suite.
+- La suite entière (`lancer-tests.ps1` sans `-Cible`) attend son tour : une à la fois sur le poste, le contrôle d'envoi
+  (`npm test`) d'abord. Pendant le travail, jouer `-Cible <test>`, qui part tout de suite.
 - `build\windows` est la version que Raphaël lance (ignorée par git, donc jamais à jour toute seule). Une fois le
   travail réuni sur main et testé, le dernier à finir (le chef, pour un plan de lots) la refait depuis
   `D:\TaskbarMon` avec `exporter.ps1`, puis la contrôle avec

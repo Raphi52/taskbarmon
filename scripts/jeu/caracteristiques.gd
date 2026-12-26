@@ -27,13 +27,22 @@ static func shiny(espece: String, variante: int, metier: String, garanties: Arra
 ## 10 points au niveau 1 sans potentiel. La spécialité du boss s'applique à son métier seul,
 ## à l'atelier comme devant une ressource du même type.
 static func stats(creature: Dictionary, metier: String, travail: Dictionary, bonus_metier: float) -> Dictionary:
-	var progression: float = 1.0 + float(travail.get("bonus_par_niveau", 0.1)) * (int(creature.niveau) - 1)
-	if int(creature.stade) == 2:
-		progression *= float(travail.get("multiplicateur_stade2", 1.5))
 	var resultat := {}
+	var progression := _progression(creature, travail)
 	for cle: String in APTITUDES:
-		var valeur: float = (10.0 + 0.04 * float(creature.potentiel[cle])) * progression
-		if cle == metier:
-			valeur *= 1.0 + bonus_metier
-		resultat[cle] = valeur
+		resultat[cle] = _valeur(creature, cle, metier, progression, bonus_metier)
 	return resultat
+
+
+static func stat(creature: Dictionary, cle: String, metier: String, travail: Dictionary, bonus_metier: float) -> float:
+	return _valeur(creature, cle, metier, _progression(creature, travail), bonus_metier)
+
+
+static func _progression(creature: Dictionary, travail: Dictionary) -> float:
+	var progression: float = 1.0 + float(travail.get("bonus_par_niveau", 0.1)) * (int(creature.niveau) - 1)
+	return progression * float(travail.get("multiplicateur_stade2", 1.5)) if int(creature.stade) == 2 else progression
+
+
+static func _valeur(creature: Dictionary, cle: String, metier: String, progression: float, bonus_metier: float) -> float:
+	var valeur: float = (10.0 + 0.04 * float(creature.potentiel[cle])) * progression
+	return valeur * (1.0 + bonus_metier) if cle == metier else valeur

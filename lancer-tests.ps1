@@ -70,8 +70,14 @@ $ticket = $null
 if (!$cibles.Count) {
   $file = (New-Item -ItemType Directory -Force -Path (Join-Path ([IO.Path]::GetTempPath()) 'taskbarmon-suites') -ErrorAction Stop).FullName
   $nom = '{0:D19}-{1}.ticket' -f [DateTime]::UtcNow.Ticks, $PID
+  # Le contrôle d'envoi (« npm test ») passe devant les suites lancées à la main : derrière elles, il attendait plus de
+  # 10 min, partait sans place et se faisait couper à 1 200 s (conv-459 et conv-430, 2026-12-26).
+  if ($env:npm_lifecycle_event -eq 'test') { $nom = "00-$nom" }
   # Types écrits : avec le seul mot « Write », PowerShell prend une autre variante, et Windows n'efface plus rien.
-  $ticket = [IO.FileStream]::new((Join-Path $file $nom), 'CreateNew', [IO.FileAccess]::Write, 'Read, Delete', 1, [IO.FileOptions]::DeleteOnClose)
+  function New-Ticket([string]$nom) {
+    [IO.FileStream]::new((Join-Path $file $nom), 'CreateNew', [IO.FileAccess]::Write, 'Read, Delete', 1, [IO.FileOptions]::DeleteOnClose)
+  }
+  $ticket = New-Ticket $nom
   $attenteDepuis = [Diagnostics.Stopwatch]::StartNew()
   $rappel = 0
   while ($true) {
@@ -84,32 +90,66 @@ if (!$cibles.Count) {
     }
     Start-Sleep -Milliseconds 500
   }
+  # Partie, une suite lancée à la main tient sa place : un contrôle qui arrive ensuite l'attend.
+  if ($nom -notlike '00-*') { $enPlace = New-Ticket "00-$nom" }
   if ($rappel) { Dire-Attente "[places de tests] départ$(if ($devant -ge $places) { ' sans place, 10 min écoulées' }) [$ms ms]" }
 }
 
+# LA SUITE ENTIÈRE PASSE DEVANT LE RESTE DU POSTE : processeur à 100 %, une seconde de calcul d'un test en prenait 1,8, et
+# la suite 601 s (2026-12-26). Elle est seule à tourner et ses Godot n'occupent que la moitié des fils du processeur.
+# L'exécutable « console » n'est qu'une enveloppe, et Windows ne passe pas cette priorité à l'enfant : le vrai est lancé.
+$moteur = $Godot -replace '_console\.exe$', '.exe'
+if (!(Test-Path -LiteralPath $moteur -PathType Leaf)) { $moteur = $Godot }
+function Start-Godot([string]$sortie, [string[]]$arguments) {
+  $lance = Start-Process -FilePath $moteur -NoNewWindow -PassThru -RedirectStandardOutput "$sortie\sortie.txt" `
+    -RedirectStandardError "$sortie\erreurs.txt" -ArgumentList (@('--headless', '--path', "`"$PSScriptRoot`"") + $arguments)
+  $null = $lance.Handle # Sans cette lecture, Windows PowerShell perd le code de sortie.
+  if (!$cibles.Count) { try { $lance.PriorityClass = 'AboveNormal' } catch { } } # Déjà fini : rien à presser.
+  $lance
+}
+
 # Import d'abord : il tient à jour .godot\ (classes nommées, ressources importées) sans ouvrir de fenêtre.
-$import = & $Godot --headless --path $PSScriptRoot --import 2>&1 | ForEach-Object { "$_" }
-if ($LASTEXITCODE -ne 0 -or $import -match '^\s*(SCRIPT ERROR|ERROR):') {
-  $import | Write-Output
-  [Console]::Error.WriteLine("Import Godot en échec (code $LASTEXITCODE).")
+$dossier = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('Mon-banc-' + [guid]::NewGuid().ToString('N'))) -ErrorAction Stop
+$import = Start-Godot $dossier.FullName '--import'
+$import.WaitForExit()
+$sortie = @('sortie.txt', 'erreurs.txt' | ForEach-Object { [IO.File]::ReadAllLines((Join-Path $dossier.FullName $_)) })
+if ($import.ExitCode -ne 0 -or $sortie -match '^\s*(SCRIPT ERROR|ERROR):') {
+  $sortie | Write-Output
+  [Console]::Error.WriteLine("Import Godot en échec (code $($import.ExitCode)).")
+  Remove-Item -LiteralPath $dossier.FullName -Recurse -Force -ErrorAction SilentlyContinue
   exit 1
 }
 
 # Les plus gros fichiers d'abord : un long parti en dernier ferait attendre tout le banc.
 # test_ascension_24h.gd passe devant : petit fichier, mais le plus long du banc (24 h de partie d'un seul tenant).
 $attente = [Collections.Generic.Queue[string]]::new()
-if ($cibles.Count) { $cibles | Select-Object -Unique | ForEach-Object { $attente.Enqueue($_) } }
-else {
-  Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -Recurse -File -Filter 'test_*.gd' |
-    Where-Object { $_.Extension -eq '.gd' } | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension_24h.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
-    ForEach-Object {
-      # Au-delà de 20 Ko, un fichier se joue en plusieurs parts : seul, le plus long retenait tout le banc.
-      $parts = [Math]::Ceiling($_.Length / 20KB)
-      for ($part = 1; $part -le $parts; $part++) {
-        $suite = if ($parts -gt 1) { " $part/$parts" }
-        $attente.Enqueue($_.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/') + $suite)
-      }
+$tests = if ($cibles.Count) {
+  foreach ($cible in $cibles | Select-Object -Unique) {
+    $test = Get-Item -LiteralPath (Join-Path $PSScriptRoot $cible) -ErrorAction SilentlyContinue
+    # Une cible absente part telle quelle : le lanceur la nomme et échoue.
+    if ($test) { $test } else { $attente.Enqueue($cible) }
+  }
+}
+else { Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -Recurse -File -Filter 'test_*.gd' | Where-Object { $_.Extension -eq '.gd' } }
+$tests | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension_24h.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
+  ForEach-Object {
+    # Au-delà de 20 Ko, un fichier se joue en plusieurs parts : seul, le plus long retenait tout le banc.
+    $parts = [Math]::Max(1, [Math]::Ceiling($_.Length / 20KB))
+    for ($part = 1; $part -le $parts; $part++) {
+      $suite = if ($parts -gt 1) { " $part/$parts" }
+      $attente.Enqueue($_.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/') + $suite)
     }
+  }
+
+# LA MÉMOIRE BORNE AUSSI LE NOMBRE DE GODOT : 8 ensemble avec 3 Go libres donnaient des images illisibles et des tests
+# rouges sans défaut (OutOfMemoryException, 2026-12-26). Un test grossit jusqu'à 1,2 Go, souvent après une minute : chaque
+# Godot en cours garde donc 800 Mo réservés, moins ce qu'il a déjà pris. Le premier part toujours.
+function Test-MemoirePourUnGodot($lances) {
+  if (!$lances.Count) { return $true }
+  $libre = (Get-CimInstance Win32_OperatingSystem -Property FreeVirtualMemory).FreeVirtualMemory * 1KB
+  $aVenir = 0
+  foreach ($lance in $lances) { $lance.Godot.Refresh(); $aVenir += [Math]::Max(0, 800MB - $lance.Godot.PrivateMemorySize64) }
+  return $libre - $aVenir -gt 1500MB
 }
 
 $itineraire = $env:APPDATA
@@ -120,22 +160,18 @@ $reussis = 0
 $rates = 0
 $rouges = @()
 $bilan = $null
-$dossier = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('Mon-banc-' + [guid]::NewGuid().ToString('N'))) -ErrorAction Stop
 try {
   while ($attente.Count -or $enCours.Count) {
-    while ($attente.Count -and $enCours.Count -lt $processus) {
+    while ($attente.Count -and $enCours.Count -lt $processus -and (Test-MemoirePourUnGodot $enCours)) {
       $fichier = $attente.Dequeue()
       # Un profil par Godot : deux tests ou deux copies de travail lancés ensemble ne se partagent pas user://tests.
       $profil = New-Item -ItemType Directory -Path (Join-Path $dossier.FullName ($fichier -replace '[^\w.-]','_')) -ErrorAction Stop
       $env:APPDATA = $env:LOCALAPPDATA = $profil.FullName
-      $godotLance = Start-Process -FilePath $Godot -NoNewWindow -PassThru -RedirectStandardOutput "$profil\sortie.txt" `
-        -RedirectStandardError "$profil\erreurs.txt" -ArgumentList @('--headless', '--path', "`"$PSScriptRoot`"",
-          '-s', 'res://tests/lanceur_tests.gd', '--', $(if ($cible) { "`"$fichier`"" } else { $fichier }))
-      $null = $godotLance.Handle # Sans cette lecture, Windows PowerShell perd le code de sortie.
+      $godotLance = Start-Godot $profil.FullName @('-s', 'res://tests/lanceur_tests.gd', '--', $fichier)
       $enCours += [pscustomobject]@{ Fichier = $fichier; Profil = $profil.FullName; Godot = $godotLance }
     }
     $finis = @($enCours | Where-Object { $_.Godot.HasExited })
-    if (!$finis.Count) { Start-Sleep -Milliseconds 100; continue }
+    if (!$finis.Count) { Start-Sleep -Milliseconds $(if ($attente.Count -and $enCours.Count -lt $processus) { 2000 } else { 100 }); continue }
     $enCours = @($enCours | Where-Object { $_ -notin $finis })
     foreach ($fini in $finis) {
       $fini.Godot.WaitForExit()
@@ -174,6 +210,7 @@ finally {
   Remove-Item -LiteralPath $dossier.FullName -Recurse -Force -ErrorAction SilentlyContinue
 }
 if ($ticket) { $ticket.Dispose() }
+if ($enPlace) { $enPlace.Dispose() }
 if ($code -eq 0 -and !$reussis) {
   [Console]::Error.WriteLine('Aucun test joué.')
   $code = 1

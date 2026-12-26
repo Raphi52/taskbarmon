@@ -765,9 +765,10 @@ func test_textes_et_cibles_en_place_avec_une_grande_collection() -> void:
 		cas.panneau.rafraichir()
 		cas._disposer(cas.panneau)
 		verifier_egal(Place.debordements(sac), [] as Array[String], "sans sélection " + code)
-		for id: int in p.atelier.pieces:
-			sac._viser(id)
-			verifier_egal(Place.debordements(sac), [] as Array[String], "%s pièce %d" % [code, id])
+		# Une pile montre la même page pour chacun de ses exemplaires.
+		for pile: Dictionary in sac.groupes():
+			sac._viser(pile.ids[0])
+			verifier_egal(Place.debordements(sac), [] as Array[String], "%s pièce %d" % [code, pile.ids[0]])
 	for c: Dictionary in p.creatures:
 		sac.choisir(c.uid)
 		verifier_egal(Place.debordements(sac), [] as Array[String], "Mon " + c.espece)

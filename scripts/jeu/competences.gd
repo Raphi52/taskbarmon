@@ -103,6 +103,17 @@ func restaurer(mon: Dictionary, fiche: Dictionary) -> void:
 			mon.rangs[id] = int(n)
 
 
+## Un seul passif, sans dresser la liste des attaques : la production le relit chaque seconde pour chaque Mon.
+func passif(mon: Dictionary, effet: String) -> int:
+	var valeur := 0
+	for fiche: Dictionary in arbre(mon.espece):
+		if fiche.effet == effet and not fiche.has("periode"):
+			var niveau := rang(mon, fiche.id)
+			if niveau > 0:
+				valeur = int(fiche.valeurs[niveau - 1])
+	return valeur
+
+
 ## Passifs en pourcentages. Les attaques gardent l'identité de leur auteur, même en doublon.
 func bonus(mon: Dictionary) -> Dictionary:
 	var effets := {"force": 0, "recolte": 0, "riposte": 0, "xp": 0, "metier": 0, "attaques": []}

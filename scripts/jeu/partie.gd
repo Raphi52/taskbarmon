@@ -610,12 +610,15 @@ func _travailler(secondes: float, festin: bool) -> void:
 		return
 	var duree_xp := secondes * facteur_xp(festin)
 	var reorganiser := false
+	var lieux := {}
 	for creature: Dictionary in creatures:
 		var poste: String = creature["poste"]
 		if poste == "":
 			continue
-		var ressource: String = ressource_du_poste(poste)
-		crediter(ressource, production_par_seconde(creature) * secondes)
+		if not lieux.has(poste):
+			lieux[poste] = _lieu(poste)
+		var lieu: Dictionary = lieux[poste]
+		crediter(lieu.ressource, _production(creature, poste, lieu) * secondes)
 		var xp := _xp_travail_par_seconde(creature.niveau) * duree_xp
 		if _ajouter_xp(creature, xp, true):
 			reorganiser = true
@@ -625,11 +628,20 @@ func _travailler(secondes: float, festin: bool) -> void:
 
 
 func stats(creature: Dictionary) -> Dictionary:
-	var bonus: float = float(aventure.specialites.get(creature.espece, 0.0)) if creature.boss else 0.0
-	var valeurs := Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), bonus)
+	var valeurs := Caracteristiques.stats(creature, metier(creature), reglages.get("travail", {}), _bonus_metier(creature))
 	for cle: String in valeurs:
 		valeurs[cle] *= atelier.facteur(creature, cle)
 	return valeurs
+
+
+## Une seule aptitude : chaque seconde, chaque Mon au travail relit celle de son poste.
+func _stat(creature: Dictionary, cle: String) -> float:
+	return Caracteristiques.stat(creature, cle, metier(creature), reglages.get("travail", {}), _bonus_metier(creature)) \
+		* atelier.facteur(creature, cle)
+
+
+func _bonus_metier(creature: Dictionary) -> float:
+	return float(aventure.specialites.get(creature.espece, 0.0)) if creature.boss else 0.0
 
 
 ## Le panier ne s'applique qu'aux récoltes du parcours. Les outils de métier, eux,
@@ -1099,28 +1111,37 @@ func production_par_seconde(creature: Dictionary) -> float:
 	return _production(creature, creature.poste)
 
 
-func _production(creature: Dictionary, poste: String) -> float:
+## Ce qu'un poste apporte à tous ceux qui y travaillent : relu une fois par pas, pas une fois par Mon.
+func _lieu(poste: String) -> Dictionary:
+	return {"ressource": ressource_du_poste(poste), "bonus": 1.0 + village.bonus(poste),
+		"talents": _talents_village.facteur(poste)}
+
+
+func _production(creature: Dictionary, poste: String, lieu: Dictionary = {}) -> float:
 	if poste == "":
 		return 0.0
+	if lieu.is_empty():
+		lieu = _lieu(poste)
 	var travail: Dictionary = reglages.get("travail", {})
 	var taux: float = float(travail.get("production_par_heure", 60.0)) / 3600.0
-	taux *= float(stats(creature)[poste]) / 10.0
-	taux *= (1.0 + village.bonus(poste)) * carburant.facteur_maitrise()
-	taux *= _talents_village.facteur(poste)
+	taux *= _stat(creature, poste) / 10.0
+	taux *= lieu.bonus * carburant.facteur_maitrise()
+	taux *= lieu.talents
 	if poste != metier(creature):
 		taux *= float(travail.get("efficacite_hors_metier", 0.5))
 	else:
-		taux *= 1.0 + competences.bonus(creature).metier / 100.0
+		taux *= 1.0 + competences.passif(creature, "metier") / 100.0
 	return _quantite(taux)
 
 
-func revenus(repartition: Dictionary = {}) -> Dictionary:
+## `utiles` : ne calculer que ces postes-là, les autres restent à 0.
+func revenus(repartition: Dictionary = {}, utiles: Dictionary = {}) -> Dictionary:
 	var taux := {}
 	for poste: Dictionary in postes():
 		taux[poste.id] = 0.0
 	for c: Dictionary in creatures:
 		var id: String = repartition.get(c.uid, c.poste)
-		if id != "":
+		if id != "" and (utiles.is_empty() or utiles.has(id)):
 			taux[id] += _production(c, id) * 3600.0
 	return taux
 
@@ -1190,17 +1211,21 @@ func _verifier_evolution(creature: Dictionary) -> bool:
 ## Le dernier ingrédient fixe l'instant où la couveuse peut payer. Mesurer
 ## les quantités avec la même précision que le stock, y compris au seuil.
 func _attente_couveuse(cout: Dictionary) -> float:
-	var taux := revenus_nets(revenus())
-	var attente := 0.0
+	var manques := {}
 	for poste: Dictionary in postes():
 		var nom: String = poste.ressource
 		var manque := _quantite(float(cout.get(nom, 0.0)) - float(ressources.get(nom, 0.0)))
-		if manque <= 0.0:
-			continue
-		var debit := _quantite(taux[poste.id] / 3600.0)
+		if manque > 0.0:
+			manques[poste.id] = manque
+	if manques.is_empty():
+		return 0.0
+	var taux := revenus_nets(revenus({}, manques))
+	var attente := 0.0
+	for id: String in manques:
+		var debit := _quantite(taux[id] / 3600.0)
 		if debit <= 0.0:
 			return INF
-		attente = maxf(attente, manque / debit)
+		attente = maxf(attente, manques[id] / debit)
 	return attente
 
 
@@ -1684,7 +1709,13 @@ func meilleure_piece(uid: int, place: String) -> int:
 		return 0
 	var choix: int = c.equipements[place]
 	var score := utilite(c)
+	var vus := {}
 	for piece: int in pieces_libres(place):
+		# Deux pièces de même effet et de même bonus se valent : une pile ne se mesure qu'une fois.
+		var valeur := [atelier.recettes[atelier.pieces[piece]].effet, atelier.bonus_piece(piece)]
+		if vus.has(valeur):
+			continue
+		vus[valeur] = true
 		var essai := utilite(avec_piece(c, place, piece))
 		# La priorité pèse 1000 dans le score. Une tolérance relative effacerait les petits gains secondaires.
 		if essai > score and not is_zero_approx(essai - score):

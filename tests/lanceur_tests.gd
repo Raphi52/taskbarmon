@@ -5,6 +5,13 @@
 extends SceneTree
 
 const CasDeTest := preload("res://tests/cas_de_test.gd")
+const STYLE := "res://scripts/interface/style.gd"
+## Images que `_garder_charge` laisse au jeu : test_arbre_competences.gd vérifie qu'il les rend.
+const IMAGES_RENDUES := "res://assets/competences"
+
+## Police, thème et images déjà affichés par un test, gardés pour les suivants.
+var _gardes: Array[Resource] = []
+var _images: Array[String] = []
 
 
 ## Les tests partent à la première image, pas dans _initialize : Godot y appelle le script AVANT de poser la
@@ -17,7 +24,39 @@ func _initialize() -> void:
 	ProjectSettings.set_setting("taskbar_mon/sans_steam", true)
 	# Ni le vrai bureau (scripts/bande.gd) : ce que l'utilisateur a en plein écran ne décide pas d'un test.
 	ProjectSettings.set_setting("taskbar_mon/ignorer_plein_ecran", true)
+	root.child_exiting_tree.connect(_garder_charge.unbind(1))
 	process_frame.connect(_jouer, CONNECT_ONE_SHOT)
+
+
+## Le jeu rend police, thème et images avec la dernière page qui les montre. Chaque test montant puis fermant son panneau,
+## ils étaient relus du disque à chaque fois : la moitié du temps d'un panneau (2 230 ms, puis 1 098, le 2026-12-26).
+## Appelé quand un test retire sa fenêtre : elle les tient encore, le test suivant les retrouve.
+func _garder_charge() -> void:
+	if not ResourceLoader.has_cached(STYLE):
+		return
+	if _images.is_empty():
+		_lister_images("res://assets")
+	var style: GDScript = load(STYLE)
+	var references: Array = style._fontes.values()
+	if style._theme != null:
+		references.append(style._theme)
+	for reference: WeakRef in references:
+		var ressource: Resource = reference.get_ref()
+		if ressource != null and ressource not in _gardes:
+			_gardes.append(ressource)
+	for chemin: String in _images.filter(ResourceLoader.has_cached):
+		_gardes.append(load(chemin))
+		_images.erase(chemin)
+
+
+func _lister_images(dossier: String) -> void:
+	if dossier == IMAGES_RENDUES:
+		return
+	for sous_dossier: String in DirAccess.get_directories_at(dossier):
+		_lister_images(dossier.path_join(sous_dossier))
+	for fichier: String in DirAccess.get_files_at(dossier):
+		if fichier.ends_with(".png"):
+			_images.append(dossier.path_join(fichier))
 
 
 func _jouer() -> void:
@@ -73,6 +112,7 @@ func _jouer() -> void:
 					rates.append("%s :: %s : %s" % [chemin.get_file(), nom, echec])
 	for rate: String in rates:
 		print("  RATÉ  %s" % rate)
+	_gardes.clear()
 	print("BANC : %d réussi(s), %d raté(s)" % [reussis, rates.size()])
 	quit(0 if rates.is_empty() and reussis > 0 else 1)
 

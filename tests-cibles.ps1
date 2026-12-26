@@ -67,7 +67,8 @@ if ($aJouer.Count) {
   $arguments = @($aJouer | ForEach-Object { '-Cible'; $_ })
   & (Join-Path $PSScriptRoot 'lancer-tests.ps1') @arguments | Tee-Object -Variable sortie
   $code = $LASTEXITCODE
-  $enEchec = @($sortie | ForEach-Object { if ("$_" -match '^  ROUGE (tests/.+)$') { $Matches[1] } })
+  # Un gros fichier se joue en parts (« ... 2/3 ») : le rapport nomme le fichier, une fois.
+  $enEchec = @($sortie | ForEach-Object { if ("$_" -match '^  ROUGE (tests/.+?\.gd)(?: \d+/\d+)?$') { $Matches[1] } } | Select-Object -Unique)
 }
 $couvertures.GetEnumerator() | Where-Object { !$_.Value.Count } | ForEach-Object { Write-Output "  SANS TEST $($_.Key)" }
 [IO.File]::WriteAllText($rapport, (ConvertTo-Json @{ couvertures = $couvertures; enEchec = $enEchec } -Depth 4), $utf8)

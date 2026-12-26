@@ -1875,10 +1875,11 @@ func tenter_capture(sauvage: Dictionary) -> bool:
 	return capturee
 
 
+## La sauvage vit dans le décor que l'équipe explore.
 ## Une vigoureuse a au moins `potentiel_min` dans chaque aptitude, quand une naissance peut partir de 0.
 ## Jamais une variante rare : celles-là ne viennent que de Steam.
 func _nouvelle_sauvage() -> Dictionary:
-	var sauvage := {"espece": _espece_au_hasard(), "niveau": _niveau_sauvage()}
+	var sauvage := {"espece": _espece_au_hasard(aventure.biome(aventure.niveau)), "niveau": _niveau_sauvage()}
 	var regles: Dictionary = _regle("sauvages", "vigoureuse", {})
 	if sauvage_deja_venue and hasard_vigueur.randf() < float(regles.get("chance", 0.0)):
 		sauvage.vigoureuse = true
@@ -2525,9 +2526,21 @@ func charger(chemin: String, maintenant: float) -> Dictionary:
 	return simuler_hors_ligne(maxf(0.0, maintenant - float(donnees.get("horodatage", maintenant))))
 
 
-func _espece_au_hasard() -> String:
-	var ids: Array = especes.keys()
-	return str(ids[hasard.randi_range(0, ids.size() - 1)])
+## `habitat` vide : toutes les espèces. Celles qui manquent comptent `chasse.poids_manquante` fois ; une espèce déjà
+## dans un œuf ne manque plus, sinon deux couveuses couveraient la même. Un seul tirage, quel que soit le poids.
+func _espece_au_hasard(habitat := "") -> String:
+	var ids: Array = especes.keys().filter(func(id: String) -> bool:
+		return habitat.is_empty() or especes[id].get("habitat", "") == habitat)
+	if ids.is_empty():
+		ids = especes.keys()
+	var connues := succes.especes_connues(self)
+	for oeuf_en_cours: Dictionary in oeufs:
+		if not oeuf_en_cours.is_empty():
+			connues[oeuf_en_cours.espece] = true
+	var poids := maxi(1, int(_regle("chasse", "poids_manquante", 1)))
+	var manquantes := ids.filter(func(id: String) -> bool: return not connues.has(id))
+	var rang := hasard.randi_range(0, ids.size() + manquantes.size() * (poids - 1) - 1)
+	return str(ids[rang] if rang < ids.size() else manquantes[(rang - ids.size()) % manquantes.size()])
 
 
 func _regle(section: String, cle: String, defaut: Variant) -> Variant:

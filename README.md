@@ -171,6 +171,10 @@ proposé, puis **Apply changes**.
   Elle s’annonce à son arrivée, avec des étoiles dorées et une pastille dorée. Le trait reste affiché dans sa fiche.
   La chance de capture ne change pas et ce n’est jamais une rare échangeable. La toute première, à 90 s, est
   toujours ordinaire. Les réglages sont dans `sauvages.vigoureuse` de [equilibrage.json](donnees/equilibrage.json).
+- **Chasse** — Une espèce jamais obtenue sort **trois fois plus souvent**, dans un œuf comme en liberté. Chaque sauvage vit
+  dans un seul décor et n’y passe que si l’équipe l’explore. Un œuf peut donner toutes les espèces. Dans **Collection**,
+  le survol d’une espèce manquante dit dans quel décor elle vit, et sur quelles cartes. Réglages : `chasse.poids_manquante` dans
+  [equilibrage.json](donnees/equilibrage.json) (1 = tirage égal) et `habitat` dans [especes.json](donnees/especes.json).
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Les résidents produisent en plus de l’équipe en expédition.
   Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec

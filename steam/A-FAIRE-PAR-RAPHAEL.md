@@ -7,6 +7,7 @@ et la base d’images publique ne sont pas fournis. Le marché du jeu reste **no
 
 ## Avant la revue de la boutique
 
+- [ ] Choisir le nom du jeu et valider son accroche : [huit noms vérifiés](NOM-ET-ACCROCHE.md).
 - [ ] Présenter la version jouable sur Windows avec ses **40 espèces**, ses 10 cartes et ses 30 tampons.
   Les captures doivent venir du jeu livré. Réserver les mentions du marché, du classement entre amis
   et de la synchronisation entre PC aux fonctions effectivement testées sur l’application Steam du jeu.

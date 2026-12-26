@@ -711,6 +711,10 @@ func biome(numero: int) -> String:
 	return str(niveaux[clampi(numero, 1, niveaux.size()) - 1].get("biome", ""))
 
 
+func cartes_du_biome(id: String) -> Array:
+	return range(1, niveaux.size() + 1).filter(func(numero: int) -> bool: return biome(numero) == id)
+
+
 func essence_de_carte(numero: int) -> String:
 	return str(biomes.get(biome(numero), {}).get("essence", ""))
 

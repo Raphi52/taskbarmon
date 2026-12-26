@@ -131,6 +131,7 @@ COLLECTION_ETAT_OBTENUE,Collected,Déjà obtenue,曾获得
 COLLECTION_ETAT_INCONNUE,Unseen,Pas encore vue,尚未发现
 COLLECTION_VARIANTES,Rare variants: %d/%d,Variantes rares : %d/%d,稀有变种：%d/%d
 COLLECTION_RETOUR,← All species,← Toutes les espèces,← 全部种类
+COLLECTION_HABITAT,"Habitat: %s (maps %s)","Habitat : %s (cartes %s)",栖息地：%s（第%s关）
 COLLECTION_PILE,View %d entries,Voir les %d fiches,查看全部 %d 项
 COLLECTION_CHOISIR,%s ×%d · Select a Mon to see its stats,%s ×%d · Choisis un Mon pour voir ses stats,%s ×%d · 选择伙伴查看属性
 RESSOURCE_MINERAI,Ore,Minerai,矿石
@@ -522,7 +523,7 @@ RESSOURCE_ESSENCE_HAUTEURS,Highland Essence,Essence des Hauteurs,高地精华
 BIOME_SOUTERRAINS,Underground,Souterrains,地下
 BIOME_RIVAGES,Shores,Rivages,海岸
 BIOME_HAUTEURS,Highlands,Hauteurs,高地
-BIOME_AIDE,"Enemies and bosses here drop %s (account-bound, never on the Steam Market).","Ennemis et boss y laissent de l’%s (liée au compte, jamais sur le marché Steam).",此地的敌人和首领会掉落%s（绑定账号，不上Steam市场）。
+BIOME_AIDE,"Enemies and bosses here drop %s (account-bound, never on the Steam Market). Only wild Mons that live here pass by.","Ennemis et boss y laissent de l’%s (liée au compte, jamais sur le marché Steam). Seules les sauvages qui vivent ici y passent.",此地的敌人和首领会掉落%s（绑定账号，不上Steam市场）。只有栖息在此地的野生伙伴会路过。
 BUTIN_DERNIER,Last loot · %s,Dernier butin · %s,最近战利品 · %s
 BUTIN_BOSS,Boss loot · %s,Butin du boss · %s,首领战利品 · %s
 VILLAGE_NIVEAU,Lv. %d/%d,Niv. %d/%d,%d/%d级

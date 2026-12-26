@@ -52,6 +52,8 @@ func test_les_40_especes_naissent_travaillent_evoluent_et_se_capturent() -> void
 		p.hasard.seed = graine
 		DepartTrio.nouvelle(p)
 		p.ressources.merge(p.reglages.couveuse.cout, true)
+		# Une sauvage ne passe que dans son décor : l'équipe explore toutes les cartes tour à tour.
+		p.aventure.niveau = 1 + graine % p.aventure.niveaux.size()
 		p.prochain_sauvage = 1.0
 		p.avancer(1.0, true)
 		if p.oeuf.is_empty() or passages.is_empty():

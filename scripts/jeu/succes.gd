@@ -56,6 +56,14 @@ static func but(p: Partie, id: String) -> int:
 	return p.especes.size() if id == COLLECTION else int(LISTE[id].but)
 
 
+## Espèces déjà obtenues : l'historique du profil et l'équipe du moment. Identifiant → true.
+func especes_connues(p: Partie) -> Dictionary:
+	var especes := especes_obtenues.duplicate()
+	for c: Dictionary in p.creatures:
+		especes[c.espece] = true
+	return especes
+
+
 func _mesure(p: Partie, id: String) -> int:
 	match id:
 		"SUCCES_PREMIER_BOSS", "SUCCES_DIX_BOSS":
@@ -67,10 +75,7 @@ func _mesure(p: Partie, id: String) -> int:
 		"SUCCES_NIVEAU_30":
 			return _mons(p).reduce(func(n: int, c: Dictionary) -> int: return maxi(n, int(c.niveau)), 0)
 		COLLECTION:
-			var especes := especes_obtenues.duplicate()
-			for c: Dictionary in p.creatures:
-				especes[c.espece] = true
-			return especes.keys().filter(func(id_espece: String) -> bool: return p.especes.has(id_espece)).size()
+			return especes_connues(p).keys().filter(func(id_espece: String) -> bool: return p.especes.has(id_espece)).size()
 		"SUCCES_PIECE_RARE", "SUCCES_PIECE_EPIQUE", "SUCCES_PIECE_LEGENDAIRE":
 			return int(p.atelier.recettes.keys().any(func(recette: String) -> bool:
 				# Les rangs sont triés, pièces fondues ou recyclées comprises.

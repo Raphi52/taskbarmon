@@ -20,6 +20,7 @@
         "zh": "毛球挖机"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/bouloche/stade1.png",
         "stade2": "res://assets/creatures/bouloche/stade2.png"
@@ -61,6 +62,7 @@
         "zh": "宝石矿车蜗"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/escarwagon/stade1.png",
         "stade2": "res://assets/creatures/escarwagon/stade2.png"
@@ -102,6 +104,7 @@
         "zh": "水豚钻"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/capioche/stade1.png",
         "stade2": "res://assets/creatures/capioche/stade2.png"
@@ -143,6 +146,7 @@
         "zh": "土豆拖拉机"
       },
       "metier": "ferme",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/patatou/stade1.png",
         "stade2": "res://assets/creatures/patatou/stade2.png"
@@ -184,6 +188,7 @@
         "zh": "大鸭嘴犁"
       },
       "metier": "ferme",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/ornisoc/stade1.png",
         "stade2": "res://assets/creatures/ornisoc/stade2.png"
@@ -225,6 +230,7 @@
         "zh": "收割熊"
       },
       "metier": "ferme",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/ratelou/stade1.png",
         "stade2": "res://assets/creatures/ratelou/stade2.png"
@@ -266,6 +272,7 @@
         "zh": "缝纫驼"
       },
       "metier": "atelier",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/tricopaga/stade1.png",
         "stade2": "res://assets/creatures/tricopaga/stade2.png"
@@ -307,6 +314,7 @@
         "zh": "焊工鼠"
       },
       "metier": "atelier",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/bricolin/stade1.png",
         "stade2": "res://assets/creatures/bricolin/stade2.png"
@@ -348,6 +356,7 @@
         "zh": "炒锅包"
       },
       "metier": "cuisine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/baobo/stade1.png",
         "stade2": "res://assets/creatures/baobo/stade2.png"
@@ -389,6 +398,7 @@
         "zh": "章鱼大厨"
       },
       "metier": "cuisine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/poelpe/stade1.png",
         "stade2": "res://assets/creatures/poelpe/stade2.png"
@@ -430,6 +440,7 @@
         "zh": "望远鼹"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/mirelou/stade1.png",
         "stade2": "res://assets/creatures/mirelou/stade2.png"
@@ -471,6 +482,7 @@
         "zh": "筛晶王"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/geobon/stade1.png",
         "stade2": "res://assets/creatures/geobon/stade2.png"
@@ -512,6 +524,7 @@
         "zh": "碾矿甲"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/boulot/stade1.png",
         "stade2": "res://assets/creatures/boulot/stade2.png"
@@ -553,6 +566,7 @@
         "zh": "泵泉螈"
       },
       "metier": "mine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/goutyl/stade1.png",
         "stade2": "res://assets/creatures/goutyl/stade2.png"
@@ -594,6 +608,7 @@
         "zh": "喷泉薯"
       },
       "metier": "ferme",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/vrilli/stade1.png",
         "stade2": "res://assets/creatures/vrilli/stade2.png"
@@ -635,6 +650,7 @@
         "zh": "花房甲"
       },
       "metier": "ferme",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/serrile/stade1.png",
         "stade2": "res://assets/creatures/serrile/stade2.png"
@@ -676,6 +692,7 @@
         "zh": "旋陶獾"
       },
       "metier": "atelier",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/blairelle/stade1.png",
         "stade2": "res://assets/creatures/blairelle/stade2.png"
@@ -717,6 +734,7 @@
         "zh": "风琴犰"
       },
       "metier": "atelier",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/pliato/stade1.png",
         "stade2": "res://assets/creatures/pliato/stade2.png"
@@ -758,6 +776,7 @@
         "zh": "酱心露"
       },
       "metier": "cuisine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/trufine/stade1.png",
         "stade2": "res://assets/creatures/trufine/stade2.png"
@@ -799,6 +818,7 @@
         "zh": "擀面蟋"
       },
       "metier": "cuisine",
+      "habitat": "souterrains",
       "images": {
         "stade1": "res://assets/creatures/cricuit/stade1.png",
         "stade2": "res://assets/creatures/cricuit/stade2.png"
@@ -840,6 +860,7 @@
         "zh": "吊斗蟹"
       },
       "metier": "mine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/poulio/stade1.png",
         "stade2": "res://assets/creatures/poulio/stade2.png"
@@ -881,6 +902,7 @@
         "zh": "筛盐星"
       },
       "metier": "mine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/oursel/stade1.png",
         "stade2": "res://assets/creatures/oursel/stade2.png"
@@ -922,6 +944,7 @@
         "zh": "温室鳐"
       },
       "metier": "ferme",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/raizo/stade1.png",
         "stade2": "res://assets/creatures/raizo/stade2.png"
@@ -963,6 +986,7 @@
         "zh": "推瓜獭"
       },
       "metier": "ferme",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/loutis/stade1.png",
         "stade2": "res://assets/creatures/loutis/stade2.png"
@@ -1004,6 +1028,7 @@
         "zh": "挑秧鹭"
       },
       "metier": "ferme",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/heriz/stade1.png",
         "stade2": "res://assets/creatures/heriz/stade2.png"
@@ -1045,6 +1070,7 @@
         "zh": "琢珠贝"
       },
       "metier": "atelier",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/nacline/stade1.png",
         "stade2": "res://assets/creatures/nacline/stade2.png"
@@ -1086,6 +1112,7 @@
         "zh": "台钳蟹"
       },
       "metier": "atelier",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/craboc/stade1.png",
         "stade2": "res://assets/creatures/craboc/stade2.png"
@@ -1127,6 +1154,7 @@
         "zh": "大勺鹈"
       },
       "metier": "cuisine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/pelou/stade1.png",
         "stade2": "res://assets/creatures/pelou/stade2.png"
@@ -1168,6 +1196,7 @@
         "zh": "面包海雀"
       },
       "metier": "cuisine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/macrou/stade1.png",
         "stade2": "res://assets/creatures/macrou/stade2.png"
@@ -1209,6 +1238,7 @@
         "zh": "卷面藻"
       },
       "metier": "cuisine",
+      "habitat": "rivages",
       "images": {
         "stade1": "res://assets/creatures/algumi/stade1.png",
         "stade2": "res://assets/creatures/algumi/stade2.png"
@@ -1250,6 +1280,7 @@
         "zh": "摇筛跳鼠"
       },
       "metier": "mine",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/tamisou/stade1.png",
         "stade2": "res://assets/creatures/tamisou/stade2.png"
@@ -1291,6 +1322,7 @@
         "zh": "播种旱獭"
       },
       "metier": "ferme",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/mottine/stade1.png",
         "stade2": "res://assets/creatures/mottine/stade2.png"
@@ -1332,6 +1364,7 @@
         "zh": "飞瀑岩羊"
       },
       "metier": "ferme",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/arroki/stade1.png",
         "stade2": "res://assets/creatures/arroki/stade2.png"
@@ -1373,6 +1406,7 @@
         "zh": "邮差蓝鸦"
       },
       "metier": "atelier",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/plumail/stade1.png",
         "stade2": "res://assets/creatures/plumail/stade2.png"
@@ -1414,6 +1448,7 @@
         "zh": "风筝鼯鼠"
       },
       "metier": "atelier",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/volin/stade1.png",
         "stade2": "res://assets/creatures/volin/stade2.png"
@@ -1455,6 +1490,7 @@
         "zh": "提灯绒蛾"
       },
       "metier": "atelier",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/lumite/stade1.png",
         "stade2": "res://assets/creatures/lumite/stade2.png"
@@ -1496,6 +1532,7 @@
         "zh": "织带蛛"
       },
       "metier": "atelier",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/filili/stade1.png",
         "stade2": "res://assets/creatures/filili/stade2.png"
@@ -1537,6 +1574,7 @@
         "zh": "风磨栗鼠"
       },
       "metier": "cuisine",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/pistoupi/stade1.png",
         "stade2": "res://assets/creatures/pistoupi/stade2.png"
@@ -1578,6 +1616,7 @@
         "zh": "雪绒茶壶"
       },
       "metier": "cuisine",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/edelune/stade1.png",
         "stade2": "res://assets/creatures/edelune/stade2.png"
@@ -1619,6 +1658,7 @@
         "zh": "打蛋云"
       },
       "metier": "cuisine",
+      "habitat": "hauteurs",
       "images": {
         "stade1": "res://assets/creatures/moussel/stade1.png",
         "stade2": "res://assets/creatures/moussel/stade2.png"

@@ -1386,6 +1386,13 @@ func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 	carte.detail = carte.variantes
 	carte.precision = carte.variantes
 	carte.statut = Langues.texte(CLES_ETATS[carte.etat])
+	# Où aller la chercher : une sauvage ne passe que dans son décor.
+	if carte.etat != Etat.OBTENUE and carte.fiche.has("habitat"):
+		var cartes: PackedStringArray = []
+		for numero: int in partie.aventure.cartes_du_biome(carte.fiche.habitat):
+			cartes.append(str(numero))
+		carte.statut += "\n" + Langues.texte("COLLECTION_HABITAT",
+			[Langues.texte("BIOME_" + str(carte.fiche.habitat).to_upper()), ", ".join(cartes)])
 	if aspects > 0:
 		var mons := carte.nombre - aspects
 		var texte := "Steam ×%d" % aspects

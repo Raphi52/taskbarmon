@@ -71,6 +71,10 @@
     "duree_secondes": 120,
     "gain_potentiel": 5
   },
+  "chasse": {
+    "_lisez_moi": "Tirage de l'espèce d'un œuf ou d'une sauvage. Une espèce jamais obtenue, et absente des œufs en cours, compte 'poids_manquante' fois (entier ; 1 = toutes égales). Une sauvage vient de l'habitat (especes.json) de la carte explorée ; un œuf peut donner toutes les espèces.",
+    "poids_manquante": 3
+  },
   "sauvages": {
     "premier_passage_secondes": 90,
     "intervalle_min_minutes": 20,

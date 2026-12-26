@@ -28,13 +28,17 @@ func _fin() -> void:
 	TranslationServer.set_locale(langue)
 
 
+static func _largeur(b: Button) -> float:
+	return b.get_theme_font("font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+
+
 ## Aucun texte ne déborde de sa place, aucune cible ne sort du panneau.
 static func debordements(page: Control) -> Array[String]:
 	var ecarts: Array[String] = []
 	var panneau := Rect2(Vector2.ZERO, Panneau.TAILLE)
 	for c: Control in page.find_children("*", "Control", true, false):
 		# Une grille dépasse de sa fenêtre de défilement, c'est son rôle.
-		var defile := c is ScrollBar or c is GridContainer or c.get_parent() is GridContainer
+		var defile := c is ScrollBar or c is GridContainer or c.get_parent() is GridContainer or c.get_parent() is ScrollContainer
 		if not c.is_visible_in_tree() or defile or c.size.x < 3.0 or c.size.y < 3.0:
 			continue
 		var texte: String = str(c.get("text")) if c is Label or c is Button else ""
@@ -43,9 +47,22 @@ static func debordements(page: Control) -> Array[String]:
 		if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF:
 			if c.get_line_count() * c.get_line_height() > c.size.y:
 				ecarts.append("trop haut : " + texte)
+		elif c is Button and c.clip_text and _largeur(c) > c.size.x - c.get_theme_stylebox("normal").get_minimum_size().x + 0.5:
+			ecarts.append("texte coupé : " + texte)
+		elif c is Button and texte != "" and c.get_combined_minimum_size().y > c.size.y + 0.5:
+			ecarts.append("bouton trop bas : " + texte)
 		elif texte != "" and c.get_combined_minimum_size().x > c.size.x + 0.5:
 			ecarts.append("trop large (%.0f > %.0f) : %s" % [c.get_combined_minimum_size().x, c.size.x, texte])
 	return ecarts
+
+
+## Les textes sous 11 px : la règle de lisibilité de toutes les pages.
+static func petits(page: Control) -> Array[String]:
+	var trouves: Array[String] = []
+	for c: Control in page.find_children("*", "Control", true, false):
+		if (c is Label or c is Button) and c.is_visible_in_tree() and c.text != "" and c.get_theme_font_size("font_size") < 11:
+			trouves.append("%s (%d px)" % [c.text, c.get_theme_font_size("font_size")])
+	return trouves
 
 
 func _verifier_soldes(etat: String, oeufs_chauffes: int, festin: bool) -> void:
@@ -138,6 +155,7 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 					affiches[vue.titre.text] = vue.compte.text
 			verifier_egal(affiches, attendus, "tous les ingrédients et leurs stocks " + contexte)
 			verifier_egal(debordements(a), [] as Array[String], "place des textes " + contexte)
+			verifier_egal(petits(a), [] as Array[String], "textes lisibles " + contexte)
 			cas._cliquer(a.fabriquer)
 			numero += 1
 			verifier(a.commandes[0].ligne.visible and a.commandes[0].titre.text == a.nom.text, "commande visible " + contexte)
@@ -246,6 +264,8 @@ func test_manques_multiples_lisibles_avec_essence() -> void:
 			manques.append("3 " + Langues.ressource("essence_hauteurs"))
 			var attendu := Langues.texte("ATELIER_MANQUE", [" + ".join(manques)])
 			verifier_egal(a.fabriquer.text.replace("\n", " "), attendu, "manques complets " + code)
+			verifier_egal(debordements(a), [] as Array[String], "manques entiers " + code)
+			verifier_egal(a.fabriquer.size, Vector2(308, 50), "le bouton garde sa place " + code)
 			verifier(a.fabriquer.get_theme_font_size("font_size") >= 14 and a.fabriquer.text.count("\n") <= 1,
 				"manques lisibles " + code + " " + attendu)
 	_fin()
@@ -511,10 +531,13 @@ func _verifier_chance(rang: int, part: int, contexte: String) -> void:
 	verifier_egal(nom.text, qualite, "nom " + contexte)
 	verifier_egal(valeur.tooltip_text, qualite + "\n" + bonus, "infobulle " + contexte)
 	var boite := valeur.get_theme_stylebox("normal") as StyleBoxFlat
-	verifier_egal(boite.border_color, Objets.couleur(rang), "bord " + contexte)
+	# À 0 %, l'étiquette s'éteint sans perdre sa lisibilité (contraste vérifié plus bas).
+	verifier_egal(boite.border_color == Objets.couleur(rang), part > 0, "bord de la qualité, éteint à 0 % " + contexte)
+	verifier_egal(boite.bg_color == Panneau.Atelier.Style.ETEINT, part == 0, "fond éteint à 0 % seulement " + contexte)
+	verifier(nom.get_theme_font_size("font_size") >= 11, "nom lisible " + contexte)
 	var fond := boite.bg_color * valeur.modulate * valeur.self_modulate
 	var marge := 3 * valeur.get_global_transform().get_scale().x
-	verifier(valeur.get_global_rect().grow(-marge).encloses(nom.get_global_rect()), "nom dans le cadre " + contexte)
+	verifier(valeur.get_global_rect().grow(-marge).encloses(nom.get_global_rect()), "nom dans le cadre %s %s %s" % [contexte, valeur.get_global_rect(), nom.get_global_rect()])
 	if not is_equal_approx(fond.a, 1.0):
 		verifier(false, "fond translucide sous le pourcentage et le nom " + contexte)
 		return
@@ -527,7 +550,6 @@ func _verifier_chance(rang: int, part: int, contexte: String) -> void:
 		var lettres := fond.blend(encre).srgb_to_linear().get_luminance()
 		var contraste := (maxf(papier, lettres) + 0.05) / (minf(papier, lettres) + 0.05)
 		verifier(contraste >= 4.5, "%s %s contraste %.2f" % [contexte, texte.text, contraste])
-		verifier((lettres > papier) == (part == 0), "contraste inversé à 0 % " + contexte)
 
 
 func test_dernieres_pieces_et_acces_au_village() -> void:

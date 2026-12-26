@@ -513,7 +513,11 @@ func _construire() -> void:
 	fiche_mon = FicheMon.new(partie)
 	mon_equipe = MonEquipe.new(partie)
 	mon_equipe.voir_duels.connect(_ouvrir_duels)
-	mon_equipe.voir_fiche.connect(ouvrir_fiche)
+	fiche_mon.detaillee.collection = collection
+	fiche_mon.voir_inventaire.connect(_ouvrir_inventaire)
+	mon_equipe.voir_fiche.connect(func(uid: int) -> void:
+		ouvrir_fiche(uid)
+		fiche_mon.montrer_propriete())
 	mon_equipe.voir_competences.connect(func(uid: int) -> void:
 		ouvrir_fiche(uid)
 		fiche_mon.competences.pressed.emit())

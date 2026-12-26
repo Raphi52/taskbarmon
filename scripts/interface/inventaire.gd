@@ -17,20 +17,28 @@ const Village := preload("res://scripts/interface/village.gd")
 const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
+## La page occupe tout le panneau (scripts/interface/panneau.gd, ZONE_PAGE).
+var page_refaite := true
+
 const COLONNES := 8
 const RANGEES := 3
-const COTE := 62
+const COTE := 56
 const ECART := 6
-const PANNEAUX := [Rect2(12, 10, 222, 521), Rect2(242, 10, 322, 521), Rect2(572, 10, 592, 521)]
-const FICHE := Rect2(584, 314, 568, 205)
+const CARTE_MONS := Rect2(112, 62, 206, 528)
+const CARTE_STATS := Rect2(328, 372, 310, 218)
+const CARTE_SAC := Rect2(648, 62, 538, 262)
+const FICHE := Rect2(648, 332, 538, 258)
+const CARTES := [CARTE_MONS, CARTE_STATS, CARTE_SAC, FICHE]
 ## Trois cases de chaque côté du Mon, dans l'ordre d'Objets.PLACES. Le dessin pâle dit ce qui manque.
 const CASES_PAR_COTE := 3
-const COTE_TENUE := 66
+const COTE_TENUE := 62
+const PIED_MON := Vector2(483, 338)
+const TAILLE_MON := 196.0
 ## Ce qui reste à la créature entre les deux colonnes.
-const LARGEUR_MON := 156.0
+const LARGEUR_MON := 172.0
 const PRIORITES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
-const HAUSSE := Color("8fe6b4")
-const BAISSE := Color("ffa8a0")
+const HAUSSE := Style.REUSSITE_TEXTE
+const BAISSE := Style.DANGER_TEXTE
 ## À partir de Rare, recycler demande un deuxième clic.
 const RANG_PRECIEUX := 2
 
@@ -66,14 +74,26 @@ var nom_piece: Label
 var qualite: Label
 var effet: Label
 var detail: Label
+var _porte: Label
+## Ce que le Mon porte à cette place, face à la pièce choisie.
+var comparaison: Panel
+var _portee: CaseObjet
+var _choisie: CaseObjet
+var _bonus_porte: Label
+var _bonus_choisi: Label
+var _fleche: Label
+var _titre: Label
 var _aide: Label
 var _titre_mons: Label
+var _besace: TextureRect
 var _nom: Label
 var _role: Label
 var _portrait := Portrait.new()
 var _grille_mons := GridContainer.new()
 var _grille := GridContainer.new()
+var _filtres := Style.Capsule.new()
 var _defilement: ScrollContainer
+var _retour_au_sac := false
 ## Exemplaires exacts dont le recyclage attend un deuxième clic.
 var _a_confirmer: Array[int] = []
 ## Les pièces qu'« Équiper au mieux » mettrait sur ce Mon : elles seules portent la flèche verte.
@@ -82,26 +102,43 @@ var _meilleures := {}
 
 ## Portrait, niveau, place dans l'équipe et couleur des pièces portées.
 class CaseMon extends Button:
+	const TAILLE := Vector2(56, 62)
+	const RAYON := 14
 	var dessin := Portrait.new()
 	var niveau := 0
 	var place_equipe := 0
 	var tenue: Array[int] = []
+	var metier := ""
+	## Pendant un glissé : ce Mon peut recevoir la pièce tenue.
+	var cible := false:
+		set(valeur):
+			cible = valeur
+			_signes.queue_redraw()
 	var _signes := Control.new()
 
-	func _init() -> void:
-		custom_minimum_size = Vector2(60, 60)
+	func _init(p_metier: String) -> void:
+		metier = p_metier
+		custom_minimum_size = TAILLE
 		toggle_mode = true
 		Carnet.rendre_accessible(self)
-		add_theme_stylebox_override("normal", Style.boite(Style.CREME, Style.FAUVE, 2, 12, 0, 0))
-		add_theme_stylebox_override("hover", Style.boite(Style.PECHE_SURVOL, Style.OR, 2, 12, 0, 0))
-		for etat: String in ["pressed", "hover_pressed"]:
-			add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Color("fffbe6"), 4, 12, 0, 0))
+		var fond: Color = Style.METIERS_PALES.get(metier, Style.RAIL_BARRE)
+		for etat: String in ["normal", "pressed", "hover_pressed"]:
+			add_theme_stylebox_override(etat, Style.boite(fond, Color.TRANSPARENT, 0, RAYON, 0, 0))
+		add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.METIERS.get(metier, fond), 0.16), Color.TRANSPARENT, 0, RAYON, 0, 0))
+		add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, RAYON, 0, 0))
 		dessin.process_mode = PROCESS_MODE_DISABLED
-		dessin.position = Vector2(30, 51)
+		dessin.avec_ombre = false
+		dessin.position = Vector2(29, 47)
 		add_child(dessin)
 		_signes.mouse_filter = MOUSE_FILTER_IGNORE
 		_signes.draw.connect(_peindre)
 		add_child(_signes)
+		toggled.connect(_signes.queue_redraw.unbind(1))
+
+	func choisir(oui: bool) -> void:
+		if button_pressed != oui:
+			set_pressed_no_signal(oui)
+			_signes.queue_redraw()
 
 	func relire(p_niveau: int, p_place: int, p_tenue: Array[int]) -> void:
 		if [niveau, place_equipe, tenue] != [p_niveau, p_place, p_tenue]:
@@ -111,24 +148,29 @@ class CaseMon extends Button:
 			_signes.queue_redraw()
 
 	func _peindre() -> void:
-		var police := Style.theme().get_font("font", "Button")
+		var police := Style.fonte(800)
 		var texte := str(niveau)
-		var largeur := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
-		Lisse.rect(_signes, Rect2(58 - largeur, 41, largeur, 17), Style.CONTOUR, 8)
-		_signes.draw_string(police, Vector2(63 - largeur, 54), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.CREME)
+		var largeur := police.get_string_size(texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 10
+		Lisse.rect(_signes, Rect2(TAILLE.x - largeur - 2, TAILLE.y - 17, largeur, 15), Style.RAIL, 7.5)
+		_signes.draw_string(police, Vector2(TAILLE.x - largeur + 3, TAILLE.y - 5.5), texte, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.BLANC)
 		if place_equipe > 0:
-			Lisse.cercle(_signes, Vector2(12, 12), 10, Style.CONTOUR)
-			Lisse.cercle(_signes, Vector2(12, 12), 8.5, Style.OR)
-			_signes.draw_string(police, Vector2(7, 16.5), str(place_equipe), HORIZONTAL_ALIGNMENT_CENTER, 10, 12, Style.CONTOUR)
+			Lisse.cercle(_signes, Vector2(11, 11), 9.5, Style.BLANC)
+			Lisse.cercle(_signes, Vector2(11, 11), 8, Style.JAUNE)
+			_signes.draw_string(police, Vector2(6, 15), str(place_equipe), HORIZONTAL_ALIGNMENT_CENTER, 10, 11, Style.ENCRE)
 		for i: int in tenue.size():
-			var centre := Vector2(8 + 8 * (i % CASES_PAR_COTE), 45 + 8 * floori(float(i) / CASES_PAR_COTE))
-			Lisse.cercle(_signes, centre, 4, Style.CONTOUR)
-			Lisse.cercle(_signes, centre, 2.8, Color("7b6457") if tenue[i] < 0 else Objets.couleur(tenue[i]).lightened(0.2))
+			var centre := Vector2(7 + 8 * (i % CASES_PAR_COTE), 48 + 8 * floori(float(i) / CASES_PAR_COTE))
+			Lisse.cercle(_signes, centre, 3.8, Style.BLANC)
+			Lisse.cercle(_signes, centre, 2.8, Style.ETOILE_VIDE if tenue[i] < 0 else Objets.couleur(tenue[i]))
+		if cible or button_pressed:
+			var anneau := Style.anneau_selection(RAYON)
+			anneau.border_color = Style.REUSSITE if cible else Style.JAUNE
+			_signes.draw_style_box(anneau, Rect2(Vector2.ZERO, TAILLE))
 
 
 func _init(p: Partie) -> void:
 	partie = p
-	size = Vector2(1176, 541)
+	size = Vector2(1200, 602)
+	_titre = Style.titre_page(self)
 	_construire_mons()
 	_construire_tenue()
 	_construire_sac()
@@ -136,43 +178,58 @@ func _init(p: Partie) -> void:
 
 
 func _draw() -> void:
-	for cadre: Rect2 in PANNEAUX:
-		draw_style_box(Style.cuir(), cadre)
-	draw_style_box(Style.boite(Style.CREME, Style.OR, 2, 14, 0, 0), FICHE)
+	for cadre: Rect2 in CARTES:
+		draw_style_box(Style.carte(), cadre)
+	if _retour_au_sac:
+		var anneau := Style.anneau_selection()
+		anneau.border_color = Style.REUSSITE
+		draw_style_box(anneau, CARTE_SAC)
 
 
+## L'anneau d'une case choisie dépasse d'elle : la fenêtre de défilement lui garde quatre pixels tout autour.
 func _liste(cadre: Rect2, grille: GridContainer, colonnes: int, ecart: int) -> ScrollContainer:
 	var defilement := ScrollContainer.new()
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	defilement.follow_focus = true
-	defilement.position = cadre.position
-	defilement.size = cadre.size
+	defilement.position = cadre.position - Vector2(4, 4)
+	defilement.size = cadre.size + Vector2(12, 8)
+	Style.defilement(defilement.get_v_scroll_bar(), false)
+	var marge := MarginContainer.new()
+	marge.mouse_filter = MOUSE_FILTER_PASS
+	for cote: String in ["left", "top", "right", "bottom"]:
+		marge.add_theme_constant_override("margin_" + cote, 4)
 	grille.columns = colonnes
 	grille.add_theme_constant_override("h_separation", ecart)
 	grille.add_theme_constant_override("v_separation", ecart)
-	defilement.add_child(grille)
+	marge.add_child(grille)
+	defilement.add_child(marge)
 	add_child(defilement)
 	return defilement
 
 
 func _construire_mons() -> void:
-	_titre_mons = Pose.texte(self, Rect2(20, 16, 206, 32), 18, Style.OR)
-	_liste(Rect2(26, 52, 204, 466), _grille_mons, 3, 5)
+	_titre_mons = Pose.texte(self, Rect2(124, 70, 182, 28), 16, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_liste(Rect2(122, 104, 180, 474), _grille_mons, 3, 6)
 
 
 func _construire_tenue() -> void:
-	_nom = Pose.texte(self, Rect2(250, 16, 306, 32), 21, Style.CREME)
-	_role = Pose.texte(self, Rect2(250, 46, 306, 22), 14, Style.OR)
-	var sol := Pose.image(self, Rect2(325, 252, 156, 46), Style.illustration("socle"))
-	sol.stretch_mode = TextureRect.STRETCH_SCALE
+	_nom = Pose.texte(self, Rect2(328, 58, 310, 34), 26, Style.BLANC)
+	Style.texte_clair(_nom, 26, 800)
+	_role = Pose.texte(self, Rect2(328, 94, 310, 22), 13, Style.BLANC)
+	Style.pastille_sombre(_role, 13)
+	var socle := Style.Socle.new(0.8)
+	socle.size = Vector2(290, 90)
+	socle.position = PIED_MON - socle.size / 2 - Vector2(0, 8)
+	add_child(socle)
 	_portrait.process_mode = PROCESS_MODE_DISABLED
-	_portrait.position = Vector2(403, 274)
+	_portrait.avec_ombre = false
+	_portrait.position = PIED_MON
 	add_child(_portrait)
 	for place: String in Objets.PLACES:
 		var rang := places.size()
 		var c := CaseObjet.new(COTE_TENUE)
 		c.name = place
-		c.position = Vector2(257 if rang < CASES_PAR_COTE else 483, 78 + 80 * (rang % CASES_PAR_COTE))
+		c.position = Vector2(332 if rang < CASES_PAR_COTE else 572, 128 + 78 * (rang % CASES_PAR_COTE))
 		c.pressed.connect(_choisir_place.bind(place))
 		c.gui_input.connect(_geste_place.bind(place))
 		c.set_drag_forwarding(_saisir_place.bind(place), _accepte.bind(place), _recevoir)
@@ -180,65 +237,128 @@ func _construire_tenue() -> void:
 		places[place] = c
 	for i: int in Partie.Caracteristiques.APTITUDES.size():
 		var cle: String = Partie.Caracteristiques.APTITUDES[i]
-		var haut := 330 + 25 * i
-		Pose.image(self, Rect2(262, haut + 1, 22, 22), Objets.icone_effet(cle))
-		var titre := Pose.texte(self, Rect2(292, haut, 100, 24), 14, Style.CREME, false, HORIZONTAL_ALIGNMENT_LEFT)
-		var valeur := Pose.texte(self, Rect2(386, haut, 160, 24), 15, Style.CREME, true, HORIZONTAL_ALIGNMENT_RIGHT)
-		valeurs[cle] = {"titre": titre, "valeur": valeur}
-	au_mieux = Pose.bouton(self, Rect2(258, 464, 186, 52), _equiper_au_mieux, 15, Color("9ceac4"))
-	tout_retirer = Pose.bouton(self, Rect2(450, 464, 98, 52), _tout_retirer, 13)
+		var haut := 382 + 25 * i
+		Pose.image(self, Rect2(340, haut + 1, 22, 22), Objets.icone_effet(cle))
+		var titre := Pose.texte(self, Rect2(368, haut, 96, 24), 13, Style.ENCRE, false, HORIZONTAL_ALIGNMENT_LEFT)
+		# Deux barres l'une sur l'autre : la pâle dépasse de ce que la pièce fait gagner ou perdre.
+		var teinte: Color = Style.METIERS.get(cle, Style.COMBAT)
+		var ecart := _barre(Rect2(468, haut + 8, 62, 8), teinte.lerp(Style.BLANC, 0.55), Style.RAIL_BARRE)
+		var barre := _barre(Rect2(468, haut + 8, 62, 8), teinte, Color.TRANSPARENT)
+		var valeur := Pose.texte(self, Rect2(534, haut, 92, 24), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT)
+		valeurs[cle] = {"titre": titre, "valeur": valeur, "barre": barre, "ecart": ecart}
+	au_mieux = Pose.bouton(self, Rect2(340, 520, 180, 48), _equiper_au_mieux)
+	Style.bouton_principal(au_mieux)
+	tout_retirer = Pose.bouton(self, Rect2(528, 520, 98, 48), _tout_retirer)
+	Style.bouton_secondaire(tout_retirer)
+
+
+func _barre(cadre: Rect2, couleur: Color, fond: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	Style.barre(b, couleur, fond)
+	b.position = cadre.position
+	b.size = cadre.size
+	b.max_value = 1.0
+	b.step = 0.0
+	add_child(b)
+	return b
 
 
 func _construire_sac() -> void:
-	var x := 590
+	_filtres.position = Vector2(836, 14)
+	_filtres.size = Vector2(252, 36)
+	add_child(_filtres)
 	for cle: String in [""] + Objets.PLACES.keys():
-		var large := 72 if cle == "" else 42
-		var b := Pose.bouton(self, Rect2(x, 19, large, 40), _filtrer.bind(cle), 15)
-		b.toggle_mode = true
+		var b := _filtres.ajouter("", _filtrer.bind(cle))
+		Pose.Carnet.rendre_accessible(b)
+		b.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.JAUNE, 2, 15, 0, 0))
 		if cle != "":
+			for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+				var forme := b.get_theme_stylebox(etat)
+				forme.content_margin_left = 1
+				forme.content_margin_right = 1
 			b.icon = Objets.illustration(Objets.PLACES[cle])
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.add_theme_constant_override("icon_max_width", 32)
+			b.add_theme_constant_override("icon_max_width", 28)
 		onglets[cle] = b
-		x += large + 4
-	tout_fusionner = Pose.bouton(self, Rect2(946, 19, 200, 40), _tout_fusionner, 15, Style.OR)
-	prix_lot = Pose.texte(self, Rect2(590, 59, 556, 55), 13, Style.CREME)
-	_defilement = _liste(Rect2(590, 114, 568, RANGEES * COTE + (RANGEES - 1) * ECART), _grille, COLONNES, ECART)
+	_defilement = _liste(Rect2(660, 74, COLONNES * COTE + (COLONNES - 1) * ECART + 12, RANGEES * COTE + (RANGEES - 1) * ECART),
+		_grille, COLONNES, ECART)
 	_defilement.set_drag_forwarding(Callable(), _accepte_retrait, _recevoir_retrait)
+	prix_lot = Pose.texte(self, Rect2(662, 260, 344, 60), 13, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	prix_lot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tout_fusionner = Pose.bouton(self, Rect2(1014, 267, 160, 46), _tout_fusionner)
+	Style.bouton_secondaire(tout_fusionner)
 
 
 func _construire_fiche() -> void:
-	apercu = CaseObjet.new(66)
-	apercu.position = FICHE.position + Vector2(26, 8)
-	apercu.mouse_filter = MOUSE_FILTER_IGNORE
-	apercu.focus_mode = FOCUS_NONE
-	add_child(apercu)
-	cadenas = Pose.bouton(self, Rect2(594, 392, 98, 34), _basculer_cadenas, 12)
-	var x := FICHE.position.x + 116
-	nom_piece = Pose.texte(self, Rect2(x, 315, 246, 27), 18, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
-	qualite = Pose.texte(self, Rect2(x, 342, 246, 23), 14, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)
-	effet = Pose.texte(self, Rect2(x, 365, 246, 23), 15, Color("20634f"), true, HORIZONTAL_ALIGNMENT_LEFT)
-	detail = Pose.texte(self, Rect2(x, 388, 246, 40), 13, Style.CONTOUR, false, HORIZONTAL_ALIGNMENT_LEFT)
+	apercu = _case_muette(106, FICHE.position + Vector2(14, 14))
+	var x := FICHE.position.x + 132
+	nom_piece = Pose.texte(self, Rect2(x, 339, 200, 30), 20, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	qualite = Pose.texte(self, Rect2(x, 370, 200, 20), 13, Style.ENCRE)
+	_porte = Pose.texte(self, Rect2(x, 391, 200, 17), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	effet = Pose.texte(self, Rect2(x, 392, 200, 22), 16, Style.REUSSITE_TEXTE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	detail = Pose.texte(self, Rect2(x, 414, 200, 38), 13, Style.SECONDAIRE, false, HORIZONTAL_ALIGNMENT_LEFT)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	equiper = Pose.bouton(self, Rect2(952, 323, 190, 46), _equiper, 15, Color("9ceac4"))
-	Pose.bouton(self, Rect2(594, 433, 270, 77), _affuter, 14, Color("9ceac4"), affuter)
-	Pose.bouton(self, Rect2(872, 433, 270, 77), _fusionner, 14, Style.OR, fusionner)
-	Pose.bouton(self, Rect2(952, 376, 190, 50), _recycler.bind(false), 14, Style.CREME, recycler)
+	_construire_comparaison()
+	equiper = Pose.bouton(self, Rect2(988, 346, 186, 48), _equiper)
+	Style.bouton_principal(equiper)
+	Pose.bouton(self, Rect2(988, 400, 186, 50), _recycler.bind(false), 14, Style.BLANC, recycler)
+	Style.bouton_danger(recycler)
+	Pose.bouton(self, Rect2(1134, 400, 40, 50), _recycler.bind(true), 14, Style.BLANC, recycler_pile)
+	Style.bouton_danger(recycler_pile)
+	cadenas = Pose.bouton(self, Rect2(988, 456, 186, 36), _basculer_cadenas)
+	Style.bouton_secondaire(cadenas, 13)
+	Pose.bouton(self, Rect2(660, 502, 253, 76), _affuter, 14, Style.BLANC, affuter)
+	Pose.bouton(self, Rect2(921, 502, 253, 76), _fusionner, 14, Style.BLANC, fusionner)
+	for b: Button in [affuter, fusionner]:
+		Style.bouton_secondaire(b)
+	# La police s'ajuste à la place : un libellé long n'élargit jamais son bouton.
+	for b: Button in [affuter, cadenas, equiper, fusionner, recycler, recycler_pile]:
+		b.clip_text = true
 	# Le libellé monte, les ressources rendues prennent la moitié basse du bouton.
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		recycler.get_theme_stylebox(etat).content_margin_bottom = 22
+		recycler.get_theme_stylebox(etat).content_margin_bottom = 23
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		for cote: String in ["left", "right"]:
+			recycler_pile.get_theme_stylebox(etat).set("content_margin_" + cote, 2)
 	for i: int in 3:
 		var part := Control.new()
 		part.mouse_filter = MOUSE_FILTER_IGNORE
 		recycler.add_child(part)
-		rendus.append({"part": part, "image": Pose.image(part, Rect2(0, 24, 19, 19)),
-			"texte": Pose.texte(part, Rect2(20, 23, 36, 20), 13, Style.CONTOUR, true, HORIZONTAL_ALIGNMENT_LEFT)})
-	Pose.bouton(self, Rect2(1090, 376, 52, 50), _recycler.bind(true), 14, Style.CREME, recycler_pile)
-	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 14), Vector2(492, 88)), 16, Style.CONTOUR)
+		rendus.append({"part": part, "image": Pose.image(part, Rect2(0, 26, 18, 18)),
+			"texte": Pose.texte(part, Rect2(20, 25, 36, 20), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)})
+		# Sa place change avec la pile : la largeur du texte d'avant ne doit pas la retenir.
+		rendus[i].texte.clip_text = true
+	_besace = Pose.image(self, Rect2(FICHE.get_center().x - 48, FICHE.position.y + 18, 96, 96), Objets.illustration(Objets.PLACES.dos))
+	_aide = Pose.texte(self, Rect2(FICHE.position + Vector2(40, 122), Vector2(458, 60)), 16, Style.ENCRE)
 	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fabriquer = Pose.bouton(self, Rect2(758, 456, 220, 46), func() -> void: fabrication.emit(), 16, Style.OR)
+	fabriquer = Pose.bouton(self, Rect2(FICHE.get_center().x - 120, FICHE.end.y - 64, 240, 46), func() -> void: fabrication.emit())
+	Style.bouton_principal(fabriquer)
+
+
+func _case_muette(cote: float, place: Vector2, parent: Control = self) -> CaseObjet:
+	var c := CaseObjet.new(cote)
+	c.position = place
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.focus_mode = FOCUS_NONE
+	parent.add_child(c)
+	return c
+
+
+func _construire_comparaison() -> void:
+	comparaison = Panel.new()
+	comparaison.position = Vector2(662, 458)
+	comparaison.size = Vector2(318, 34)
+	comparaison.mouse_filter = MOUSE_FILTER_IGNORE
+	comparaison.add_theme_stylebox_override("panel", Style.boite(Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 14, 0, 0))
+	add_child(comparaison)
+	_portee = _case_muette(28, Vector2(4, 3), comparaison)
+	_bonus_porte = Pose.texte(comparaison, Rect2(37, 0, 108, 34), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+	_fleche = Pose.texte(comparaison, Rect2(146, 0, 22, 34), 16, Style.ENCRE)
+	_fleche.text = "→"
+	_choisie = _case_muette(28, Vector2(172, 3), comparaison)
+	_bonus_choisi = Pose.texte(comparaison, Rect2(205, 0, 108, 34), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 # --- Choisir ------------------------------------------------------------------------------------------------------
@@ -318,16 +438,39 @@ func _geste_place(evt: InputEvent, place: String) -> void:
 
 
 func _saisir(source: Control, id: int) -> Dictionary:
-	var image := TextureRect.new()
-	image.texture = Objets.illustration(partie.atelier.pieces[id])
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.size = Vector2(58, 58)
-	image.position = Vector2(-29, -29)
 	var support := Control.new()
-	support.add_child(image)
+	# L'aperçu vit hors de la page : sans cela, l'image réduite perdrait son lissage.
+	support.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var tenue := _case_muette(COTE_TENUE, Vector2.ONE * -COTE_TENUE / 2.0, support)
+	tenue.afficher(Objets.illustration(partie.atelier.pieces[id]), partie.atelier.rang(id))
+	tenue.pivot_offset = tenue.size / 2
+	tenue.rotation = deg_to_rad(-6)
+	tenue.modulate.a = 0.92
 	source.set_drag_preview(support)
 	_viser(id)
 	return {"piece": id}
+
+
+## Pendant le glissé, un anneau vert entoure chaque endroit qui prendrait la pièce ; les autres places pâlissent.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_DRAG_BEGIN and is_visible_in_tree():
+		_montrer_cibles(get_viewport().gui_get_drag_data())
+	elif quoi == NOTIFICATION_DRAG_END:
+		_montrer_cibles(null)
+
+
+func _montrer_cibles(donnees: Variant) -> void:
+	var tenue := _piece_glissee(donnees) != 0
+	for place: String in places:
+		var c: CaseObjet = places[place]
+		c.cible = _accepte(Vector2.ZERO, donnees, place)
+		c.modulate.a = 0.45 if tenue and not c.cible else 1.0
+	for id: int in mons:
+		mons[id].cible = _accepte_mon(Vector2.ZERO, donnees, id)
+	var retour := _accepte_retrait(Vector2.ZERO, donnees)
+	if _retour_au_sac != retour:
+		_retour_au_sac = retour
+		queue_redraw()
 
 
 func _saisir_case(_point: Vector2, c: CaseObjet) -> Variant:
@@ -528,7 +671,7 @@ func _ranger(a: Dictionary, b: Dictionary) -> bool:
 
 func _case_mon(id: int) -> CaseMon:
 	if not mons.has(id):
-		var neuve := CaseMon.new()
+		var neuve := CaseMon.new(str(partie.especes[partie.trouver(id).espece].get("metier", "")))
 		neuve.name = "Mon%d" % id
 		neuve.pressed.connect(choisir.bind(id))
 		neuve.set_drag_forwarding(Callable(), _accepte_mon.bind(id), _recevoir_mon.bind(id))
@@ -538,6 +681,7 @@ func _case_mon(id: int) -> CaseMon:
 
 
 func _actualiser_mons() -> void:
+	_titre.text = Langues.texte("ONGLET_INVENTAIRE")
 	_titre_mons.text = Langues.texte("INV_MONS", [partie.creatures.size()])
 	var liste := partie.creatures.duplicate()
 	liste.sort_custom(_ranger)
@@ -548,12 +692,12 @@ func _actualiser_mons() -> void:
 		var b := _case_mon(c.uid)
 		if b.get_index() != i:
 			_grille_mons.move_child(b, i)
-		Village.portrait(partie, b.dessin, c, 42)
+		Village.portrait(partie, b.dessin, c, 44)
 		var tenue: Array[int] = []
 		for place: String in places:
 			tenue.append(partie.atelier.rang(c.equipements[place]) if c.equipements[place] != 0 else -1)
 		b.relire(c.niveau, partie.aventuriers.find(c.uid) + 1, tenue)
-		b.set_pressed_no_signal(c.uid == uid)
+		b.choisir(c.uid == uid)
 		b.tooltip_text = "%s #%d\n%s · %s" % [_nom_de(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]), _occupation(c)]
 		b.accessibility_name = b.tooltip_text.replace("\n", " · ")
 	for id: int in mons.keys():
@@ -572,12 +716,14 @@ func _occupation(c: Dictionary) -> String:
 
 func _actualiser_tenue(c: Dictionary) -> void:
 	_nom.text = _nom_de(c)
-	_role.text = Langues.texte("FICHE_NIVEAU", [c.niveau]) + " · " + _occupation(c)
+	Pose.ajuster(_nom, 26)
+	_etiqueter(_role, Langues.texte("FICHE_NIVEAU", [c.niveau]) + " · " + _occupation(c), 13, 310)
+	_role.position.x = 483 - _role.size.x / 2
 	# Une bête large doit tenir entre les deux colonnes de cases.
-	Village.portrait(partie, _portrait, c, 184)
+	Village.portrait(partie, _portrait, c, TAILLE_MON)
 	if _portrait.texture != null:
 		var taille := _portrait.texture.get_size()
-		_portrait.scale *= minf(1.0, LARGEUR_MON * taille.y / (184.0 * taille.x))
+		_portrait.scale *= minf(1.0, LARGEUR_MON * taille.y / (TAILLE_MON * taille.x))
 	_meilleures.clear()
 	for place: String in places:
 		var id: int = c.equipements[place]
@@ -596,11 +742,20 @@ func _actualiser_tenue(c: Dictionary) -> void:
 			_meilleures[meilleure] = true
 	au_mieux.text = Langues.texte("INV_AU_MIEUX")
 	au_mieux.tooltip_text = Langues.texte("INV_AU_MIEUX_AIDE")
-	Pose.ajuster_bouton(au_mieux, 15)
+	Pose.ajuster_bouton(au_mieux, 16)
 	Style.desactiver(au_mieux, _meilleures.is_empty())
 	tout_retirer.text = Langues.texte("INV_TOUT_RETIRER")
 	Pose.ajuster_bouton(tout_retirer, 13)
 	Style.desactiver(tout_retirer, c.equipements == Partie.Atelier.TENUE_VIDE)
+
+
+## Une étiquette ronde prend la largeur de son texte, puis réduit la police.
+static func _etiqueter(l: Label, texte: String, taille: int, largeur: float) -> void:
+	l.text = texte
+	l.size.x = largeur - 14
+	Pose.ajuster(l, taille)
+	l.size.x = 0
+	l.size.x = minf(largeur, l.get_combined_minimum_size().x)
 
 
 ## En aventure, les forces du parcours. Au village, le rendement. Les valeurs futures sont celles du jeu.
@@ -614,6 +769,7 @@ func _actualiser_valeurs(c: Dictionary) -> void:
 	var futures := actuelles
 	if piece != 0 and partie.porteur(piece) != uid:
 		futures = _forces(partie.avec_piece(c, partie.atelier.emplacement(piece), piece))
+	var echelle: float = 1.15 * maxf(0.1, maxf(actuelles.values().max(), futures.values().max()))
 	for cle: String in valeurs:
 		var note: Label = valeurs[cle].valeur
 		valeurs[cle].titre.text = Village.nom(cle) + (Village.baisse_du_role(partie, c.priorite, cle) if en_aventure else "")
@@ -622,7 +778,11 @@ func _actualiser_valeurs(c: Dictionary) -> void:
 			note.text = Langues.nombre(actuelles[cle], 1)
 		else:
 			note.text = "%s → %s" % [Langues.nombre(actuelles[cle], 1), Langues.nombre(futures[cle], 1)]
-		note.add_theme_color_override("font_color", Style.CREME if is_zero_approx(ecart) else (HAUSSE if ecart > 0 else BAISSE))
+		Pose.ajuster(note, 14)
+		Pose.ajuster(valeurs[cle].titre, 13)
+		valeurs[cle].barre.value = minf(actuelles[cle], futures[cle]) / echelle
+		valeurs[cle].ecart.value = maxf(actuelles[cle], futures[cle]) / echelle
+		note.add_theme_color_override("font_color", Style.ENCRE if is_zero_approx(ecart) else (HAUSSE if ecart > 0 else BAISSE))
 
 
 func _nom_piece(id: int) -> String:
@@ -643,9 +803,9 @@ func _case(i: int) -> CaseObjet:
 		neuve.pressed.connect(_choisir_case.bind(neuve))
 		neuve.gui_input.connect(_geste_case.bind(neuve))
 		neuve.set_drag_forwarding(_saisir_case.bind(neuve), _accepte_retrait, _recevoir_retrait)
-		var rang := Pose.texte(neuve, Rect2(3, COTE - 22, 27, 19), 12, Style.CREME)
+		var rang := Pose.texte(neuve, Rect2(2, COTE - 19, 27, 17), 11, Style.BLANC)
 		rang.name = "Affutage"
-		rang.add_theme_stylebox_override("normal", Style.boite(Style.CONTOUR, Style.OR, 1, 8, 0, 0))
+		rang.add_theme_stylebox_override("normal", Style.boite(Style.INFO_TEXTE, Style.BLANC, 1, 8, 0, 0))
 		_grille.add_child(neuve)
 		cases.append(neuve)
 	return cases[i]
@@ -656,7 +816,9 @@ func _actualiser_sac() -> void:
 		onglets[cle].set_pressed_no_signal(cle == filtre)
 		onglets[cle].tooltip_text = Langues.texte("INV_TOUT") if cle == "" else Objets.emplacement(cle)
 		onglets[cle].accessibility_name = onglets[cle].tooltip_text
-	onglets[""].text = Langues.texte("INV_TOUT")
+	_filtres.ecrire(0, Langues.texte("INV_TOUT"))
+	for i: int in range(1, _filtres.boutons.size()):
+		_filtres.boutons[i].size_flags_stretch_ratio = 31
 	_lot_affiche = partie.prevoir_fusions()
 	var possibles: int = _lot_affiche.nombre
 	tout_fusionner.text = Langues.texte("INV_TOUT_FUSIONNER") + ("  ·  %d" % possibles if possibles > 0 else "")
@@ -674,7 +836,8 @@ func _actualiser_sac() -> void:
 		var manque := Langues.manques(suivant, reste)
 		prix_lot.text += "\n" + Langues.texte("INV_MANQUE_SUIVANT" if possibles > 0 else "ATELIER_MANQUE",
 			[Langues.quantites(manque, 0, true)])
-	Pose.ajuster(prix_lot, 13)
+	_ajuster_paragraphe(prix_lot, 13)
+	Pose.ajuster_bouton(tout_fusionner, 14)
 	tout_fusionner.tooltip_text = aide if prix_lot.text == aide else prix_lot.text + "\n" + aide
 	tout_fusionner.accessibility_name = tout_fusionner.text + " · " + prix_lot.text
 	Style.desactiver(tout_fusionner, possibles == 0)
@@ -690,11 +853,20 @@ func _actualiser_sac() -> void:
 		marque.visible = rang > 0
 		if marque.visible:
 			marque.text = "+%d" % rang
-			marque.position.x = 3 if b.contenu.porteur == 0 else COTE - 30
+			marque.position.x = 2 if b.contenu.porteur == 0 else COTE - 29
 		if b.contenu.is_empty():
 			_vider_case(b)
 		else:
 			_remplir_case(b)
+
+
+static func _ajuster_paragraphe(l: Label, taille: int, hauteur := 0.0) -> void:
+	hauteur = l.size.y if hauteur == 0.0 else hauteur
+	l.add_theme_font_size_override("font_size", taille)
+	while taille > 11 and l.get_line_count() * l.get_line_height() > hauteur:
+		taille -= 1
+		l.add_theme_font_size_override("font_size", taille)
+	l.size.y = hauteur
 
 
 func _vider_case(b: CaseObjet) -> void:
@@ -726,10 +898,14 @@ func _remplir_case(b: CaseObjet) -> void:
 func _actualiser_fiche(c: Dictionary) -> void:
 	for controle: Control in [apercu, cadenas, nom_piece, qualite, effet, detail, equiper, affuter, fusionner, recycler, recycler_pile]:
 		controle.visible = piece != 0
+	_porte.visible = false
+	comparaison.visible = piece != 0
+	_besace.visible = piece == 0
 	_aide.visible = piece == 0
 	fabriquer.visible = piece == 0
 	if piece == 0:
 		_aide.text = Langues.texte("INV_VIDE" if partie.atelier.pieces.is_empty() else "INV_AIDE")
+		_ajuster_paragraphe(_aide, 16)
 		fabriquer.text = Langues.texte("ONGLET_ATELIER") + " →"
 		return
 	var a := partie.atelier
@@ -737,15 +913,11 @@ func _actualiser_fiche(c: Dictionary) -> void:
 	var modele: Dictionary = a.recettes[groupe.recette]
 	apercu.afficher(Objets.illustration(groupe.recette), groupe.rang)
 	nom_piece.text = _nom_piece(piece)
-	Pose.ajuster(nom_piece, 18)
-	qualite.text = Objets.qualite(groupe.rang, a.qualites) + " · " + Objets.emplacement(modele.emplacement)
-	qualite.add_theme_color_override("font_color", Objets.couleur(groupe.rang).darkened(0.42))
+	Style.pastille(qualite, Style.QUALITES_PALES[groupe.rang], Style.QUALITES_TEXTES[groupe.rang])
+	_etiqueter(qualite, Objets.qualite(groupe.rang, a.qualites) + " · " + Objets.emplacement(modele.emplacement), 13, 200)
 	effet.text = Objets.bonus(modele, a.bonus_piece(piece))
-	Pose.ajuster(effet, 15)
 	detail.text = Objets.detail(groupe.recette)
-	if groupe.porteur != 0 and groupe.porteur != uid:
-		qualite.text += " · " + Langues.texte("TENUE_PORTE", [_nom_de(partie.fiche(groupe.porteur))])
-	Pose.ajuster(qualite, 14)
+	_actualiser_comparaison(c, groupe, modele)
 	cadenas.text = Langues.texte("INV_OUVRIR" if a.verrous.has(piece) else "INV_FERMER")
 	cadenas.tooltip_text = Langues.texte("INV_CADENAS_AIDE")
 	Pose.ajuster_bouton(cadenas, 13)
@@ -753,6 +925,53 @@ func _actualiser_fiche(c: Dictionary) -> void:
 	_actualiser_affutage(groupe)
 	_actualiser_fusion(groupe)
 	_actualiser_recyclage(groupe)
+
+
+## Portée par ce Mon, la pièce dit sur qui elle est ; sinon elle se mesure à celle qu'il porte à la même place.
+func _actualiser_comparaison(c: Dictionary, groupe: Dictionary, modele: Dictionary) -> void:
+	var a := partie.atelier
+	var sienne: bool = groupe.porteur == uid
+	if groupe.porteur != 0:
+		_porte.text = Langues.texte("TENUE_PORTE", [_nom_de(partie.fiche(groupe.porteur))])
+		Pose.ajuster(_porte, 12)
+		_porte.show()
+	# « Sur X » ajoute une ligne : le reste se resserre pour garder les deux lignes du détail.
+	var serre := _porte.visible
+	Pose.ajuster(nom_piece, 18 if serre else 20)
+	Pose.ajuster(effet, 15 if serre else 16)
+	var y := 336.0 if serre else 339.0
+	for ligne: Array in [[nom_piece, 26 if serre else 30], [qualite, 22], [_porte, 18 if serre else 0], [effet, 22 if serre else 24]]:
+		ligne[0].position.y = y
+		ligne[0].size.y = ligne[1]
+		y += ligne[1]
+	comparaison.position.y = 460 if serre else 458
+	comparaison.size.y = 32 if serre else 34
+	detail.position.y = y
+	_ajuster_paragraphe(detail, 13, comparaison.position.y - y)
+	var portee: int = c.equipements[modele.emplacement]
+	comparaison.visible = not sienne
+	if sienne:
+		return
+	var gain := a.bonus_piece(piece)
+	_choisie.afficher(Objets.illustration(groupe.recette), groupe.rang)
+	_bonus_choisi.text = Objets.bonus(modele, gain, true)
+	var couleur := HAUSSE
+	if portee == 0:
+		_portee.afficher(Objets.illustration(Objets.PLACES[modele.emplacement]), CaseObjet.VIDE, {"pale": true})
+		_bonus_porte.text = Langues.texte("TENUE_VIDE")
+	else:
+		var ancien: Dictionary = a.recettes[a.pieces[portee]]
+		var avant := a.bonus_piece(portee)
+		_portee.afficher(Objets.illustration(a.pieces[portee]), a.rang(portee))
+		_bonus_porte.text = Objets.bonus(ancien, avant, true)
+		# Deux effets différents ne se comparent pas en plus ou en moins.
+		if ancien.effet != modele.effet or is_equal_approx(avant, gain):
+			couleur = Style.ENCRE
+		elif gain < avant:
+			couleur = BAISSE
+	_bonus_choisi.add_theme_color_override("font_color", couleur)
+	Pose.ajuster(_bonus_porte, 13)
+	Pose.ajuster(_bonus_choisi, 13)
 
 
 func _actualiser_equiper(c: Dictionary, groupe: Dictionary, place: String) -> void:
@@ -833,7 +1052,7 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		recycler_pile.informer(aide + "\n" + Objets.aide_retour(pile, manque_pile))
 		recycler_pile.accessibility_name = recycler_pile.tooltip_text + " · " + recycler_pile.text
 		Pose.ajuster_bouton(recycler_pile, 14)
-	recycler.size.x = 132 if recycler_pile.visible else 190
+	recycler.size.x = 142 if recycler_pile.visible else 186
 	recycler.text = Langues.texte("INV_CONFIRMER" if _a_confirmer == [piece] else "INV_RECYCLER")
 	var manque := partie.place_a_liberer(valeur)
 	recycler.informer(Objets.aide_retour(valeur, manque) if possible else "")
@@ -842,7 +1061,31 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		recycler.text = Langues.texte("ATELIER_PLACE")
 		possible = false
 	Pose.ajuster_bouton(recycler, 14)
-	var largeur := minf(57.0, (recycler.size.x - 12) / valeur.size())
+	_placer_rendus(valeur, possible)
+	recycler.accessibility_name = recycler.text + " · " + recycler.tooltip_text
+	Style.desactiver(recycler, not possible)
+
+
+## Chaque ressource rendue prend la place de son nombre ; la police ne baisse que si la rangée déborde.
+func _placer_rendus(valeur: Dictionary, possible: bool) -> void:
+	var cote := 18
+	var police := 13
+	var ecart := 8.0
+	var largeurs: Array[float] = []
+	var total := 0.0
+	while true:
+		largeurs.clear()
+		total = ecart * (valeur.size() - 1)
+		for nombre: int in valeur.values():
+			largeurs.append(cote + 1 + ceilf(rendus[0].texte.get_theme_font("font").get_string_size(
+				"+%d" % (nombre if possible else 0), HORIZONTAL_ALIGNMENT_LEFT, -1, police).x))
+			total += largeurs[-1]
+		if total <= recycler.size.x - 8 or police == 11:
+			break
+		police -= 1
+		cote -= 2
+		ecart = 3.0
+	var x := (recycler.size.x - total) / 2
 	for i: int in rendus.size():
 		var vue := rendus[i]
 		vue.part.visible = i < valeur.size()
@@ -851,12 +1094,10 @@ func _actualiser_recyclage(groupe: Dictionary) -> void:
 		var ressource: String = valeur.keys()[i]
 		vue.image.texture = Objets.illustration(ressource)
 		vue.texte.text = "+%d" % (valeur[ressource] if possible else 0)
-		var cote := 16 if largeur < 50.0 else 19
 		vue.image.size = Vector2(cote, cote)
-		vue.texte.position.x = cote
-		vue.texte.size.x = largeur - cote
-		Pose.ajuster(vue.texte, 13)
-		vue.part.position.x = recycler.size.x / 2 + largeur * (i - valeur.size() / 2.0)
+		vue.texte.position.x = cote + 1
+		vue.texte.add_theme_font_size_override("font_size", police)
+		vue.texte.size.x = largeurs[i] - cote - 1
+		vue.part.position.x = x
 		vue.part.modulate.a = 1.0 if possible else 0.5
-	recycler.accessibility_name = recycler.text + " · " + recycler.tooltip_text
-	Style.desactiver(recycler, not possible)
+		x += largeurs[i] + ecart

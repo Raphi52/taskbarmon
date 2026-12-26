@@ -46,7 +46,6 @@ static func texte(parent: Control, cadre: Rect2, taille: int, couleur: Color, gr
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.position = cadre.position
-	l.size = cadre.size
 	l.horizontal_alignment = alignement
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if gras:
@@ -55,6 +54,9 @@ static func texte(parent: Control, cadre: Rect2, taille: int, couleur: Color, gr
 	l.add_theme_constant_override("line_spacing", 0)
 	l.add_theme_color_override("font_color", couleur)
 	parent.add_child(l)
+	l.size = cadre.size
+	# Hors de l'arbre, Godot mesure l'étiquette avec la police par défaut (23 px de haut) : sa hauteur se repose à l'entrée.
+	l.ready.connect(func() -> void: l.size.y = cadre.size.y, CONNECT_ONE_SHOT)
 	return l
 
 
@@ -66,7 +68,8 @@ static func ajuster(l: Label, taille: int) -> void:
 
 static func ajuster_bouton(b: Button, taille: int) -> void:
 	var largeur := b.get_theme_font("font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
-	b.add_theme_font_size_override("font_size", mini(taille, floori(taille * (b.size.x - 14) / maxf(1.0, largeur))))
+	var place := b.size.x - maxf(14.0, b.get_theme_stylebox("normal").get_minimum_size().x)
+	b.add_theme_font_size_override("font_size", mini(taille, floori(taille * place / maxf(1.0, largeur))))
 
 
 static func image(parent: Control, cadre: Rect2, dessin: Texture2D = null) -> TextureRect:

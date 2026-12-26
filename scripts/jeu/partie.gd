@@ -14,6 +14,8 @@ signal creature_ajoutee(creature: Dictionary, origine: String)
 signal victoire_boss(espece: String, id_rencontre: int, capture: Dictionary)
 ## Une émission par attaque jouée, y compris au milieu d'une rencontre, jamais pendant un aperçu.
 signal speciale_declenchee(attaque: Dictionary)
+## Un coup d'aventure vient d'être porté, avant ses gains : le Mon qui l'a donné, sa spéciale, dégâts et riposte.
+signal coup_porte(coup: Dictionary)
 ## Butin d'une victoire en aventure, lié au compte (jamais ProprieteSteam) : Essence de biome et/ou pièce.
 ## {carte, biome, type, essence, essences (créditées), piece (id, 0 si aucune), recette, qualite}.
 signal butin_obtenu(details: Dictionary)
@@ -244,12 +246,22 @@ func avancer(secondes: float, ouvert: bool) -> Dictionary:
 	return resultat
 
 
-func _explorer(speciales: Array, festin: bool) -> void:
+func _equipe_en_route() -> Array[Dictionary]:
 	var equipe: Array[Dictionary] = []
 	for uid: int in aventuriers:
 		var membre: Dictionary = trouver(uid)
 		if not membre.is_empty() and membre.poste == "":
 			equipe.append(membre)
+	return equipe
+
+
+## Les forces du prochain coup, pour l'annoncer (Aventure.prochains_tours).
+func forces_en_route() -> Dictionary:
+	return _forces_equipe(_equipe_en_route(), _priorites_du_tour())
+
+
+func _explorer(speciales: Array, festin: bool) -> void:
+	var equipe := _equipe_en_route()
 	if equipe.is_empty():
 		return
 	# Un record joué pendant le Festin reste crédible même une fois le Festin éteint (Carnet).
@@ -261,6 +273,8 @@ func _explorer(speciales: Array, festin: bool) -> void:
 	for attaque: Dictionary in seconde.speciales:
 		speciales.append(attaque)
 		speciale_declenchee.emit(attaque)
+	if not seconde.coup.is_empty():
+		coup_porte.emit(seconde.coup)
 	var gain: Dictionary = seconde.gain
 	if gain.is_empty() or gain.defaite:
 		return
@@ -640,7 +654,8 @@ func _forces_avec_bonus(creature: Dictionary, priorite: String, bonus: Dictionar
 
 
 func _forces_equipe(membres: Array[Dictionary], priorites: Dictionary = {}, festin: bool = festin_actif()) -> Dictionary:
-	var forces := {"attaques": [], "riposte": 0, "effectif": membres.size(), "recolteurs": 0}
+	var forces := {"attaques": [], "riposte": 0, "effectif": membres.size(), "recolteurs": 0,
+		"membres": membres.map(func(m: Dictionary) -> int: return m.uid)}
 	var tous_evolues := true
 	var facteur := facteur_festin_aventure(festin)
 	for membre: Dictionary in membres:

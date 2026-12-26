@@ -48,6 +48,12 @@ var _decor := TextureRect.new()
 ## Le même décor en miroir, de part et d'autre : si la scène glisse, le bord se prolonge sans raccord.
 var _voisins: Array[TextureRect] = [TextureRect.new(), TextureRect.new()]
 var _vie := Node2D.new()
+## Décalage du décor pendant un choc, en pixels de la page. Un zoom léger garde ses bords cachés.
+var secousse := Vector2.ZERO:
+	set(valeur):
+		if secousse != valeur:
+			secousse = valeur
+			_adapter()
 
 
 func _init() -> void:
@@ -82,8 +88,10 @@ func _poser(image: TextureRect, cadre: Rect2) -> void:
 ## Le décor couvre toujours son cadre sans se déformer ; ce qui dépasse en hauteur se perd au sol, le lieu garde sa cime.
 func _adapter() -> void:
 	var echelle := maxf(size.x / CADRE.x, size.y / CADRE.y)
-	_scene.scale = Vector2.ONE * echelle
 	_scene.position = (size - CADRE * echelle) * Vector2(0.5, 0.1)
+	var zoom := 2.0 * maxf(absf(secousse.x) / CADRE.x, absf(secousse.y) / CADRE.y)
+	_scene.scale = Vector2.ONE * (echelle + zoom)
+	_scene.position += secousse - CADRE * zoom * 0.5
 
 
 func ouvrir(cle: String) -> void:

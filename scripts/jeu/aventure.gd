@@ -51,6 +51,9 @@ var _attaques_gisement: Callable
 var _coups_combat := 0
 ## Chaque Mon charge ses attaques sur les cibles compatibles, sur un tour de carte.
 var _charges: Dictionary = {}
+## Tour de parole : numéro du dernier coup porté par chaque Mon. Purement affiché, donc jamais sauvegardé.
+var _tours: Dictionary = {}
+var _tour := 0
 var etape := 0
 var id_rencontre := 0
 var boss_vaincus: Dictionary = {}
@@ -491,7 +494,7 @@ static func _entier(valeur: Variant) -> bool:
 ## Appel à chaque seconde. Le dernier coup décide avant la riposte. Après un revers, l'équipe
 ## s'entraîne sur le palier précédent, puis retente naturellement le niveau perdu.
 func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
-	var resultat := {"gain": {}, "speciales": []}
+	var resultat := {"gain": {}, "speciales": [], "coup": {}}
 	if _depuis_tirage >= 0:
 		_depuis_tirage += 1
 	if repos > 0:
@@ -523,16 +526,9 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		base -= renforts * int(appui.protection)
 	base = clampi(base, mini(_cartes[0].riposte, cible.riposte), cible.riposte)
 	var riposte := roundi(base * (1.0 - float(effets.get("riposte", 0)) / 100.0))
-	for attaque: Dictionary in effets.get("attaques", []):
-		if (attaque.effet == "gisement") != gisement:
-			continue
-		var cle := "%d:%s" % [attaque.uid, attaque.id]
-		_charges[cle] = int(_charges.get(cle, 0)) + 1
-		if _charges[cle] < attaque.periode:
-			continue
-		_charges.erase(cle)
-		var jouee := attaque.duplicate()
+	for jouee: Dictionary in _attaques_pretes(effets, gisement, _charges):
 		resultat.speciales.append(jouee)
+		var attaque := jouee
 		match attaque.effet:
 			"degats":
 				degats += attaque.valeur
@@ -545,7 +541,13 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 				riposte = 0
 			"gisement":
 				_bonus_gisement += attaque.valeur
-	restant = maxi(0, restant - degats)
+	var inflige := mini(restant, degats)
+	restant -= inflige
+	if effets.has("membres"):
+		resultat.coup = _designer(effets.membres, resultat.speciales, _tours, _tour)
+		_tour += 1
+		resultat.coup.merge({"id_rencontre": id_rencontre, "type": cible.type, "degats": inflige, "speciales": resultat.speciales,
+			"riposte": riposte if restant > 0 and not gisement else 0, "fatal": restant == 0})
 	if restant > 0:
 		_coups_combat += 1
 		if not gisement:
@@ -585,6 +587,68 @@ func avancer(force_equipe: float, effets: Dictionary = {}) -> Dictionary:
 		repos = secondes_par_coup * 3
 	resultat.gain = dernier_gain
 	return resultat
+
+
+## Les attaques qui partent à ce coup. `charges` avance d'un coup : passer une copie pour regarder plus loin.
+static func _attaques_pretes(effets: Dictionary, gisement: bool, charges: Dictionary) -> Array[Dictionary]:
+	var pretes: Array[Dictionary] = []
+	for attaque: Dictionary in effets.get("attaques", []):
+		if (attaque.effet == "gisement") != gisement:
+			continue
+		var cle := "%d:%s" % [attaque.uid, attaque.id]
+		charges[cle] = int(charges.get(cle, 0)) + 1
+		if charges[cle] >= attaque.periode:
+			charges.erase(cle)
+			pretes.append(attaque.duplicate())
+	return pretes
+
+
+## Un seul Mon porte le coup de l'équipe : celui qui attend depuis le plus longtemps. Celui dont l'attaque spéciale part
+## prend la parole, sauf si un autre a déjà laissé passer deux tours complets. Rien ici ne touche aux forces.
+static func _designer(membres: Array, speciales: Array, tours: Dictionary, tour: int) -> Dictionary:
+	if membres.is_empty():
+		return {"porteur": 0, "speciale": {}}
+	var attente := func(liste: Array) -> int:
+		var premier: int = liste[0]
+		for uid: int in liste:
+			if tours.get(uid, -1) < tours.get(premier, -1):
+				premier = uid
+		return premier
+	var porteur: int = attente.call(membres)
+	var prets := speciales.map(func(a: Dictionary) -> int: return a.uid).filter(func(uid: int) -> bool: return uid in membres)
+	if not prets.is_empty() and tour - tours.get(porteur, -1) <= 2 * membres.size():
+		porteur = attente.call(prets)
+	tours[porteur] = tour
+	var speciale := {}
+	for attaque: Dictionary in speciales:
+		if attaque.uid == porteur:
+			speciale = attaque
+	return {"porteur": porteur, "speciale": speciale}
+
+
+## Les prochains tours de cette rencontre, tels qu'ils seront joués : {porteur, speciale}. Ne change rien.
+func prochains_tours(effets: Dictionary, nombre: int) -> Array[Dictionary]:
+	var charges := _charges.duplicate()
+	var tours := _tours.duplicate()
+	var liste: Array[Dictionary] = []
+	for i: int in nombre:
+		var pretes := _attaques_pretes(effets, cible.type == "ressource", charges)
+		liste.append(_designer(effets.get("membres", []), pretes, tours, _tour + i))
+	return liste
+
+
+## Part de la prochaine attaque spéciale de ce Mon déjà chargée, de 0 à 1. -1 s'il n'en a pas pour cette cible.
+func charge_speciale(effets: Dictionary, uid: int) -> float:
+	var part := -1.0
+	for attaque: Dictionary in effets.get("attaques", []):
+		if attaque.uid == uid and (attaque.effet == "gisement") == (cible.type == "ressource"):
+			part = maxf(part, (float(_charges.get("%d:%s" % [uid, attaque.id], 0)) + 1.0) / attaque.periode)
+	return part
+
+
+## Durée réelle d'un coup pour qui regarde : la démonstration accélère le village, pas les combats.
+func duree_du_coup() -> float:
+	return float(secondes_par_coup) if secondes_par_coup == _secondes_chrono_par_coup else secondes_demo_par_coup
 
 
 ## La carte seule, jouée par la vraie simulation avec les forces données.

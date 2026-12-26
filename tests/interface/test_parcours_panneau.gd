@@ -53,7 +53,7 @@ func test_reglages_accessibles_par_tab_et_retour_des_licences() -> void:
 	var vue := cas.panneau
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.REGLAGES])
 	var attendus: Array = vue._vues.duplicate()
-	attendus.append_array([vue._case_dessus, vue._case_son, vue._case_masquer])
+	attendus.append_array([vue._case_dessus, vue._case_son, vue._case_masquer, vue._case_flashs])
 	attendus.append_array(vue._boutons_langues.values())
 	vue._licences.grab_focus()
 	for i: int in 18:

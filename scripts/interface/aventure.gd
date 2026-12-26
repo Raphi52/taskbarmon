@@ -15,7 +15,7 @@ const Pose := preload("res://scripts/interface/pose.gd")
 const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
-const DUREE_IMPACT := 0.52
+const Combat := preload("res://scripts/interface/mise_en_scene.gd")
 const DUREE_ACCUEIL := 1.65
 const REPERE := Paysage.CADRE
 ## Les quatre cartes blanches posées sur le paysage (art/cible/aventure.png).
@@ -26,14 +26,22 @@ const CADRE_CARNET := Rect2(802, 522, 384, 66)
 ## Le reçu passe entre l'équipe et le carnet, sous les pieds.
 const CADRE_GAIN := Rect2(374, 556, 416, 32)
 enum Etat { VIDE, COMBAT, GISEMENT, CAPTURE, VICTOIRE, REVERS }
-## Milieu des pieds puis place laissée au dessin (largeur, hauteur), dans l'ordre u0, u1, u2 et boss.
+## Milieu des pieds puis place laissée au dessin (largeur, hauteur), dans l'ordre u0, u1, u2 et cible.
 const PLACES: Array[Rect2] = [
-	Rect2(605, 494, 236, 244), Rect2(410, 500, 172, 178), Rect2(230, 468, 150, 166), Rect2(975, 490, 226, 204)
+	Rect2(622, 500, 250, 272), Rect2(392, 504, 203, 236), Rect2(200, 412, 176, 200), Rect2(968, 500, 330, 330)
 ]
+## À un ou deux, chacun prend la place libre.
+const SEUL: Array[Rect2] = [Rect2(500, 500, 330, 330), PLACES[1], PLACES[2], PLACES[3]]
+const DUO: Array[Rect2] = [Rect2(606, 500, 280, 300), Rect2(300, 502, 240, 270), PLACES[2], PLACES[3]]
+## Seul un boss occupe toute sa place.
+const PART_ENNEMI := 0.86
+const PART_GISEMENT := 0.70
+## Un Mon qui respire ou sautille ne touche pas ce qui flotte au-dessus de lui.
+const MARGE_REPERE := 20.0
 ## Le trio se resserre pour accueillir le compagnon. Ce tableau ne modifie
 ## jamais la composition de l'équipe de combat.
 const ACCUEIL: Array[Rect2] = [
-	Rect2(520, 494, 200, 224), Rect2(334, 500, 142, 166), Rect2(194, 468, 128, 154), Rect2(704, 492, 196, 204)
+	Rect2(545, 496, 205, 230), Rect2(362, 502, 158, 190), Rect2(200, 440, 150, 172), Rect2(735, 494, 190, 225)
 ]
 
 var partie: Partie
@@ -41,7 +49,11 @@ var equipe: Array[Creature] = []
 var adversaire := Creature.new()
 var compagnon := Creature.new()
 var gisement := TextureRect.new()
-var degats := 0
+## Dégâts du coup à l'écran, 0 dès que son chiffre s'efface.
+var degats: int:
+	get:
+		return combat.degats_affiches()
+var combat: Combat
 var vie := 0
 var restant := 0
 var total := 0
@@ -74,11 +86,15 @@ var essence: Texture2D
 var dernier_butin := {}
 var _repos := ""
 var _temps := 0.0
-var _impact := 0.0
+var _delta := 0.0
+var _acteurs: Array[Combat.Acteur] = []
+## Place de chaque ombre avant l'élan de son Mon.
+var _sols: Array[Rect2] = [Rect2(), Rect2(), Rect2(), Rect2()]
+var _affiche := []
 var _rencontre := -1
-var _precedent := 0
+var _vu := 0
 var _socles: Array[Control] = []
-## Largeur et hauteur laissées à chaque dessin, à la taille de la page.
+## Largeur et hauteur laissées à chaque dessin, dans le repère de la page.
 var _places: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _coeurs := Node2D.new()
 var _indications := Control.new()
@@ -91,10 +107,13 @@ var _secondes_repos := 0
 ## Les PNG HD sont carrés. La page ajuste la silhouette, sans le blanc
 ## transparent. Un seul relevé par dessin, jamais pendant l'animation.
 static var _proportions: Dictionary[String, Vector2] = {}
+static var _cadres: Dictionary[String, Rect2] = {}
+static var _couleurs: Dictionary[String, Color] = {}
 
 
 func _init(p: Partie) -> void:
 	partie = p
+	combat = Combat.new(p)
 	name = "Aventure"
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
@@ -108,9 +127,11 @@ func _init(p: Partie) -> void:
 		socle.mouse_filter = MOUSE_FILTER_IGNORE
 		socle.draw.connect(_ombre.bind(socle))
 		_socles.append(socle)
+		_acteurs.append(Combat.Acteur.new())
 		add_child(socle)
 		if i < Partie.Aventure.MAX_AVENTURIERS:
 			equipe.append(Creature.new())
+	combat.cible = _acteurs.back()
 	# L'avant du triangle passe devant les deux partenaires.
 	adversaire.scale.x = -1
 	for mon: Creature in [equipe[2], equipe[1], equipe[0], adversaire, compagnon]:
@@ -118,6 +139,7 @@ func _init(p: Partie) -> void:
 		# La page pose la sienne, qui reste au sol pendant les bonds.
 		mon.avec_ombre = false
 		add_child(mon)
+		combat.adopter(mon)
 	gisement.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gisement.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gisement.mouse_filter = MOUSE_FILTER_IGNORE
@@ -126,6 +148,8 @@ func _init(p: Partie) -> void:
 	_indications.draw.connect(_dessiner)
 	add_child(_indications)
 	_installer_carnet()
+	add_child(combat)
+	partie.coup_porte.connect(_sur_coup)
 	partie.butin_obtenu.connect(_sur_butin)
 	resized.connect(_placer)
 	visibility_changed.connect(_visibilite)
@@ -134,6 +158,17 @@ func _init(p: Partie) -> void:
 func _sur_butin(details: Dictionary) -> void:
 	dernier_butin = details
 	_indications.queue_redraw()
+
+
+## Page cachée, le coup compte dans la partie mais la scène ne le joue pas.
+func _sur_coup(coup: Dictionary) -> void:
+	if not is_visible_in_tree() or coup.id_rencontre != _rencontre:
+		return
+	combat.recevoir(coup)
+	var porteur := equipe.find_custom(func(m: Creature) -> bool: return m.visible and m.uid == coup.porteur)
+	if porteur >= 0:
+		# Celui qui joue passe devant ses partenaires.
+		move_child(equipe[porteur], adversaire.get_index() - 1)
 
 
 func _installer_carnet() -> void:
@@ -177,20 +212,36 @@ func _visibilite() -> void:
 
 
 func _ombre(socle: Control) -> void:
-	Lisse.ellipse(socle, socle.size * 0.5, socle.size * 0.5, Style.OMBRE_SOL)
+	var centre := socle.size * 0.5
+	Lisse.ellipse(socle, centre, centre, Color(Combat.NUIT, 0.20))
+	# Plus sombre sous les pieds : c'est elle qui le pose au sol.
+	Lisse.ellipse(socle, centre, centre * Vector2(0.74, 0.62), Color(Combat.NUIT, 0.30))
 
 
 func _placer_socles() -> void:
 	var trajet := smoothstep(0.16, 0.98, _accueil) if etat == Etat.CAPTURE else 0.0
+	var nombre := equipe.filter(func(m: Creature) -> bool: return m.visible).size()
+	var places := SEUL if nombre == 1 else (DUO if nombre == 2 else PLACES)
+	var rang := 0
 	for i: int in PLACES.size():
-		var place := PLACES[i]
+		# Un absent au milieu ne laisse pas de trou.
+		var place := places[rang if i < equipe.size() else i]
+		if i == equipe.size() and etat != Etat.CAPTURE:
+			place.size *= PART_GISEMENT if etat == Etat.GISEMENT else (1.0 if _face_au_boss() else PART_ENNEMI)
+		if i < equipe.size() and _socles[i].visible:
+			rang += 1
 		if trajet > 0:
 			place = Rect2(place.position.lerp(ACCUEIL[i].position, trajet), place.size.lerp(ACCUEIL[i].size, trajet))
 		var sol := _socles[i]
 		# Bords entiers : l'ombre se dessine de la même façon à la fin du déplacement et après réouverture de la page.
-		sol.size = (size / REPERE * Vector2(place.size.x * 0.76, 30)).round()
+		sol.size = (size / REPERE * Vector2(place.size.x * 0.80, 30)).round()
 		sol.position = (size / REPERE * place.position - sol.size * 0.5).round()
-		_places[i] = place.size * size / REPERE
+		_sols[i] = Rect2(sol.position, sol.size)
+		_places[i] = place.size
+
+
+func _face_au_boss() -> bool:
+	return etape >= 0 and etape < partie.aventure.etapes.size() and partie.aventure.etapes[etape].type == "boss"
 
 
 func _placer() -> void:
@@ -198,6 +249,7 @@ func _placer() -> void:
 	carnet.size = CADRE_CARNET.size
 	carnet.scale = size / REPERE
 	_placer_socles()
+	combat.adapter(size)
 	_animer()
 	_coeurs.scale = size / REPERE
 	_coeurs.visible = _accueil < DUREE_ACCUEIL
@@ -208,6 +260,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_temps += delta
+	_delta = delta
 	_paysage.animer(_temps)
 	if _accueil < DUREE_ACCUEIL:
 		_accueil = minf(DUREE_ACCUEIL, _accueil + delta)
@@ -215,13 +268,8 @@ func _process(delta: float) -> void:
 		_coeurs.visible = _accueil < DUREE_ACCUEIL
 		_coeurs.queue_redraw()
 		_indications.queue_redraw()
-	if _impact > 0:
-		_impact = maxf(0, _impact - delta)
-		if _impact == 0:
-			degats = 0
-			_indications.queue_redraw()
 	var a := partie.aventure
-	if a.id_rencontre != _rencontre or a.restant != _precedent or a.repos != _secondes_repos or _equipe_changee():
+	if a.id_rencontre != _rencontre or a.restant != _vu or a.repos != _secondes_repos or _equipe_changee():
 		actualiser()
 	else:
 		_animer()
@@ -250,28 +298,6 @@ func _habiller(mon: Creature, espece: String, c: Dictionary) -> void:
 		return
 	var fiche: Dictionary = partie.especes[espece]
 	mon.configurer(fiche, c, partie.decalage_teinte(fiche, variante))
-	if mon.texture != null and not _proportions.has(mon.texture.resource_path):
-		var dessin := mon.texture.get_image()
-		if dessin != null:
-			var contenu := dessin.get_used_rect()
-			if contenu.has_area():
-				_proportions[mon.texture.resource_path] = Vector2(contenu.size) / dessin.get_height()
-
-
-## Au coup fatal la partie pointe déjà sur la rencontre suivante. Le reçu
-## conserve le numéro et le reliquat de l'ancienne, y compris après un revers.
-func _lire_coup(reprise: bool) -> void:
-	var a := partie.aventure
-	var apres := a.restant
-	if a.id_rencontre != _rencontre or reprise:
-		_impact = 0
-		degats = 0
-		apres = a.dernier_gain.get("restant", _precedent) if a.dernier_gain.get("id_rencontre") == _rencontre else _precedent
-	if not reprise and apres < _precedent:
-		degats = _precedent - apres
-		_impact = DUREE_IMPACT
-	_precedent = a.restant
-	_rencontre = a.id_rencontre
 
 
 func actualiser(reprise := false) -> void:
@@ -279,7 +305,10 @@ func actualiser(reprise := false) -> void:
 	var g := a.dernier_gain
 	var bilan := a.repos > 0 and not g.is_empty()
 	var vu: bool = not reprise and is_visible_in_tree() and g.get("id_rencontre") == _rencontre
-	_lire_coup(reprise)
+	if reprise:
+		combat.oublier()
+	_rencontre = a.id_rencontre
+	_vu = a.restant
 	_secondes_repos = a.repos
 	var cible := g if bilan else a.cible
 	niveau = cible.get("niveau", a.niveau)
@@ -329,6 +358,7 @@ func actualiser(reprise := false) -> void:
 	essence = Objets.illustration(id_essence) if id_essence != "" else null
 	gain = _butin(g)
 	_actualiser_carnet()
+	combat.annoncer()
 	_placer()
 
 
@@ -404,46 +434,113 @@ func _butin(g: Dictionary) -> String:
 	return texte + " · " + Langues.texte("AVENTURE_XP", [g.xp])
 
 
+## Le combat suit les coups du moteur (mise_en_scene.gd) ; l'accueil, la victoire et le repli gardent leurs poses.
 func _animer() -> void:
 	var a := partie.aventure
-	var progression := (a.secondes + partie.fraction_seconde) / a.secondes_par_coup
-	var recul := smoothstep(0, DUREE_IMPACT, _impact)
-	var charge := 0.0 if a.repos > 0 else maxf(smoothstep(0.78, 1, progression), recul)
+	var echelle := size / REPERE
+	var en_combat := etat in [Etat.COMBAT, Etat.GISEMENT]
+	combat.equipe.clear()
 	for i: int in PLACES.size():
-		var socle := _socles[i]
-		if not socle.visible:
+		var acteur := _acteurs[i]
+		acteur.cote = 0.0
+		if not _socles[i].visible:
 			continue
-		var pied := socle.get_rect().get_center()
-		var boite := _places[i]
-		if i == equipe.size() and gisement.visible:
-			gisement.size = boite
-			gisement.position = pied - Vector2(boite.x * 0.5, boite.y * 0.94) + Vector2.RIGHT * recul * 4
+		var recolte := i == equipe.size() and gisement.visible
+		acteur.mon = null if recolte else (equipe[i] if i < equipe.size() else (compagnon if compagnon.visible else adversaire))
+		var texture := gisement.texture if recolte else acteur.mon.texture
+		acteur.contenu = _cadrer(texture)
+		acteur.couleur = _teinter(texture, acteur.mon, Style.JAUNE)
+		acteur.pied = _sols[i].get_center() / echelle
+		acteur.cote = minf(_places[i].x / acteur.contenu.size.x, _places[i].y / acteur.contenu.size.y)
+		if i < equipe.size():
+			combat.equipe[acteur.mon.uid] = acteur
+	var reste := INF
+	if en_combat and not combat.equipe.is_empty():
+		reste = combat.duree() * (1.0 - (a.secondes + partie.fraction_seconde) / a.secondes_par_coup)
+	combat.suivre(_delta, reste)
+	_delta = 0.0
+	var joue := en_combat or combat.en_cours()
+	for i: int in PLACES.size():
+		var acteur := _acteurs[i]
+		if acteur.cote == 0.0:
 			continue
-		var mon := equipe[i] if i < equipe.size() else (compagnon if compagnon.visible else adversaire)
-		if mon.texture != null:
-			boite /= _proportions.get(mon.texture.resource_path, Vector2.ONE)
-		var cote := minf(boite.x, boite.y)
-		var souffle := sin(_temps * 3.8 + i * 1.7)
-		mon.position = pied + Vector2(0, (0.015 - souffle * 0.009) * cote)
-		mon.scale = Vector2(1, 1 + 0.014 * souffle) * cote / Creature.HAUTEUR_IMAGE
-		mon.rotation = 0.0
-		mon.modulate = Color.WHITE
-		if etat == Etat.CAPTURE:
-			_rejoindre(mon, i, cote)
-		elif mon == adversaire:
-			mon.scale.x *= -1
-			if etat == Etat.VICTOIRE:
-				mon.rotation = -0.10
-			else:
-				mon.position.x += recul * cote * 0.04
-				mon.rotation = recul * 0.08
-				mon.modulate = Color.WHITE.lerp(Style.DANGER.lightened(0.4), recul * 0.65)
-		elif etat == Etat.REVERS:
-			mon.rotation = 0.12
-			mon.scale.y *= 0.89
+		var trajet := Vector2.ZERO
+		var mon := acteur.mon
+		if mon == null:
+			trajet = _poser_gisement(acteur) * echelle
+		elif joue and mon != compagnon:
+			trajet = combat.poser(acteur, _temps, i, i < equipe.size())
 		else:
-			mon.position += Vector2(charge * (0.085 if i == 0 else 0.034), -0.035 * sin(PI * charge)) * cote
-			mon.rotation = 0.056 * charge
+			_poser_au_repos(acteur, i)
+		_socles[i].position = _sols[i].position + trajet
+	var ombre := combat.obscurite()
+	var sombre := Color.WHITE.lerp(Combat.OMBRE, ombre)
+	_paysage.modulate = sombre
+	for socle: Control in _socles:
+		socle.modulate = sombre
+	for couche: CanvasItem in [_indications, carnet]:
+		couche.modulate = Color.WHITE.lerp(Combat.OMBRE_CARTES, ombre)
+	_paysage.secousse = combat.secousse()
+	# La vie baisse quand la riposte touche, le nom de la cible apparaît quand elle arrive.
+	var affiche := [combat.vie_en_attente(), combat.arrivee() > 0.9, combat.en_cours() and etat == Etat.REVERS]
+	if affiche != _affiche:
+		_affiche = affiche
+		_indications.queue_redraw()
+
+
+func _poser_gisement(acteur: Combat.Acteur) -> Vector2:
+	var p := Combat.Choregraphie.encaisse(combat.apres, 0.7)
+	var decalage := Vector2(p.recul * acteur.cote + 330.0 * (1.0 - combat.arrivee()), 0)
+	var cote := acteur.cote * p.etire
+	gisement.size = cote * size / REPERE
+	gisement.position = (acteur.pied + decalage - Vector2(cote.x * acteur.contenu.get_center().x, cote.y * acteur.contenu.end.y)) * size / REPERE
+	return decalage
+
+
+func _poser_au_repos(acteur: Combat.Acteur, i: int) -> void:
+	var mon := acteur.mon
+	var cote := acteur.cote * size.y / REPERE.y
+	var souffle := sin(_temps * 2.7 + i * 1.7)
+	combat.relacher(mon, mon == compagnon)
+	mon.position = _sols[i].get_center() + Vector2(0, (1.0 - acteur.contenu.end.y) * cote)
+	mon.scale = Vector2(1, 1 + 0.018 * souffle) * cote / Creature.HAUTEUR_IMAGE
+	mon.rotation = 0.0
+	if etat == Etat.CAPTURE:
+		_rejoindre(mon, i, cote)
+	elif mon == adversaire:
+		mon.scale.x *= -1
+		if etat == Etat.VICTOIRE:
+			mon.rotation = -0.10
+	elif etat == Etat.REVERS:
+		mon.rotation = 0.12
+		mon.scale.y *= 0.89
+
+
+## Part du dessin réellement peinte, puis sa couleur dominante : un seul relevé par image.
+static func _cadrer(texture: Texture2D) -> Rect2:
+	if texture == null:
+		return Rect2(0, 0, 1, 1)
+	var chemin := texture.resource_path
+	if not _cadres.has(chemin):
+		var dessin := texture.get_image()
+		var contenu := dessin.get_used_rect() if dessin != null else Rect2i()
+		_cadres[chemin] = Rect2(0, 0, 1, 1)
+		if contenu.has_area():
+			_cadres[chemin] = Rect2(Vector2(contenu.position) / Vector2(dessin.get_size()), Vector2(contenu.size) / Vector2(dessin.get_size()))
+			_couleurs[chemin] = Combat.couleur_du_dessin(dessin, Color.TRANSPARENT)
+		_proportions[chemin] = _cadres[chemin].size
+	return _cadres[chemin]
+
+
+static func _teinter(texture: Texture2D, mon: Creature, defaut: Color) -> Color:
+	var couleur: Color = _couleurs.get(texture.resource_path, Color.TRANSPARENT) if texture != null else Color.TRANSPARENT
+	if couleur.a == 0.0:
+		couleur = mon.couleur if mon != null else defaut
+	# Une variante sans dessin à elle tourne la teinte de celui de l'espèce.
+	var rendu := mon.material as ShaderMaterial if mon != null else null
+	if rendu != null and rendu.get_shader_parameter(&"rotation_hsv") != null:
+		couleur.h = fposmod(couleur.h + float(rendu.get_shader_parameter(&"rotation_hsv")), 1.0)
+	return couleur
 
 
 func _rejoindre(mon: Creature, i: int, cote: float) -> void:
@@ -470,26 +567,64 @@ func _dessiner() -> void:
 	if etat == Etat.VIDE:
 		_cartouche(titre, 641, 270, 760, 19)
 		return
-	if etat != Etat.REVERS:
+	var en_repli := etat == Etat.REVERS and not combat.en_cours()
+	if not en_repli:
 		var nom := _nom_equipe.rsplit(" ", true, 1) if _nom_equipe.ends_with("/%d" % equipe.size()) else PackedStringArray([_nom_equipe])
-		_jauge(CADRE_EQUIPE, nom[0], Style.ENCRE, " " + nom[1] if nom.size() > 1 else "", Style.SECONDAIRE, vie,
+		_jauge(CADRE_EQUIPE, nom[0], Style.ENCRE, " " + nom[1] if nom.size() > 1 else "", Style.SECONDAIRE,
+			mini(partie.aventure.vie_max, vie + combat.vie_en_attente()),
 			partie.aventure.vie_max, Style.VIE_EQUIPE)
 	match etat:
 		Etat.CAPTURE:
 			_souvenir()
 		Etat.VICTOIRE, Etat.REVERS:
-			_resultat()
+			if etat == Etat.VICTOIRE or en_repli:
+				_resultat()
 		Etat.GISEMENT:
 			_jauge(CADRE_CIBLE, titre, Style.ENCRE, " · " + Langues.texte("EXP_FILON"), Style.SECONDAIRE, restant, total, Style.RECOLTE)
+			_reperes_du_combat()
 		Etat.COMBAT:
-			var morceaux := titre.split(" · ", true, 1)
-			_jauge(CADRE_CIBLE, morceaux[0] + " · ", Style.SECONDAIRE, morceaux[1], Style.ENCRE, restant, total, Style.VIE_ENNEMI)
+			_reperes_du_combat()
 	if _palier_ouvert > 0:
 		_annoncer_palier()
 	if etat != Etat.REVERS and not partie.aventure.dernier_gain.is_empty():
 		_pastille(gain, CADRE_GAIN, 14, Style.ENCRE)
-	if degats > 0:
-		_eclat()
+
+
+## Au-dessus de chaque tête : l'adversaire et sa vie, puis le niveau et la charge de l'attaque spéciale des nôtres.
+func _reperes_du_combat() -> void:
+	for i: int in equipe.size():
+		if not _socles[i].visible or _acteurs[i].cote == 0.0:
+			continue
+		var c := partie.trouver(equipe[i].uid)
+		var charge := partie.aventure.charge_speciale(combat.forces, equipe[i].uid)
+		var large := 124.0 if charge >= 0.0 else 34.0
+		var haut := _acteurs[i].haut() - Vector2(large * 0.5, MARGE_REPERE + 34)
+		if charge >= 0.0:
+			_indications.draw_style_box(Style.boite(Combat.NUIT, Color.TRANSPARENT, 0, 8, 0, 0), Rect2(haut + Vector2(24, 9), Vector2(large - 24, 16)))
+			var plein := Rect2(haut + Vector2(27, 12), Vector2((large - 30) * clampf(charge, 0.1, 1.0), 10))
+			_indications.draw_style_box(Style.boite(Style.JAUNE if charge >= 1.0 else Color("ffb545"), Color.TRANSPARENT, 0, 5, 0, 0), plein)
+		_medaille(haut + Vector2(17, 17), str(int(c.get("niveau", 1))))
+	if etat != Etat.GISEMENT and combat.arrivee() > 0.9 and _acteurs.back().cote > 0.0:
+		var cadre := cadre_adversaire()
+		_indications.draw_style_box(Style.boite(Combat.NUIT, Color.TRANSPARENT, 0, 17, 0, 0), cadre)
+		var nom := Langues.nom_espece(partie.especes[adversaire.espece_id])
+		if _face_au_boss():
+			nom = Langues.texte("AVENTURE_BOSS", [nom])
+		_texte(nom, Rect2(cadre.position + Vector2(14, 4), Vector2(cadre.size.x - 28, 22)), 16, Style.BLANC, HORIZONTAL_ALIGNMENT_CENTER, _titres)
+		Style.dessiner_barre(_indications, Rect2(cadre.position + Vector2(10, 27), Vector2(cadre.size.x - 20, 18)), float(restant) / total,
+			Style.VIE_ENNEMI, "%d / %d" % [restant, total], 14)
+
+
+## Au-dessus de sa tête, sans jamais passer sous les boutons de la page.
+func cadre_adversaire() -> Rect2:
+	var tete: Vector2 = _acteurs.back().haut()
+	return Rect2(clampf(tete.x - 125, 480, 936), maxf(56, tete.y - 1.5 * MARGE_REPERE - 52), 250, 52)
+
+
+func _medaille(centre: Vector2, texte: String) -> void:
+	Lisse.cercle(_indications, centre, 17, Style.JAUNE)
+	Lisse.cercle(_indications, centre, 14, Combat.NUIT)
+	_texte(texte, Rect2(centre - Vector2(13, 13), Vector2(26, 26)), 16, Style.BLANC, HORIZONTAL_ALIGNMENT_CENTER, _titres)
 
 
 func _taille(texte: String, largeur: float, taille: int, police: Font = _lettres) -> int:
@@ -610,7 +745,7 @@ func _envol() -> void:
 	var t := inverse_lerp(0.7, DUREE_ACCUEIL, _accueil)
 	for i: int in 7:
 		var direction := Vector2.UP.rotated((i - 3) * 0.34)
-		var pos := Vector2(704, 350) + direction * (73 + 134 * t)
+		var pos := Vector2(735, 350) + direction * (73 + 134 * t)
 		var r := 12 * sin(PI * t)
 		for contour: bool in [true, false]:
 			var teinte := Style.TRAIT if contour else Style.DANGER
@@ -649,18 +784,3 @@ func _etoile(centre: Vector2, rayon: float, couleur: Color) -> void:
 	for i: int in 10:
 		points.append(centre + Vector2.UP.rotated(i * PI / 5) * rayon * (1.0 if i % 2 == 0 else 0.48))
 	Lisse.polygone(_indications, points, couleur)
-
-
-## Le coup éclate entre l'équipe et sa cible.
-func _eclat() -> void:
-	_indications.draw_set_transform(Vector2(818, 268) * (size / REPERE), deg_to_rad(-9), size / REPERE)
-	for couche: Array in [[1.0, Style.TRAIT], [0.88, Style.JAUNE], [0.62, Style.BLANC]]:
-		var pointes := PackedVector2Array()
-		for i: int in 22:
-			pointes.append(Vector2.UP.rotated(i * PI / 11) * Vector2(80, 62) * float(couche[0]) * (1.0 if i % 2 == 0 else 0.7))
-		Lisse.polygone(_indications, pointes, couche[1])
-	var texte := str(degats)
-	var taille := 54 if texte.length() <= 2 else 40
-	var origine := Vector2(-60, taille * 0.36)
-	_indications.draw_string_outline(_titres, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, 120, taille, 12, Style.TRAIT)
-	_indications.draw_string(_titres, origine, texte, HORIZONTAL_ALIGNMENT_CENTER, 120, taille, Style.BLANC)

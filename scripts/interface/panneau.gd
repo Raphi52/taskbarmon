@@ -9,7 +9,7 @@ signal fermeture_demandee
 signal quitter_demande
 signal retour_consulte
 signal revelation_lue(uid: int)
-## "son", "volume_son", "demarrage", "bande_masquee", "langue", "vue", "au_dessus" ou "objectif".
+## "son", "volume_son", "demarrage", "bande_masquee", "flashs", "langue", "vue", "au_dessus" ou "objectif".
 signal reglage_change(cle: String)
 signal son_demande(motif: String)
 
@@ -175,6 +175,7 @@ var _curseur_volume := HSlider.new()
 var _volume_plus := Button.new()
 var _valeur_volume := Label.new()
 var _case_demarrage: CheckButton = null
+var _case_flashs := CheckButton.new()
 var _case_masquer: CheckButton = null
 var _case_dessus := CheckButton.new()
 var _vues: Array[Button] = []
@@ -441,6 +442,7 @@ func rafraichir(reprise := false) -> void:
 		(_stats_collection.get_node("Nom_" + cle) as Label).text = FicheMon.Village.nom(cle)
 	_remplir_collection()
 	_remplir_ressources()
+	aventure.combat.flashs = reglages.flashs
 	if aventure.visible:
 		aventure.actualiser(reprise)
 	if mon_equipe != null and mon_equipe.visible:
@@ -457,6 +459,8 @@ func rafraichir(reprise := false) -> void:
 	_case_son.set_pressed_no_signal(reglages.son)
 	_actualiser_volume()
 	_case_demarrage.text = Langues.texte("REGLAGE_DEMARRAGE")
+	_case_flashs.text = Langues.texte("REGLAGE_FLASHS")
+	_case_flashs.set_pressed_no_signal(reglages.flashs)
 	_case_masquer.text = Langues.texte("REGLAGE_MASQUER")
 	_case_masquer.set_pressed_no_signal(reglages.bande_masquee)
 	for i: int in _vues.size():
@@ -652,6 +656,7 @@ func _suivre_onglets() -> void:
 	tout_ouvrir.visible = _place_libre.visible
 	pancarte.annoncer(o.a_annoncer())
 	pancarte.visible = aventure.visible and not pancarte.noms.is_empty()
+	aventure.combat.gene = pancarte.visible
 	_ecrire_pancarte()
 
 
@@ -915,6 +920,11 @@ func _page_reglages() -> Control:
 	Style.desactiver(_case_demarrage, demarrage == null or not DemarrageWindows.disponible())
 	_case_demarrage.toggled.connect(_sur_demarrage)
 	page.windows.add_child(_case_demarrage)
+	Style.interrupteur(_case_flashs)
+	_case_flashs.toggled.connect(_sur_flashs)
+	for option: CheckButton in [_case_demarrage, _case_flashs]:
+		option.custom_minimum_size.y = 36
+	page.windows.add_child(_case_flashs)
 	Style.texte_carte(_etat_sauvegarde, 14, 700)
 	_etat_sauvegarde.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_etat_sauvegarde.size = page.sauvegarde.size
@@ -1572,6 +1582,13 @@ func _sur_masquer(actif: bool) -> void:
 	_actualiser_aide_bande()
 	_son_clic()
 	reglage_change.emit("bande_masquee")
+
+
+func _sur_flashs(actif: bool) -> void:
+	reglages.flashs = actif
+	aventure.combat.flashs = actif
+	_son_clic()
+	reglage_change.emit("flashs")
 
 
 func _sur_langue(code: String) -> void:

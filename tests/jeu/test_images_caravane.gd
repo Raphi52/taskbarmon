@@ -9,7 +9,7 @@ const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const TAILLES := {"socle": Vector2i(610, 290), "oeuf": Vector2i(582, 577),
 	"mine": Vector2i(414, 409), "ferme": Vector2i(414, 409), "atelier": Vector2i(414, 409), "cuisine": Vector2i(414, 409),
 	"brassard": Vector2i(414, 409), "casque": Vector2i(414, 409)}
-const DESSINS := ["minerai", "recolte", "outils", "plats", "combat", "grelot", "foulard", "medaille", "collier",
+const DESSINS := ["minerai", "recolte", "outils", "plats", "grelot", "foulard", "medaille", "collier",
 	"sacoche", "cape", "hotte", "ailes", "bottes", "sabots", "patins", "chaussons",
 	"essence_souterrains", "essence_rivages", "essence_hauteurs"]
 

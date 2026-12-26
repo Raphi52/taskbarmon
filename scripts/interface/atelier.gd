@@ -137,7 +137,9 @@ func _ajouter_recette(page: Control, id: String, cadre: Rect2) -> void:
 	b.add_child(tour)
 	var image := Pose.image(b, Rect2(19, 4, 67, 67), Objets.illustration(id))
 	var titre := Pose.texte(b, Rect2(4, 75, 97, 20), 13, Style.ENCRE)
-	Pose.image(b, Rect2(22, 94, 18, 18), Objets.icone_effet(partie.atelier.recettes[id].effet))
+	var puce := Style.Puce.new(partie.atelier.recettes[id].effet, 18)
+	puce.position = Vector2(22, 94)
+	b.add_child(puce)
 	var bonus := Pose.texte(b, Rect2(43, 93, 58, 20), 13, Style.REUSSITE_TEXTE, true, HORIZONTAL_ALIGNMENT_LEFT)
 	boutons[id] = b
 	b.set_meta("vue", {"image": image, "titre": titre, "bonus": bonus, "tour": tour, "fond": fond.darkened(0.06)})

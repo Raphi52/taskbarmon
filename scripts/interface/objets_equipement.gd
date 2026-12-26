@@ -9,9 +9,6 @@ const Village := preload("res://scripts/interface/village.gd")
 const PLACES := {"tete": "casque", "corps": "plastron", "main": "maillet",
 	"cou": "grelot", "dos": "sacoche", "pieds": "bottes"}
 
-const DESSINS_EFFETS := {"mine": "minerai", "ferme": "recolte", "atelier": "outils", "cuisine": "plats",
-	"recolte": "panier", "combat": "combat"}
-
 static var _textures := {}
 
 
@@ -144,10 +141,6 @@ static func _groupe(transformation: String, dessin: String) -> String:
 	return '<g transform="%s">%s</g>' % [transformation, dessin]
 
 
-static func icone_effet(cle: String) -> Texture2D:
-	return illustration(DESSINS_EFFETS[cle])
-
-
 static func _dessin(id: String) -> String:
 	match id:
 		"minerai":
@@ -191,10 +184,6 @@ static func _dessin(id: String) -> String:
 				+ _forme("M232 262C218 190 340 172 346 250C340 290 254 292 232 262Z", "creme", "M232 260C264 280 316 268 332 210L356 280L246 300Z", "", 10) \
 				+ _forme("M352 270C344 200 384 164 440 166C450 226 412 270 352 270Z", "vert", "M352 270C390 240 420 210 440 166C450 226 412 270 352 270Z", "", 10) \
 				+ _forme("M30 268C100 330 412 330 482 268C482 392 414 470 336 478V492H176V478C98 470 30 392 30 268Z", "rouge", "M50 380C200 450 380 420 420 270L490 250V500H60Z", "M74 340C88 380 112 408 142 424", 12, 18)
-		"combat":
-			return _forme("M256 22C324 66 400 82 474 78C492 290 412 430 256 492C100 430 20 290 38 78C112 82 188 66 256 22Z", "or", "M256 492C412 430 492 290 474 78L420 82C430 270 380 380 220 476Z") \
-				+ _forme("M256 84C310 114 362 128 416 128C424 290 366 378 256 428C146 378 88 290 96 128C150 128 202 114 256 84Z", "rouge", "M256 428C366 378 424 290 416 128L360 124C370 270 320 360 210 404Z", "M128 166C126 206 130 240 140 268", 10, 16) \
-				+ _forme("M256 136L289 213L372 220L309 275L328 357L256 314L184 357L203 275L140 220L223 213Z", "creme", "M256 380L340 370L372 200L290 200C300 260 280 300 220 330Z", "", 11)
 		"grelot":
 			return _groupe("rotate(-8 256 256)", _forme("M70 304A186 186 0 1 1 442 304A186 186 0 1 1 70 304Z", "or", "M90 380C230 450 400 380 390 150L460 200V500H70Z", "M112 262C124 212 152 178 190 160", 12, 20) \
 					+ _forme("M74 280C180 322 332 322 438 280C466 276 470 332 444 340C330 380 182 380 68 340C42 332 46 276 74 280Z", "or", "M50 326C180 370 330 370 470 320V390H50Z") \

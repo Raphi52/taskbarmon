@@ -348,27 +348,18 @@ func _candidat(i: int) -> void:
 	_etiquette(id, b).position = Vector2(x - 2, 47)
 	for j: int in 2:
 		var cle := ["combat", "metier"][j] as String
-		var puce: Control
-		if cle == "combat":
-			puce = Pose.image(b, Rect2(x + j * 66, 76, 18, 18), Style.icone("combat"))
-			puce.modulate = Style.DANGER_TEXTE
-		else:
-			puce = Style.Puce.new("", 18)
-			puce.position = Vector2(x + j * 66, 76)
-			b.add_child(puce)
+		# Celle du métier suit la spécialité demandée par la carte.
+		var puce := Style.Puce.new("combat" if cle == "combat" else "", 18)
+		puce.position = Vector2(x + j * 66, 76)
+		b.add_child(puce)
 		_puces[id + "_" + cle] = puce
 		_texte(id + "_" + cle, Rect2(x + j * 66 + 21, 75, 44, 20), 13, Style.ENCRE, b, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _force(cle: String, y: float) -> void:
-	var icone: Control
-	if cle == "combat":
-		icone = Pose.image(self, Rect2(DROITE + 12, y, 18, 18), Style.icone("combat"))
-		icone.modulate = Style.DANGER_TEXTE
-	else:
-		icone = Style.Puce.new("", 18)
-		icone.position = Vector2(DROITE + 12, y)
-		add_child(icone)
+	var icone := Style.Puce.new("combat" if cle == "combat" else "", 18)
+	icone.position = Vector2(DROITE + 12, y)
+	add_child(icone)
 	var barre := ProgressBar.new()
 	add_child(barre)
 	Style.barre(barre, Style.COMBAT)

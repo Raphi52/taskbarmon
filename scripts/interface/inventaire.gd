@@ -236,10 +236,12 @@ func _construire_tenue() -> void:
 	for i: int in Partie.Caracteristiques.APTITUDES.size():
 		var cle: String = Partie.Caracteristiques.APTITUDES[i]
 		var haut := 382 + 25 * i
-		Pose.image(self, Rect2(340, haut + 1, 22, 22), Objets.icone_effet(cle))
+		var puce := Style.Puce.new(cle, 20)
+		puce.position = Vector2(341, haut + 2)
+		add_child(puce)
 		var titre := Pose.texte(self, Rect2(368, haut, 96, 24), 13, Style.ENCRE, false, HORIZONTAL_ALIGNMENT_LEFT)
 		# Deux barres l'une sur l'autre : la pâle dépasse de ce que la pièce fait gagner ou perdre.
-		var teinte: Color = Style.METIERS.get(cle, Style.COMBAT)
+		var teinte := Style.couleur_effet(cle)
 		var ecart := _barre(Rect2(468, haut + 8, 62, 8), teinte.lerp(Style.BLANC, 0.55), Style.RAIL_BARRE)
 		var barre := _barre(Rect2(468, haut + 8, 62, 8), teinte, Color.TRANSPARENT)
 		var valeur := Pose.texte(self, Rect2(534, haut, 92, 24), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT)

@@ -16,12 +16,14 @@
 ##   bouton_rond(b)               disque sombre, signe blanc : « ? » et « × ».
 ##   bouton_carte(b, rayon)       carte blanche à choisir : bord jaune quand elle l'est ; `alpha` la laisse voir le fond.
 ##   Capsule.new()                choix entre deux à quatre vues : `ajouter(libellé, rappel)` rend chaque bouton.
-##   Puce.new(metier, cote)       carré de couleur et icône du métier : mine, ferme, atelier, cuisine.
+##   Puce.new(metier, cote)       carré de couleur et icône d'une statistique : mine, ferme, atelier, cuisine, combat, recolte.
+##                                Le même sur toutes les pages ; le dessin d'une ressource (cristal, blé) ne la remplace pas.
 ##   barre(b, couleur)            habille une ProgressBar en barre de progression de 8 px sur rail gris bleuté.
 ##   BarreVie.new()               barre de vie de 18 px, chiffre au milieu, rouge sous 30 % : `montrer(vie, total)`.
 ##   pastille(label, fond, encre) habille un Label en étiquette ronde ; `pastille_sombre(label)` sur une image.
 ##   Etiquette.new(taille)        étiquette ronde avec son icône : `montrer(texte, icône, fond, encre, teinte de l'icône)`.
 ##   repere(dessin, centre, r, e) disque d'état qui se lit sans la couleur : plus (LIBRE), coche (COMPLET), cadenas (VERROU).
+##   couleur_effet(cle)           couleur vive d'une statistique : sa puce et sa barre.
 ##   fond_effet(cle)              fond pâle d'un objet ou d'une carte selon ce qu'il améliore (métier, combat, récolte).
 ##   ouvert_en_bas(boite)         les coins du haut deviennent droits : le pied blanc d'une carte.
 ##   anneau_selection(rayon)      anneau jaune de 4 px autour de l'objet choisi (StyleBox).
@@ -77,6 +79,9 @@ const JAUNE_PALE := Color("fff3bf")
 ## Un tampon ou une coupe pas encore gagnés, sur blanc.
 const TAMPON_VIDE := Color("8489a3")
 const METIERS := {"mine": Color("8b5cf6"), "ferme": Color("2fae66"), "atelier": Color("f58a1f"), "cuisine": Color("ef5a93")}
+## L'icône de chaque statistique : les quatre métiers et les deux rôles d'aventure.
+const ICONES_EFFETS := {"mine": "metier-mine", "ferme": "metier-ferme", "atelier": "metier-atelier",
+	"cuisine": "metier-cuisine", "combat": "combat", "recolte": "recolte"}
 const METIERS_PALES := {"mine": Color("efe8ff"), "ferme": Color("e2f8ea"), "atelier": Color("ffeedc"), "cuisine": Color("ffe6ef")}
 ## Commun, Peu commun, Rare, Épique, Légendaire : beige, vert, bleu, violet, orange, éclaircis pour des cases blanches.
 ## `QUALITES` borde, `QUALITES_PALES` remplit, `QUALITES_TEXTES` écrit sur le fond pâle.
@@ -210,6 +215,10 @@ static func carte(rayon := 20) -> StyleBoxTexture:
 
 static func rail() -> StyleBoxFlat:
 	return boite(Color(RAIL, 0.93), Color.TRANSPARENT, 0, 22, 0, 0)
+
+
+static func couleur_effet(cle: String) -> Color:
+	return METIERS.get(cle, COMBAT if cle == "combat" else REUSSITE_TEXTE)
 
 
 static func fond_effet(cle: String) -> Color:
@@ -461,7 +470,7 @@ static func dessiner_barre(cible: CanvasItem, cadre: Rect2, part: float, couleur
 
 
 static func dessiner_puce(cible: CanvasItem, cadre: Rect2, metier: String, image: Texture2D) -> void:
-	cible.draw_style_box(boite(METIERS[metier], Color.TRANSPARENT, 0, roundi(cadre.size.x / 3.0), 0, 0), cadre)
+	cible.draw_style_box(boite(couleur_effet(metier), Color.TRANSPARENT, 0, roundi(cadre.size.x / 3.0), 0, 0), cadre)
 	if image != null:
 		cible.draw_texture_rect(image, Rect2(cadre.get_center() - cadre.size * 0.34, cadre.size * 0.68), false)
 
@@ -491,14 +500,14 @@ static func repere(cible: CanvasItem, centre: Vector2, rayon: float, etat: Reper
 
 # --- Composants qui se dessinent -----------------------------------------------------------------------------------
 
-## Icône du métier sur son carré de couleur.
+## Icône d'une statistique sur son carré de couleur.
 class Puce:
 	extends Control
 	var metier := "":
 		set(valeur):
 			metier = valeur
 			# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage.
-			_icone = Style.icone("metier-" + metier) if METIERS.has(metier) else null
+			_icone = Style.icone(ICONES_EFFETS[metier]) if ICONES_EFFETS.has(metier) else null
 			queue_redraw()
 	var _icone: Texture2D
 

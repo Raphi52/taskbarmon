@@ -6,6 +6,7 @@ const Place := preload("res://tests/interface/test_fabrication.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const CaseObjet := Panneau.Inventaire.CaseObjet
 const Langues := Panneau.Langues
+const Style := preload("res://scripts/interface/style.gd")
 
 var cas := Souris.new()
 var p := cas.p
@@ -796,4 +797,35 @@ func test_la_reduction_du_role_se_lit_dans_le_titre() -> void:
 	p.choisir_aventuriers(p.aventuriers.filter(func(id: int) -> bool: return id != mon.uid) as Array[int])
 	sac.actualiser()
 	verifier(not p.aventuriers.has(mon.uid) and sac.valeurs.combat.titre.text == "Combat", "au village, valeur entière sans mention")
+	_fin()
+
+
+## Les symboles de statistique d'une page, dans l'ordre où elle les pose.
+func _symboles(page: Node) -> Array[String]:
+	var trouves: Array[String] = []
+	for noeud: Node in page.find_children("*", "Control", true, false):
+		if noeud is Style.Puce:
+			trouves.append((noeud as Style.Puce).metier)
+	return trouves
+
+
+## Combat était une épée dans Mon équipe et un bouclier dans l'Inventaire ; Mine, une pioche puis le cristal du Minerai.
+func test_une_statistique_garde_son_symbole_d_une_page_a_l_autre() -> void:
+	_ouvrir([])
+	var aptitudes: Array[String] = []
+	aptitudes.assign(p.Caracteristiques.APTITUDES)
+	verifier_egal(_symboles(sac), aptitudes, "une puce par statistique")
+	var recettes: Dictionary = cas.panneau.atelier.boutons
+	verifier(not recettes.is_empty(), "des recettes à lire")
+	for id: String in recettes:
+		verifier_egal(_symboles(recettes[id]), [str(p.atelier.recettes[id].effet)] as Array[String], "la recette montre ce qu'elle améliore : " + id)
+	var equipe: Panneau.MonEquipe = cas.panneau.mon_equipe
+	verifier_egal(equipe._forces_detail.combat.icone.get("metier"), "combat", "Mon équipe, Mon choisi")
+	verifier_egal(equipe._puces.candidat0_combat.get("metier"), "combat", "Mon équipe, autres Mons")
+	var vus: Array[Texture2D] = []
+	for cle: String in aptitudes + (["recolte"] as Array[String]):
+		var puce := Style.Puce.new(cle)
+		verifier(puce._icone != null and not vus.has(puce._icone), "un dessin à elle : " + cle)
+		vus.append(puce._icone)
+		puce.free()
 	_fin()

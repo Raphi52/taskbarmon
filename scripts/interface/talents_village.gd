@@ -336,7 +336,7 @@ func _detail(offre: Dictionary) -> void:
 		_valeur.text = str(partie.places_equipe())
 	else:
 		_legende.text = Langues.texte("TALENT_ACTIF" if maximum else "TALENT_BONUS")
-		_valeur.text = "+%d %%" % offre.bonus_actuel
+		_valeur.text = _gain(offre.bonus_actuel)
 	_totaux.visible = maximum
 	_prix.visible = not maximum
 	if maximum:
@@ -344,7 +344,7 @@ func _detail(offre: Dictionary) -> void:
 			else _bonus_branche(boutons[selection].branche)
 	else:
 		var suivantes := mini(Partie.Aventure.MAX_AVENTURIERS, partie.places_equipe() + offre.bonus_suivant - offre.bonus_actuel)
-		_valeur.text += "   →   %d" % suivantes if places else "   →   +%d %%" % offre.bonus_suivant
+		_valeur.text += "   →   %d" % suivantes if places else "   →   " + _gain(offre.bonus_suivant)
 		_remplir_prix(offre.prix)
 	match offre.refus:
 		"parent":
@@ -360,13 +360,18 @@ func _detail(offre: Dictionary) -> void:
 	Style.desactiver(acheter, offre.refus != "")
 
 
+## « +2 % » en français, « +2% » en anglais et en chinois.
+func _gain(pourcent: int) -> String:
+	return "+" + Langues.texte("ATELIER_POURCENT", [pourcent])
+
+
 func _bonus_branche(branche: String) -> String:
 	var cles := {"xp_travail": "TALENT_EFFET_TRAVAIL", "xp_aventure": "TALENT_EFFET_AVENTURE",
 		"jeu_ouvert": "TALENT_EN_JEU", "hors_ligne": "TALENT_HORS_LIGNE"}
 	var lignes: PackedStringArray = [Langues.texte("TALENT_TOTAL")]
 	for cible: String in boutons[branche].effets:
 		var nom := Langues.texte(cles[cible]) if cles.has(cible) else Village.nom(cible)
-		lignes.append("%s   +%d %%" % [nom, partie.bonus_talent_village(cible)])
+		lignes.append("%s   %s" % [nom, _gain(partie.bonus_talent_village(cible))])
 	return "\n".join(lignes)
 
 

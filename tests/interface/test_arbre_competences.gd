@@ -14,7 +14,7 @@ func test_acces_depuis_la_fiche_et_retour_au_meme_mon() -> void:
 	var cas := Souris.new()
 	cas._monter()
 	var fiche := cas.panneau.fiche_mon
-	cas.panneau.ouvrir_fiche(2)
+	cas.panneau.voir_au_village(2)
 	cas._disposer(cas.panneau)
 	var acces := fiche.find_child("Competences", true, false) as Button
 	verifier(acces != null and acces.is_visible_in_tree(), "bouton Compétences dans la fiche")
@@ -28,7 +28,7 @@ func test_acces_depuis_la_fiche_et_retour_au_meme_mon() -> void:
 func _ouvrir(cas: Souris, niveau: int) -> Dictionary:
 	cas._monter()
 	var mon := cas.p.ajouter_creature("bouloche", niveau, 0, "capture")
-	cas.panneau.ouvrir_fiche(mon.uid)
+	cas.panneau.voir_au_village(mon.uid)
 	cas._disposer(cas.panneau)
 	cas._cliquer(cas.panneau.fiche_mon.competences)
 	return mon
@@ -96,7 +96,7 @@ func test_le_lecteur_d_ecran_suit_le_mon_et_le_rang_montres() -> void:
 		var b: Button = fiche.arbre.boutons[i]
 		verifier(not b.tooltip_text.is_empty() and b.accessibility_name == b.tooltip_text, "bouloche, compétence %d" % i)
 	var autre := cas.p.ajouter_creature("patatou", 7, 0, "capture")
-	cas.panneau.ouvrir_fiche(autre.uid)
+	cas.panneau.voir_au_village(autre.uid)
 	cas._disposer(cas.panneau)
 	if fiche.arbre == null or not fiche.arbre.is_visible_in_tree():
 		cas._cliquer(fiche.competences)

@@ -88,7 +88,7 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	verifier(_carte(jeu, p.trouver(1).espece).motif.is_empty(), "les cartes redeviennent libres à la naissance")
 	jeu._cliquer(n.fiche)
 	var bebe := p.trouver(mon.uid)
-	verifier(mon.village.visible and bebe.has("ascendance"), "ouverture de la fiche du bon individu")
+	verifier(mon.detaillee.is_visible_in_tree() and bebe.has("ascendance"), "ouverture de la fiche du bon individu")
 	verifier(mon._detail.text.contains(Langues.texte("NUR_PARENTS", [1, 2])), "parents sur la fiche")
 	verifier(mon._stats.mine.tooltip_text.contains("100/100") and mon._stats.mine.tooltip_text.contains("98"),
 		"potentiel et source sur la fiche")

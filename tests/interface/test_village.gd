@@ -109,7 +109,7 @@ func test_parcourir_les_individus_au_clavier_au_dela_des_sept_lignes() -> void:
 	for espece: String in p.especes:
 		p.ajouter_creature(espece, 30, 0, "capture")
 	var f := panneau.fiche_mon
-	panneau.ouvrir_fiche(1)
+	panneau.voir_au_village(1)
 	_disposer(panneau)
 	var liste := f._defilement
 	var curseur := liste.get_v_scroll_bar()
@@ -131,7 +131,7 @@ func test_propriete_d_un_achat_verrouille_puis_retour_a_l_individu_jouable() -> 
 	f.service = service
 	p.steam.synchroniser(p, service)
 	var achat: Dictionary = p.steam.fiches().front()
-	panneau.ouvrir_fiche(2)
+	panneau.voir_au_village(2)
 	_disposer(panneau)
 	_cliquer(f._comparer)
 	_cliquer(f._boutons[achat.uid])
@@ -163,7 +163,7 @@ func test_erreur_de_page_steam_lisible_apres_actualisation() -> void:
 	var f := panneau.fiche_mon
 	f.service = service
 	p.steam.synchroniser(p, service)
-	panneau.ouvrir_fiche(1)
+	panneau.voir_au_village(1)
 	_disposer(panneau)
 	_cliquer(f.propriete)
 	service.indisponible = true
@@ -193,7 +193,9 @@ func test_de_la_collection_au_depot_puis_au_brassard() -> void:
 	var boss: int = p.aventure.boss_vaincus.tricopaga
 	_cliquer(panneau._grille.get_node("Carte_tricopaga"))
 	_cliquer(panneau._ouvrir)
-	verifier(fiche.visible and fiche.uid == boss, "la carte mène à la bonne fiche")
+	verifier(fiche.detaillee.is_visible_in_tree() and fiche.uid == boss, "la carte mène à la bonne fiche")
+	_cliquer(panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
+	verifier(fiche.village.is_visible_in_tree() and fiche.uid == boss, "le Village garde le Mon choisi")
 	var village := fiche.village
 	var taux: Label = village.lignes.mine.taux
 	var depart: Button = fiche._boutons[boss]
@@ -271,7 +273,7 @@ func test_survol_du_meme_poste_compare_les_deux_debits_nets() -> void:
 			p.ressources.outils = 5.0 if actif else 0.0
 			var stock := p.ressources.duplicate()
 			var cout := prix if actif else 0.0
-			panneau.ouvrir_fiche(uid)
+			panneau.voir_au_village(uid)
 			_disposer(panneau)
 			_bouger(village.cibles.mine.get_global_rect().get_center())
 			verifier_egal(village._survol, "mine", "survol du même poste")
@@ -293,7 +295,7 @@ func test_batiments_et_fiches_dans_les_trois_langues() -> void:
 	var fiche := panneau.fiche_mon
 	for code: String in Langues.CODES:
 		Langues.choisir(code)
-		panneau.ouvrir_fiche(4)
+		panneau.voir_au_village(4)
 		_disposer(panneau)
 		var sols: Array[int] = []
 		for id: String in p.village.niveaux:
@@ -321,7 +323,7 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 	var langue := TranslationServer.get_locale()
 	_monter()
 	var v := panneau.fiche_mon.village
-	panneau.ouvrir_fiche(4)
+	panneau.voir_au_village(4)
 	_disposer(panneau)
 	v.selection = "mine"
 	v.actualiser(v.uid)

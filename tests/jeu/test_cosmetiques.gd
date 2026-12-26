@@ -184,7 +184,7 @@ func test_essai_sans_steam_jamais_possede_ni_sauvegarde_ni_publie() -> void:
 	var p := ecran.p
 	var fiche := ecran.panneau.fiche_mon
 	p.oeufs.assign([{"espece": "tricopaga", "avancement": 90.0, "duree": 100.0}])
-	ecran.panneau.ouvrir_fiche(1)
+	ecran.panneau.voir_au_village(1)
 	var avant := JSON.stringify(p.vers_dict())
 	var couveuse: Button = fiche.village.paysage.couveuse
 	var oeuf := Souris.Langues.texte("RESSOURCES_OEUF", [90])

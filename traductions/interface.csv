@@ -289,6 +289,7 @@ STEAM_CONDITIONS,Your Steam inventory shows when you can trade or sell this look
 STEAM_INVENTAIRE,Steam inventory,Inventaire Steam,Steam 库存
 STEAM_MARCHE,Steam Market,Marché Steam,Steam 市场
 STEAM_INDISPONIBLE,Steam page unavailable.,Page Steam indisponible.,Steam 页面不可用。
+FICHE_TITRE,Mon profile,Fiche du Mon,伙伴档案
 FICHE_COMBAT,Attack,Combat,战斗
 FICHE_NIVEAU,Lv. %d,Niv. %d,%d级
 FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100

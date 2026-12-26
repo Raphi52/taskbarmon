@@ -81,6 +81,8 @@ var collection: Collection = null
 var reglages: Reglages = null
 var demarrage: DemarrageWindows = null
 var onglet: Onglet = Onglet.EXPEDITION
+## Le bouton du rail qui reste allumé pendant qu'une fiche recouvre sa page ; aucun hors d'une fiche.
+var _origine_fiche: Button
 var expedition: Expedition
 var mon_equipe: MonEquipe
 var duels: HistoriqueDuels
@@ -223,7 +225,8 @@ func preparer(p_partie: Partie, p_collection: Collection, p_reglages: Reglages, 
 
 ## L'expédition a deux vues. La patte ouvre le direct, les commandes
 ## d'Expédition ouvrent toujours la préparation avec ses choix en cours.
-func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
+## `origine` : la page n'est qu'une fiche ouverte depuis ailleurs, ce n'est pas une visite de l'onglet.
+func montrer_onglet(nouvel_onglet: Onglet, direct := false, origine: Button = null) -> void:
 	if _guide != null and _guide.visible:
 		_basculer_guide()
 	if duels != null:
@@ -232,12 +235,13 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 	var avant := [onglet, aventure.visible]
 	onglet = nouvel_onglet
 	aventure.visible = direct and onglet == Onglet.EXPEDITION
-	_direct.set_pressed_no_signal(aventure.visible)
+	_origine_fiche = origine
+	_direct.set_pressed_no_signal(_onglet_actif() == _direct)
 	for i: int in _pages.size():
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
-		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
+		_boutons_onglets[i].set_pressed_no_signal(_boutons_onglets[i] == _onglet_actif())
 	_suivre_clavier_du_rail()
-	if not aventure.visible:
+	if not aventure.visible and origine == null:
 		partie.onglets.visiter(_nom_onglet(onglet))
 	_suivre_onglets()
 	if onglet == Onglet.RESSOURCES and _repere_retour != null and _repere_retour.visible:
@@ -316,7 +320,8 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 		elif fiche_mon.is_visible_in_tree():
 			var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
 			if fiche_mon.retour():
-				origine.grab_focus()
+				if origine.is_visible_in_tree():
+					origine.grab_focus()
 			else:
 				return
 		else:
@@ -330,6 +335,8 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 
 
 func _onglet_actif() -> Button:
+	if _origine_fiche != null:
+		return _origine_fiche
 	return _direct if aventure.visible else _boutons_onglets[onglet]
 
 
@@ -387,9 +394,27 @@ func _marger(cotes: float, hauts: float) -> void:
 	_fond.content_margin_bottom = hauts
 
 
-func ouvrir_fiche(uid: int) -> void:
-	montrer_onglet(Onglet.VILLAGE)
+## Tous les boutons « fiche » passent ici : la fiche détaillée du Mon, ou sa branche de compétences.
+## Son retour ramène à la page d'où l'on vient.
+func ouvrir_fiche(uid: int, par_les_competences := false) -> void:
+	var origine := _onglet_actif()
+	var au_village := origine == _boutons_onglets[Onglet.VILLAGE]
+	voir_au_village(uid, null if au_village else origine)
+	fiche_mon.ouvrir_detail(par_les_competences, Callable() if au_village else _quitter_fiche)
+
+
+func voir_au_village(uid: int, origine: Button = null) -> void:
+	montrer_onglet(Onglet.VILLAGE, false, origine)
 	fiche_mon.choisir(uid)
+
+
+func _quitter_fiche() -> void:
+	var origine := _origine_fiche
+	if origine == _direct:
+		montrer_onglet(Onglet.EXPEDITION, true)
+	else:
+		montrer_onglet(_boutons_onglets.find(origine) as Onglet)
+	origine.grab_focus()
 
 
 func _ouvrir_inventaire(uid: int, place: String) -> void:
@@ -532,12 +557,8 @@ func _construire() -> void:
 	mon_equipe.voir_duels.connect(_ouvrir_duels)
 	fiche_mon.detaillee.collection = collection
 	fiche_mon.voir_inventaire.connect(_ouvrir_inventaire)
-	mon_equipe.voir_fiche.connect(func(uid: int) -> void:
-		ouvrir_fiche(uid)
-		fiche_mon.montrer_propriete())
-	mon_equipe.voir_competences.connect(func(uid: int) -> void:
-		ouvrir_fiche(uid)
-		fiche_mon.competences.pressed.emit())
+	mon_equipe.voir_fiche.connect(ouvrir_fiche)
+	mon_equipe.voir_competences.connect(ouvrir_fiche.bind(true))
 	mon_equipe.voir_expedition.connect(func() -> void:
 		montrer_onglet(Onglet.EXPEDITION)
 		expedition.montrer_preparation())
@@ -1485,8 +1506,6 @@ func _clic_carte(evenement: InputEvent, carte: Carte) -> void:
 func _ouvrir_exemplaire(uid: int) -> void:
 	if uid != 0 and not partie.fiche(uid).is_empty():
 		ouvrir_fiche(uid)
-		if partie.steam.liee(uid):
-			fiche_mon.montrer_propriete()
 
 
 func _remplir_ressources() -> void:

@@ -328,7 +328,7 @@ func test_le_panneau_enregistre_les_choix_sur_la_bande_sans_attendre() -> void:
 	var uid: int = p.aventure.boss_vaincus.tricopaga
 	interface.ouvrir_panneau()
 	var panneau := interface.panneau()
-	panneau.ouvrir_fiche(uid)
+	panneau.voir_au_village(uid)
 	panneau.fiche_mon.village.cibles.mine.pressed.emit()
 	verifier(jeu._occupants.mine.has(uid) and not jeu._occupants.has("atelier"), "la bande suit la fiche")
 	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)

@@ -230,12 +230,11 @@ static func montrer_vue(panneau: Panneau, nom: String) -> bool:
 
 static func _montrer_ecran(panneau: Panneau, nom: String) -> void:
 	match nom:
-		"fiche", "competences", "talents":
-			panneau.ouvrir_fiche(panneau.partie.aventuriers[0])
-			if nom == "fiche":
-				panneau.fiche_mon.montrer_propriete()
-			else:
-				panneau.fiche_mon._basculer_arbre(nom == "talents")
+		"fiche", "competences":
+			panneau.ouvrir_fiche(panneau.partie.aventuriers[0], nom == "competences")
+		"talents":
+			panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
+			panneau.fiche_mon._basculer_arbre(true)
 		"duels":
 			panneau.montrer_onglet(Panneau.Onglet.EQUIPE)
 			panneau._ouvrir_duels()

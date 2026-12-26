@@ -138,7 +138,7 @@ func test_alerte_persistante_et_fiche_du_bon_exemplaire() -> void:
 	vue = ui.panneau().revelation
 	verifier(not vue.voir_fiche.disabled, "un clic ailleurs ne perd pas l'annonce")
 	parcours._clic(vue.voir_fiche)
-	verifier(ui.panneau().fiche_mon.visible and ui.panneau().fiche_mon.uid == mon.uid, "le second exemplaire")
+	verifier(ui.panneau().fiche_mon.detaillee.is_visible_in_tree() and ui.panneau().fiche_mon.uid == mon.uid, "la fiche du second exemplaire")
 	verifier(ui._decouvertes.is_empty(), "alerte acquittée")
 	_fin()
 

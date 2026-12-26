@@ -52,6 +52,10 @@ var _conditions := Label.new()
 var _commerce := PanelContainer.new()
 var detaillee: FicheDetaillee
 var _details := false
+## Ramène à la page d'où la fiche a été ouverte ; vide quand elle l'a été depuis le Village.
+var _fermeture := Callable()
+## La branche de compétences ouverte depuis la fiche y revient.
+var _arbre_de_la_fiche := false
 var _dernier_jouable := 0
 var _erreur_lien := false
 ## Un bouton par place (tête, cou), sous l'aperçu des apparences.
@@ -302,7 +306,9 @@ func _construire_bandeau() -> void:
 	talents.name = "Talents"
 	talents.pressed.connect(_basculer_arbre.bind(true))
 	competences.name = "Competences"
-	competences.pressed.connect(_basculer_arbre)
+	competences.pressed.connect(func() -> void:
+		if not retour():
+			_basculer_arbre())
 	for info: Button in [village.tout_auto, talents, competences]:
 		Style.bouton_secondaire(info, 15)
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -327,6 +333,8 @@ func _peindre_village() -> void:
 func montrer() -> void:
 	_fermer_arbre()
 	_details = false
+	_fermeture = Callable()
+	_arbre_de_la_fiche = false
 	_erreur_lien = false
 	essais.clear()
 	if partie.trouver(uid).is_empty() and not partie.creatures.is_empty():
@@ -402,7 +410,7 @@ func _pages() -> void:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
-		_page.text = Langues.texte("STEAM_FICHE" if _commerce.visible else "ONGLET_VILLAGE")
+		_page.text = Langues.texte("ONGLET_VILLAGE" if not _commerce.visible else "STEAM_FICHE" if bloque else "FICHE_TITRE")
 	village.tout_auto.visible = village.visible
 	village.parcours.visible = village.visible
 	propriete.text = Langues.texte("CARNET_RETOUR" if _commerce.visible else "STEAM_FICHE")
@@ -417,6 +425,13 @@ func retour() -> bool:
 	if arbre_talents != null:
 		_basculer_arbre()
 		talents.grab_focus.call_deferred()
+	elif arbre != null and _arbre_de_la_fiche:
+		_arbre_de_la_fiche = false
+		_details = true
+		_basculer_arbre()
+		detaillee.competences.grab_focus.call_deferred()
+	elif _fermeture.is_valid():
+		_fermeture.call()
 	elif arbre != null:
 		_basculer_arbre()
 	elif _commerce.visible and not partie.creatures.is_empty():
@@ -445,7 +460,17 @@ func montrer_propriete() -> void:
 	rafraichir()
 
 
+## Le Mon est déjà choisi. `fermeture` remplace le retour au Village.
+func ouvrir_detail(par_les_competences: bool, fermeture: Callable) -> void:
+	_fermeture = fermeture
+	if par_les_competences and not partie.trouver(uid).is_empty():
+		_basculer_arbre()
+	else:
+		montrer_propriete()
+
+
 func _ouvrir_competences() -> void:
+	_arbre_de_la_fiche = true
 	_details = false
 	_fermer_arbre()
 	_basculer_arbre()

@@ -127,7 +127,6 @@ func test_les_touches_du_champ_ne_ferment_pas_la_fiche() -> void:
 	var cas := Souris.new()
 	cas._monter()
 	cas.panneau.ouvrir_fiche(cas.p.creatures[0].uid)
-	cas.panneau.fiche_mon.montrer_propriete()
 	var vue := cas.panneau.fiche_mon.detaillee
 	vue.renommer.pressed.emit()
 	for touche: Array in [[KEY_R, 82], [KEY_X, 120], [KEY_BACKSPACE, 0], [KEY_BACKSPACE, 0], [KEY_BACKSPACE, 0],
@@ -161,7 +160,6 @@ func test_un_nom_tres_large_reste_dans_son_cadre() -> void:
 	panneau.montrer_onglet(Panneau.Onglet.EXPEDITION)
 	vues.append(panneau.expedition._textes.nom0)
 	panneau.ouvrir_fiche(cas.p.creatures[0].uid)
-	panneau.fiche_mon.montrer_propriete()
 	vues.append(panneau.fiche_mon.detaillee.nom)
 	vues.append(panneau.fiche_mon._boutons[cas.p.creatures[0].uid])
 	for vue: Control in vues:

@@ -229,9 +229,9 @@ func test_la_vigoureuse_se_voit_sur_la_bande_et_dans_sa_fiche() -> void:
 	jeu.partie.tenter_capture(trait_)
 	ui.ouvrir_panneau()
 	var fiche = ui.panneau().fiche_mon
-	ui.panneau().ouvrir_fiche(jeu.partie.creatures[-1].uid)
+	ui.panneau().voir_au_village(jeu.partie.creatures[-1].uid)
 	verifier(fiche._detail.text.contains(ui.Langues.texte("SAUVAGE_VIGOUREUSE")) and fiche._detail.tooltip_text.contains("60/100"), "fiche : " + fiche._detail.text)
-	ui.panneau().ouvrir_fiche(1)
+	ui.panneau().voir_au_village(1)
 	verifier(not fiche._detail.text.contains(ui.Langues.texte("SAUVAGE_VIGOUREUSE")) and fiche._detail.tooltip_text.is_empty(), "un Mon ordinaire")
 	ui.fermer_panneau()
 	bande.free()

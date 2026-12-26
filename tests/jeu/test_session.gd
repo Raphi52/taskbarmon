@@ -30,6 +30,14 @@ func _attendre_fin(pids: Array[int]) -> float:
 	return Time.get_unix_time_from_system()
 
 
+## Attend qu'une session pose ce fichier : sur un PC chargé, le jeu met parfois plus de 3 s à démarrer.
+func _attendre_fichier(chemin: String) -> bool:
+	var limite := Time.get_ticks_msec() + PATIENCE * 1000.0
+	while not FileAccess.file_exists(_fichier(chemin)) and Time.get_ticks_msec() < limite:
+		OS.delay_msec(50)
+	return FileAccess.file_exists(_fichier(chemin))
+
+
 func _dans_un_profil_neuf(essai: Callable) -> void:
 	var avant := OS.get_environment("APPDATA")
 	var profil := ProjectSettings.globalize_path("user://tests/session-%d" % Time.get_ticks_usec())
@@ -52,7 +60,7 @@ func _derniere_ecriture() -> float:
 func test_rouvrir_le_jeu_ne_bloque_jamais_l_enregistrement() -> void:
 	_dans_un_profil_neuf(func() -> void:
 		var ancienne := _ouvrir_jeu(120)
-		OS.delay_msec(2000)
+		verifier(_attendre_fichier(Session.VERROU), "le premier jeu est ouvert")
 		var nouvelle := _ouvrir_jeu(200)
 		var premiere_fin := _attendre_fin([ancienne, nouvelle])
 		verifier(OS.is_process_running(ancienne), "la deuxième ouverture s'est refermée, le premier jeu continue")
@@ -67,9 +75,8 @@ func test_relance_pendant_la_fermeture_le_jeu_attend_puis_s_ouvre() -> void:
 	_dans_un_profil_neuf(func() -> void:
 		var verrou := FileAccess.open(_fichier(Session.VERROU), FileAccess.WRITE)
 		var nouvelle := _ouvrir_jeu(90)
-		OS.delay_msec(3000)
+		verifier(_attendre_fichier(Session.APPEL), "elle a appelé l'ancienne")
 		verifier(OS.is_process_running(nouvelle), "la nouvelle session attend son tour")
-		verifier(FileAccess.file_exists(_fichier(Session.APPEL)), "elle a appelé l'ancienne")
 		verifier_egal(_derniere_ecriture(), 0.0, "elle ne joue pas encore")
 		verrou.close()
 		_attendre_fin([nouvelle])

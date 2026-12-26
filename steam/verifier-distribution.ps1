@@ -88,7 +88,8 @@ function Assert-Distribution {
     if (!$portraits.Count) { throw 'Catalogue de portraits vide.' }
     $manquants = @($portraits | Where-Object { "$_.import" -cnotin $fichiers })
     if ($manquants.Count) { throw "$($manquants.Count) portraits absents du PCK sur $($portraits.Count), dont $($manquants[0])." }
-    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/cosmetiques/*.png' 'assets/interface/*.png'
+    $images = git -C $racine -c core.quotepath=false ls-files -- 'assets/caravane/*.png' 'assets/competences/*.png' 'assets/cosmetiques/*.png' 'assets/interface/*.png' `
+        'assets/paysages/*.png' 'assets/creatures/*-nu.png'
     if ($LASTEXITCODE -ne 0 -or !$images) { throw 'Illustrations du jeu introuvables.' }
     foreach ($image in @($images) + $portraits) {
         $import = Get-Content -LiteralPath "$racine\$image.import" -Encoding UTF8

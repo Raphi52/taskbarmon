@@ -46,6 +46,20 @@ func test_la_selection_windows_couvre_les_lectures_fileaccess() -> void:
 		verifier(exclus.split(",").has(nom), "hors distribution " + nom)
 
 
+## Chaque dossier d'images du jeu est copié par l'export et contrôlé ensuite dans le paquet.
+func test_l_export_prend_tous_les_dossiers_d_images() -> void:
+	var copie := FileAccess.get_file_as_string("res://exporter.ps1")
+	var controle := FileAccess.get_file_as_string("res://steam/verifier-distribution.ps1")
+	for dossier: String in DirAccess.get_directories_at("res://assets"):
+		if dossier in ["creatures", "polices"]:
+			continue
+		for motif: String in ["'assets/%s/*.png'" % dossier, "'assets/%s/*.png.import'" % dossier]:
+			verifier(copie.contains(motif), "export : " + motif)
+		verifier(controle.contains("'assets/%s/*.png'" % dossier), "contrôle du paquet : " + dossier)
+	verifier(copie.contains("'assets/creatures/*/stade[12]*-nu.png'"), "export : Mons sans coiffe")
+	verifier(controle.contains("'assets/creatures/*-nu.png'"), "contrôle du paquet : Mons sans coiffe")
+
+
 func test_le_dossier_exporte_a_la_sonde_du_plein_ecran() -> void:
 	var dossier := OS.get_environment("TASKBARMON_EXPORT")
 	if dossier.is_empty():

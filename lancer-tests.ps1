@@ -57,7 +57,8 @@ $ErrorActionPreference = 'Continue'
 # les 10 min du contrôle d'envoi. Avec -Cible, le banc part tout de suite.
 # Un ticket est un fichier que Windows efface dès que son processus meurt, même tué. Le plus ancien ticket passe d'abord.
 # Les deux phrases « [places de tests] » sont celles qu'Autowin retire du temps du contrôle : ne pas les reformuler.
-# Il n'en retire que 10 min : passé ce délai, la suite part sans place, et le dit.
+# Il n'en retire que 10 min, donc coupe à 20 min en tout. L'attente s'arrête à 13 min : la suite (6 à 7 min) finit encore à
+# temps, et partir plus tôt sans place ralentissait les deux (579 s au lieu de 371, 2026-12-26).
 function Dire-Attente([string]$texte) {
   # Octets UTF-8 : dans l'encodage de la console, l'accent de « départ » ne serait pas reconnu.
   if (![Console]::IsOutputRedirected) { Write-Host $texte; return }
@@ -83,7 +84,7 @@ if (!$cibles.Count) {
   while ($true) {
     $devant = @([IO.Directory]::GetFiles($file, '*.ticket') | Where-Object { [string]::CompareOrdinal((Split-Path -Leaf $_), $nom) -lt 0 }).Count
     $ms = $attenteDepuis.ElapsedMilliseconds
-    if ($devant -lt $places -or $ms -ge 600000) { break }
+    if ($devant -lt $places -or $ms -ge 780000) { break }
     if ($ms -ge $rappel) {
       Dire-Attente "[places de tests] en attente d'une place, $devant suite(s) devant [$ms ms]"
       $rappel = $ms + 30000
@@ -92,7 +93,7 @@ if (!$cibles.Count) {
   }
   # Partie, une suite lancée à la main tient sa place : un contrôle qui arrive ensuite l'attend.
   if ($nom -notlike '00-*') { $enPlace = New-Ticket "00-$nom" }
-  if ($rappel) { Dire-Attente "[places de tests] départ$(if ($devant -ge $places) { ' sans place, 10 min écoulées' }) [$ms ms]" }
+  if ($rappel) { Dire-Attente "[places de tests] départ$(if ($devant -ge $places) { ' sans place, 13 min écoulées' }) [$ms ms]" }
 }
 
 # LA SUITE ENTIÈRE PASSE DEVANT LE RESTE DU POSTE : processeur à 100 %, une seconde de calcul d'un test en prenait 1,8, et

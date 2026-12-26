@@ -418,7 +418,7 @@ func test_l_ecran_du_boss_suit_le_coup_du_passage_et_la_part_d_un_ami() -> void:
 	verifier_egal(h._boss_jauge.value, float(b.restants()), "la part d'un ami qui grandit est montrée à son arrivée")
 	var rangees := h._boss_parts.filter(func(l: Label) -> bool: return l.visible).map(
 		func(l: Label) -> String: return "%s · %s" % [l.text, (l.get_node("Degats") as Label).text])
-	verifier(rangees.has("1   Mochi · 3000"), "sa rangée aussi, en tête : %s" % [rangees])
+	verifier(rangees.has("1   Mochi · 3,000"), "sa rangée aussi, en tête : %s" % [rangees])
 	_demonter()
 
 func test_avec_steam_les_parts_voyagent_dans_le_fichier_d_equipe() -> void:

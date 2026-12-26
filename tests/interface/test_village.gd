@@ -328,7 +328,7 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 	var hausse: Button = v.lignes.mine.hausse
 	verifier(v.lignes.mine.titre.text.contains(Langues.texte("VILLAGE_NIVEAU", [1, 10])), "niveau sur 10")
 	var offre := p.village.amelioration("mine")
-	verifier(hausse.text.contains(str(roundi(offre.plafond_stock))), "plafond du palier suivant annoncé")
+	verifier(hausse.text.contains(Langues.nombre(offre.plafond_stock)), "plafond du palier suivant annoncé")
 	# Le plafond porte son nom (« max ») : « a / b » reste réservé au stock face à un prix.
 	verifier(v.lignes.mine.production.text.contains(Langues.texte("RESSOURCES_PLAFOND", [roundi(p.plafond_ressource("minerai"))]))
 		and not v.lignes.mine.production.text.contains(" / "), "stock et plafond nommé")
@@ -340,7 +340,7 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 		p.ressources[r] = 0.0
 	v.actualiser(v.uid)
 	for r: String in offre.cout:
-		verifier(hausse.text.contains("/ %d %s" % [offre.cout[r], Langues.ressource(r)]), "manque de " + r)
+		verifier(hausse.text.contains("/ %s %s" % [Langues.nombre(offre.cout[r]), Langues.ressource(r)]), "manque de " + r)
 	verifier(hausse.disabled, "pas assez pour payer")
 	for r: String in offre.cout:
 		p.ressources[r] = float(offre.cout[r])

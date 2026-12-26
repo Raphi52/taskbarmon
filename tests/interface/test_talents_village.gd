@@ -76,9 +76,11 @@ func _prix_affiche(arbre: Talents) -> Dictionary:
 		if id.is_empty() or not ligne[0].is_visible_in_tree():
 			continue
 		verifier_egal(ligne[0].text, Langues.ressource(id), "ressource du prix")
-		verifier(ligne[2].is_visible_in_tree() and ligne[2].text.is_valid_int() and ligne[2].text.to_int() > 0,
+		# « 1 200 » se lit 1200 : seul le séparateur de milliers part, une décimale reste refusée.
+		var montant := Langues.serrer(ligne[2].text)
+		verifier(ligne[2].is_visible_in_tree() and montant.is_valid_int() and montant.to_int() > 0,
 			"prix entier visible " + id)
-		prix[id] = ligne[2].text.to_int()
+		prix[id] = montant.to_int()
 	return prix
 
 

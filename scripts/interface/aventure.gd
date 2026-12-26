@@ -629,7 +629,7 @@ func _jauge(cadre: Rect2, debut: String, teinte: Color, suite: String, seconde: 
 	var largeur := cadre.size.x - 30
 	_deux_tons(debut, teinte, suite, seconde, Rect2(p + Vector2(0, 7), Vector2(largeur, 27)), 17)
 	Style.dessiner_barre(_indications, Rect2(p + Vector2(0, 37), Vector2(largeur, 18)), float(valeur) / maximum, couleurs,
-		"%d / %d" % [valeur, maximum])
+		"%s / %s" % [Langues.nombre(valeur), Langues.nombre(maximum)])
 
 
 ## Bannière du palier ouvert, tant que dure le repos : entre l'itinéraire et le bilan, sans couvrir l'équipe.

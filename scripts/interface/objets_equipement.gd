@@ -20,7 +20,7 @@ static func aide_retour(rendu: Dictionary, manque: Dictionary) -> String:
 	var montants := rendu if manque.is_empty() else manque
 	var lignes: PackedStringArray = []
 	for id: String in montants:
-		lignes.append("%s%d %s" % ["+" if manque.is_empty() else "", ceili(montants[id]), Langues.ressource(id)])
+		lignes.append("%s%s %s" % ["+" if manque.is_empty() else "", Langues.nombre(ceilf(montants[id])), Langues.ressource(id)])
 	var detail := " · ".join(lignes)
 	return detail if manque.is_empty() else Langues.texte("ATELIER_LIBERER", [detail])
 

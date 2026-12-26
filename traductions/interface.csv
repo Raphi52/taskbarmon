@@ -77,7 +77,7 @@ EXP_FILON,Gathering…,Récolte en cours,正在采集
 EXP_SANS_RESIDENT,Your team supplies the village. Fight for faster wins or gather for more loot.,Sans résident · Seule l'équipe récolte,村庄暂无工人 · 仅远征队采集
 EXP_AVANCER,Auto-advance · %d,Avancer · %d,继续闯关 · %d
 EXP_LANCER,Apply changes,Lancer,出发
-EXP_EN_COURS,Now · Map %d · %s %d/%d,En cours · %d · %s %d/%d,进行中 · %d · %s %d/%d
+EXP_EN_COURS,Now · Map %d · %s %s/%s,En cours · %d · %s %s/%s,进行中 · %d · %s %s/%s
 EXP_REPOS,Resting %d s · Next up: map %d,Repos %d s · Carte suivante %d,休息 %d 秒 · 下一关 %d
 EXP_PREMIER,Win this fight to earn loot,Premier butin après le combat,战斗结束后获得首份战利品
 EXP_EQUIPE,Team focus · Fight: %d · Gather: %d,Priorités · Combat %d + Récolte %d,优先分工 · %d 战斗 + %d 采集
@@ -116,7 +116,7 @@ EXP_VICTOIRE,Win · Lowest HP: %s,Victoire · %s PV min.,预计获胜 · 最低 
 EXP_PREVISION,Team forecast · One full run including rest,Prévision du groupe · Tour complet avec repos,队伍预计收益 · 含休息的完整一轮
 EXP_ABSENT,%s 0/min on this map · %s,Prévision · %s 0/min ici · %s,队伍预测 · 本关%s 0/分钟 · %s
 EXP_RISQUE,Loot before retreat · Boost your team’s attack,Gains avant repli · Renforce le combat pour gagner,撤退前的收益 · 增强战力可提高胜算
-EXP_REVERS,Retreat · %d enemy HP left · Trying again,Repli · Ennemi à %d PV · Nouvel essai,撤退 · 敌人剩余%d生命 · 自动重试
+EXP_REVERS,Retreat · %s enemy HP left · Trying again,Repli · Ennemi à %s PV · Nouvel essai,撤退 · 敌人剩余%s生命 · 自动重试
 EXP_RESIDENTS,Extra village output · %s +%s/min,Village · %s +%s/min en plus,村庄另产 · %s +%s/分钟
 EXP_ECART,Change in village output per minute,Écart au village par minute,村庄每分钟变化
 ONGLET_RESSOURCES,Resources,Ressources,资源
@@ -211,7 +211,7 @@ CROISEMENT_MONDE,World,Monde,世界
 CROISEMENT_SANS_SCORE,No scores available,Aucun score disponible,暂无排名
 BOSS_SEMAINE_TITRE,Boss of the week,Boss de la semaine,本周首领
 BOSS_SEMAINE_LIGNE,%d%% defeated,Vaincu à %d %%,已击败 %d%%
-BOSS_SEMAINE_PV,HP: %d / %d,PV : %d / %d,生命：%d / %d
+BOSS_SEMAINE_PV,HP: %s / %s,PV : %s / %s,生命：%s / %s
 BOSS_SEMAINE_PARTS,Damage this week,Dégâts de la semaine,本周伤害
 BOSS_SEMAINE_AIDE,Every team that crosses your bar strikes with yours. Your friends' damage adds up and each tier pays out by itself.,Chaque équipe qui croise ta barre frappe avec la tienne. Les dégâts de tes amis s'additionnent et chaque palier se paie tout seul.,每支经过你任务栏的队伍都会和你的队伍一起出手。好友的伤害会累加，每个阶段的奖励自动发放。
 BOSS_SEMAINE_FIN,New boss in %s,Nouveau boss dans %s,%s后换新首领
@@ -527,15 +527,15 @@ BIOME_AIDE,"Enemies and bosses here drop %s (account-bound, never on the Steam M
 BUTIN_DERNIER,Last loot · %s,Dernier butin · %s,最近战利品 · %s
 BUTIN_BOSS,Boss loot · %s,Butin du boss · %s,首领战利品 · %s
 VILLAGE_NIVEAU,Lv. %d/%d,Niv. %d/%d,%d/%d级
-VILLAGE_PALIER,Lv. %d · %d slots · +%d%% · cap %d,Niv. %d · %d pl. · +%d %% · max %d,%d级 · %d位 · +%d%% · 上限%d
+VILLAGE_PALIER,Lv. %d · %d slots · +%d%% · cap %s,Niv. %d · %d pl. · +%d %% · max %s,%d级 · %d位 · +%d%% · 上限%s
 VILLAGE_PAYER,Pay %s,Payer %s,支付 %s
 MAITRISE_TITRE,Village Mastery · Rank %d · +%d%%,Maîtrise du Village · Rang %d · +%d %%,村庄精通 · %d阶 · +%d%%
-MAITRISE_JAUGE,%d / %d points to rank %d,%d / %d points vers le rang %d,%d / %d 点，升至%d阶
+MAITRISE_JAUGE,%s / %s points to rank %d,%s / %s points vers le rang %d,%s / %s 点，升至%d阶
 MAITRISE_AUTO,Overflow >%d%% auto,Trop-plein >%d %% auto,溢出>%d%%自动
 MAITRISE_AIDE,On: anything that would fill a village stock past 80% feeds Mastery instead (+1% output and XP per rank).,Allumé : ce qui dépasserait 80 % d’un stock du village nourrit la Maîtrise (+1 % de production et d’XP par rang).,开启后：村庄库存超过80%的部分转入精通（每阶产量和经验+1%）。
 RESSOURCES_PERTE_HEURE,-%s/h,-%s/h,-%s/小时
 RESSOURCES_DEBIT,Output +%s/h · Fuel %s/h,Production +%s/h · Carburant %s/h,产出 +%s/小时 · 燃料 %s/小时
-RESSOURCES_PLAFOND,max %d,max %d,上限 %d
+RESSOURCES_PLAFOND,max %s,max %s,上限 %s
 RESSOURCES_ESSENCES,Biome Essences,Essences de biome,生态精华
 RESSOURCES_LIEES,"account-bound, not tradable","liée au compte, non échangeable",绑定账号，不可交易
 RESSOURCES_COUVEUSES,Incubators,Couveuses,孵化器

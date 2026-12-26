@@ -14,6 +14,8 @@ const BAS := 590.0
 const ECART := BilanRetour.ECART
 ## Essences, couveuses, carburant : avec deux écarts, la largeur des quatre cartes.
 const LARGEURS_BAS := [240, 416, 390]
+## Place d'un nombre d'Essence : un tiers de sa carte, marges et écarts retirés.
+const LARGEUR_ESSENCE := 65.0
 
 var partie: Partie
 var titre: Label
@@ -259,7 +261,7 @@ func _montants(boite: HBoxContainer, montants: Dictionary, prefixe := "") -> voi
 	for id: String in montants:
 		boite.add_child(_image(Objets.illustration(id), 18))
 		var nombre := _texte(Label.new(), 12)
-		nombre.text = prefixe + str(roundi(float(montants[id])))
+		nombre.text = prefixe + Langues.nombre(montants[id], 0)
 		nombre.tooltip_text = Langues.ressource(id)
 		nombre.mouse_filter = MOUSE_FILTER_PASS
 		boite.add_child(nombre)
@@ -284,8 +286,7 @@ func actualiser() -> void:
 			Langues.taux(-carburant if carburant > 0.0 else 0.0)])
 		rythme.add_theme_color_override("font_color", Style.REUSSITE_TEXTE if net >= 0.0 else Style.DANGER_TEXTE)
 		(ligne.plafond as Label).text = Langues.texte("RESSOURCES_PLAFOND", [roundi(plafond)])
-	var taux := partie.avancement_oeuf()
-	oeuf.text = Langues.texte("RESSOURCES_COUVEUSE_VIDE") if taux < 0 else Langues.texte("RESSOURCES_OEUF", [int(taux * 100)])
+	oeuf.text = Langues.etat_oeuf(partie.avancement_oeuf())
 	oeuf.tooltip_text = Langues.texte("NUR_AUTO", [oeuf.text])
 	oeuf.size = Vector2(oeuf.get_minimum_size().x + 12, 28)
 	oeuf.position = Vector2(1084 - oeuf.size.x, 18)
@@ -294,11 +295,23 @@ func actualiser() -> void:
 	for essence: String in essences:
 		var aide := "%s · %s" % [Langues.ressource(essence), Langues.texte("RESSOURCES_LIEES")]
 		var nombre := essences[essence] as Label
-		nombre.text = str(floori(float(partie.ressources.get(essence, 0.0))))
+		nombre.text = Langues.nombre(floorf(partie.ressources.get(essence, 0.0)))
 		nombre.tooltip_text = aide
 		(_icones_essences[essence] as Control).tooltip_text = aide
+	_ajuster_essences()
 	_actualiser_couveuses()
 	_actualiser_carburant()
+
+
+## Trois nombres, une seule taille : celle qui laisse tenir le plus long (« 12 345 ») dans sa colonne.
+func _ajuster_essences() -> void:
+	var taille := 20 if _serre else 24
+	var police := taille
+	for nombre: Label in essences.values():
+		var largeur := nombre.get_theme_font("font").get_string_size(nombre.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+		police = mini(police, floori(taille * LARGEUR_ESSENCE / maxf(1.0, largeur)))
+	for nombre: Label in essences.values():
+		nombre.add_theme_font_size_override("font_size", police)
 
 
 func _actualiser_couveuses() -> void:
@@ -313,8 +326,7 @@ func _actualiser_couveuses() -> void:
 		barre.visible = libre
 		# Un œuf absent ou une place fermée se voit avant de se lire.
 		(couveuses[place].oeuf as Control).modulate = Color(1, 1, 1, 1.0 if avance >= 0 else 0.35)
-		etat.text = Langues.texte("COUVEUSE_PLACE", [place + 1, Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avance < 0
-			else Langues.texte("RESSOURCES_OEUF", [int(avance * 100)])])
+		etat.text = Langues.texte("COUVEUSE_PLACE", [place + 1, Langues.etat_oeuf(avance)])
 		barre.value = maxf(avance, 0.0)
 	debloquer_couveuse.visible = not ouverte
 	cout_couveuse.visible = not ouverte

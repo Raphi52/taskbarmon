@@ -249,13 +249,18 @@ func test_la_police_a_chaque_caractere_affiche() -> void:
 ## français. Le stock reste tronqué et le manque arrondi vers le haut : jamais « 12 » quand 11,996 ne paie pas 12.
 func test_les_nombres_sans_zeros_inutiles_et_avec_la_virgule_francaise() -> void:
 	var avant := TranslationServer.get_locale()
-	for cas: Array in [["fr", ","], ["en", "."], ["zh_CN", "."]]:
+	for cas: Array in [["fr", ",", "\u00a0"], ["en", ".", ","], ["zh_CN", ".", ","]]:
 		Langues.choisir(cas[0])
 		var v: String = cas[1]
+		var m: String = cas[2]
+		verifier_egal([Langues.nombre(9999), Langues.nombre(-11500), Langues.nombre(1234567.5), Langues.nombre(999),
+			Langues.nombre(-999), Langues.taux(1000.4)],
+			["9%s999" % m, "-11%s500" % m, "1%s234%s567%s5" % [m, m, v], "999", "-999", "1%s000" % m], "milliers en " + cas[0])
+		verifier(Langues.texte("RESSOURCES_PLAFOND", [9999]).contains("9%s999" % m), "plafond groupé en " + cas[0])
 		var lus := [Langues.stock(13.0), Langues.stock(0.0), Langues.stock(11.996), Langues.stock(0.004, true),
 			Langues.stock(2.5), Langues.stock(11799.754), Langues.stock(11799.746, true), Langues.taux(271.02),
 			Langues.taux(71.76), Langues.taux(0.25), Langues.taux(-3.5), Langues.quantites({"minerai": 1.15}, 0, true)]
-		var attendus := ["13", "0", "11%s99" % v, "0%s01" % v, "2%s5" % v, "11799%s75" % v, "11799%s75" % v, "271",
+		var attendus := ["13", "0", "11%s99" % v, "0%s01" % v, "2%s5" % v, "11%s799%s75" % [m, v], "11%s799%s75" % [m, v], "271",
 			"71%s8" % v, "0%s25" % v, "-3%s5" % v, "1%s15 %s" % [v, Langues.ressource("minerai")]]
 		verifier_egal(lus, attendus, "nombres en " + cas[0])
 		verifier(Langues.texte("AVENTURE_XP", [8.0]).contains("+8") and not Langues.texte("AVENTURE_XP", [8.0]).contains("8.0"),
@@ -265,10 +270,68 @@ func test_les_nombres_sans_zeros_inutiles_et_avec_la_virgule_francaise() -> void
 	TranslationServer.set_locale(avant)
 
 
+## Un village avancé porte de grands stocks, plafonds et prix : aucun nombre de 4 chiffres ou plus sans séparateur.
+func test_le_panneau_francais_groupe_les_milliers() -> void:
+	var colles := RegEx.create_from_string("[0-9]{4,}")
+	var avant: String = TranslationServer.get_locale()
+	Langues.choisir("fr")
+	var partie: Partie = Partie.new()
+	partie.nouvelle()
+	for poste: Dictionary in partie.postes():
+		partie.village.niveaux[poste.id] = 9
+		partie.ressources[poste.ressource] = 9999.0
+	for essence: String in partie.aventure.essences():
+		partie.ressources[essence] = 12345.0
+	var reglages: Reglages = Reglages.new()
+	reglages.langue = "fr"
+	var collection: Collection = Collection.new()
+	collection.suivre(partie)
+	var panneau: Panneau = Panneau.new()
+	panneau.preparer(partie, collection, reglages, null)
+	var racine: Window = (Engine.get_main_loop() as SceneTree).root
+	racine.add_child(panneau)
+	var textes: Array[String] = []
+	for onglet: int in Panneau.CLES_ONGLETS.size():
+		panneau.montrer_onglet(onglet)
+		_textes(panneau, textes)
+	verifier("\n".join(textes).contains("9\u00a0999"), "le stock de 9 999 est lu dans le panneau")
+	verifier(textes.has("12\u00a0345"), "les Essences de la page Ressources sont lues")
+	panneau.montrer_onglet(Panneau.Onglet.RESSOURCES)
+	for nombre: Label in panneau.page_ressources.essences.values():
+		verifier(nombre.get_minimum_size().x <= Panneau.PageRessources.LARGEUR_ESSENCE, "l'Essence tient dans sa carte : " + nombre.text)
+	textes.append(Langues.texte("EXP_REVERS", [1434]))
+	textes.append(Langues.texte("EXP_EN_COURS", [10, "Boss", 1434, 1434]))
+	textes.append(Panneau.PageRessources.Objets.aide_retour({"minerai": 1234.0}, {}))
+	var vus := {}
+	for texte: String in textes:
+		if colles.search(texte) != null and not vus.has(texte):
+			vus[texte] = true
+			verifier(false, "milliers collés à l'écran : « %s »" % texte)
+	racine.remove_child(panneau)
+	panneau.free()
+	TranslationServer.set_locale(avant)
+
+
+## « Œuf : 90 % » et « Couveuse vide » ne s'écrivent qu'à un endroit : Langues.etat_oeuf.
+func test_le_texte_de_l_oeuf_vit_a_un_seul_endroit() -> void:
+	for nom: String in DirAccess.get_files_at("res://scripts/interface"):
+		if nom.get_extension() == "gd" and nom != "langues.gd":
+			var code := FileAccess.get_file_as_string("res://scripts/interface/" + nom)
+			verifier(not code.contains('"RESSOURCES_OEUF"') and not code.contains('"RESSOURCES_COUVEUSE_VIDE"'),
+				nom + " passe par Langues.etat_oeuf")
+	var avant := TranslationServer.get_locale()
+	Langues.choisir("fr")
+	verifier_egal([Langues.etat_oeuf(-1.0), Langues.etat_oeuf(0.0), Langues.etat_oeuf(0.909)],
+		["Couveuse vide", "Œuf : 0 %", "Œuf : 90 %"], "état de la couveuse")
+	TranslationServer.set_locale(avant)
+
+
 func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> void:
 	var police: Font = load(Langues.CHEMIN_POLICE) as Font
 	var motif := RegEx.create_from_string("[A-Z][A-Z0-9]*(_[A-Z0-9]+)+")
-	var zeros := RegEx.create_from_string("[0-9][.,][0-9]*0(?![0-9])")
+	# La virgule est décimale en français, elle sépare les milliers (« 1,200 ») en anglais et en chinois.
+	var zeros_fr := RegEx.create_from_string("[0-9][.,][0-9]*0(?![0-9])")
+	var zeros_ailleurs := RegEx.create_from_string("[0-9]\\.[0-9]*0(?![0-9])")
 	var point := RegEx.create_from_string("[0-9]\\.[0-9]")
 	var avant: String = TranslationServer.get_locale()
 	var partie: Partie = Partie.new()
@@ -296,6 +359,7 @@ func test_le_panneau_et_l_infobulle_sont_traduits_dans_les_trois_langues() -> vo
 		infobulle.montrer(partie.especes["ornisoc"], 2, 2, 0, true)
 		textes.append_array(infobulle.lignes())
 		infobulle.free()
+		var zeros := zeros_fr if code == "fr" else zeros_ailleurs
 		for texte: String in textes:
 			verifier(motif.search(texte) == null, "%s : clé non traduite à l'écran : « %s »" % [code, texte])
 			verifier(zeros.search(texte) == null, "%s : zéros inutiles à l'écran : « %s »" % [code, texte])

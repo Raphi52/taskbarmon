@@ -1078,7 +1078,7 @@ func _placer_rendus(valeur: Dictionary, possible: bool) -> void:
 		total = ecart * (valeur.size() - 1)
 		for nombre: int in valeur.values():
 			largeurs.append(cote + 1 + ceilf(rendus[0].texte.get_theme_font("font").get_string_size(
-				"+%d" % (nombre if possible else 0), HORIZONTAL_ALIGNMENT_LEFT, -1, police).x))
+				"+" + Langues.nombre(nombre if possible else 0), HORIZONTAL_ALIGNMENT_LEFT, -1, police).x))
 			total += largeurs[-1]
 		if total <= recycler.size.x - 8 or police == 11:
 			break
@@ -1093,7 +1093,7 @@ func _placer_rendus(valeur: Dictionary, possible: bool) -> void:
 			continue
 		var ressource: String = valeur.keys()[i]
 		vue.image.texture = Objets.illustration(ressource)
-		vue.texte.text = "+%d" % (valeur[ressource] if possible else 0)
+		vue.texte.text = "+" + Langues.nombre(valeur[ressource] if possible else 0)
 		vue.image.size = Vector2(cote, cote)
 		vue.texte.position.x = cote + 1
 		vue.texte.add_theme_font_size_override("font_size", police)

@@ -144,7 +144,7 @@ func test_chaque_recette_s_achete_dans_les_trois_langues() -> void:
 			verifier(a.effet.text.contains(str(roundi(100 * modele.bonus))), "effet " + contexte)
 			var attendus := {}
 			for ressource: String in modele.cout:
-				attendus[Langues.ressource(ressource)] = "%d/%d" % [floori(p.ressources[ressource]), modele.cout[ressource]]
+				attendus[Langues.ressource(ressource)] = "%s/%d" % [Langues.nombre(floorf(p.ressources[ressource])), modele.cout[ressource]]
 			var affiches := {}
 			for vue: Dictionary in a.ingredients:
 				var visible: bool = vue.titre.is_visible_in_tree()
@@ -289,7 +289,7 @@ func test_essence_limite_la_quantite_et_se_paie_avec_la_commande() -> void:
 	var stock := p.ressources.duplicate()
 	for i: int in prix.size():
 		var id: String = prix.keys()[i]
-		verifier_egal(a.ingredients[i].compte.text, "%d/%d" % [stock[id], prix[id]], "prix double " + id)
+		verifier_egal(a.ingredients[i].compte.text, "%s/%d" % [Langues.nombre(floorf(stock[id])), prix[id]], "prix double " + id)
 	cas._cliquer(a.fabriquer)
 	for id: String in prix:
 		verifier_egal(p.ressources[id], stock[id] - prix[id], "débit " + id)

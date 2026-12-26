@@ -390,6 +390,6 @@ func _remplir_prix(prix: Dictionary) -> void:
 			var manque := float(prix[id]) - stock
 			ligne[0].text = Langues.ressource(id)
 			ligne[1].text = Village.stock(stock)
-			ligne[2].text = str(prix[id])
+			ligne[2].text = Langues.nombre(prix[id])
 			ligne[3].text = Village.stock(manque, true) if manque > 0.0 else "0"
 			ligne[3].add_theme_color_override("font_color", Style.DANGER_TEXTE if manque > 0.0 else Style.REUSSITE_TEXTE)

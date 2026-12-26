@@ -215,9 +215,9 @@ func prix(cout: Dictionary, payable: bool) -> String:
 	var morceaux: PackedStringArray = []
 	for r: String in cout:
 		if payable:
-			morceaux.append("%d %s" % [int(cout[r]), Langues.ressource(r)])
+			morceaux.append("%s %s" % [Langues.nombre(cout[r]), Langues.ressource(r)])
 		else:
-			morceaux.append("%s / %d %s" % [stock(float(partie.ressources.get(r, 0.0))), int(cout[r]), Langues.ressource(r)])
+			morceaux.append("%s / %s %s" % [stock(float(partie.ressources.get(r, 0.0))), Langues.nombre(cout[r]), Langues.ressource(r)])
 	var detail := " + ".join(morceaux) if payable else " · ".join(morceaux)
 	return Langues.texte("VILLAGE_PAYER", [detail]) if payable else detail
 
@@ -290,8 +290,7 @@ static func etat_oeufs(avancements: Array[float]) -> PackedStringArray:
 	var textes := PackedStringArray()
 	for place: int in avancements.size():
 		var avance := avancements[place]
-		var etat := Langues.texte("RESSOURCES_COUVEUSE_VIDE") if avance < 0.0 \
-			else Langues.texte("RESSOURCES_OEUF", [int(avance * 100)])
+		var etat := Langues.etat_oeuf(avance)
 		textes.append(etat if avancements.size() < 2 else Langues.texte("COUVEUSE_PLACE", [place + 1, etat]))
 	return textes
 

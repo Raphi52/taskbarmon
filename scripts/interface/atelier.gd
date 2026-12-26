@@ -76,12 +76,12 @@ func _draw() -> void:
 
 
 func _construire_bandeau() -> void:
-	var x := STOCKS.position.x + 10
+	var x := STOCKS.position.x + 7
 	for poste: Dictionary in partie.postes():
 		var ressource: String = poste.ressource
-		Pose.image(self, Rect2(x, 67, 26, 26), Objets.illustration(ressource))
-		stocks[ressource] = Pose.texte(self, Rect2(x + 29, 64, 84, 32), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
-		x += 114
+		Pose.image(self, Rect2(x, 69, 22, 22), Objets.illustration(ressource))
+		stocks[ressource] = Pose.texte(self, Rect2(x + 24, 64, 91, 32), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT)
+		x += 115
 	batiment = Pose.bouton(self, Rect2(806, 14, 284, 36), voir_village.emit)
 	Style.bouton_secondaire(batiment, 13)
 
@@ -316,7 +316,7 @@ func actualiser() -> void:
 	var police := 13
 	for poste: Dictionary in partie.postes():
 		var stock: Label = stocks[poste.ressource]
-		stock.text = "%d  %s" % [floori(partie.ressources[poste.ressource]),
+		stock.text = "%s  %s" % [Langues.nombre(floorf(partie.ressources[poste.ressource])),
 			Langues.texte("VILLAGE_TAUX", [Langues.taux(float(revenus[poste.id]))])]
 		stock.tooltip_text = Langues.ressource(poste.ressource)
 		Pose.ajuster(stock, 13)
@@ -373,7 +373,7 @@ func _actualiser_ingredients(prix: Dictionary) -> void:
 		vue.case.afficher(Objets.illustration(ressource), 0)
 		vue.titre.text = Langues.ressource(ressource)
 		Pose.ajuster(vue.titre, 14)
-		vue.compte.text = "%d/%d" % [floori(stock), prix[ressource]]
+		vue.compte.text = "%s/%s" % [Langues.nombre(floorf(stock)), Langues.nombre(prix[ressource])]
 		Pose.ajuster(vue.compte, 16)
 		var assez: bool = stock >= prix[ressource]
 		vue.compte.add_theme_color_override("font_color", ASSEZ if assez else MANQUE)

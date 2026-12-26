@@ -154,18 +154,35 @@ static func quantites(montants: Dictionary, par_ligne := 0, manque := false) -> 
 
 ## Repartir des unités comptables du jeu : 1,15 × 100 peut tomber juste sous 115.
 ## Tronquer le stock et arrondir le manque vers le haut, même à une unité du prix : jamais « 12 » quand
-## 11,996 ne paie pas 12. Sans zéros inutiles (« 13 », « 0 »), les grands montants en entier (« 11799,75 »).
+## 11,996 ne paie pas 12. Sans zéros inutiles (« 13 », « 0 »), les grands montants en entier (« 11 799,75 »).
 static func stock(quantite: float, manque := false) -> String:
 	var centiemes := roundf(quantite * Partie.PRECISION) / (Partie.PRECISION / 100.0)
 	return nombre((ceilf(centiemes) if manque else floorf(centiemes)) / 100.0)
 
 
-## Un nombre comme on l'écrit : sans zéros inutiles (« 13 », « 2,5 »), virgule décimale en français.
+## Un nombre comme on l'écrit : sans zéros inutiles (« 13 », « 2,5 »), virgule décimale en français. Les milliers
+## sont groupés : espace insécable en français (« 9 999 »), virgule ailleurs (« 9,999 »).
 static func nombre(valeur: float, decimales := 2) -> String:
 	var ecrit := String.num(valeur + 0.0, decimales).trim_suffix(".0")
 	if ecrit == "-0":
 		ecrit = "0"
-	return ecrit.replace(".", ",") if TranslationServer.get_locale().begins_with("fr") else ecrit
+	var francais := TranslationServer.get_locale().begins_with("fr")
+	var entier := ecrit.get_slice(".", 0)
+	var fraction := ecrit.substr(entier.length())
+	var debut := 1 if entier.begins_with("-") else 0
+	for i: int in range(entier.length() - 3, debut, -3):
+		entier = entier.insert(i, "\u00a0" if francais else ",")
+	return entier + (fraction.replace(".", ",") if francais else fraction)
+
+
+## Le même nombre sans séparateur de milliers, pour la bande : sa place est comptée au pixel (« 26999/27000 »).
+static func serrer(ecrit: String) -> String:
+	return ecrit.replace("\u00a0" if TranslationServer.get_locale().begins_with("fr") else ",", "")
+
+
+## L'état d'une place de couveuse : « Œuf : 90 % », ou « Couveuse vide » quand l'avancement est négatif.
+static func etat_oeuf(avancement: float) -> String:
+	return texte("RESSOURCES_COUVEUSE_VIDE") if avancement < 0.0 else texte("RESSOURCES_OEUF", [int(avancement * 100)])
 
 
 ## Un débit, à trois chiffres significatifs au plus : « 271 », « 71,8 », « 2,5 », « 0,25 ».
@@ -212,15 +229,16 @@ static func _montant(valeur: float) -> String:
 ## Texte traduit d'une clé, avec ses valeurs (« COLLECTION_VUES », [3, 10] → « Vues : 3/10 »).
 static func texte(cle: String, valeurs: Array = []) -> String:
 	var modele: String = str(TranslationServer.translate(cle))
-	return modele % _ecrire_reels(modele, valeurs) if not valeurs.is_empty() else modele
+	return modele % _ecrire_nombres(modele, valeurs) if not valeurs.is_empty() else modele
 
 
-## Un réel placé dans un « %s » s'écrit comme nombre() : « +0,2 XP » en français, « +8 XP » et non « +8.0 XP ».
-static func _ecrire_reels(modele: String, valeurs: Array) -> Array:
-	var reel := false
+## Un nombre placé dans un « %s » s'écrit comme nombre() : « +0,2 XP » en français, « +8 XP » et non « +8.0 XP »,
+## « max 9 999 ». Un « %d » reste brut : niveau, rang, numéro de Mon.
+static func _ecrire_nombres(modele: String, valeurs: Array) -> Array:
+	var chiffre := false
 	for valeur: Variant in valeurs:
-		reel = reel or valeur is float
-	if not reel:
+		chiffre = chiffre or valeur is float or valeur is int
+	if not chiffre:
 		return valeurs
 	var ecrites := valeurs.duplicate()
 	var rang := 0
@@ -228,7 +246,7 @@ static func _ecrire_reels(modele: String, valeurs: Array) -> Array:
 		var type := jeton.get_string(1)
 		if type == "%":
 			continue
-		if type == "s" and rang < ecrites.size() and ecrites[rang] is float:
+		if type == "s" and rang < ecrites.size() and (ecrites[rang] is float or ecrites[rang] is int):
 			ecrites[rang] = nombre(ecrites[rang], 9)
 		rang += 1
 	return ecrites

@@ -166,7 +166,7 @@ func _actualiser_objectif() -> void:
 			if offre.cout.size() > 1:
 				var unite := Langues.ressource(res)
 				var suite := "…" if Langues.manques(offre.cout, p.ressources).size() > 1 else ""
-				var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
+				var manque := "−" + Langues.serrer(Panneau.Expedition._quantite(offre.manque, true))
 				var rapport := etat
 				etat += " " + unite + suite
 				_jeu.affichage.besoin_objectif = PackedStringArray([

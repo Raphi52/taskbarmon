@@ -616,7 +616,7 @@ func _actualiser_besoin() -> void:
 		_barre.value = partie.ressources[res]
 		var lignes: PackedStringArray = []
 		for id: String in offre.cout:
-			var ligne := "%s %s / %d" % [Langues.ressource(id), _quantite(partie.ressources[id]), offre.cout[id]]
+			var ligne := "%s %s / %s" % [Langues.ressource(id), _quantite(partie.ressources[id]), Langues.nombre(offre.cout[id])]
 			if manques.has(id):
 				ligne += " · " + Langues.texte("EXP_MANQUE", [_quantite(manques[id], true)])
 			elif pret and id == res:
@@ -657,7 +657,7 @@ func _indiquer_source() -> void:
 
 static func _quantite(valeur: float, manque := false) -> String:
 	if valeur == floorf(valeur):
-		return str(int(valeur))
+		return Langues.nombre(valeur)
 	return Village.stock(valeur, manque)
 
 

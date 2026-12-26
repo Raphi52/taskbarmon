@@ -337,7 +337,7 @@ func _montrer_boss() -> void:
 		rangee.text = "%d   %s" % [classement.find(ligne) + 1, Langues.texte("CROISEMENT_TOI") if ligne.moi else str(ligne.nom)]
 		# Le joueur se retrouve d'un coup d'œil parmi ses amis.
 		rangee.add_theme_stylebox_override("normal", Style.boite(Style.JAUNE if ligne.moi else Style.BOUTON_CLAIR, Color.TRANSPARENT, 0, 12, 12, 0))
-		(rangee.get_node("Degats") as Label).text = str(ligne.degats)
+		(rangee.get_node("Degats") as Label).text = Langues.nombre(ligne.degats)
 	_boss_autres.text = Langues.texte("BOSS_SEMAINE_AUTRES", [classement.size() - montres.size()]) \
 		if classement.size() > montres.size() else ""
 	for i: int in _boss_paliers.size():
@@ -414,7 +414,7 @@ func _montrer(numero: int) -> void:
 		var equipe := Langues.texte("CROISEMENT_TOI") if id == "joueur" else str(duel.nom)
 		var total: int = duel["pv_max_" + id]
 		var pv: int = total if manche == 0 else m["pv_" + id]
-		vue.nom.text = "%s   ·   %d/%d" % [equipe, pv, total]
+		vue.nom.text = "%s   ·   %s/%s" % [equipe, Langues.nombre(pv), Langues.nombre(total)]
 		Pose.ajuster(vue.nom, 18)
 		vue.vie.max_value = total
 		vue.vie.value = pv

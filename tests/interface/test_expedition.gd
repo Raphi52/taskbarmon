@@ -237,7 +237,7 @@ func test_outils_manquants_puis_paiement_exact_de_la_mine_depuis_expedition() ->
 	verifier_egal([p.village.niveaux.mine, p.ressources.minerai, p.ressources.outils],
 		[5, 0.0, 0.0], "un seul palier et les deux prix exacts")
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
-	verifier_egal(e._textes.stock.text, "Minerai 0 / 1200 · Manque 1200\nOutils 0 / 400 · Manque 400", "retour au besoin local du nouveau palier")
+	verifier_egal(e._textes.stock.text, "Minerai 0 / 1\u00a0200 · Manque 1\u00a0200\nOutils 0 / 400 · Manque 400", "retour au besoin local du nouveau palier")
 	_fin()
 
 
@@ -292,7 +292,7 @@ func test_grands_montants_du_dernier_palier_entre_les_postes_et_le_bouton_villag
 				"%s texte sans chevauchement : %s (%s)" % [code, texte.text, texte.get_minimum_size()])
 			p.crediter(res, manque)
 		e.actualiser()
-		verifier_egal(e._textes.stock.text, "%s 27000 / 27000 · %s\n%s 7200 / 7200" % [
+		verifier_egal(e._textes.stock.text, "%s 27{m}000 / 27{m}000 · %s\n%s 7{m}200 / 7{m}200".format({"m": "\u00a0" if code == "fr" else ","}) % [
 			Langues.ressource("minerai"), Langues.texte("EXP_PRET"), Langues.ressource("outils")],
 			code + " payable au seuil exact, les deux stocks et les deux prix restent visibles")
 		verifier(p.ameliorer("mine"), code + " achat au seuil")

@@ -130,17 +130,17 @@ func actualiser(p: Partie, choix: String) -> void:
 		elif offre.cout.size() > 1:
 			_progres[1].text = _manques(Langues.manques(offre.cout, p.ressources))
 		else:
-			_progres[1].text = "%s / %d · %s" % [Expedition.Village.stock(offre.stock),
-				offre.cout[offre.ressource], Langues.ressource(offre.ressource)]
+			_progres[1].text = "%s / %s · %s" % [Expedition.Village.stock(offre.stock),
+				Langues.nombre(offre.cout[offre.ressource]), Langues.ressource(offre.ressource)]
 	village.text = Langues.texte("ONGLET_VILLAGE") + " →"
 
 	_images[2].texture = Style.illustration("oeuf")
 	_objectifs[2].text = Langues.texte("GUIDE_OEUF")
 	var taux := p.avancement_oeuf()
+	_progres[2].text = Langues.etat_oeuf(taux)
 	if taux < 0:
 		var cout: Dictionary = p.reglages.couveuse.cout
 		_aides[2].text = Langues.texte("GUIDE_COUT", [cout.minerai, cout.recolte, cout.outils])
-		_progres[2].text = Langues.texte("RESSOURCES_COUVEUSE_VIDE")
 	else:
 		var delais := PackedStringArray()
 		var en_jeu := p.secondes_avant_eclosion(true)
@@ -149,5 +149,4 @@ func actualiser(p: Partie, choix: String) -> void:
 		if not p.demonstration:
 			delais.append(Langues.texte("GUIDE_ABSENCE", [Langues.duree(p.secondes_avant_eclosion(false))]))
 		_aides[2].text = "\n".join(delais)
-		_progres[2].text = Langues.texte("RESSOURCES_OEUF", [int(taux * 100)])
 	ressources.text = Langues.texte("ONGLET_RESSOURCES") + " →"

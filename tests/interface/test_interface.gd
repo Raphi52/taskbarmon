@@ -98,7 +98,7 @@ func test_la_bande_etroite_garde_la_ressource_et_le_titre_du_butin() -> void:
 				var cas := "%s %s %s → %s" % [code, res, valeur, titre]
 				verifier(largeur <= zone.size.x, "%s : %d px pour %d disponibles" % [cas, largeur, zone.size.x])
 				# La forme la plus complète qui tient : le rapport « 7199/7200 », sinon ce qui manque.
-				var manque := "−" + Panneau.Expedition._quantite(offre.manque, true)
+				var manque := "−" + Langues.serrer(Panneau.Expedition._quantite(offre.manque, true))
 				var rapport := "%d/%d" % [offre.stock, offre.cout[res]]
 				verifier(titre.begins_with(manque) or titre.begins_with(rapport), "%s attendu %s ou %s" % [cas, manque, rapport])
 				if titre.begins_with(manque):

@@ -26,14 +26,14 @@ func test_la_fiche_montre_le_mon_et_mene_a_sa_tenue_et_a_ses_competences() -> vo
 	var avant := p.vers_dict()
 	var f := _ouvrir(cas, c.uid)
 	verifier(f.is_visible_in_tree(), "la fiche s'ouvre d'un clic depuis Mon équipe")
-	verifier_egal([f.nom.text, f.niveau.text], ["Bouloche #%d" % c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau])], "identité")
+	verifier_egal([f.nom.text, f.niveau.text], ["Amewthyst #%d" % c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau])], "identité")
 	verifier(absf(f.xp.value - 50.0) < 1.0, "expérience à moitié : %s" % f.xp.value)
 	var stats := p.stats(c)
 	for cle: String in f.barres:
 		verifier_egal(f.barres[cle].barre.value, float(c.potentiel[cle]), "barre de potentiel " + cle)
 		verifier_egal([f.barres[cle].potentiel.text, f.barres[cle].valeur.text],
 			["%d/100" % c.potentiel[cle], Langues.nombre(float(stats[cle]), 1)], "chiffres " + cle)
-	verifier_egal(f.stades.map(func(l: Label) -> String: return l.text), ["Bouloche", "Boulodozer"], "les deux stades reliés")
+	verifier_egal(f.stades.map(func(l: Label) -> String: return l.text), ["Amewthyst", "Geolynx"], "les deux stades reliés")
 	verifier_egal(f._etoiles.obtenues, [false, false, false] as Array[bool], "aucune variante trouvée")
 	verifier(f.marques[0].visible and f.marques[0].label.text == Langues.texte("SAUVAGE_VIGOUREUSE")
 		and f.marques[0].tooltip_text != "", "trait vigoureux et son explication")

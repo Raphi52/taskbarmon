@@ -286,7 +286,7 @@ func test_l_infobulle_dit_nom_niveau_et_metier() -> void:
 		sauvage.position.x = 300.0  # elle entre par la gauche, hors de la bande : on la prend en chemin
 		interface.survoler(sauvage.global_position)
 		var lignes: Array[String] = interface.infobulle().lignes()
-		verifier_egal(lignes, ["Ornisoc", "Niveau 3 · Fermier", "Sauvage"], "infobulle de la sauvage")
+		verifier_egal(lignes, ["Plowpus", "Niveau 3 · Fermier", "Sauvage"], "infobulle de la sauvage")
 	_demonter()
 
 

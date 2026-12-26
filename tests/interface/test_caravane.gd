@@ -104,7 +104,7 @@ func test_nom_du_parent_evolue_et_espece_du_bebe() -> void:
 	var nurserie := cas.panneau.nurserie
 	cas.panneau.montrer_collection(Panneau.Vue.NURSERIE)
 	nurserie.basculer(parent.uid)
-	verifier(nurserie.places[0].tooltip_text.contains("Alpacardigan"), "le nom du parent correspond à son stade")
+	verifier(nurserie.places[0].tooltip_text.contains("Llamacrame"), "le nom du parent correspond à son stade")
 	verifier(nurserie.regle.text.contains("Knitpaca"), "le bébé garde le nom du premier stade")
 	cas._demonter()
 	TranslationServer.set_locale(langue)
@@ -195,13 +195,13 @@ func test_coups_reels_gisement_capture_et_revers() -> void:
 			break
 		verifier_egal([v.niveau, v.etape, v.vie, v.restant, v.total], [a.niveau, a.etape, a.vie, a.restant, a.cible.total], "deux jauges et niveau")
 		if a.etape == 4:
-			verifier_egal(v.titre, "Boss · Râtelou", "boss du niveau 6")
+			verifier_egal(v.titre, "Boss · Pandarine", "boss du niveau 6")
 			verifier_egal(v.gain, "+%d Récolte · %s" % [a.dernier_gain.credite, Panneau.Langues.texte("AVENTURE_XP",
 				[a.dernier_gain.xp])], "crédit du gisement et XP")
 		v._process(v.DUREE_IMPACT + 0.01)
 		verifier_egal(v.degats, 0, "éclat éteint entre deux coups")
 	verifier(tous.size() == 2 and a.repos > 0 and a.dernier_gain.get("capture", false), "capture après le filon et le boss")
-	verifier_egal(v.titre, "Râtelou capturé !", "capture pendant le repos")
+	verifier_egal(v.titre, "Pandarine capturé !", "capture pendant le repos")
 	verifier_egal([v.vie, v.restant], [a.dernier_gain.vie, 0], "bilan du combat terminé")
 	p.avancer(a.repos, true)
 	v._process(1)

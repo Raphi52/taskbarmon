@@ -48,7 +48,7 @@ func test_acces_des_la_premiere_seconde() -> void:
 	for controle: Control in e._preparation.get_children():
 		if controle.visible:
 			verifier(cadre.encloses(controle.get_global_rect()), "préparation dans le panneau " + controle.name)
-	verifier(entree.text.contains("0/30 tampons") and entree.text.contains("Capture Tricopaga"), "résumé accessible immédiatement")
+	verifier(entree.text.contains("0/30 tampons") and entree.text.contains("Capture Knitpaca"), "résumé accessible immédiatement")
 	_clic(entree)
 	var livre := e.carnet
 	verifier(livre.is_visible_in_tree() and not e._boutons.lancer.is_visible_in_tree(), "aucune commande cachée active")

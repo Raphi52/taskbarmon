@@ -208,7 +208,7 @@ func test_le_premier_boss_accroche_la_pancarte_du_village() -> void:
 	var village := vue._boutons_onglets[Onglet.VILLAGE]
 	verifier(village.is_visible_in_tree() and vue._anneaux.village.visible, "l'onglet arrive, cerclé de vert, panneau ouvert")
 	verifier(vue.pancarte.is_visible_in_tree(), "la pancarte descend")
-	for cas_langue: Array in [["fr", "Village", "Tricopaga vient d’y emménager"], ["en", "Village", "Knitpaca just moved in"],
+	for cas_langue: Array in [["fr", "Village", "Knitpaca vient d’y emménager"], ["en", "Village", "Knitpaca just moved in"],
 			["zh_CN", "村庄", "刚刚搬进来了"]]:
 		Langues.choisir(cas_langue[0])
 		vue.rafraichir()

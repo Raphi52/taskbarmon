@@ -68,7 +68,7 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	verifier(n.choix == [1, 2] and not n.lancer.disabled, "les mêmes parents une fois le stock atteint")
 	verifier(n.chance.text.contains("25 %") and n.chance.text.contains("96") and n.chance.text.contains("98"),
 		"chance et les deux potentiels affichés")
-	verifier(n.regle.text.contains("Bouloche") and n.cout.text.contains("%d s" % int(p.reglages.nurserie.duree_secondes)),
+	verifier(n.regle.text.contains("Amewthyst") and n.cout.text.contains("%d s" % int(p.reglages.nurserie.duree_secondes)),
 		"espèce et durée")
 	jeu._cliquer(n.lancer)
 	verifier(n.progression.visible and not n.lancer.visible, "œuf payé et incubation visible")

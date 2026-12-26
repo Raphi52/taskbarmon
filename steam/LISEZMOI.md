@@ -208,7 +208,7 @@ Les générateurs désignent leur espèce par `espece` ou, pour les dix premiers
 | edelune | 138 | `1391;1392;1393` |
 | moussel | 139 | `1401;1402;1403` |
 
-Chaque variante a le même poids (1 par défaut). Le générateur **100** est réaffecté à Bouloche.
+Chaque variante a le même poids (1 par défaut). Le générateur **100** est réaffecté à Amewthyst (`bouloche`).
 L’ancien tirage couvrant toutes les espèces disparaît. Les 40 générateurs ont `tradable` et
 `marketable` à `false`. Seules les 120 variantes ont ces deux indicateurs à `true` dans le catalogue préparé.
 Les cosmétiques 5001–5003 y sont cachés, réservés au jeu, non échangeables et invendables.

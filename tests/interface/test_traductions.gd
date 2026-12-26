@@ -194,7 +194,7 @@ func test_les_especes_ont_leurs_noms_dans_les_trois_langues() -> void:
 	# La langue du jeu choisit la bonne clé de especes.json.
 	var bouloche: Dictionary = especes.filter(func(f: Variant) -> bool: return (f as Dictionary)["id"] == "bouloche")[0]
 	var avant: String = TranslationServer.get_locale()
-	for paire: Array in [["en", "Amewthyst", "Fuzzdozer"], ["fr", "Bouloche", "Boulodozer"], ["zh_CN", "毛绒球", "毛球挖机"]]:
+	for paire: Array in [["en", "Amewthyst", "Geolynx"], ["fr", "Amewthyst", "Geolynx"], ["zh_CN", "Amewthyst", "Geolynx"]]:
 		Langues.choisir(paire[0])
 		verifier_egal(Langues.nom_espece(bouloche), paire[1], "nom en %s" % paire[0])
 		verifier_egal(Langues.nom_espece(bouloche, 2), paire[2], "nom du stade 2 en %s" % paire[0])

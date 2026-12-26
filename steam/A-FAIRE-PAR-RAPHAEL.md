@@ -44,7 +44,7 @@ et la base d’images publique ne sont pas fournis. Le marché du jeu reste **no
   conserver une copie du schéma précédent, charger uniquement le **nouveau** `itemdefs.json` préparé.
   Examiner les erreurs et avertissements avant toute validation. Comparer les 163 définitions relues aux
   données envoyées, y compris les liens, noms EN/FR/zh simplifié, types, droits et champs du jeu.
-  Contrôler en particulier la réaffectation du 100 à Bouloche et l’absence de ses anciens paramètres.
+  Contrôler en particulier la réaffectation du 100 à Amewthyst (`bouloche`) et l’absence de ses anciens paramètres.
 - [ ] Activer « Enable Inventory Service » une fois le schéma validé. Avec la visibilité « Private »,
   seuls les membres du groupe partenaire ont accès aux objets en jeu. Garder la visibilité adaptée à
   l’essai autorisé. Confirmer quelles modifications doivent être publiées pour ce test avant de les appliquer.

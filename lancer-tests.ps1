@@ -1,5 +1,5 @@
 ﻿# Banc de tests de Taskbar Mon, sans écran (Godot --headless).
-# Joue tests\**\test_*.gd (voir tests\lanceur_tests.gd et tests\cas_de_test.gd), un Godot par fichier, plusieurs à la
+# Joue tests\**\test_*.gd (voir tests\lanceur_tests.gd et tests\cas_de_test.gd), un Godot par fichier (ou par part d'un gros fichier), plusieurs à la
 # fois. Joués l'un après l'autre et affichés seulement à la fin, ils prenaient 22 min sur un poste chargé (2026-12-25) :
 # le contrôle d'envoi d'Autowin, qui coupe à 10 min, refusait un travail dont tous les tests étaient verts.
 # Code de sortie : 0 = vert ; 1 = un test raté ou une erreur de script ; 2 = Godot introuvable.
@@ -62,7 +62,14 @@ if ($cibles.Count) { $cibles | Select-Object -Unique | ForEach-Object { $attente
 else {
   Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -Recurse -File -Filter 'test_*.gd' |
     Where-Object { $_.Extension -eq '.gd' } | Sort-Object @{ Expression = { $_.Name -eq 'test_ascension_24h.gd' }; Descending = $true }, @{ Expression = 'Length'; Descending = $true } |
-    ForEach-Object { $attente.Enqueue($_.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/')) }
+    ForEach-Object {
+      # Au-delà de 20 Ko, un fichier se joue en plusieurs parts : seul, le plus long retenait tout le banc.
+      $parts = [Math]::Ceiling($_.Length / 20KB)
+      for ($part = 1; $part -le $parts; $part++) {
+        $suite = if ($parts -gt 1) { " $part/$parts" }
+        $attente.Enqueue($_.FullName.Substring($PSScriptRoot.Length + 1).Replace('\','/') + $suite)
+      }
+    }
 }
 
 $itineraire = $env:APPDATA
@@ -83,7 +90,7 @@ try {
       $env:APPDATA = $env:LOCALAPPDATA = $profil.FullName
       $godotLance = Start-Process -FilePath $Godot -NoNewWindow -PassThru -RedirectStandardOutput "$profil\sortie.txt" `
         -RedirectStandardError "$profil\erreurs.txt" -ArgumentList @('--headless', '--path', "`"$PSScriptRoot`"",
-          '-s', 'res://tests/lanceur_tests.gd', '--', "`"$fichier`"")
+          '-s', 'res://tests/lanceur_tests.gd', '--', $(if ($cible) { "`"$fichier`"" } else { $fichier }))
       $null = $godotLance.Handle # Sans cette lecture, Windows PowerShell perd le code de sortie.
       $enCours += [pscustomobject]@{ Fichier = $fichier; Profil = $profil.FullName; Godot = $godotLance }
     }

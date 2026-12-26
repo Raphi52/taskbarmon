@@ -1,5 +1,5 @@
 ## Banc de tests sans écran. Lancé par lancer-tests.ps1 :
-##   Godot --headless --path <dépôt> -s res://tests/lanceur_tests.gd
+##   Godot --headless --path <dépôt> -s res://tests/lanceur_tests.gd [-- <fichier> [<part>/<parts>]]
 ## Joue chaque méthode test_* de chaque fichier tests/**/test_*.gd (qui étend tests/cas_de_test.gd).
 ## Code de sortie : 0 = tout vert ; 1 = un test raté, un fichier qui ne se charge pas, ou aucun test trouvé.
 extends SceneTree
@@ -24,12 +24,22 @@ func _jouer() -> void:
 	var fichiers: Array[String] = []
 	_chercher("res://tests", fichiers)
 	var arguments := OS.get_cmdline_user_args()
+	# Un gros fichier se joue en plusieurs parts, chacune dans son Godot : un test sur `parts`, à partir du numéro `part`.
+	var part := 1
+	var parts := 1
 	if not arguments.is_empty():
 		var cible := "res://" + arguments[0]
-		if arguments.size() != 1 or cible not in fichiers:
+		if arguments.size() > 2 or cible not in fichiers:
 			printerr("Test introuvable dans tests/ : ", arguments[0])
 			quit(1)
 			return
+		if arguments.size() == 2:
+			part = arguments[1].get_slice("/", 0).to_int()
+			parts = arguments[1].get_slice("/", 1).to_int()
+			if arguments[1] != "%d/%d" % [part, parts] or part < 1 or part > parts:
+				printerr("Part attendue sous la forme 1/3 : ", arguments[1])
+				quit(1)
+				return
 		fichiers.assign([cible])
 	fichiers.sort()
 	var reussis: int = 0
@@ -39,9 +49,13 @@ func _jouer() -> void:
 		if script == null or not script.can_instantiate():
 			rates.append("%s : le fichier ne se charge pas" % chemin)
 			continue
+		var numero := 0
 		for methode: Dictionary in script.get_script_method_list():
 			var nom: String = methode["name"]
 			if not nom.begins_with("test_"):
+				continue
+			numero += 1
+			if numero % parts != part % parts:
 				continue
 			# Laisser Godot libérer les cartes et vider les rappels de mise en page
 			# entre deux cas, au lieu de cumuler les 40 espèces de tous les écrans.

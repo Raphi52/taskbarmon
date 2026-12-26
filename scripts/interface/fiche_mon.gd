@@ -5,6 +5,8 @@ extends MarginContainer
 signal selection_changee(uid: int)
 signal modification
 signal voir_inventaire(uid: int, place: String)
+signal voir_fiche(uid: int)
+signal voir_competences(uid: int)
 
 const Service := preload("res://scripts/en_ligne/service_en_ligne.gd")
 const Partie := preload("res://scripts/jeu/partie.gd")
@@ -16,7 +18,9 @@ const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const Arbre := preload("res://scripts/interface/arbre_competences.gd")
 const FicheDetaillee := preload("res://scripts/interface/fiche_detaillee.gd")
-const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
+const MenuMon := preload("res://scripts/interface/menu_mon.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
+const Lisse := preload("res://scripts/dessin_lisse.gd")
 const LIGNES := 7
 ## Le grand portrait de la fiche détaillée.
 const HAUTEUR_APERCU := 288.0
@@ -31,9 +35,9 @@ var temoin := 0
 var village: Village
 var competences := Button.new()
 var arbre: Arbre
-var talents := Button.new()
-var arbre_talents: TalentsVillage
-var _portee := Label.new()
+var menu: MenuMon
+## Porte le menu par-dessus la page, sans que le conteneur ne le range dans une colonne.
+var _couche := Control.new()
 var service: Service
 var propriete := Button.new()
 var inventaire := Button.new()
@@ -127,6 +131,9 @@ func _init(p: Partie) -> void:
 	village.size_flags_vertical = SIZE_EXPAND_FILL
 	droite.add_child(village)
 	village.modification.connect(_apres_action)
+	village.mon_choisi.connect(ouvrir_menu)
+	village.glisser = _glisser
+	_construire_menu()
 	village.marche_demande.connect(_ouvrir.bind(true))
 	_entete.custom_minimum_size.y = 62
 	_entete.add_theme_stylebox_override("panel", Village.carte(16, 6))
@@ -294,22 +301,18 @@ func _construire_bandeau() -> void:
 	_page.add_theme_color_override("font_outline_color", Style.TRAIT)
 	_page.custom_minimum_size.x = 222
 	ligne.add_child(_page)
-	Style.pastille_sombre(_portee, 13)
-	for texte: Label in [_portee, village.parcours]:
-		texte.mouse_filter = MOUSE_FILTER_PASS
-		texte.size_flags_vertical = SIZE_SHRINK_CENTER
-		ligne.add_child(texte)
+	village.parcours.mouse_filter = MOUSE_FILTER_PASS
+	village.parcours.size_flags_vertical = SIZE_SHRINK_CENTER
+	ligne.add_child(village.parcours)
 	var libre := Control.new()
 	libre.mouse_filter = MOUSE_FILTER_IGNORE
 	libre.size_flags_horizontal = SIZE_EXPAND_FILL
 	ligne.add_child(libre)
-	talents.name = "Talents"
-	talents.pressed.connect(_basculer_arbre.bind(true))
 	competences.name = "Competences"
 	competences.pressed.connect(func() -> void:
 		if not retour():
 			_basculer_arbre())
-	for info: Button in [village.tout_auto, talents, competences]:
+	for info: Button in [village.tout_auto, competences]:
 		Style.bouton_secondaire(info, 15)
 		info.size_flags_vertical = SIZE_SHRINK_CENTER
 		info.custom_minimum_size.y = 34
@@ -318,6 +321,82 @@ func _construire_bandeau() -> void:
 			fond.content_margin_left = 14
 			fond.content_margin_right = 14
 		ligne.add_child(info)
+
+
+func _construire_menu() -> void:
+	_couche.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_couche)
+	menu = MenuMon.new(partie)
+	# La pénombre couvre le panneau entier, marges de la page comprises.
+	_couche.add_child(menu.voile)
+	menu.voile.set_anchors_preset(PRESET_FULL_RECT)
+	for bord: String in ["left", "top", "right", "bottom"]:
+		var marge := get_theme_constant("margin_" + bord)
+		menu.voile.set("offset_" + bord, -marge if bord in ["left", "top"] else marge)
+	_couche.add_child(menu)
+	menu.voir_competences.connect(voir_competences.emit)
+	menu.voir_fiche.connect(voir_fiche.emit)
+	menu.voir_inventaire.connect(voir_inventaire.emit.bind("tete"))
+	menu.survol.connect(village.essayer)
+	menu.clic_dehors.connect(_clic_hors_du_menu)
+	menu.envoi.connect(func(mon: int, role: String) -> void:
+		if partie.deplacer(mon, role):
+			_apres_action()
+		else:
+			rafraichir())
+	menu.visibility_changed.connect(_mettre_en_vedette)
+	_defilement.get_v_scroll_bar().value_changed.connect(_suivre_menu.unbind(1))
+
+
+## Le Mon s'éclaire dans le village et son menu s'ouvre à côté de lui.
+func ouvrir_menu(id: int) -> void:
+	if partie.trouver(id).is_empty() or not village.visible:
+		return
+	choisir(id)
+	menu.ouvrir(id, _place_du_menu())
+	_mettre_en_vedette()
+	menu.competences.grab_focus(true)
+
+
+## Le Mon passe devant la pénombre que son menu pose sur la page.
+func _mettre_en_vedette() -> void:
+	village.paysage.attendu = menu.uid if menu.visible else 0
+	for id: int in _boutons:
+		var mon := village.paysage.ouvrier(id)
+		if mon != null:
+			mon.z_index = 1 if menu.visible and id == menu.uid else 0
+
+
+## À côté du Mon s'il travaille, sinon à côté de sa ligne dans la liste.
+func _place_du_menu() -> Rect2:
+	var mon := village.paysage.ouvrier(uid)
+	var support: Control = mon.prise if mon != null else _boutons[uid]
+	var cadre := support.get_global_rect()
+	return Rect2(cadre.position - _couche.global_position, cadre.size)
+
+
+func _suivre_menu() -> void:
+	if menu.visible and _boutons.has(menu.uid):
+		menu.suivre(_place_du_menu())
+
+
+## Le premier clic hors du menu ne fait que le refermer : il ne déplace pas le Mon. Un autre Mon ouvre le sien.
+func _clic_hors_du_menu(point: Vector2) -> void:
+	var ici := menu.uid
+	menu.refermer()
+	if village.paysage.get_global_rect().has_point(point):
+		var dessous := village.paysage.sous(point)
+		if dessous == null or dessous.uid == ici:
+			get_viewport().set_input_as_handled()
+
+
+func fermer_menu() -> bool:
+	if not menu.is_visible_in_tree():
+		return false
+	menu.refermer()
+	if _boutons.has(uid):
+		_boutons[uid].grab_focus()
+	return true
 
 
 ## Le village dessiné couvre le panneau entier, sous le rail et les cartes. Peint par la page elle-même : un nœud de
@@ -331,6 +410,7 @@ func _peindre_village() -> void:
 
 
 func montrer() -> void:
+	menu.refermer()
 	_fermer_arbre()
 	_details = false
 	_fermeture = Callable()
@@ -351,35 +431,22 @@ func _sur_visibilite() -> void:
 
 func _fermer_arbre() -> void:
 	competences.focus_next = NodePath()
-	talents.focus_next = NodePath()
 	if arbre != null:
 		arbre.free()
 		arbre = null
-	if arbre_talents != null:
-		arbre_talents.free()
-		arbre_talents = null
 
 
-func _basculer_arbre(pour_village := false) -> void:
-	if arbre != null or arbre_talents != null:
+func _basculer_arbre() -> void:
+	if arbre != null:
 		_fermer_arbre()
-	elif pour_village:
-		arbre_talents = TalentsVillage.new(partie)
-		arbre_talents.modification.connect(_apres_action)
-		_poser_arbre(arbre_talents)
 	elif not partie.trouver(uid).is_empty():
 		arbre = Arbre.new(partie)
 		arbre.modification.connect(_apres_action)
-		_poser_arbre(arbre)
+		arbre.custom_minimum_size.x = minf(arbre.custom_minimum_size.x, LARGEUR_ENTETE)
+		village.add_sibling(arbre)
+		# La liste des Mons suit le bandeau dans la page : depuis « Retour », Tab va droit à ce que l'on vient d'ouvrir.
+		competences.focus_next = competences.get_path_to(arbre.find_children("*", "Button", true, false)[0])
 	rafraichir()
-
-
-func _poser_arbre(vue: Control) -> void:
-	vue.custom_minimum_size.x = minf(vue.custom_minimum_size.x, LARGEUR_ENTETE)
-	village.add_sibling(vue)
-	# La liste des Mons suit le bandeau dans la page : depuis « Retour », Tab va droit à ce que l'on vient d'ouvrir.
-	var retour_vue: Button = competences if vue == arbre else talents
-	retour_vue.focus_next = retour_vue.get_path_to(vue.find_children("*", "Button", true, false)[0])
 
 
 func _pages() -> void:
@@ -391,22 +458,17 @@ func _pages() -> void:
 	if _commerce.visible:
 		_fermer_arbre()
 	# La fiche détaillée porte déjà le nom, les potentiels et la tenue de l'en-tête.
-	_entete.visible = arbre_talents == null and not _commerce.visible
-	_comparer.visible = not _commerce.visible and _entete.visible
-	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
+	_entete.visible = not _commerce.visible
+	_comparer.visible = _entete.visible
+	village.visible = not _commerce.visible and arbre == null
+	if not village.visible:
+		menu.refermer()
 	# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage. Relâchée hors du village.
 	_decor = Village.Paysage.Decoration.image("fond") if village.visible and is_visible_in_tree() else null
 	queue_redraw()
-	competences.visible = arbre_talents == null and not _commerce.visible
+	competences.visible = not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_MON")
-	talents.visible = arbre == null and not _commerce.visible
-	talents.text = Langues.texte("CARNET_RETOUR" if arbre_talents != null else "TALENT_OUVRIR")
-	_portee.visible = arbre_talents != null
-	if arbre_talents != null:
-		_page.text = Langues.texte("TALENT_TITRE")
-		_portee.text = Langues.texte("TALENT_PORTEE")
-		arbre_talents.actualiser()
-	elif arbre != null:
+	if arbre != null:
 		_page.text = Langues.texte("COMP_TITRE", [partie.competences.disponibles(mon)])
 		arbre.actualiser(uid)
 	else:
@@ -422,10 +484,7 @@ func _reprendre_jouable() -> void:
 
 ## Fermer la vue de détail sans quitter le Village ni perdre le Mon sélectionné.
 func retour() -> bool:
-	if arbre_talents != null:
-		_basculer_arbre()
-		talents.grab_focus.call_deferred()
-	elif arbre != null and _arbre_de_la_fiche:
+	if arbre != null and _arbre_de_la_fiche:
 		_arbre_de_la_fiche = false
 		_details = true
 		_basculer_arbre()
@@ -612,6 +671,7 @@ func _glisser(_point: Vector2, id: int) -> Variant:
 	var c := partie.trouver(id)
 	if not village.visible or c.is_empty():
 		return null
+	menu.refermer()
 	choisir(id)
 	# Le Mon et son nom suivent la souris, à gauche d'elle : la destination reste visible.
 	var apercu := Control.new()
@@ -675,6 +735,7 @@ func _ligne(c: Dictionary) -> Button:
 		cadre.content_margin_left = 58
 		bouton.add_theme_stylebox_override(etat, cadre)
 	bouton.pressed.connect(choisir.bind(c.uid))
+	Pousse.relier(bouton, func() -> int: return c.uid)
 	bouton.set_drag_forwarding(_glisser.bind(c.uid), Callable(), Callable())
 	var portrait := Portrait.new()
 	portrait.name = "Portrait"
@@ -685,6 +746,9 @@ func _ligne(c: Dictionary) -> Button:
 	puce.name = "Puce"
 	puce.position = Vector2(34, 36)
 	bouton.add_child(puce)
+	var points := Points.new()
+	points.pressed.connect(ouvrir_menu.bind(c.uid))
+	bouton.add_child(points)
 	_liste.add_child(bouton)
 	return bouton
 
@@ -703,10 +767,13 @@ func _relire_liste() -> void:
 		bouton.clip_text = c.has("surnom")
 		bouton.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if bouton.clip_text else TextServer.OVERRUN_NO_TRIMMING
 		(bouton.get_node("Puce") as Style.Puce).metier = c.get("poste", "")
-		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else "%s · %s" % [
+		bouton.tooltip_text = c.objet_steam if partie.steam.liee(c.uid) else Pousse.aide("%s · %s" % [
 			_nom(c) if not c.has("surnom") else _nom(c) + " · " + Langues.nom_espece(partie.especes[c.espece], c.stade),
-			Langues.texte("INFOBULLE_NIVEAU", [c.niveau])]
+			Langues.texte("INFOBULLE_NIVEAU", [c.niveau])])
 		bouton.set_pressed_no_signal(c.uid == uid)
+		var points := bouton.get_node("Menu") as Points
+		points.visible = c.uid == uid and village.visible and not partie.steam.liee(c.uid)
+		points.tooltip_text = Langues.texte("MENU_OUVRIR")
 	for id: int in _boutons.keys():
 		if not presents.has(id):
 			_boutons[id].queue_free()
@@ -798,5 +865,22 @@ func rafraichir() -> void:
 			note.add_theme_font_size_override("font_size", 12)
 	if village.visible:
 		village.actualiser(uid)
+		if menu.visible:
+			menu.actualiser()
+			_suivre_menu()
+			_mettre_en_vedette()
 		village.paysage.marche.visible = service != null and not service.lien_steam(true).is_empty() \
 			and not partie.steam.cosmetiques.possede(Cosmetiques.de_place(Cosmetiques.COUVEUSE))
+
+
+## Les trois points de la ligne choisie : le même menu que d'un clic sur le Mon, pour ceux que le paysage ne montre pas.
+class Points extends Button:
+	func _init() -> void:
+		name = "Menu"
+		size = Vector2(26, 34)
+		Style.bouton_secondaire(self, 12)
+		set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT, PRESET_MODE_KEEP_SIZE, 8)
+
+	func _draw() -> void:
+		for i: int in 3:
+			Lisse.cercle(self, size * 0.5 + Vector2(0, (i - 1) * 7), 2.2, Style.ENCRE)

@@ -62,6 +62,8 @@ func _demonter() -> void:
 ## Le banc est synchrone. Déclencher le rangement des conteneurs avant le geste suivant.
 func _disposer(noeud: Node) -> void:
 	if noeud is Container:
+		# Le moteur relit la taille du contenu entre deux images : sans elle, une page remplie à l'instant ne défile pas.
+		noeud.get_combined_minimum_size()
 		noeud.notification(Container.NOTIFICATION_SORT_CHILDREN)
 	for enfant: Node in noeud.get_children():
 		if enfant is Control and enfant.visible:

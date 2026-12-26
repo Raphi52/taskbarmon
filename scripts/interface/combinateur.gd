@@ -2,6 +2,8 @@
 ## Le tirage ne change que les potentiels.
 extends "res://scripts/interface/cadre_collection.gd"
 
+signal voir_competences(uid: int)
+
 const MONS := Partie.Combinateur.MONS
 const DUREE_TIRAGE := 1.1
 
@@ -14,6 +16,8 @@ var espece := "":
 var sorti := {}
 var faibles: Button
 var lancer: Button
+## Les compétences du Mon sorti : ses points attendent souvent d'être placés.
+var competences := Pousse.new()
 var regle: Label
 var nom: Label
 var niveau: Label
@@ -31,6 +35,10 @@ func _init(p: Partie) -> void:
 	Style.texte_clair(nom, 22, 800)
 	niveau = Pose.texte(self, Rect2(200, 74, 150, 26), 16, Style.BLANC)
 	Style.texte_clair(niveau, 16)
+	competences.position = Vector2(200, 106)
+	competences.size = Vector2(40, 40)
+	competences.pressed.connect(func() -> void: voir_competences.emit(sorti.uid))
+	add_child(competences)
 	_ajouter_entetes(182)
 	for i: int in MONS:
 		_lignes.append(_rangee(206 + 27 * i, 26, 15))
@@ -129,10 +137,12 @@ func actualiser() -> void:
 	_montrer_sorti(sorti, 130)
 	nom.visible = fini
 	niveau.visible = fini
+	competences.visible = fini
 	if fini:
 		nom.text = _titre(sorti)
 		Pose.ajuster_nom(nom, 22)
 		niveau.text = Langues.texte("FICHE_NIVEAU", [sorti.niveau])
+		competences.compter(partie.competences.disponibles(sorti))
 	_traduire_entetes()
 	_actualiser_notes()
 	var pret := choix.size() == MONS

@@ -6,7 +6,7 @@ const Panneau := Souris.Panneau
 const Style := Panneau.Style
 const ICONES := ["aventure", "equipe", "inventaire", "expedition", "collection", "village", "atelier", "ressources",
 	"reglages", "metier-mine", "metier-ferme", "metier-atelier", "metier-cuisine", "combat", "recolte", "cadenas",
-	"carnet", "trophee", "crayon"]
+	"carnet", "trophee", "crayon", "talents"]
 
 
 func test_un_bouton_s_enfonce_sans_changer_de_place() -> void:

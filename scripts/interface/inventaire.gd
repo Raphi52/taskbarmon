@@ -5,6 +5,7 @@ extends Control
 
 signal modification
 signal fabrication
+signal voir_competences(uid: int)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
@@ -16,6 +17,7 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 
 
 const COLONNES := 8
@@ -87,6 +89,7 @@ var _besace: TextureRect
 var _nom: Label
 var _role: Label
 var _portrait := Portrait.new()
+var competences := Pousse.new()
 var _fond_mon := Style.Vedette.new(26.0)
 var _grille_mons := GridContainer.new()
 var _grille := GridContainer.new()
@@ -224,6 +227,10 @@ func _construire_tenue() -> void:
 	_portrait.avec_ombre = false
 	_portrait.position = PIED_MON
 	add_child(_portrait)
+	competences.position = Vector2(520, 124)
+	competences.size = Vector2(40, 40)
+	competences.pressed.connect(func() -> void: voir_competences.emit(uid))
+	add_child(competences)
 	for place: String in Objets.PLACES:
 		var rang := places.size()
 		var c := CaseObjet.new(COTE_TENUE)
@@ -699,8 +706,9 @@ func _actualiser_mons() -> void:
 			tenue.append(partie.atelier.rang(c.equipements[place]) if c.equipements[place] != 0 else -1)
 		b.relire(c.niveau, partie.aventuriers.find(c.uid) + 1, tenue)
 		b.choisir(c.uid == uid)
-		b.tooltip_text = "%s #%d\n%s · %s" % [_nom_de(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]), _occupation(c)]
-		b.accessibility_name = b.tooltip_text.replace("\n", " · ")
+		var resume := "%s #%d\n%s · %s" % [_nom_de(c), c.uid, Langues.texte("FICHE_NIVEAU", [c.niveau]), _occupation(c)]
+		b.tooltip_text = Pousse.aide(resume)
+		b.accessibility_name = resume.replace("\n", " · ")
 	for id: int in mons.keys():
 		if not presents.has(id):
 			mons[id].queue_free()
@@ -726,6 +734,7 @@ func _actualiser_tenue(c: Dictionary) -> void:
 	if _portrait.texture != null:
 		var taille := _portrait.texture.get_size()
 		_portrait.scale *= minf(1.0, LARGEUR_MON * taille.y / (TAILLE_MON * taille.x))
+	competences.compter(partie.competences.disponibles(c))
 	_meilleures.clear()
 	for place: String in places:
 		var id: int = c.equipements[place]

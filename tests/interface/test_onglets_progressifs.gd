@@ -1,5 +1,5 @@
 ## Les onglets s'ouvrent un à un pendant une partie neuve (scripts/jeu/onglets.gd), annoncés par la pancarte
-## (scripts/interface/pancarte.gd). Une partie d'avant cette règle garde ses neuf onglets.
+## (scripts/interface/pancarte.gd). Une partie d'avant cette règle garde tous ses onglets.
 extends "res://tests/cas_de_test.gd"
 
 const DepartTrio := preload("res://tests/depart_trio.gd")
@@ -82,7 +82,7 @@ func _attendre(vue: Panneau, secondes: float) -> void:
 func test_une_partie_sans_clic_ouvre_un_onglet_a_chaque_etape() -> void:
 	var p := _neuve()
 	p.butin_actif = false
-	verifier_egal(p.onglets.fermes.size(), 6, "trois onglets au départ, six fermés")
+	verifier_egal(p.onglets.fermes.size(), 7, "trois onglets au départ, sept fermés")
 	var suite: Array[String] = []
 	var boss := {}
 	for seconde: int in 1200:
@@ -91,10 +91,10 @@ func test_une_partie_sans_clic_ouvre_un_onglet_a_chaque_etape() -> void:
 			if nom not in suite:
 				suite.append(nom)
 				boss[nom] = p.aventure.boss_vaincus.size()
-	verifier_egal(suite, ["village", "collection", "expedition", "atelier", "ressources", "inventaire"] as Array[String],
+	verifier_egal(suite, ["village", "talents", "collection", "expedition", "atelier", "ressources", "inventaire"] as Array[String],
 		"dans l'ordre où ils servent")
-	verifier_egal(boss, {"village": 1, "collection": 2, "expedition": 2, "atelier": 3, "ressources": 3, "inventaire": 4},
-		"premier boss, première sauvage, première défaite, troisième boss, premier œuf, quatrième boss au plus tard")
+	verifier_egal(boss, {"village": 1, "talents": 1, "collection": 2, "expedition": 2, "atelier": 3, "ressources": 3, "inventaire": 4},
+		"premier boss, premier talent payable, première sauvage, première défaite, troisième boss, premier œuf, quatrième boss au plus tard")
 
 
 func test_la_premiere_piece_ouvre_l_inventaire_sans_attendre() -> void:
@@ -108,7 +108,7 @@ func test_sauvegarde_d_avant_reprise_et_donnees_abimees() -> void:
 	var p := _neuve()
 	_jouer(p, _boss(p, 1))
 	p.avancer(1.0, true)
-	verifier_egal([p.onglets.fermes.size(), p.onglets.nouveaux], [5, ["village"] as Array[String]], "un onglet ouvert")
+	verifier_egal([p.onglets.fermes.size(), p.onglets.nouveaux], [6, ["village"] as Array[String]], "un onglet ouvert")
 	var texte := JSON.stringify(p.vers_dict())
 	var reprise := Partie.new()
 	reprise.depuis_dict(JSON.parse_string(texte))
@@ -122,7 +122,7 @@ func test_sauvegarde_d_avant_reprise_et_donnees_abimees() -> void:
 	ancienne.erase("onglets")
 	reprise.depuis_dict(ancienne)
 	reprise.avancer(1.0, true)
-	verifier(reprise.onglets.fermes.is_empty() and reprise.onglets.nouveaux.is_empty(), "avant cette règle : neuf onglets, sans annonce")
+	verifier(reprise.onglets.fermes.is_empty() and reprise.onglets.nouveaux.is_empty(), "avant cette règle : tous les onglets, sans annonce")
 	for abime: Variant in [null, 3, "village", [], {"fermes": "tout"}, {"fermes": [3, "inconnu", null]}]:
 		p.onglets.depuis_dict(abime)
 		verifier_egal(p.onglets.fermes.size(), 0, "illisible = tout est ouvert : %s" % var_to_str(abime))
@@ -141,7 +141,7 @@ func test_rail_court_puis_complet_a_hauteur_egale() -> void:
 	verifier(reglages.global_position.y > 500, "Réglages reste en bas")
 	cas.p.onglets.tout_ouvrir()
 	cas._disposer(vue)
-	verifier_egal(_visibles(vue).size(), 8, "avec Aventure : neuf onglets")
+	verifier_egal(_visibles(vue).size(), 9, "avec Aventure : dix onglets")
 	verifier(not vue._place_libre.visible, "plus de place libre")
 	verifier(absf(equipe.size.y - avant[0]) <= 4 and absf(reglages.global_position.y - avant[1]) <= 4,
 		"mêmes places, à la séparation près : %s puis %s" % [avant, [equipe.size.y, reglages.global_position.y]])
@@ -254,12 +254,12 @@ func test_plusieurs_onglets_pendant_que_le_panneau_etait_ferme() -> void:
 		Langues.choisir(code)
 		cas.panneau.rafraichir()
 		var pancarte := cas.panneau.pancarte
-		verifier(pancarte.is_visible_in_tree() and pancarte.titre.text.contains("6"), "une seule pancarte pour six onglets en " + code)
+		verifier(pancarte.is_visible_in_tree() and pancarte.titre.text.contains("7"), "une seule pancarte pour sept onglets en " + code)
 		verifier(pancarte.detail.text.contains(Langues.texte("ONGLET_VILLAGE")) and pancarte.detail.text.contains(Langues.texte("ONGLET_RESSOURCES")),
 			"elle les nomme en " + code)
 		var place := pancarte.detail.get_minimum_size()
 		verifier(place.x <= pancarte.detail.size.x and place.y <= 46 and pancarte.detail.get_theme_font_size("font_size") >= 12,
-			"six noms tiennent sur la planche en %s : %s" % [code, place])
+			"sept noms tiennent sur la planche en %s : %s" % [code, place])
 	Langues.choisir(langue)
 	cas._demonter()
 
@@ -304,7 +304,7 @@ func test_le_clavier_saute_les_onglets_fermes() -> void:
 		vue._unhandled_key_input(touche)
 		suite.append("aventure" if vue.aventure.visible else Panneau._nom_onglet(vue.onglet))
 	verifier_egal(suite, ["equipe", "reglages", "aventure"] as Array[String], "Ctrl + Page suivante fait le tour des trois onglets")
-	verifier_egal(cas.p.onglets.fermes.size(), 6, "sans en ouvrir d'autre")
+	verifier_egal(cas.p.onglets.fermes.size(), 7, "sans en ouvrir d'autre")
 	cas._demonter()
 
 
@@ -315,7 +315,7 @@ func test_reglages_ouvre_tous_les_onglets_d_un_coup() -> void:
 	cas._disposer(vue)
 	verifier(vue.tout_ouvrir.is_visible_in_tree(), "proposé tant qu'il en reste")
 	cas._cliquer(vue.tout_ouvrir)
-	verifier_egal(_visibles(vue).size(), 8, "les neuf onglets sont là")
+	verifier_egal(_visibles(vue).size(), 9, "les dix onglets sont là")
 	verifier(not vue.tout_ouvrir.visible, "le bouton n'a plus rien à ouvrir")
 	cas._cliquer(vue._direct)
 	verifier(not vue.pancarte.visible, "sans pancarte : le joueur l'a demandé")
@@ -328,7 +328,7 @@ func test_le_jeu_commence_court_et_reprend_ou_il_en_etait() -> void:
 	var dossier := "user://tests/onglets-%d" % Time.get_ticks_usec()
 	var fichier := dossier.path_join("sauvegarde.json")
 	ProjectSettings.set_setting(Jeu.REGLAGE_SAUVEGARDE, fichier)
-	for etape: Array in [["partie neuve", false, 6], ["reprise", false, 5], ["démo", true, 6], ["partie d'avant", false, 0]]:
+	for etape: Array in [["partie neuve", false, 7], ["reprise", false, 6], ["démo", true, 7], ["partie d'avant", false, 0]]:
 		var bande := (load("res://scenes/bande.tscn") as PackedScene).instantiate()
 		var jeu: Jeu = bande.get_node("Jeu")
 		jeu.demo = etape[1]

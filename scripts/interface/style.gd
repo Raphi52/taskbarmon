@@ -5,7 +5,8 @@
 ##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
 ##   icone(nom)                   icône 3D cartoon en couleurs, à ne pas teinter (outils-art/icones_interface.gd) : aventure,
 ##                                equipe, inventaire, expedition, collection, village, atelier, ressources, reglages,
-##                                metier-mine, -ferme, -atelier, -cuisine, combat, recolte, cadenas, carnet, trophee, crayon.
+##                                metier-mine, -ferme, -atelier, -cuisine, combat, recolte, cadenas, carnet, trophee, crayon,
+##                                talents.
 ##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
 ##   carte(rayon)                 carte blanche sans bordure (StyleBox).
 ##   rail()                       fond du rail d'onglets sombre (StyleBox).
@@ -391,7 +392,7 @@ static func bouton_rond(b: Button) -> void:
 static func onglet_rail(b: Button) -> void:
 	b.toggle_mode = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# L'image ne pousse pas la hauteur du bouton : neuf onglets tiennent dans le rail.
+	# L'image ne pousse pas la hauteur du bouton : dix onglets tiennent dans le rail.
 	b.expand_icon = true
 	b.add_theme_constant_override("icon_max_width", 40)
 	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), VIF, Color.TRANSPARENT, 28, 0)

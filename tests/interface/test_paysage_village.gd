@@ -115,7 +115,7 @@ func test_focus_refus_reserve_tout_auto_et_pause() -> void:
 	for uid: int in [6, 7]:
 		verifier(p.deplacer(uid, "mine"), "remplir la mine")
 	vue.rafraichir()
-	cas._cliquer(mine)
+	cas._cliquer(mine.get_node("Enseigne"))
 	verifier_egal(v.aide.text, Langues.texte("VILLAGE_PLEIN"), "mine complète")
 	verifier(v.paysage._destination == "mine" and v.paysage._refusee, "la mine complète porte la marque du refus")
 	verifier_egal(p.trouver(4).consigne, "reserve", "refus sans éviction")
@@ -226,7 +226,7 @@ func test_cinq_ouvriers_et_sortie_vers_un_poste_vide() -> void:
 	verifier(p.deplacer(8, "mine"), "installer le huitième Mon hors des sept lignes affichées")
 	for uid: int in [6, 7, 4]:
 		cas._cliquer(vue.fiche_mon._boutons[uid])
-		cas._cliquer(v.cibles.mine)
+		cas._cliquer(v.cibles.mine.get_node("Enseigne"))
 	_verifier_effectifs()
 	var equipe: Node2D = v.lignes.mine.equipe
 	verifier_egal(equipe.get_child_count(), 5, "la mine agrandie accueille les cinq Mons")

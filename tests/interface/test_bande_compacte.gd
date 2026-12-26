@@ -404,6 +404,23 @@ func test_le_titre_du_grand_format_ne_caresse_pas_un_aventurier() -> void:
 	_demonter()
 
 
+## Raphaël, 2026-12-25 : les talents d'un Mon se consultent partout où on le voit, bande comprise.
+func test_clic_droit_sur_un_mon_de_la_bande_ouvre_ses_competences() -> void:
+	_monter()
+	var mon: Jeu.CreatureJeu = jeu.affichage.heros[2]
+	var point := mon.position - Vector2(0, 8)
+	ui.survoler(point)
+	verifier(Interface.Langues.texte("COMP_CLIC_DROIT") in ui.infobulle().lignes(), "l'infobulle dit le geste")
+	_clic(point, MOUSE_BUTTON_RIGHT)
+	verifier(ui.panneau_ouvert() and ui.panneau().fiche_mon.arbre != null, "ses compétences ouvertes")
+	verifier_egal(ui.panneau().fiche_mon.uid, 2, "le bon Mon")
+	verifier(jeu._derniers_coups.is_empty(), "le clic droit ne caresse pas")
+	ui.fermer_panneau()
+	_clic(Vector2(15, 27), MOUSE_BUTTON_RIGHT)
+	verifier(not ui.panneau_ouvert(), "à côté d'un Mon, rien ne s'ouvre")
+	_demonter()
+
+
 func test_infobulle_sous_un_pointeur_immobile() -> void:
 	_monter()
 	var mon: Jeu.CreatureJeu = jeu.affichage.heros[2]

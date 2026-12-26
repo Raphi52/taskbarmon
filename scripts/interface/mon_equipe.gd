@@ -19,6 +19,7 @@ const Pose := preload("res://scripts/interface/pose.gd")
 const ROLES := {"combat": "EXP_COMBAT", "recolte": "EXP_RECOLTE"}
 const PAR_PAGE := 4
 const TenueMon := preload("res://scripts/interface/tenue_mon.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const ICONES_ROLES := {"combat": "combat", "recolte": "recolte"}
 ## Trois colonnes : les autres Mons, l'équipe en vedette, le Mon choisi.
 const GAUCHE := 114.0
@@ -299,6 +300,7 @@ func _place(i: int) -> void:
 		actualiser())
 	b.toggle_mode = true
 	Style.bouton_carte(b, 20)
+	Pousse.relier(b, func() -> int: return equipe[i] if i < equipe.size() else 0)
 	_fond(id, b, Rect2(Vector2.ZERO, FOND_VEDETTE), PIED_VEDETTE)
 	_portraits[id] = portrait(b, PIED_VEDETTE, 3.3)
 	_portraits[id].avec_ombre = false
@@ -352,10 +354,17 @@ func _actualiser_insigne(id: String, c: Dictionary) -> void:
 	fond.visible = images > 0
 
 
+## Le Mon de cette carte de la liste, 0 au-delà du dernier.
+func _uid_candidat(i: int) -> int:
+	var rang := _page * PAR_PAGE + i
+	return _candidats[rang] if rang < _candidats.size() else 0
+
+
 func _candidat(i: int) -> void:
 	var id := "candidat%d" % i
 	var b := _bouton(id, Rect2(Vector2(0, 92 + i * 112), CARTE_MON), _consulter.bind(i), 14, _reserve)
 	b.toggle_mode = true
+	Pousse.relier(b, _uid_candidat.bind(i))
 	Style.bouton_carte(b, 18)
 	var fond := _carte_blanche(b, Rect2(8, 8, 76, 90))
 	fond.name = "Fond"
@@ -549,6 +558,7 @@ func _actualiser_places() -> void:
 			# Renfort, dans l'arbre du village, ouvre la place et y met un Mon libre.
 			l.text = Langues.texte("EXP_VIDE") if i < places else "%s\n%s" % [Langues.texte("EQUIPE_PLACE_FERMEE"), Langues.texte("TALENT_TITRE")]
 			b.accessibility_name += l.text.replace("\n", " · ")
+		b.tooltip_text = Langues.texte("COMP_CLIC_DROIT") if occupee else ""
 		Pose.ajuster(l, 16 if occupee else 14)
 
 
@@ -621,7 +631,7 @@ func _actualiser_liste(specialite: String) -> void:
 		for cle: String in ["_lieu", "_combat", "_metier"]:
 			Pose.ajuster(_textes[id + cle], 12 if cle == "_lieu" else 13)
 		# La carte est trop étroite pour la baisse due au rôle : elle se lit au survol.
-		b.tooltip_text = Langues.texte(ROLES[role_de(c)]) + " · " + _forces(c, specialite)
+		b.tooltip_text = Pousse.aide(Langues.texte(ROLES[role_de(c)]) + " · " + _forces(c, specialite))
 		b.accessibility_name = "%s · %s → %s · %s" % [_textes[id + "_nom"].text, _textes[id + "_lieu"].text,
 			Langues.texte(ROLES[c.priorite]), _forces(c, specialite, false)]
 

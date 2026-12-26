@@ -8,6 +8,7 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Decoration := preload("res://scripts/jeu/decoration_village.gd")
+const Lueur := preload("res://scripts/interface/lueur.gd")
 ## Taille de cette zone et son coin dans le panneau : les places pavées et la rivière tombent sur le fond.
 const FORMAT := Vector2(844, 322)
 const COIN := Vector2(342, 80)
@@ -93,6 +94,8 @@ var _fete := ""
 var _age_fete := 0.0
 ## Secondes écoulées dans la tournée de chaque poste, et rang de l'ouvrier dehors.
 var _tournees := {}
+## Le Mon dont le menu est ouvert : il s'arrête où il est. 0 : aucun.
+var attendu := 0
 ## Un Mon est tenu à la souris : chaque bâtiment montre où le lâcher.
 var depot := false:
 	set(valeur):
@@ -104,6 +107,15 @@ static var _liseret: WeakRef
 
 class Ouvrier extends Portrait:
 	var choisi := false
+	var prise := Prise.new()
+	var _lueur := Lueur.new()
+
+	func _init() -> void:
+		super._init()
+		add_child(_lueur)
+		prise.mouse_entered.connect(eclairer)
+		prise.mouse_exited.connect(eclairer)
+		add_child(prise)
 
 	func _ready() -> void:
 		super._ready()
@@ -113,7 +125,12 @@ class Ouvrier extends Portrait:
 	func travailler(delta: float) -> void:
 		_direction = 1.0
 		_travailler(delta * 0.55)
-		queue_redraw()
+		_redessiner(delta)
+
+	## Le Mon choisi garde son contour jaune, celui sous la souris l'essaie en blanc.
+	func eclairer() -> void:
+		_lueur.visible = texture != null and (choisi or prise.is_hovered())
+		_lueur.vive = choisi
 
 	## En chemin : le pas du Mon de la bande, tourné vers là où il va. `sens` nul, il souffle.
 	func cheminer(delta: float, sens: float) -> void:
@@ -123,7 +140,12 @@ class Ouvrier extends Portrait:
 		var appui := absf(sin(_phase)) if sens != 0.0 else 0.0
 		_saut = appui * HAUTEUR_REBOND
 		_etirement = Vector2(1.0 + 0.06 * (1.0 - appui), 0.94 + 0.1 * appui)
+		_redessiner(delta)
+
+	func _redessiner(delta: float) -> void:
 		queue_redraw()
+		if _lueur.visible:
+			_lueur.suivre(self, delta)
 
 	func _draw() -> void:
 		if choisi:
@@ -134,6 +156,33 @@ class Ouvrier extends Portrait:
 			var fleche := PackedVector2Array([Vector2(-6, -48), Vector2(6, -48), Vector2(0, -41)])
 			Lisse.polygone(self, fleche, Style.JAUNE)
 			Lisse.polyligne(self, fleche, TRAIT, 1.6, true)
+
+
+## La surface d'un ouvrier sous la souris : elle passe devant son bâtiment, qui garde le reste de la façade.
+class Prise extends Control:
+	signal choisie
+
+	var _dessous := false
+
+	func _init() -> void:
+		# Le portrait est figé par le moteur ; sans cela, sa surface ne recevrait aucun clic.
+		process_mode = PROCESS_MODE_PAUSABLE
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		size = Vector2(Portrait.HAUTEUR_IMAGE * 0.84, Portrait.HAUTEUR_IMAGE + 4)
+		position = Vector2(-size.x * 0.5, -Portrait.HAUTEUR_IMAGE)
+		mouse_entered.connect(func() -> void: _dessous = true)
+		mouse_exited.connect(func() -> void: _dessous = false)
+
+	func is_hovered() -> bool:
+		return _dessous
+
+	## Au relâchement : un appui qui part en glissade déplace le Mon au lieu d'ouvrir son menu.
+	func _gui_input(evt: InputEvent) -> void:
+		var clic := evt as InputEventMouseButton
+		if clic != null and clic.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			if not clic.pressed and Rect2(Vector2.ZERO, size).has_point(clic.position):
+				choisie.emit()
 
 
 ## Pancarte de bois cerclée de noir. Choisie, sa planche passe au jaune.
@@ -344,13 +393,15 @@ func _faire_tourner(id: String, delta: float) -> void:
 	if mons.is_empty():
 		return
 	var tournee: Dictionary = _tournees[id]
-	tournee.age += delta
 	var trajet := _trajet(id, tournee.rang % mons.size())
 	var longueur := 0.0
 	for i: int in trajet.size() - 1:
 		longueur += trajet[i].distance_to(trajet[i + 1])
 	var aller := longueur / VITESSE
 	var repos := TOURNEE - 2 * aller - HALTE
+	var attend: bool = (mons[tournee.rang % mons.size()] as Ouvrier).uid == attendu and tournee.age + delta > repos
+	if not attend:
+		tournee.age += delta
 	if tournee.age >= TOURNEE:
 		tournee.age -= TOURNEE
 		tournee.rang = (tournee.rang + 1) % mons.size()
@@ -366,7 +417,7 @@ func _faire_tourner(id: String, delta: float) -> void:
 		var point := _sur(trajet, parcouru * VITESSE)
 		var suite := _sur(trajet, parcouru * VITESSE + (1.0 if t < aller else -1.0))
 		mon.position = point - (_equipes[id] as Node2D).position - _cibles[id].position
-		mon.cheminer(delta, 0.0 if pose else suite.x - point.x)
+		mon.cheminer(delta, 0.0 if pose or attend else suite.x - point.x)
 
 
 ## Dans le repère de la scène : la place de l'ouvrier, puis les dalles.
@@ -492,6 +543,24 @@ func viser(id: String, refus: bool) -> void:
 	_refusee = refus
 	_dessous.queue_redraw()
 	_dessus.queue_redraw()
+
+
+## Le dessin de ce Mon sur les lieux de son travail, null s'il est ailleurs.
+func ouvrier(uid: int) -> Ouvrier:
+	for equipe: Node2D in _equipes.values():
+		for mon: Ouvrier in equipe.get_children():
+			if mon.uid == uid:
+				return mon
+	return null
+
+
+## L'ouvrier sous ce point de la fenêtre, null s'il n'y en a pas.
+func sous(point: Vector2) -> Ouvrier:
+	for equipe: Node2D in _equipes.values():
+		for mon: Ouvrier in equipe.get_children():
+			if mon.prise.get_global_rect().has_point(point):
+				return mon
+	return null
 
 
 ## Le bâtiment amélioré rebondit sous une pluie d'étoiles.

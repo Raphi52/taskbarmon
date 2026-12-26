@@ -1,5 +1,5 @@
-## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Fabrication, Ressources, Réglages (son,
-## démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
+## Le panneau du joueur : Aventure, Mon équipe, Inventaire, Expédition, Collection, Village, Talents, Fabrication, Ressources,
+## Réglages (son, démarrage avec Windows, bande masquée, langue). Construit par le code ; scripts/interface/interface.gd le pose dans
 ## une fenêtre au-dessus de la bande, scripts/interface/apercu_panneau.gd seul dans l'image des captures.
 ##
 ## Le jeu reste maître des règles. L'interface enregistre les choix acceptés.
@@ -34,8 +34,10 @@ const HistoriqueDuels := preload("res://scripts/interface/historique_duels.gd")
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Inventaire := preload("res://scripts/interface/inventaire.gd")
 const Atelier := preload("res://scripts/interface/atelier.gd")
+const TalentsVillage := preload("res://scripts/interface/talents_village.gd")
 const Aventure := preload("res://scripts/interface/aventure.gd")
 const Pancarte := preload("res://scripts/interface/pancarte.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
@@ -60,14 +62,14 @@ const COLONNES := 4
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
 
-enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE }
+enum Onglet { COLLECTION, VILLAGE, ATELIER, RESSOURCES, REGLAGES, EXPEDITION, EQUIPE, INVENTAIRE, TALENTS }
 ## Ce que montre le cadre à droite de la grille : le Mon choisi, les trois places du combinateur ou les deux parents.
 enum Vue { STATS, COMBINATEUR, NURSERIE }
 
 const CLES_ONGLETS := ["ONGLET_COLLECTION", "ONGLET_VILLAGE", "ONGLET_ATELIER", "ONGLET_RESSOURCES",
-	"ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE"]
+	"ONGLET_REGLAGES", "ONGLET_EXPEDITION", "ONGLET_EQUIPE", "ONGLET_INVENTAIRE", "ONGLET_TALENTS"]
 ## Ce que dit la pancarte de chaque onglet qui s'ouvre en cours de partie (scripts/jeu/onglets.gd).
-const CLES_PANCARTES := {"village": "PANCARTE_VILLAGE", "collection": "PANCARTE_COLLECTION",
+const CLES_PANCARTES := {"village": "PANCARTE_VILLAGE", "talents": "PANCARTE_TALENTS", "collection": "PANCARTE_COLLECTION",
 	"expedition": "PANCARTE_EXPEDITION", "atelier": "PANCARTE_ATELIER", "ressources": "PANCARTE_RESSOURCES",
 	"inventaire": "PANCARTE_INVENTAIRE"}
 const CLES_COLLECTION := ["COLLECTION_STATS", "COMBI_NOM", "ONGLET_NURSERIE"]
@@ -88,6 +90,7 @@ var mon_equipe: MonEquipe
 var duels: HistoriqueDuels
 var inventaire: Inventaire
 var atelier: Atelier
+var talents: TalentsVillage
 var aventure: Aventure
 var fiche_mon: FicheMon
 var combinateur: Combinateur
@@ -122,6 +125,7 @@ var _resume: Array[Label] = []
 var _avancement := ProgressBar.new()
 var _grille: GridContainer = null
 var _guide_collection := Label.new()
+var _portee_talents := Label.new()
 var _retour_collection := Button.new()
 var _pile := ""
 ## La vitrine regroupe les Mons, mais deux exemplaires peuvent échanger leur disponibilité.
@@ -294,6 +298,17 @@ func _ouvrir_carnet(numero: int) -> void:
 	montrer_onglet(Onglet.EXPEDITION)
 
 
+## Un clic droit sur un Mon, où qu'il soit dans le panneau, ouvre ses compétences.
+func _input(evenement: InputEvent) -> void:
+	var clic := evenement as InputEventMouseButton
+	if clic == null or not clic.pressed or clic.button_index != MOUSE_BUTTON_RIGHT or not is_visible_in_tree():
+		return
+	var uid := Pousse.montre_par(get_viewport().gui_get_hovered_control())
+	if not partie.trouver(uid).is_empty():
+		get_viewport().set_input_as_handled()
+		ouvrir_fiche(uid, true)
+
+
 ## Les onglets gardent Tab pour la première commande de la page, notamment le carnet.
 func _unhandled_key_input(evt: InputEvent) -> void:
 	var touche := evt as InputEventKey
@@ -317,6 +332,8 @@ func _unhandled_key_input(evt: InputEvent) -> void:
 			montrer_onglet(Onglet.EQUIPE)
 		elif onglet == Onglet.COLLECTION and not _pile.is_empty():
 			_voir_pile("")
+		elif fiche_mon.fermer_menu():
+			pass
 		elif fiche_mon.is_visible_in_tree():
 			var origine := fiche_mon.competences if fiche_mon.arbre != null else fiche_mon.propriete
 			if fiche_mon.retour():
@@ -428,9 +445,12 @@ func _voir_piece(id: int) -> void:
 	inventaire.montrer_piece(id)
 
 
+## Une page cachée se met à jour quand on l'ouvre (`rafraichir`).
 func _actualiser_groupe() -> void:
-	mon_equipe.actualiser()
-	expedition.actualiser()
+	if mon_equipe.visible:
+		mon_equipe.actualiser()
+	if expedition.visible:
+		expedition.actualiser()
 
 
 func _voir_batiment(poste: String) -> void:
@@ -478,6 +498,10 @@ func rafraichir(reprise := false) -> void:
 		inventaire.actualiser()
 	if atelier != null and atelier.visible:
 		atelier.actualiser()
+	_titres[Onglet.TALENTS].text = Langues.texte("TALENT_TITRE")
+	_portee_talents.text = Langues.texte("TALENT_PORTEE")
+	if talents.is_visible_in_tree():
+		talents.actualiser()
 	if fiche_mon != null and fiche_mon.visible:
 		fiche_mon.rafraichir()
 	_case_son.text = Langues.texte("REGLAGE_SON")
@@ -537,6 +561,8 @@ func _process(delta: float) -> void:
 			inventaire.actualiser()
 		elif onglet == Onglet.ATELIER:
 			atelier.actualiser()
+		elif onglet == Onglet.TALENTS:
+			talents.actualiser()
 		elif onglet == Onglet.COLLECTION:
 			_suivre_machine()
 		else:
@@ -551,12 +577,15 @@ func _construire() -> void:
 	_construire_rail()
 	aventure = Aventure.new(partie)
 	aventure.voir_carnet.connect(_ouvrir_carnet)
+	aventure.voir_fiche.connect(ouvrir_fiche)
 	_loger(aventure)
 	fiche_mon = FicheMon.new(partie)
 	mon_equipe = MonEquipe.new(partie)
 	mon_equipe.voir_duels.connect(_ouvrir_duels)
 	fiche_mon.detaillee.collection = collection
 	fiche_mon.voir_inventaire.connect(_ouvrir_inventaire)
+	fiche_mon.voir_fiche.connect(ouvrir_fiche)
+	fiche_mon.voir_competences.connect(ouvrir_fiche.bind(true))
 	mon_equipe.voir_fiche.connect(ouvrir_fiche)
 	mon_equipe.voir_competences.connect(ouvrir_fiche.bind(true))
 	mon_equipe.voir_expedition.connect(func() -> void:
@@ -565,6 +594,7 @@ func _construire() -> void:
 	mon_equipe.voir_inventaire.connect(_ouvrir_inventaire)
 	inventaire = Inventaire.new(partie)
 	inventaire.fabrication.connect(montrer_onglet.bind(Onglet.ATELIER))
+	inventaire.voir_competences.connect(ouvrir_fiche.bind(true))
 	atelier = Atelier.new(partie)
 	atelier.voir_piece.connect(_voir_piece)
 	atelier.voir_village.connect(_voir_batiment.bind("atelier"))
@@ -577,13 +607,14 @@ func _construire() -> void:
 	expedition.voir_fiche.connect(ouvrir_fiche)
 	combinateur = Combinateur.new(partie)
 	combinateur.modification.connect(_mons_combines)
+	combinateur.voir_competences.connect(ouvrir_fiche.bind(true))
 	nurserie = Nurserie.new(partie)
 	nurserie.modification.connect(_mons_occupes)
 	nurserie.ouvrir_fiche.connect(ouvrir_fiche)
 	for machine: CadreCollection in [combinateur, nurserie]:
 		machine.selection_changee.connect(_marquer_choisies)
 	for page: Control in [_page_collection(), fiche_mon, atelier, _page_ressources(), _page_reglages(),
-			expedition, mon_equipe, inventaire]:
+			expedition, mon_equipe, inventaire, _page_talents()]:
 		if page.get_parent() == null:
 			_loger(page)
 		_pages.append(page)
@@ -620,6 +651,7 @@ func _construire_rail() -> void:
 	_rail.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
 	_rail.move_child(_boutons_onglets[Onglet.INVENTAIRE], 2)
 	_rail.move_child(_boutons_onglets[Onglet.EXPEDITION], 3)
+	_rail.move_child(_boutons_onglets[Onglet.TALENTS], _boutons_onglets[Onglet.VILLAGE].get_index() + 1)
 	_place_libre.name = "PlaceLibre"
 	_place_libre.mouse_filter = MOUSE_FILTER_IGNORE
 	_place_libre.size_flags_vertical = SIZE_EXPAND_FILL
@@ -734,6 +766,29 @@ func _basculer_guide() -> void:
 		_focus_avant_guide = null
 
 
+## Les talents valent pour tous les Mons : ils ont leur page, à côté du Village qui les paie.
+func _page_talents() -> Control:
+	var page := Control.new()
+	page.mouse_filter = MOUSE_FILTER_IGNORE
+	_titres[Onglet.TALENTS] = Style.titre_page(page)
+	var rangee := HBoxContainer.new()
+	rangee.position = Vector2(560, 18)
+	rangee.size = Vector2(526, 28)
+	rangee.alignment = BoxContainer.ALIGNMENT_END
+	rangee.mouse_filter = MOUSE_FILTER_IGNORE
+	page.add_child(rangee)
+	Style.pastille_sombre(_portee_talents, 13)
+	rangee.add_child(_portee_talents)
+	talents = TalentsVillage.new(partie)
+	talents.position = Vector2(114, 64)
+	talents.size = Vector2(1072, 526)
+	talents.modification.connect(func() -> void:
+		talents.actualiser()
+		fiche_mon.modification.emit())
+	page.add_child(talents)
+	return page
+
+
 ## Conforme à art/cible/collection.png : les places sont celles de l'image.
 func _page_collection() -> Control:
 	var page := _page_de_collection
@@ -811,6 +866,7 @@ func _construire_fiche_collection() -> void:
 	_cadre_portrait.position = Vector2(824, 56)
 	_cadre_portrait.size = Vector2(364, 534)
 	_cadre_portrait.gui_input.connect(_clic_portrait)
+	Pousse.relier(_cadre_portrait, func() -> int: return _active.uid if _active != null else 0)
 	_vedette_collection.position = Vector2(12, 34)
 	_vedette_collection.size = Vector2(350, 262)
 	_vedette_collection.poser(Vector2(175, 238), 118)
@@ -1112,8 +1168,9 @@ func _niveau_collection(c: Dictionary) -> void:
 		_actualiser_stats_collection(c)
 
 
+## Page fermée, rien à refaire : l'ouvrir passe par `rafraichir`, qui remplit tout.
 func _remplir_collection(reprendre_clavier := false) -> void:
-	if _grille == null:
+	if _grille == null or onglet != Onglet.COLLECTION:
 		return
 	# Les apparences ont leur propre fiche et ne comptent pas parmi les Mons libres.
 	var groupes := {}
@@ -1432,6 +1489,7 @@ func _carte(fiche: Dictionary, nombre: int) -> Carte:
 	carte.mouse_exited.connect(_revenir_au_choix)
 	carte.focus_entered.connect(_agrandir.bind(carte))
 	carte.gui_input.connect(_clic_carte.bind(carte))
+	Pousse.relier(carte, func() -> int: return carte.uid)
 	if carte.uid != 0:
 		carte.focus_mode = Control.FOCUS_ALL
 		carte.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -1469,6 +1527,8 @@ func _espece_en_vitrine(carte: Carte, aspects: int) -> void:
 		carte.etiqueter("×%d" % carte.nombre, "Quantite")
 		carte.statut = Langues.texte("COLLECTION_PILE", [carte.nombre])
 	carte.tooltip_text = "%s\n%s\n%s" % [carte.titre, carte.variantes, carte.statut]
+	if not partie.trouver(carte.uid).is_empty():
+		carte.tooltip_text = Pousse.aide(carte.tooltip_text)
 	if carte.uid != 0:
 		carte.actualiser_niveau(partie.fiche(carte.uid))
 

@@ -3,7 +3,7 @@
 ## (scripts/interface/panneau.gd) cache les fermés et annonce les nouveaux sur une pancarte.
 ##
 ## Rien de fermé = tout est ouvert : c'est l'état d'une sauvegarde d'avant cette règle, donc d'un joueur qui connaît
-## déjà ses neuf onglets. Seul le jeu ferme quelque chose, en commençant une partie neuve (scripts/jeu/jeu.gd).
+## déjà tous ses onglets. Seul le jeu ferme quelque chose, en commençant une partie neuve (scripts/jeu/jeu.gd).
 extends RefCounted
 
 ## Un onglet s'est ouvert, ou vient d'être visité.
@@ -11,7 +11,8 @@ signal change
 
 ## Dans l'ordre où une partie sans clic les ouvre. La valeur est le nombre de boss capturés qui l'ouvre de toute
 ## façon, si son étape (Partie.relever_onglets) n'est pas encore arrivée.
-const AU_PLUS_TARD := {"village": 1, "collection": 3, "expedition": 3, "atelier": 3, "ressources": 4, "inventaire": 4}
+const AU_PLUS_TARD := {"village": 1, "talents": 2, "collection": 3, "expedition": 3, "atelier": 3, "ressources": 4,
+	"inventaire": 4}
 
 var fermes: Array[String] = []
 ## Ouverts par le jeu, pas encore visités : ils gardent leur repère vert.

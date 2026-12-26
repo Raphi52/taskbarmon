@@ -4,6 +4,7 @@
 extends Control
 
 signal voir_carnet(numero: int)
+signal voir_fiche(uid: int)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Affichage := preload("res://scripts/jeu/affichage_aventure.gd")
@@ -15,6 +16,8 @@ const Pose := preload("res://scripts/interface/pose.gd")
 const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+const Lueur := preload("res://scripts/interface/lueur.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const Combat := preload("res://scripts/interface/mise_en_scene.gd")
 const DUREE_ACCUEIL := 1.65
 const REPERE := Paysage.CADRE
@@ -48,6 +51,8 @@ var partie: Partie
 var equipe: Array[Creature] = []
 var adversaire := Creature.new()
 var compagnon := Creature.new()
+## Un bouton invisible sur chacun de nos Mons, le trio puis le compagnon recueilli.
+var prises: Array[Prise] = []
 var gisement := TextureRect.new()
 ## Dégâts du coup à l'écran, 0 dès que son chiffre s'efface.
 var degats: int:
@@ -111,6 +116,29 @@ static var _cadres: Dictionary[String, Rect2] = {}
 static var _couleurs: Dictionary[String, Color] = {}
 
 
+## Un bouton invisible sur un de nos Mons : la souris l'éclaire, un clic ouvre sa fiche.
+class Prise extends Button:
+	var mon: Creature
+	var _lueur := Lueur.new()
+
+	func _init(p_mon: Creature) -> void:
+		mon = p_mon
+		mon.add_child(_lueur)
+		focus_mode = FOCUS_NONE
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		for etat_bouton: String in ["normal", "hover", "pressed"]:
+			add_theme_stylebox_override(etat_bouton, StyleBoxEmpty.new())
+		Pousse.relier(self, func() -> int: return mon.uid)
+
+	func suivre(forme: Vector2, delta: float) -> void:
+		visible = mon.visible and mon.uid != 0
+		size = forme * Creature.HAUTEUR_IMAGE * mon.scale.abs()
+		position = mon.position - Vector2(size.x * 0.5, size.y)
+		_lueur.visible = visible and is_hovered()
+		if _lueur.visible:
+			_lueur.suivre(mon, delta)
+
+
 func _init(p: Partie) -> void:
 	partie = p
 	combat = Combat.new(p)
@@ -140,6 +168,12 @@ func _init(p: Partie) -> void:
 		mon.avec_ombre = false
 		add_child(mon)
 		combat.adopter(mon)
+	for mon: Creature in [equipe[0], equipe[1], equipe[2], compagnon]:
+		prises.append(Prise.new(mon))
+	# Même ordre que les portraits : l'avant du triangle prend le clic.
+	for i: int in [2, 1, 0, 3]:
+		prises[i].pressed.connect(func() -> void: voir_fiche.emit(prises[i].mon.uid))
+		add_child(prises[i])
 	gisement.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gisement.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gisement.mouse_filter = MOUSE_FILTER_IGNORE
@@ -158,6 +192,15 @@ func _init(p: Partie) -> void:
 func _sur_butin(details: Dictionary) -> void:
 	dernier_butin = details
 	_indications.queue_redraw()
+
+
+## La prise suit la silhouette, sans le vide de l'image.
+func _placer_prises(delta: float) -> void:
+	for prise: Prise in prises:
+		var forme := Vector2.ONE
+		if prise.mon.texture != null:
+			forme = _proportions.get(prise.mon.texture.resource_path, Vector2.ONE)
+		prise.suivre(forme, delta)
 
 
 ## Page cachée, le coup compte dans la partie mais la scène ne le joue pas.
@@ -251,6 +294,7 @@ func _placer() -> void:
 	_placer_socles()
 	combat.adapter(size)
 	_animer()
+	_placer_prises(0.0)
 	_coeurs.scale = size / REPERE
 	_coeurs.visible = _accueil < DUREE_ACCUEIL
 	_indications.queue_redraw()
@@ -273,6 +317,7 @@ func _process(delta: float) -> void:
 		actualiser()
 	else:
 		_animer()
+	_placer_prises(delta)
 
 
 func _equipe_changee() -> bool:

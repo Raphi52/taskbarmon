@@ -28,6 +28,7 @@ const HAUTEUR_AVEC_PALIER := 206.0
 ## Largeur du décor pour une hauteur de 1 : celle du panneau entier.
 const PANORAMA := 1200.0 / 602.0
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const ROLES := MonEquipe.ROLES
 
 var partie: Partie
@@ -370,6 +371,7 @@ func _construire_equipe() -> void:
 			var cadre := Style.boite(Style.PLACE_SURVOL if etat.contains("hover") else Style.PLACE, Style.JAUNE,
 				4 if etat.contains("pressed") else 0, 18, 8, 2)
 			b.add_theme_stylebox_override(etat, cadre)
+		Pousse.relier(b, func() -> int: return equipe[i] if i < equipe.size() else 0)
 		var fond := Style.Vedette.new(16.0)
 		fond.position = Vector2(8, 8)
 		fond.size = Vector2(88, 74)
@@ -738,6 +740,7 @@ func _actualiser_equipe() -> void:
 		Style.desactiver(b, i > equipe.size())
 		var libre := i >= equipe.size()
 		b.text = Langues.texte("EXP_VIDE") if libre else ""
+		b.tooltip_text = "" if libre else Langues.texte("COMP_CLIC_DROIT")
 		_portraits[id].visible = not libre
 		_portraits["fond%d" % i].visible = not libre
 		for cle: String in ["nom", "niveau", "forces"]:

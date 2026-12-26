@@ -11,6 +11,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const CLES := Partie.Caracteristiques.APTITUDES
 const TAILLE := Vector2(350, 526)
 ## La carte blanche sous les places ou le Mon sorti. Dedans, le numéro du Mon, puis cinq colonnes égales.
@@ -102,6 +103,7 @@ func _ajouter_place(x: float) -> void:
 	var i := places.size()
 	var place := Pose.bouton(self, Rect2(Vector2(x, 0), PLACE), _retirer.bind(i), 13)
 	place.name = "Place%d" % i
+	Pousse.relier(place, func() -> int: return choix[i] if i < choix.size() else 0)
 	place.add_theme_color_override("font_disabled_color", Style.ENCRE)
 	# Une place vide laisse voir le fond ; un Mon posé dedans a la carte blanche de la grille.
 	place.add_theme_stylebox_override("disabled", Style.boite(Color(Style.BLANC, 0.4), Color(Style.BLANC, 0.9), 2, 20, 4, 3))
@@ -129,7 +131,7 @@ func _remplir_place(i: int, c: Dictionary, vide: String, numero: String) -> void
 	place.add_theme_font_size_override("font_size", 38 if c.is_empty() else 14)
 	for etat: String in ["normal", "hover", "pressed", "disabled"]:
 		place.get_theme_stylebox(etat).content_margin_top = 3 if c.is_empty() else 122
-	place.tooltip_text = "" if c.is_empty() else _titre(c)
+	place.tooltip_text = "" if c.is_empty() else Pousse.aide(_titre(c))
 	Style.desactiver(place, c.is_empty())
 
 

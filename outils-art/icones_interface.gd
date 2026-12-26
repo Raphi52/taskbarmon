@@ -13,6 +13,7 @@ const PLANCHES := {
 	"onglets": [["aventure", "equipe", "inventaire"], ["expedition", "collection", "village"], ["atelier", "ressources", "reglages"]],
 	"metiers": [["metier-mine", "metier-ferme", "metier-atelier"], ["metier-cuisine", "combat", "recolte"], ["cadenas", "trophee", "carnet"]],
 	"crayon": [["crayon"]],
+	"talents": [["talents"]],
 }
 ## Sous cette opacité, un pixel est une poussière du détourage.
 const POUSSIERE := 0.25

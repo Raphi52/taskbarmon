@@ -42,7 +42,7 @@ func test_du_clic_sur_les_deux_parents_a_la_fiche_du_bebe() -> void:
 	p.trouver(2).potentiel = {"combat": 12, "mine": 98, "ferme": 55, "atelier": 66, "cuisine": 77}
 	p.hasard.seed = 2
 	var n := _ouvrir(jeu)
-	verifier_egal(panneau._boutons_onglets.size(), 8, "plus d'onglet à part en haut")
+	verifier_egal(panneau._boutons_onglets.size(), 9, "plus d'onglet à part en haut")
 	verifier(n.is_visible_in_tree() and n.lancer.disabled, "à droite de la grille de la Collection")
 	verifier(not panneau._cadre_portrait.visible and not panneau.combinateur.is_visible_in_tree(), "une seule vue à la fois")
 	_choisir(jeu, 3)

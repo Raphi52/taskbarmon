@@ -75,25 +75,26 @@ et l’onglet garde un repère vert jusqu’à sa première visite.
 
 | Onglet | S’ouvre | Au plus tard | Partie sans clic |
 |---|---|---|---|
-| **Village** | 1er boss capturé | 1er boss | 0:36 |
 | **Collection** | 1re créature sauvage | 3e boss | 1:30 |
-| **Expedition** | 1re défaite | 3e boss | 2:45 |
-| **Crafting** | 3e boss capturé | 3e boss | 6:45 |
-| **Resources** | 1er œuf en couveuse | 4e boss | 7:19 |
-| **Inventory** | 1re pièce reçue | 4e boss | 16 min au plus |
+| **Village** | 1er boss capturé | 1er boss | 2:06 |
+| **Talents** | 1er talent du village à ta portée | 2e boss | 3:00 |
+| **Expedition** | 1re défaite | 3e boss | 8:00 |
+| **Crafting** | 3e boss capturé | 3e boss | 8:00 |
+| **Resources** | 1er œuf en couveuse | 4e boss | 11:54 |
+| **Inventory** | 1re pièce reçue | 4e boss | 21 min au plus |
 
 Un raccourci vers une page encore fermée l’ouvre pour de bon : le carnet, le guide **?**, les flèches **→**.
-**Settings → Open every tab** les ouvre tous d’un coup. Une partie d’avant cette règle garde ses neuf onglets.
+**Settings → Open every tab** les ouvre tous d’un coup. Une partie d’avant cette règle garde tous ses onglets.
 La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le panneau d’une partie neuve à la
-36ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd). Toutes les pages dans les trois
-langues, avec la fiche, les compétences, les talents, les duels, le carnet, les succès, le guide et les licences, en un lancement : `--onglet tout --langue tout --png <dossier>/page.png`.
+126ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd). Toutes les pages dans les trois
+langues, avec la fiche, les compétences, le menu d’un Mon, les duels, le carnet, les succès, le guide et les licences, en un lancement : `--onglet tout --langue tout --png <dossier>/page.png`.
 
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
    Si seule la patte reste visible, cliquer dessus puis décocher **Settings → Hide the game strip**.
 2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**, ou
    **My Team → Expedition →** si l’onglet n’est pas encore là. Au départ, Amewthyst part seul : une seule
-   place est ouverte. **Village → Talents → Reinforcements** ouvre la 2e place, puis la 3e ; la place achetée
+   place est ouverte. **Talents → Reinforcements** ouvre la 2e place, puis la 3e ; la place achetée
    se remplit seule avec un Mon libre. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
    Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Chacun combat et récolte.
    Le village reçoit leur butin même sans résident.
@@ -146,7 +147,7 @@ proposé, puis **Apply changes**.
   temporairement en récolte pour les défis de butin. Les priorités enregistrées
   restent intactes. Une carte choisie avec **Repeat map** reste prioritaire. À **30/30**, l’équipe
   commence l’Ascension.
-- **Équipe** — Un seul Mon au départ, comme dans Task Bar Hero. Le talent **Renfort** de l’arbre du village
+- **Équipe** — Un seul Mon au départ, comme dans Task Bar Hero. Le talent **Renfort** de l’onglet **Talents**
   ouvre la 2e place (40 minerai, 15 récolte, 30 outils) puis la 3e (1 200 minerai, 1 000 récolte, 800 outils,
   400 plats). Sans clic ni autre achat, le stock du Mon seul les paie à **25 min** et **2 h 09** (graine 13).
   Une partie commencée avant cette règle garde ses trois places.
@@ -175,7 +176,12 @@ proposé, puis **Apply changes**.
   dans un seul décor et n’y passe que si l’équipe l’explore. Un œuf peut donner toutes les espèces. Dans **Collection**,
   le survol d’une espèce manquante dit dans quel décor elle vit, et sur quelles cartes. Réglages : `chasse.poids_manquante` dans
   [equilibrage.json](donnees/equilibrage.json) (1 = tirage égal) et `habitat` dans [especes.json](donnees/especes.json).
+- **Compétences d’un Mon** — Un clic droit sur un de tes Mons ouvre son arbre, dans chaque page du panneau comme sur la
+  bande. Seuls les duels, qui montrent une équipe telle qu’elle était, n’y mènent pas.
+- **Talents** — L’arbre commun à tous les Mons a son onglet. Il se paie sur le stock du village.
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
+  Un clic sur un Mon au travail l’éclaire et ouvre son menu : compétences, fiche, équipement, et où l’envoyer,
+  avec ce que le départ change à la production. Les trois points de la liste ouvrent le même menu pour les autres.
   Les résidents produisent en plus de l’équipe en expédition.
   Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec
   le bâtiment correspondant. La Maîtrise automatique reçoit les nouveaux gains au-delà de 80 % du plafond.
@@ -238,8 +244,8 @@ Aucune qualité ne s’achète, et l’équipement reste hors du marché Steam.
 
 ### Arbre de compétences
 
-Ouvrir la patte, puis **Village**, choisir le Mon dans la liste et cliquer sur **Skills**.
-**← Back** ramène à la fiche. Chaque espèce a sa propre branche, décrite dans `donnees/competences.json`.
+Faire un clic droit sur un Mon, où qu’il soit affiché, ou cliquer sur lui au **Village** puis sur **Skills**.
+**← Back** ramène à la page d’où l’on vient. Chaque espèce a sa propre branche, décrite dans `donnees/competences.json`.
 
 - **Cinq compétences** — Deux attaques spéciales à 10 rangs : la première dès le niveau 2, la seconde au stade 2
   (niveau 10, « at stage 2 » avant). Trois passifs à 3 rangs : force, récolte, riposte réduite ou XP. Au plus un

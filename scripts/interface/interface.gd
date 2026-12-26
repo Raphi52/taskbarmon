@@ -213,7 +213,11 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(evenement: InputEvent) -> void:
 	var clic := evenement as InputEventMouseButton
-	if get_parent()._masquee or clic == null or not clic.pressed or not sur_le_bouton(clic.position):
+	if get_parent()._masquee or clic == null or not clic.pressed:
+		return
+	if not sur_le_bouton(clic.position):
+		if clic.button_index == MOUSE_BUTTON_RIGHT:
+			_montrer_competences(creature_sous(clic.position))
 		return
 	if clic.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
@@ -225,6 +229,17 @@ func _unhandled_input(evenement: InputEvent) -> void:
 	elif clic.button_index == MOUSE_BUTTON_RIGHT and not reglages.bande_masquee and _jeu != null and _jeu.croisement != null:
 		get_viewport().set_input_as_handled()
 		_jeu.croisement.montrer_classement()
+
+
+## Un clic droit sur un Mon de la bande ouvre le panneau sur ses compétences. Le clic gauche reste la caresse.
+func _montrer_competences(mon: CreatureJeu) -> void:
+	if mon == null or mon.sauvage or _jeu.partie.trouver(mon.uid).is_empty():
+		return
+	get_viewport().set_input_as_handled()
+	ouvrir_panneau()
+	if panneau_ouvert():
+		_sons.jouer("clic")
+		_panneau.ouvrir_fiche(mon.uid, true)
 
 
 func _naissance(mon: Dictionary, origine: String) -> void:

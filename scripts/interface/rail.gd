@@ -4,14 +4,14 @@ extends VBoxContainer
 
 const Style := preload("res://scripts/interface/style.gd")
 
-const ONGLET := Vector2(56, 60)
+const ONGLET := Vector2(56, 52)
 const TRAIT := Vector2(18, 2)
 
 var _trait := Style.boite(Color(Style.TRAIT, 0.45), Color.TRANSPARENT, 0, 1, 0, 0)
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 4)
+	add_theme_constant_override("separation", 6)
 	sort_children.connect(queue_redraw)
 
 

@@ -4,12 +4,15 @@ extends VBoxContainer
 
 signal modification
 signal marche_demande
+## Un clic sur un Mon au travail, dans le paysage.
+signal mon_choisi(uid: int)
 
 const Partie := preload("res://scripts/jeu/partie.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Paysage := preload("res://scripts/interface/paysage_village.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const Cosmetiques := preload("res://scripts/jeu/cosmetiques.gd")
 const NOMS := {"mine": "BATIMENT_MINE", "ferme": "BATIMENT_FERME", "atelier": "BATIMENT_ATELIER",
 	"cuisine": "BATIMENT_CUISINE", "combat": "FICHE_COMBAT"}
@@ -42,6 +45,8 @@ var _dernier_achat := ""
 var _achat: Array[int] = []
 ## Essai de la couveuse dorée sans l'avoir : seulement dans ce paysage, oublié en quittant la page.
 var essai_couveuse := false
+## Le début d'un glissé : la page Village le partage entre sa liste et le paysage.
+var glisser := Callable()
 
 
 static func nom(cle: String) -> String:
@@ -324,9 +329,24 @@ func _ouvriers(id: String, affectes: Array[Dictionary]) -> void:
 		# _ready initialise le rythme du travail à partir de la graine du portrait.
 		portrait(partie, dessin, affectes[i], Portrait.HAUTEUR_IMAGE)
 		dessin.choisi = dessin.uid == uid
+		dessin.eclairer()
 		if nouveau:
+			_brancher(dessin, id)
 			equipe.add_child(dessin)
+		dessin.prise.tooltip_text = Pousse.aide("%s · %s" % [Langues.nom_mon(partie.especes[affectes[i].espece], affectes[i]),
+			Langues.texte("INFOBULLE_NIVEAU", [affectes[i].niveau])])
 	paysage.placer_ouvriers(id)
+
+
+## Le même dessin change de Mon quand l'équipe bouge : l'UID se lit au moment du geste.
+func _brancher(dessin: Paysage.Ouvrier, id: String) -> void:
+	dessin.prise.choisie.connect(func() -> void: mon_choisi.emit(dessin.uid))
+	# Il est devant son bâtiment sans le cacher : la prévision du poste reste affichée sous la souris.
+	dessin.prise.mouse_entered.connect(_previsualiser.bind(id))
+	dessin.prise.mouse_exited.connect(_sortir.bind(id))
+	Pousse.relier(dessin.prise, func() -> int: return dessin.uid)
+	dessin.prise.set_drag_forwarding(func(point: Vector2) -> Variant: return glisser.call(point, dessin.uid),
+		_accepter, _deposer.bind(id))
 
 
 func _cible(role: String) -> Button:
@@ -349,6 +369,12 @@ func _previsualiser(role: String) -> void:
 	# Garder l'offre en quittant le dessin pour aller jusqu'au bouton d'achat.
 	if lignes.has(role):
 		selection = role
+	actualiser(uid)
+
+
+## Le menu d'un Mon essaie une destination : les enseignes annoncent les mêmes écarts que sous la souris.
+func essayer(role: String) -> void:
+	_survol = role
 	actualiser(uid)
 
 

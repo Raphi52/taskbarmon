@@ -355,6 +355,7 @@ func relever_onglets() -> void:
 	if onglets.fermes.is_empty():
 		return
 	onglets.relever(aventure.boss_vaincus.size(), {
+		"talents": "talents" in onglets.fermes and talent_village_payable(),
 		"collection": sauvage_deja_venue,
 		"expedition": aventure.dernier_gain.get("defaite", false),
 		"ressources": oeufs.any(func(o: Dictionary) -> bool: return not o.is_empty()),
@@ -1517,6 +1518,10 @@ func consulter_talent_village(id: String) -> Dictionary:
 	return _talents_village.consulter(id, peut_payer)
 
 
+func talent_village_payable() -> bool:
+	return catalogue_talents_village().keys().any(func(id: String) -> bool: return consulter_talent_village(id).refus == "")
+
+
 func acheter_talent_village(id: String) -> bool:
 	var places := places_equipe()
 	if not _talents_village.acheter(id, peut_payer, payer):
@@ -2077,6 +2082,18 @@ static func _a_un_travailleur(repartition: Dictionary) -> bool:
 ## Un aperçu est recalculé au dépôt : une naissance ou un changement d'équipe
 ## entre les deux ne peut ni dépasser la capacité ni évincer un choix explicite.
 func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
+	var projet := _projeter(uid, role, sortant)
+	if projet.refus == "":
+		projet.merge(_parcours(aventure.niveau, projet, {}, aventure.ascension))
+	return projet
+
+
+## Ce qui empêche ce déplacement, "" s'il est possible. Sans la carte simulée, qui prend presque tout le temps du calcul.
+func refus_role(uid: int, role: String) -> String:
+	return _projeter(uid, role).refus
+
+
+func _projeter(uid: int, role: String, sortant: int = 0) -> Dictionary:
 	var c := trouver(uid)
 	var equipe := aventuriers.duplicate()
 	if reproduction.reserve(uid):
@@ -2110,10 +2127,7 @@ func prevoir(uid: int, role: String, sortant: int = 0) -> Dictionary:
 				reserves += 1
 		if maxi(occupes, reserves) >= village.places(role):
 			return {"refus": "plein"}
-	var projet := _projection(equipe, {}, uid, role)
-	if projet.refus == "":
-		projet.merge(_parcours(aventure.niveau, projet, {}, aventure.ascension))
-	return projet
+	return _projection(equipe, {}, uid, role)
 
 
 func remplacer_aventurier(sortant: int, entrant: int) -> bool:

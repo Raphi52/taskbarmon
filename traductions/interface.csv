@@ -293,12 +293,14 @@ FICHE_TITRE,Mon profile,Fiche du Mon,伙伴档案
 FICHE_COMBAT,Attack,Combat,战斗
 FICHE_NIVEAU,Lv. %d,Niv. %d,%d级
 FICHE_POTENTIEL,Potential: %d/100,Potentiel : %d/100,潜力：%d/100
+FICHE_TENUE,Gear,Équipement,装备
+FICHE_POINTS,Points to spend: %d,Points à placer : %d,可用点数：%d
 FICHE_COMPARER,Compare,Comparer,对比
 FICHE_FIN,Comparing with #%d ×,Écarts avec #%d ×,对比 #%d ×
 FICHE_AIDE,"Pin this Mon, then select another to compare stats.",Fixe ce Mon puis choisis-en un autre.,固定这只伙伴再选择另一只。
 COMP_OUVRIR,Skills,Compétences,技能
 COMP_MON,Mon skills,Compétences du Mon,伙伴技能
-TALENT_OUVRIR,Talents,Talents,天赋
+ONGLET_TALENTS,Talents,Talents,天赋
 TALENT_TITRE,Village talents,Talents du village,村庄天赋
 TALENT_PORTEE,For all current and future Mons,Pour tous les Mons actuels et futurs,对现在和未来的所有伙伴生效
 TALENT_PRODUCTION,Helping Paw,Coup de patte,得力帮手
@@ -371,7 +373,13 @@ VILLAGE_DERNIER,Send another Mon out first.,Envoie un autre aventurier avant de 
 VILLAGE_PLEIN,No free slots. Move a worker or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
 VILLAGE_TRIO,Swap a Mon in Expedition.,Remplace un Mon dans Expédition.,在远征页替换一只伙伴。
 VILLAGE_TRAVAIL,Leave at least one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
-VILLAGE_GUIDE,Drag a Mon to a job or select a Mon and click a job.,Glisse un Mon ou sélectionne-le puis clique sur sa destination.,拖放伙伴或选中后点击目的地。
+VILLAGE_GUIDE,"Click a Mon to open its menu, or drag it to a job.","Clique sur un Mon pour ouvrir son menu, ou glisse-le sur un bâtiment.",点击伙伴打开菜单，或将它拖到建筑上。
+MENU_OUVRIR,Menu,Menu,菜单
+MENU_FICHE,Profile,Fiche,档案
+MENU_ENVOYER,Send to,Envoyer à,派往
+MENU_AIDE,Hover a place to see what changes.,Survole un lieu pour voir ce qui change.,将鼠标移到地点上查看变化。
+MENU_ICI,No change in output.,Aucun changement de production.,产量不变。
+COMP_CLIC_DROIT,Right-click: skills,Clic droit : compétences,右键：技能
 VILLAGE_PARCOURS,Map %d · Est. time without rest: %s,Carte %d · Durée estimée hors repos · %s,第%d关 · 预计用时（不含休息）%s
 VILLAGE_ESTIMATION,Includes level-ups during the run. Excludes rest time.,Carte entière avec les niveaux gagnés et sans le repos.,整关预计用时含升级效果且不含休息。
 VILLAGE_REPLI,Retreat,Repli,撤退
@@ -519,6 +527,7 @@ COMBI_SUITE,Not happy with it? Combine it with 2 others to draw again.,Pas conva
 COMBI_ENCORE,New combination,Nouvelle combinaison,重新融合
 REGLAGE_VOLUME,Volume,Volume,音量
 PANCARTE_VILLAGE,%s just moved in,%s vient d’y emménager,%s刚刚搬进来了
+PANCARTE_TALENTS,Make the whole village better,Améliore tout le village d’un coup,让整个村庄变得更强
 PANCARTE_COLLECTION,Every Mon you meet is kept here,Retrouve ici chaque Mon croisé,遇到的每只伙伴都在这里
 PANCARTE_EXPEDITION,Choose who fights and who gathers,Choisis qui combat et qui récolte,选择谁战斗，谁采集
 PANCARTE_ATELIER,Craft gear for your team,Fabrique des pièces pour l’équipe,为小队制作装备

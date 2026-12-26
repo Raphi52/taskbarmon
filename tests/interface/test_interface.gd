@@ -296,6 +296,7 @@ func test_la_collection_suit_la_partie() -> void:
 	interface.reglages.appliquer()
 	interface.ouvrir_panneau()
 	var panneau: Panneau = interface.panneau()
+	panneau.montrer_onglet(Panneau.Onglet.COLLECTION)
 	verifier_egal(panneau._grille.get_child_count(), _jeu().partie.especes.size(), "une carte par espèce")
 	verifier_egal(panneau._resume[1].text + " " + panneau._resume[3].text, "3/%d Caught" % _jeu().partie.especes.size(), "l'équipe de départ est obtenue")
 	var carte_ornisoc: Node = panneau._grille.get_node("Carte_ornisoc")

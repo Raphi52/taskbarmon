@@ -22,7 +22,7 @@ func test_apercu_montre_la_vue_demandee() -> void:
 		verifier(Apercu.montrer_vue(vue, "aventure") and vue.aventure.is_visible_in_tree(), "retour au direct")
 	for ecran: String in Apercu.ECRANS:
 		verifier(Apercu.montrer_vue(vue, "aventure") and Apercu.montrer_vue(vue, ecran), "écran reconnu " + ecran)
-		var ouverts := {"fiche": vue.fiche_mon._commerce, "competences": vue.fiche_mon.arbre, "talents": vue.fiche_mon.arbre_talents,
+		var ouverts := {"fiche": vue.fiche_mon._commerce, "competences": vue.fiche_mon.arbre, "menu": vue.fiche_mon.menu,
 			"duels": vue.duels, "carnet": vue.expedition.carnet, "succes": vue.expedition.succes, "guide": vue._guide,
 			"licences": vue._notices}
 		verifier(ouverts[ecran] != null and ouverts[ecran].is_visible_in_tree(), "écran ouvert " + ecran)
@@ -33,7 +33,7 @@ func test_apercu_montre_la_vue_demandee() -> void:
 func test_apercu_accepte_toutes_les_pages_et_les_langues() -> void:
 	var vues := Apercu.liste("tout", Apercu.noms_des_vues())
 	var langues := Apercu.liste("tout", Panneau.Langues.CODES)
-	verifier(vues.size() == Panneau.Onglet.size() + 3 + Apercu.ECRANS.size(), "neuf pages, combinateur, nurserie et les écrans qu'elles ouvrent : %s" % [vues])
+	verifier(vues.size() == Panneau.Onglet.size() + 3 + Apercu.ECRANS.size(), "dix pages, combinateur, nurserie et les écrans qu'elles ouvrent : %s" % [vues])
 	verifier(langues.size() == 3, "les trois langues")
 	verifier(Apercu.erreur_de_demande(vues, langues, "C:/x/page.png").is_empty(), "la série complète est acceptée")
 	verifier(Apercu.liste("village, collection,village", vues) == (["village", "collection"] as Array[String]), "liste sans doublon")
@@ -140,6 +140,23 @@ func test_raccourci_expedition_depuis_equipe_ouvre_la_preparation() -> void:
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EQUIPE])
 	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier(vue.expedition._preparation.is_visible_in_tree(), "Expédition depuis l'équipe retrouve la préparation")
+	cas._demonter()
+
+
+## Refaire ses quarante cartes à chaque onglet ouvert et à chaque naissance ralentissait toutes les autres pages.
+func test_la_collection_fermee_attend_son_ouverture_pour_se_refaire() -> void:
+	var cas := Village.new()
+	cas._monter()
+	var vue := cas.panneau
+	vue.montrer_onglet(Panneau.Onglet.COLLECTION)
+	var espece: String = vue.collection.ids().filter(func(id: String) -> bool: return not vue.collection.est_obtenue(id))[0]
+	var cartes := vue._grille.get_children()
+	for page: int in [Panneau.Onglet.VILLAGE, Panneau.Onglet.INVENTAIRE]:
+		vue.montrer_onglet(page)
+	var mon := cas.p.ajouter_creature(espece, 1, 0, "oeuf")
+	verifier_egal(vue._grille.get_children(), cartes, "page fermée : aucune carte refaite")
+	vue.montrer_onglet(Panneau.Onglet.COLLECTION)
+	verifier_egal((vue._grille.get_node("Carte_" + espece) as Panneau.Carte).uid, mon.uid, "page rouverte : le nouveau Mon est là")
 	cas._demonter()
 
 

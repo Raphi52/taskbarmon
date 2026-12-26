@@ -1,5 +1,6 @@
 ## Infobulle d'une créature survolée : son nom (dans la langue du jeu, selon son stade), son niveau, son métier, et
-## « Rare », « Sauvage » ou « Vigoureuse » s'il y a lieu. Posée par scripts/interface/interface.gd dans une petite fenêtre au-dessus
+## « Rare », « Sauvage » ou « Vigoureuse » s'il y a lieu, puis le geste
+## qui ouvre ses compétences si elle est à nous. Posée par scripts/interface/interface.gd dans une petite fenêtre au-dessus
 ## de la bande, qui ne prend ni le focus ni les clics.
 extends PanelContainer
 
@@ -13,6 +14,7 @@ var _puce := Style.Puce.new("", 30.0)
 var _nom := Label.new()
 var _details := Label.new()
 var _marque := Label.new()
+var _geste := Label.new()
 
 
 func _init() -> void:
@@ -40,6 +42,8 @@ func _init() -> void:
 	colonne.add_child(_details)
 	_marque.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	colonne.add_child(_marque)
+	Style.texte_carte(_geste, 12, 700, Style.SECONDAIRE)
+	colonne.add_child(_geste)
 
 
 ## `fiche` : espèce de donnees/especes.json. `variante` > 0 : rare. `sauvage` : elle traverse la bande.
@@ -58,6 +62,8 @@ func montrer(fiche: Dictionary, niveau: int, stade: int, variante: int, sauvage:
 	_marque.visible = not marques.is_empty()
 	_marque.text = " · ".join(marques)
 	Style.pastille(_marque, SAUVAGE if sauvage else Style.JAUNE, Style.DANGER_TEXTE if sauvage else Style.ENCRE, 12)
+	_geste.visible = not sauvage
+	_geste.text = Langues.texte("COMP_CLIC_DROIT")
 	size = Vector2.ZERO
 	reset_size()
 
@@ -67,4 +73,6 @@ func lignes() -> Array[String]:
 	var textes: Array[String] = [_nom.text, _details.text]
 	if _marque.visible:
 		textes.append(_marque.text)
+	if _geste.visible:
+		textes.append(_geste.text)
 	return textes

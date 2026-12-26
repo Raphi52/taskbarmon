@@ -38,16 +38,18 @@ func _clic(cas: Souris, bouton: Button) -> void:
 
 
 func _ouvrir(cas: Souris) -> Talents:
-	var f := cas.panneau.fiche_mon
-	verifier_egal(f.talents.text, Langues.texte("TALENT_OUVRIR"), "accès depuis la fiche")
-	_clic(cas, f.talents)
-	verifier(f.arbre_talents != null and not f.village.visible, "arbre commun ouvert")
-	verifier_egal(f.talents.text, Langues.texte("CARNET_RETOUR"), "retour disponible")
-	return f.arbre_talents
+	var vue := cas.panneau
+	_clic(cas, vue._boutons_onglets[Panneau.Onglet.TALENTS])
+	verifier(vue.talents.is_visible_in_tree() and not vue.fiche_mon.visible, "les talents ont leur page")
+	return vue.talents
+
+
+func _au_village(cas: Souris) -> void:
+	_clic(cas, cas.panneau._boutons_onglets[Panneau.Onglet.VILLAGE])
 
 
 func _inspecter(cas: Souris, id: String) -> void:
-	var arbre := cas.panneau.fiche_mon.arbre_talents
+	var arbre := cas.panneau.talents
 	var avant := cas.p.vers_dict()
 	var nombre := modifications
 	_clic(cas, arbre.boutons[id])
@@ -57,7 +59,7 @@ func _inspecter(cas: Souris, id: String) -> void:
 
 
 func _refus(cas: Souris, motif: String) -> void:
-	var arbre := cas.panneau.fiche_mon.arbre_talents
+	var arbre := cas.panneau.talents
 	var avant := cas.p.vers_dict()
 	var nombre := modifications
 	verifier_egal(arbre._etat.text, motif, "motif affiché " + arbre.selection)
@@ -85,7 +87,7 @@ func _prix_affiche(arbre: Talents) -> Dictionary:
 
 
 func _acheter(cas: Souris) -> void:
-	var arbre := cas.panneau.fiche_mon.arbre_talents
+	var arbre := cas.panneau.talents
 	var id := arbre.selection
 	var rangs: Dictionary = cas.p.vers_dict().talents_village
 	var rang := int(rangs.get(id, 0)) + 1
@@ -125,7 +127,7 @@ func test_inspecter_debloquer_attendre_le_stock_et_atteindre_le_maximum() -> voi
 	var p := cas.p
 	var fiche := cas.panneau.fiche_mon
 	_clic(cas, fiche._boutons[p.aventure.boss_vaincus.tricopaga])
-	_clic(cas, fiche.village.cibles.mine)
+	cas._cliquer(fiche.village.cibles.mine.get_node("Enseigne"))
 	var nombre := modifications
 	var initial := p.vers_dict()
 	var arbre := _ouvrir(cas)
@@ -200,13 +202,13 @@ func test_retour_competences_maitrise_rang_partage_et_rechargement() -> void:
 	_acheter(cas)
 	var stock := p.ressources.duplicate()
 	var revenus := p.revenus()
-	_clic(cas, f.talents)
-	verifier(f.arbre_talents == null and f.village.visible and f.uid == 1, "retour au même Mon")
+	_au_village(cas)
+	verifier(f.village.is_visible_in_tree() and f.uid == 1, "retour au même Mon")
 	verifier_egal(_maitrise(cas), maitrise, "Maîtrise intacte")
 	_clic(cas, f._boutons[2])
 	verifier_egal(f.uid, 2, "autre Mon depuis le Village")
 	_clic(cas, f.competences)
-	verifier(f.arbre != null and not f.talents.visible, "arbre individuel distinct")
+	verifier(f.arbre != null and f.uid == 2 and not cas.panneau.talents.is_visible_in_tree(), "arbre individuel distinct")
 	verifier_egal(f._page.text, Langues.texte("COMP_TITRE", [competences[2][2]]), "mêmes points individuels")
 	for bouton: Button in f.arbre.boutons:
 		var rang := int(competences[2][1].get(bouton.id, 0))
@@ -220,11 +222,11 @@ func test_retour_competences_maitrise_rang_partage_et_rechargement() -> void:
 	_inspecter(cas, "mine_atelier")
 	var nouveau := p.ajouter_creature("bouloche", 1, 0, "capture")
 	_actualiser(cas)
-	for mon: Dictionary in p.creatures:
-		_clic(cas, f._boutons[mon.uid])
-		verifier_egal([f.uid, arbre.selection, arbre.boutons.production.rang, arbre.acheter.disabled],
-			[mon.uid, "mine_atelier", 1, false], "rang et spécialité accessibles au Mon %d" % mon.uid)
-	verifier_egal(f.uid, nouveau.uid, "nouvel arrivant inclus")
+	_au_village(cas)
+	_clic(cas, f._boutons[nouveau.uid])
+	_ouvrir(cas)
+	verifier_egal([f.uid, arbre.selection, arbre.boutons.production.rang, arbre.acheter.disabled],
+		[nouveau.uid, "mine_atelier", 1, false], "rang et spécialité communs à toute l'équipe, nouvel arrivant compris")
 	verifier_egal([p.ressources, modifications], [stock, 1], "aucune nouvelle dépense ni écriture")
 	cas._demonter()
 
@@ -251,20 +253,19 @@ func _libelle(b: Button, contexte: String) -> void:
 
 
 func _lisibilite(cas: Souris, code: String) -> void:
-	var f := cas.panneau.fiche_mon
-	var arbre := f.arbre_talents
+	var arbre := cas.panneau.talents
 	var contexte := "%s %s %s" % [code, arbre.selection, arbre._rang.text]
 	verifier_egal(cas.panneau.size, CADRE.size, contexte + " taille réelle")
-	verifier(CADRE.encloses(arbre.get_global_rect()), contexte + " arbre entier")
+	verifier(CADRE.encloses(arbre.get_global_rect()), "%s arbre entier %s" % [contexte, arbre.get_global_rect()])
 	var zones: Array[Rect2] = []
-	for b: Button in arbre.boutons.values() + [arbre.acheter, f.talents]:
+	for b: Button in arbre.boutons.values() + [arbre.acheter]:
 		var rect := b.get_global_rect()
 		verifier(b.is_visible_in_tree() and CADRE.encloses(rect) and rect.has_area(), contexte + " " + b.name)
 		for autre: Rect2 in zones:
 			verifier(not autre.intersects(rect), contexte + " cibles distinctes " + b.name)
 		zones.append(rect)
 	var textes := arbre.find_children("*", "Label", true, false)
-	textes.append_array([f._page, f._portee])
+	textes.append_array([cas.panneau._titres[Panneau.Onglet.TALENTS], cas.panneau._portee_talents])
 	for texte: Label in textes:
 		if not texte.is_visible_in_tree():
 			continue
@@ -275,7 +276,6 @@ func _lisibilite(cas: Souris, code: String) -> void:
 			and texte.size.x >= minimum.x and texte.size.y >= minimum.y
 			and not texte.text.is_empty() and not texte.text.contains("TALENT_"), contexte + " texte entier " + texte.text)
 	_libelle(arbre.acheter, contexte)
-	_libelle(f.talents, contexte)
 
 
 func test_tous_les_rangs_cliquables_et_lisibles_dans_les_trois_langues() -> void:
@@ -285,10 +285,10 @@ func test_tous_les_rangs_cliquables_et_lisibles_dans_les_trois_langues() -> void
 		Langues.choisir(code)
 		var cas := _village()
 		var f := cas.panneau.fiche_mon
-		_libelle(f.talents, code)
+		verifier_egal(cas.panneau._boutons_onglets[Panneau.Onglet.TALENTS].nom, Langues.texte("ONGLET_TALENTS"), "nom de l'onglet " + code)
 		var arbre := _ouvrir(cas)
-		verifier_egal(f._page.text, titres[code], "langue du titre " + code)
-		verifier_egal(f._portee.text, Langues.texte("TALENT_PORTEE"), "portée commune " + code)
+		verifier_egal(cas.panneau._titres[Panneau.Onglet.TALENTS].text, titres[code], "langue du titre " + code)
+		verifier_egal(cas.panneau._portee_talents.text, Langues.texte("TALENT_PORTEE"), "portée commune " + code)
 		verifier_egal(arbre.boutons.size(), 10, "trois branches, six spécialités et Renfort " + code)
 		var catalogue := cas.p.catalogue_talents_village()
 		for id: String in catalogue:
@@ -309,7 +309,7 @@ func test_tous_les_rangs_cliquables_et_lisibles_dans_les_trois_langues() -> void
 					_acheter(cas)
 				_lisibilite(cas, code)
 				_refus(cas, Langues.texte("TALENT_PORTEE"))
-		_clic(cas, f.talents)
+		_au_village(cas)
 		verifier(f.village.is_visible_in_tree() and f.competences.is_visible_in_tree(), "retour " + code)
 		cas._demonter()
 	TranslationServer.set_locale(locale)

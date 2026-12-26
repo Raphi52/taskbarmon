@@ -9,6 +9,7 @@ extends Control
 const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const CreatureJeu := preload("res://scripts/jeu/creature_jeu.gd")
+const Pousse := preload("res://scripts/interface/pousse.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 enum Etat { INCONNUE, VUE, OBTENUE }
@@ -213,7 +214,7 @@ func actualiser_niveau(mon: Dictionary) -> void:
 	if not precision.is_empty():
 		detail += " · " + precision
 	ecrire_etiquette(niveau, detail if motif.is_empty() else motif)
-	tooltip_text = "%s\n%s" % [titre, detail]
+	tooltip_text = Pousse.aide("%s\n%s" % [titre, detail])
 	if not motif.is_empty():
 		tooltip_text += "\n" + motif
 

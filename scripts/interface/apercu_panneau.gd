@@ -38,8 +38,8 @@ const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const RevelationRare := preload("res://scripts/interface/revelation_rare.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
-## Les écrans qui s'ouvrent d'un clic depuis un onglet.
-const ECRANS: Array[String] = ["fiche", "competences", "talents", "duels", "carnet", "succes", "guide", "licences"]
+## Les écrans qui s'ouvrent d'un clic depuis un onglet. « menu » : le menu d'un Mon au travail, ouvert au Village.
+const ECRANS: Array[String] = ["fiche", "competences", "menu", "duels", "carnet", "succes", "guide", "licences"]
 
 
 func _ready() -> void:
@@ -232,9 +232,12 @@ static func _montrer_ecran(panneau: Panneau, nom: String) -> void:
 	match nom:
 		"fiche", "competences":
 			panneau.ouvrir_fiche(panneau.partie.aventuriers[0], nom == "competences")
-		"talents":
+		"menu":
 			panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
-			panneau.fiche_mon._basculer_arbre(true)
+			var travail := panneau.partie.creatures.filter(func(c: Dictionary) -> bool: return c.poste != "")
+			panneau.fiche_mon.ouvrir_menu(travail[0].uid)
+			# Le conteneur n'a pas encore posé les Mons : le menu rejoint le sien à l'image suivante.
+			panneau.get_tree().process_frame.connect(panneau.fiche_mon._suivre_menu, CONNECT_ONE_SHOT)
 		"duels":
 			panneau.montrer_onglet(Panneau.Onglet.EQUIPE)
 			panneau._ouvrir_duels()

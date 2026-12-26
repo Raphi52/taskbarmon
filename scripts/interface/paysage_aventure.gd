@@ -1,28 +1,36 @@
-## Décor d'une carte : son ciel, les nuages qui dérivent, puis le lieu (assets/paysages, dessinés en SVG et rendus par
-## outils-art/paysages.py) et quelques motifs vivants au premier plan. Rien n'avance seul : la page Aventure
-## appelle `animer`, donc rien ne bouge ni ne se redessine panneau fermé.
+## Décor d'une carte : son image (assets/paysages, faites par outils-art/paysages.py), de petits nuages dans ses coins de
+## ciel et quelques motifs vivants. Rien n'avance seul : la page Aventure appelle `animer`, donc rien ne bouge ni ne se
+## redessine panneau fermé.
 extends Control
 
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const CADRE := Vector2(1200, 602)
 const NUAGE := preload("res://assets/paysages/nuage.png")
-## Départ, largeur et vitesse (px par seconde) de chaque nuage.
-const NUAGES: Array[Vector4] = [Vector4(222, 98, 170, 5), Vector4(619, 55, 125, 3.5), Vector4(934, 174, 158, 4.2)]
-const TOUFFES: Array[Vector2] = [Vector2(140, 488), Vector2(330, 540), Vector2(470, 560), Vector2(720, 560),
-	Vector2(862, 512), Vector2(1160, 478)]
-## image : le fichier ; nuage : sa teinte, vide sous terre ; herbe : ses brins ; vie : le motif animé et ses teintes.
+## Largeur des petits nuages et durée de leur traversée, en secondes.
+const NUAGE_LARGE := 92.0
+const NUAGE_DUREE := 70.0
+## image : le fichier. ciel : trajets des nuages (départ, arrivée, hauteur), là où le dessin ne montre que du ciel ; le
+## nuage naît et se dissipe aux deux bouts, il ne passe donc jamais devant le lieu. vie : le motif animé et ses teintes.
+## fumees : d'où sort la vapeur (x, y, largeur) et sa teinte. eclats : ce qui scintille.
 const LIEUX := {
-	"CARTE_MINE_MIEL": {"image": "mine_miel", "nuage": "ffffff", "herbe": "46a94c", "vie": "abeilles"},
-	"CARTE_FORGE_LUCIOLES": {"image": "forge_lucioles", "nuage": "", "herbe": "8fe3d0", "vie": "lucioles"},
-	"CARTE_BAIE_BRIOCHES": {"image": "baie_brioches", "nuage": "ffffff", "herbe": "", "vie": "reflets"},
-	"CARTE_PRES_MOCHI": {"image": "pres_mochi", "nuage": "fff4f8", "herbe": "46a94c", "vie": "chute", "teintes": ["ffb7d2", "ffd3e4"]},
-	"CARTE_CAVERNE_SUCRE": {"image": "caverne_sucre", "nuage": "", "herbe": "", "vie": "eclats"},
-	"CARTE_VERGERS_SUSPENDUS": {"image": "vergers_suspendus", "nuage": "ffffff", "herbe": "3da455", "vie": "chute", "teintes": ["4fc46c", "ffd93d"]},
-	"CARTE_MARMITE_NUAGES": {"image": "marmite_nuages", "nuage": "fff0f2", "herbe": "", "vie": "vapeur", "teintes": ["ffffff", "fff0f2"]},
-	"CARTE_MOULIN_ROUAGES": {"image": "moulin_rouages", "nuage": "fffaf0", "herbe": "c98a2a", "vie": "chute", "teintes": ["ffc93c", "e79a1c"]},
-	"CARTE_VOLCAN_FONDUE": {"image": "volcan_fondue", "nuage": "ffd9cc", "herbe": "", "vie": "vapeur", "teintes": ["ffc93c", "ff8a2e"]},
-	"CARTE_PIC_ETOILES": {"image": "pic_etoiles", "nuage": "b9b4f0", "herbe": "", "vie": "neige", "teintes": ["ffffff", "ffffff"]},
+	"CARTE_MINE_MIEL": {"image": "mine_miel", "ciel": [Vector3(90, 270, 128), Vector3(910, 1110, 120)], "vie": "abeilles"},
+	"CARTE_FORGE_LUCIOLES": {"image": "forge_lucioles", "vie": "lucioles"},
+	"CARTE_BAIE_BRIOCHES": {"image": "baie_brioches", "ciel": [Vector3(240, 410, 126), Vector3(880, 975, 122)], "vie": "reflets"},
+	"CARTE_PRES_MOCHI": {"image": "pres_mochi", "ciel": [Vector3(290, 420, 122), Vector3(780, 920, 120)], "teinte_ciel": "fff0f6",
+		"vie": "chute", "teintes": ["ff9cc4", "ffc4dc"]},
+	"CARTE_CAVERNE_SUCRE": {"image": "caverne_sucre", "vie": "", "eclats": [Vector2(152, 200), Vector2(196, 246), Vector2(262, 262),
+		Vector2(601, 178), Vector2(690, 130), Vector2(962, 238), Vector2(1043, 204), Vector2(1140, 330), Vector2(40, 330)]},
+	"CARTE_VERGERS_SUSPENDUS": {"image": "vergers_suspendus", "ciel": [Vector3(250, 330, 128), Vector3(850, 925, 126)],
+		"vie": "chute", "teintes": ["3fae3a", "8bd13c"]},
+	"CARTE_MARMITE_NUAGES": {"image": "marmite_nuages", "vie": "",
+		"fumees": [[Vector3(600, 70, 120), "fff1f0"], [Vector3(896, 186, 54), "fff1f0"], [Vector3(313, 100, 54), "fff1f0"]]},
+	"CARTE_MOULIN_ROUAGES": {"image": "moulin_rouages", "ciel": [Vector3(840, 965, 120)], "teinte_ciel": "fff6e2",
+		"vie": "chute", "teintes": ["e8502e", "ffab2e"]},
+	"CARTE_VOLCAN_FONDUE": {"image": "volcan_fondue", "vie": "bulles",
+		"fumees": [[Vector3(560, 62, 100), "b98ad6"], [Vector3(650, 58, 84), "c79ae0"]]},
+	"CARTE_PIC_ETOILES": {"image": "pic_etoiles", "vie": "neige", "teintes": ["ffffff", "ffffff"],
+		"eclats": [Vector2(604, 78), Vector2(93, 329), Vector2(266, 321), Vector2(1071, 327), Vector2(500, 130), Vector2(740, 150)]},
 }
 
 var lieu := ""
@@ -36,9 +44,9 @@ var rayon := 0:
 var _t := 0.0
 var _fenetre := Panel.new()
 var _scene := Control.new()
-var _ciel := TextureRect.new()
 var _decor := TextureRect.new()
-var _nuages: Array[TextureRect] = []
+## Le même décor en miroir, de part et d'autre : si la scène glisse, le bord se prolonge sans raccord.
+var _voisins: Array[TextureRect] = [TextureRect.new(), TextureRect.new()]
 var _vie := Node2D.new()
 
 
@@ -52,13 +60,10 @@ func _init() -> void:
 	_scene.mouse_filter = MOUSE_FILTER_IGNORE
 	_scene.size = CADRE
 	_fenetre.add_child(_scene)
-	_poser(_ciel, Rect2(Vector2.ZERO, CADRE))
-	for n: Vector4 in NUAGES:
-		var nuage := TextureRect.new()
-		_poser(nuage, Rect2(n.x, n.y, n.z, n.z * NUAGE.get_height() / NUAGE.get_width()))
-		nuage.texture = NUAGE
-		_nuages.append(nuage)
 	_poser(_decor, Rect2(Vector2.ZERO, CADRE))
+	for i: int in 2:
+		_voisins[i].flip_h = true
+		_poser(_voisins[i], Rect2(Vector2(CADRE.x * (2 * i - 1), 0), CADRE))
 	_scene.add_child(_vie)
 	_vie.draw.connect(_dessiner_vie)
 	resized.connect(_adapter)
@@ -74,30 +79,24 @@ func _poser(image: TextureRect, cadre: Rect2) -> void:
 	_scene.add_child(image)
 
 
-## Le décor couvre toujours son cadre sans se déformer ; ce qui dépasse en hauteur se perd surtout au sol.
+## Le décor couvre toujours son cadre sans se déformer ; ce qui dépasse en hauteur se perd au sol, le lieu garde sa cime.
 func _adapter() -> void:
 	var echelle := maxf(size.x / CADRE.x, size.y / CADRE.y)
 	_scene.scale = Vector2.ONE * echelle
-	_scene.position = (size - CADRE * echelle) * Vector2(0.5, 0.35)
+	_scene.position = (size - CADRE * echelle) * Vector2(0.5, 0.1)
 
 
 func ouvrir(cle: String) -> void:
 	lieu = cle
 	var fiche: Dictionary = LIEUX[cle]
-	_ciel.texture = load("res://assets/paysages/%s-ciel.png" % fiche.image)
 	_decor.texture = load("res://assets/paysages/%s.png" % fiche.image)
-	for nuage: TextureRect in _nuages:
-		nuage.visible = fiche.nuage != ""
-		if nuage.visible:
-			nuage.modulate = Color(fiche.nuage)
+	for voisin: TextureRect in _voisins:
+		voisin.texture = _decor.texture
 	animer(_t)
 
 
 func animer(temps: float) -> void:
 	_t = temps
-	for i: int in _nuages.size():
-		var n := NUAGES[i]
-		_nuages[i].position.x = fposmod(n.x + n.w * _t + n.z, CADRE.x + n.z) - n.z
 	_vie.queue_redraw()
 
 
@@ -105,18 +104,25 @@ func _dessiner_vie() -> void:
 	if lieu == "":
 		return
 	var fiche: Dictionary = LIEUX[lieu]
-	if fiche.herbe != "":
-		var couleur := Color(fiche.herbe)
-		for i: int in TOUFFES.size():
-			var vent := 2.4 * sin(_t * 1.3 + i * 1.7)
-			for brin: int in [-1, 0, 1]:
-				var pied := TOUFFES[i] + Vector2(9 * brin, 0)
-				Lisse.ligne(_vie, pied, pied + Vector2(7 * brin + vent, -12 if brin != 0 else -17), couleur, 4)
+	var trajets: Array = fiche.get("ciel", [])
+	for i: int in trajets.size():
+		var avance := fposmod(_t / NUAGE_DUREE + 0.35 + 0.4 * i, 1.0)
+		_volute(Vector2(lerpf(trajets[i].x, trajets[i].y, avance), trajets[i].z), NUAGE_LARGE,
+			Color(Color(fiche.get("teinte_ciel", "ffffff")), 0.9 * smoothstep(0, 0.2, avance) * smoothstep(1, 0.8, avance)))
+	for fumee: Array in fiche.get("fumees", []):
+		var source: Vector3 = fumee[0]
+		for i: int in 3:
+			var monte := fposmod(_t * 0.07 + i / 3.0 + source.x * 0.013, 1.0)
+			_volute(Vector2(source.x + 10 * sin(_t * 0.5 + i * 2), source.y - 62 * monte), source.z * (0.45 + 0.55 * monte),
+				Color(Color(fumee[1]), 0.75 * sin(PI * monte)))
+	var eclats: Array = fiche.get("eclats", [])
+	for i: int in eclats.size():
+		_eclat(eclats[i], 10 * maxf(0, sin(_t * 0.9 + i * 1.9)))
 	match fiche.vie:
 		"abeilles":
 			for i: int in 3:
 				var tour := _t * (0.34 + 0.07 * i) + i * 2.1
-				var centre: Vector2 = [Vector2(210, 300), Vector2(1050, 300), Vector2(560, 330)][i]
+				var centre: Vector2 = [Vector2(150, 236), Vector2(1080, 232), Vector2(880, 270)][i]
 				_abeille(centre + Vector2(46 * sin(tour), 20 * sin(tour * 2.0)), signf(cos(tour)))
 		"lucioles":
 			for i: int in 14:
@@ -126,13 +132,10 @@ func _dessiner_vie() -> void:
 				Lisse.cercle(_vie, p, 4, Color("fff2b0", 0.45 + 0.55 * force))
 		"reflets":
 			for i: int in 7:
-				var large := 26 + 12 * sin(_t * 0.9 + i * 1.4)
-				var p := Vector2(150 + 150 * i, 286 + 24 * (i * 3 % 5))
-				Lisse.ligne(_vie, p - Vector2(large, 0), p + Vector2(large, 0), Color("dcfffa", 0.8), 4)
-		"eclats":
-			for i: int in 9:
-				_eclat([Vector2(300, 250), Vector2(420, 330), Vector2(505, 268), Vector2(690, 240), Vector2(960, 190), Vector2(1035, 250),
-					Vector2(1150, 330), Vector2(130, 420), Vector2(850, 300)][i], 9 * maxf(0, sin(_t * 0.9 + i * 1.9)))
+				var large := 15 + 8 * sin(_t * 0.9 + i * 1.4)
+				var p: Vector2 = [Vector2(212, 262), Vector2(300, 284), Vector2(392, 258), Vector2(360, 306), Vector2(250, 308),
+					Vector2(866, 280), Vector2(850, 306)][i]
+				Lisse.ligne(_vie, p - Vector2(large, 0), p + Vector2(large, 0), Color("eafffb", 0.75), 3)
 		"chute", "neige":
 			for i: int in 14:
 				var chute := fposmod(_t * (13 + i % 4 * 3) + i * 97, 460) + 90
@@ -142,11 +145,20 @@ func _dessiner_vie() -> void:
 					Lisse.cercle(_vie, p, 3 + i % 3, teinte)
 				else:
 					Lisse.polygone(_vie, Transform2D(_t * 0.8 + i, p) * Lisse.points_ellipse(Vector2.ZERO, Vector2(7, 4), 12), teinte)
-		"vapeur":
-			for i: int in 6:
-				var monte := fposmod(_t * 0.09 + i / 6.0, 1.0)
-				var p := Vector2(800 + 46 * sin(i * 2.2) + 14 * sin(_t * 0.8 + i), 178 - 130 * monte)
-				Lisse.cercle(_vie, p, (5 + i % 3 * 2) * sin(PI * monte) + 1, Color(fiche.teintes[i % 2], 0.95 * sin(PI * monte)))
+		"bulles":
+			for i: int in 7:
+				var gonfle := fposmod(_t * (0.16 + 0.02 * (i % 3)) + i * 0.29, 1.0)
+				var p: Vector2 = [Vector2(300, 300), Vector2(400, 318), Vector2(500, 306), Vector2(735, 318), Vector2(820, 304),
+					Vector2(890, 316), Vector2(640, 322)][i]
+				var r := (5 + i % 3 * 2) * sin(PI * gonfle)
+				Lisse.cercle(_vie, p - Vector2(0, 8 * gonfle), r + 1, Color("d98a12", 0.9 * sin(PI * gonfle)))
+				Lisse.cercle(_vie, p - Vector2(0, 8 * gonfle), r, Color("ffdc4a", sin(PI * gonfle)))
+				Lisse.cercle(_vie, p - Vector2(r * 0.35, 8 * gonfle + r * 0.35), r * 0.28, Color("fffbe0", sin(PI * gonfle)))
+
+
+func _volute(centre: Vector2, large: float, teinte: Color) -> void:
+	var cotes := Vector2(large, large * NUAGE.get_height() / NUAGE.get_width())
+	_vie.draw_texture_rect(NUAGE, Rect2(centre - cotes / 2, cotes), false, teinte)
 
 
 func _eclat(centre: Vector2, taille: float) -> void:

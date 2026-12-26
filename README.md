@@ -69,7 +69,7 @@ Une équipe endommagée est reprise depuis la copie complète si elle existe. À
 de récupérer les fiches lisibles et conserve le fichier abîmé sous le suffixe `.illisible-<empreinte>`.
 Les découvertes des deux copies de la même collection se cumulent, y compris les étoiles des apparences vendues.
 
-**Les onglets arrivent un à un.** Une partie neuve commence avec **Adventure**, **My Team** et **Settings**.
+**Les onglets arrivent un à un**, dans la colonne sombre à gauche du panneau. Une partie neuve commence avec **Adventure**, **My Team** et **Settings**.
 Chaque étape en ouvre un autre, sans clic. Une pancarte en bois l’annonce sept secondes sur **Adventure**,
 et l’onglet garde un repère vert jusqu’à sa première visite.
 
@@ -86,7 +86,7 @@ Un raccourci vers une page encore fermée l’ouvre pour de bon : le carnet, le 
 **Settings → Open every tab** les ouvre tous d’un coup. Une partie d’avant cette règle garde ses neuf onglets.
 La règle est dans [onglets.gd](scripts/jeu/onglets.gd). Pour photographier le panneau d’une partie neuve à la
 36ᵉ seconde, voir `--debut` et `--png` dans [apercu_panneau.gd](scripts/interface/apercu_panneau.gd). Toutes les pages dans les trois
-langues, en un lancement : `--onglet tout --langue tout --png <dossier>/page.png`.
+langues, avec la fiche, les compétences, les talents, les duels, le carnet, les succès, le guide et les licences, en un lancement : `--onglet tout --langue tout --png <dossier>/page.png`.
 
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
@@ -289,6 +289,7 @@ le voient passer. Sans confirmation de Steam ou après une vente, l’accessoire
 L’étiquette de la couveuse dit l’avancement de chaque œuf ; le nom de l’objet doré, son état et l’essai sont dans
 son infobulle.
 Sur le corps, une seule coiffe se voit : le casque décoratif. La coiffe d’équipement garde sa case et son bonus.
+Un Mon au chapeau de paille le retire sous une coiffe : le jeu prend alors son image `stade<N>-nu.png`, tirée du même SVG.
 Le catalogue préparé pour Steam garde ces trois objets
 [masqués et invendables](steam/CATALOGUE.md) : ouvrir leur vente reste une décision à prendre.
 Images et ancrages des 40 espèces : `outils-art/accessoires.py` (planche de contrôle comprise).

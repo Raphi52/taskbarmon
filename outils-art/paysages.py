@@ -3,8 +3,7 @@
 Commandes (depuis la racine du dépôt) :
   python outils-art/paysages.py rendre [lieu...]     <lieu>-ciel.png (groupe id="ciel") et <lieu>.png (le reste, ciel
                                                      transparent : les nuages du jeu passent entre les deux) ;
-                                                     « nuage » donne nuage.png ;
-                                                     « pre » donne assets/caravane/verger.png, d'une seule pièce
+                                                     « nuage » donne nuage.png
   python outils-art/paysages.py planche <fichier>    les dix lieux côte à côte, pour les relire
 
 Les formes communes (arbre, nuage, rocher, ruche...) sont dans _commun.svg : chaque lieu les pose avec <use>.
@@ -23,7 +22,6 @@ import accessoires
 RACINE = accessoires.RACINE
 SOURCES = RACINE / "art" / "sources" / "cartoon" / "paysages"
 IMAGES = RACINE / "assets" / "paysages"
-PRE = RACINE / "assets" / "caravane" / "verger.png"
 CIEL = re.compile(r'<g id="ciel">.*?</g><!-- /ciel -->', re.S)
 LIEUX = ["mine_miel", "forge_lucioles", "baie_brioches", "pres_mochi", "caverne_sucre", "vergers_suspendus",
          "marmite_nuages", "moulin_rouages", "volcan_fondue", "pic_etoiles"]
@@ -55,11 +53,8 @@ def _image(texte: str) -> Image.Image:
 def rendre(lieux: list[str]) -> int:
     commun = (SOURCES / "_commun.svg").read_text("utf-8")
     IMAGES.mkdir(parents=True, exist_ok=True)
-    for lieu in lieux or [*LIEUX, "nuage", "pre"]:
+    for lieu in lieux or [*LIEUX, "nuage"]:
         texte = assembler((SOURCES / f"{lieu}.svg").read_text("utf-8"), commun)
-        if lieu == "pre":
-            _image(texte).convert("RGB").save(PRE, optimize=True)
-            continue
         if lieu == "nuage":
             _image(texte).save(IMAGES / "nuage.png", optimize=True)
             continue

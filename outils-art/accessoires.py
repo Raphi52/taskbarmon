@@ -279,7 +279,9 @@ def planche(dossier: Path, cote: int = 225, choix: list[str] | None = None) -> i
             dessin = ImageDraw.Draw(feuille)
             for i, nom in enumerate(noms):
                 coin = (i % colonnes * (cote + 5), i // colonnes * (cote + 20) + 18)
-                corps = Image.open(chaine.vers_fichier(RACINE, chaine.chemin_res(nom, f"stade{rang + 1}"))).convert("RGBA")
+                source = chaine.vers_fichier(RACINE, chaine.chemin_res(nom, f"stade{rang + 1}"))
+                nu = source.with_name(f"{source.stem}-nu.png")
+                corps = Image.open(nu if objet["place"] == "tete" and nu.exists() else source).convert("RGBA")
                 corps = corps.resize((cote, cote), Image.LANCZOS)
                 feuille.paste(corps, coin, corps)
                 poser(feuille, image, objet["place"], donnees["ancrages"][nom][objet["place"]][rang], cote, coin)

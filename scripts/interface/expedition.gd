@@ -22,7 +22,6 @@ const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 const Paysage := preload("res://scripts/interface/paysage_aventure.gd")
 ## Les pages du carnet pas encore refaites gardent leur ancien repère, où l'expédition commençait à 168 px.
-const ANCIENNE_ORIGINE := Vector2(168, 0)
 ## Le paysage prend la place du palier tant que le palier 2 est fermé.
 const PAYSAGE := Rect2(120, 70, 356, 316)
 const HAUTEUR_AVEC_PALIER := 206.0
@@ -31,7 +30,6 @@ const PANORAMA := 1200.0 / 602.0
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const ROLES := MonEquipe.ROLES
 
-var page_refaite := true
 var partie: Partie
 var reglages: Reglages
 var groupe: MonEquipe
@@ -62,7 +60,6 @@ var _decor := Paysage.new()
 ## Sans équipe, aucune carte à montrer : l'icône de la page tient sa place.
 var _sans_carte: TextureRect
 var _emblemes: Array[TextureRect] = []
-var _ancien: Control
 var _trajet: Panel
 var _boss := Portrait.new()
 var _preparation := Control.new()
@@ -173,21 +170,11 @@ func ouvrir_carnet(n: int = 0) -> void:
 	actualiser()
 
 
-## Le carnet et ses succès couvrent la préparation. Refaits, ils prennent le panneau entier, comme cette page.
+## Le carnet et ses succès couvrent la préparation. Ils prennent le panneau entier, comme cette page.
 func _loger(page: Control) -> void:
-	if "page_refaite" in page:
-		page.position = Vector2.ZERO
-		page.size = size
-		add_child(page)
-		return
-	if _ancien == null:
-		_ancien = Control.new()
-		_ancien.position = Vector2(110, 64)
-		_ancien.scale = Vector2.ONE * floorf(minf(1078.0 / 1176.0, 496.0 / 541.0) * 128) / 128
-		_ancien.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(_ancien)
-	page.position += ANCIENNE_ORIGINE
-	_ancien.add_child(page)
+	page.position = Vector2.ZERO
+	page.size = size
+	add_child(page)
 
 
 ## La page couvre le carnet. En sortir y revient, sur la même carte.
@@ -380,7 +367,7 @@ func _construire_equipe() -> void:
 		var b := _bouton(id, Rect2(x, 108, 216, 122), _choisir_place.bind(i))
 		b.toggle_mode = true
 		for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			var cadre := Style.boite(Color("e6ebfd") if etat.contains("hover") else Color("f1f3fd"), Style.JAUNE,
+			var cadre := Style.boite(Style.PLACE_SURVOL if etat.contains("hover") else Style.PLACE, Style.JAUNE,
 				4 if etat.contains("pressed") else 0, 18, 8, 2)
 			b.add_theme_stylebox_override(etat, cadre)
 		_portraits[id] = MonEquipe.portrait(b, Vector2(48, 76), 1.7)

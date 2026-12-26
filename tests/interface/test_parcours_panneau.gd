@@ -20,6 +20,12 @@ func test_apercu_montre_la_vue_demandee() -> void:
 		verifier(vue.onglet == id and vue._pages[id].is_visible_in_tree() and not vue.aventure.visible,
 			"aperçu actif " + nom)
 		verifier(Apercu.montrer_vue(vue, "aventure") and vue.aventure.is_visible_in_tree(), "retour au direct")
+	for ecran: String in Apercu.ECRANS:
+		verifier(Apercu.montrer_vue(vue, "aventure") and Apercu.montrer_vue(vue, ecran), "écran reconnu " + ecran)
+		var ouverts := {"fiche": vue.fiche_mon._commerce, "competences": vue.fiche_mon.arbre, "talents": vue.fiche_mon.arbre_talents,
+			"duels": vue.duels, "carnet": vue.expedition.carnet, "succes": vue.expedition.succes, "guide": vue._guide,
+			"licences": vue._notices}
+		verifier(ouverts[ecran] != null and ouverts[ecran].is_visible_in_tree(), "écran ouvert " + ecran)
 	verifier(not Apercu.montrer_vue(vue, "absent"), "un onglet inconnu ne valide pas une capture")
 	cas._demonter()
 
@@ -27,7 +33,7 @@ func test_apercu_montre_la_vue_demandee() -> void:
 func test_apercu_accepte_toutes_les_pages_et_les_langues() -> void:
 	var vues := Apercu.liste("tout", Apercu.noms_des_vues())
 	var langues := Apercu.liste("tout", Panneau.Langues.CODES)
-	verifier(vues.size() == Panneau.Onglet.size() + 3, "neuf pages, combinateur et nurserie : %s" % [vues])
+	verifier(vues.size() == Panneau.Onglet.size() + 3 + Apercu.ECRANS.size(), "neuf pages, combinateur, nurserie et les écrans qu'elles ouvrent : %s" % [vues])
 	verifier(langues.size() == 3, "les trois langues")
 	verifier(Apercu.erreur_de_demande(vues, langues, "C:/x/page.png").is_empty(), "la série complète est acceptée")
 	verifier(Apercu.liste("village, collection,village", vues) == (["village", "collection"] as Array[String]), "liste sans doublon")

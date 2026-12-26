@@ -4,13 +4,14 @@ extends Polygon2D
 
 const Bande := preload("res://scripts/bande.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
+const Style := preload("res://scripts/interface/style.gd")
 # Réduction du paysage Village : la mine et la grange sont en hauteur,
 # la porte de la boulangerie est à gauche. Aucun chargement du panneau.
 const COTES := {"mine": 19, "ferme": 21, "atelier": 24, "cuisine": 23}
 const PORTES := {"mine": 1, "ferme": 0, "atelier": 1, "cuisine": -3.5}
 const SEUIL_GROUPE := 3
 # Le dessin commun (art/direction-artistique.md) : trait prune, un aplat, une ombre, un reflet.
-const TRAIT := Color("2b2033")
+const TRAIT := Style.TRAIT
 const FEUILLE := Color("5fd06a")
 const OMBRE := Color("2f9a58")
 const REFLET := Color("c4f59a")

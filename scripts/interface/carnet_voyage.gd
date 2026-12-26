@@ -23,8 +23,6 @@ const DETAIL := Rect2(570, 60, LARGE, 530)
 const COLONNES: Array[Vector2] = [Vector2(586, 190), Vector2(780, 140), Vector2(926, 114), Vector2(1046, 124)]
 const LIGNES := 302.0
 
-## Le panneau donne à cette page sa surface entière.
-var page_refaite := true
 
 var numero := 1
 var _partie: Partie

@@ -7,7 +7,7 @@ const Langues := preload("res://scripts/interface/langues.gd")
 const Style := preload("res://scripts/interface/style.gd")
 
 ## Fonds des marques : rose pour une passante, jaune pour une rare de l'équipe.
-const SAUVAGE := Color("ffe3e6")
+const SAUVAGE := Style.COMBAT_PALE
 
 var _puce := Style.Puce.new("", 30.0)
 var _nom := Label.new()

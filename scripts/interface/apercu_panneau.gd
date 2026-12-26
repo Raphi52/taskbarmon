@@ -21,7 +21,7 @@
 ##
 ## Avec --png, « --onglet » et « --langue » acceptent une liste (« collection,village ») ou « tout » : une image par vue
 ## et par langue, en un lancement. <dossier>/page.png donne alors <dossier>/page-<onglet>-<langue>.png.
-## Toutes les pages dans les trois langues : --onglet tout --langue tout --png <dossier>/page.png
+## Tous les écrans dans les trois langues : --onglet tout --langue tout --png <dossier>/page.png
 extends Control
 
 const Langues := preload("res://scripts/interface/langues.gd")
@@ -31,6 +31,8 @@ const Panneau := preload("res://scripts/interface/panneau.gd")
 const Collection := preload("res://scripts/interface/collection.gd")
 const Reglages := preload("res://scripts/interface/reglages.gd")
 const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd")
+## Les écrans qui s'ouvrent d'un clic depuis un onglet.
+const ECRANS: Array[String] = ["fiche", "competences", "talents", "duels", "carnet", "succes", "guide", "licences"]
 
 
 func _ready() -> void:
@@ -130,6 +132,7 @@ static func noms_des_vues() -> Array[String]:
 	for nom: String in Panneau.Onglet.keys() + Panneau.Vue.keys():
 		if nom != "STATS":
 			noms.append(nom.to_lower())
+	noms.append_array(ECRANS)
 	return noms
 
 
@@ -162,14 +165,12 @@ static func _partie_neuve(secondes: int) -> Partie:
 	return partie
 
 
-## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection,
-## « talents » l'onglet Village, arbre commun ouvert.
+## Le direct et la préparation partagent l'onglet Expédition, « combinateur » et « nurserie » l'onglet Collection.
 static func montrer_vue(panneau: Panneau, nom: String) -> bool:
 	if nom == "aventure":
 		panneau.montrer_onglet(Panneau.Onglet.EXPEDITION, true)
-	elif nom == "talents":
-		panneau.montrer_onglet(Panneau.Onglet.VILLAGE)
-		panneau.fiche_mon._basculer_arbre(true)
+	elif nom in ECRANS:
+		_montrer_ecran(panneau, nom)
 	elif Panneau.Onglet.has(nom.to_upper()):
 		panneau.montrer_onglet(Panneau.Onglet[nom.to_upper()])
 	elif Panneau.Vue.has(nom.to_upper()):
@@ -177,6 +178,29 @@ static func montrer_vue(panneau: Panneau, nom: String) -> bool:
 	else:
 		return false
 	return true
+
+
+static func _montrer_ecran(panneau: Panneau, nom: String) -> void:
+	match nom:
+		"fiche", "competences", "talents":
+			panneau.ouvrir_fiche(panneau.partie.aventuriers[0])
+			if nom == "fiche":
+				panneau.fiche_mon.montrer_propriete()
+			else:
+				panneau.fiche_mon._basculer_arbre(nom == "talents")
+		"duels":
+			panneau.montrer_onglet(Panneau.Onglet.EQUIPE)
+			panneau._ouvrir_duels()
+		"carnet", "succes":
+			panneau._ouvrir_carnet(0)
+			if nom == "succes":
+				panneau.expedition.ouvrir_succes()
+		"guide":
+			panneau.montrer_onglet(Panneau.Onglet.COLLECTION)
+			panneau._basculer_guide()
+		"licences":
+			panneau.montrer_onglet(Panneau.Onglet.REGLAGES)
+			panneau._basculer_licences()
 
 
 ## Trois infobulles côte à côte, telles que scripts/interface/interface.gd les montre au survol d'une créature.
@@ -215,8 +239,19 @@ static func _partie_de_demo() -> Partie:
 	for nom: String in (demo.get("ressources", {}) as Dictionary):
 		partie.ressources[nom] = float(demo["ressources"][nom])
 	_garnir_le_sac(partie)
+	_jouer_des_duels(partie)
 	partie.oeuf = {"espece": "tricopaga", "avancement": 0.9 * 3600.0, "duree": 3600.0}
 	return partie
+
+
+## Les équipes d'exemple du jeu sans Steam.
+static func _jouer_des_duels(partie: Partie) -> void:
+	var regles: Dictionary = Partie.lire_json("res://donnees/croisement.json")
+	var equipe: Array = Partie.JournalDuels.Equipe.resumer(partie.creatures)
+	var niveau := partie._niveau_evolution()
+	for exemple: Dictionary in regles.exemples:
+		var resultat: Dictionary = Partie.JournalDuels.Duel.jouer(equipe, exemple.equipe, regles.duel, niveau)
+		partie.duels.enregistrer(exemple.nom, equipe, exemple.equipe, niveau, resultat, {"recolte": 0.25})
 
 
 ## Toutes les qualités, des piles prêtes à fusionner, un cadenas, des pièces portées et deux commandes en cours.

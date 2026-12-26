@@ -169,21 +169,16 @@ func test_les_fleches_parcourent_le_rail_et_tab_y_fait_un_seul_arret() -> void:
 	cas._demonter()
 
 
-## Les pages pas encore refaites restent entre le rail, les deux boutons ronds et les bords.
-func test_chaque_page_tient_a_droite_du_rail_sous_les_boutons() -> void:
+## Les cartes posées sur le paysage restent entre le rail, les deux boutons ronds et les bords.
+func test_chaque_carte_d_aventure_tient_a_droite_du_rail_sous_les_boutons() -> void:
 	var cas := _ouvrir()
 	var vue := cas.panneau
 	cas.p.onglets.tout_ouvrir()
-	var pages: Array = vue._pages.filter(func(p: Control) -> bool: return p.get_parent() == vue._hote)
 	# Le paysage d'Aventure passe sous le rail : ce sont ses cartes qui restent dans la zone des pages.
 	var direct := vue.aventure
 	for carte: Rect2 in [direct.CADRE_NIVEAU, direct.CADRE_CIBLE, direct.CADRE_EQUIPE, direct.CADRE_CARNET, direct.CADRE_GAIN, Pancarte.CADRE]:
 		verifier(carte.position.x >= Panneau.ZONE_PAGE.position.x and carte.end.x <= Panneau.ZONE_PAGE.end.x
 			and carte.end.y <= Panneau.ZONE_PAGE.end.y and not carte.intersects(Panneau.ZONE_BOUTONS), "carte d'Aventure à sa place : %s" % carte)
-	for page: Control in pages:
-		var cadre := page.get_global_rect()
-		verifier(cadre.position.x >= Panneau.ZONE_RAIL.end.x and Rect2(Vector2.ZERO, Panneau.TAILLE).encloses(cadre)
-			and not cadre.intersects(Panneau.ZONE_BOUTONS), "page %s dans sa zone : %s" % [page.name, cadre])
 	for bouton: Button in [vue._aide, vue._fermer]:
 		verifier(Panneau.ZONE_BOUTONS.encloses(bouton.get_global_rect()), "bouton %s à sa place" % bouton.text)
 	cas._demonter()

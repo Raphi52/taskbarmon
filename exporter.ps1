@@ -115,7 +115,8 @@ try {
         'assets/interface/*.png' 'assets/interface/*.png.import' `
         'assets/cosmetiques/*.png' 'assets/cosmetiques/*.png.import' `
         'assets/creatures/*/stade[12].png' 'assets/creatures/*/stade[12].png.import' `
-        'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import'
+        'assets/creatures/*/stade[12]-v[1-3].png' 'assets/creatures/*/stade[12]-v[1-3].png.import' `
+        'assets/creatures/*/stade[12]*-nu.png' 'assets/creatures/*/stade[12]*-nu.png.import'
     if ($LASTEXITCODE -ne 0 -or !$entrees) { throw 'Liste des ressources du projet introuvable.' }
     # Godot régénère silencieusement les UID et les réglages d'import absents.
     # Vérifier les paires dans la sélection Git avant le premier import.

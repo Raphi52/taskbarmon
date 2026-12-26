@@ -33,7 +33,6 @@ const CARTE_MON := Vector2(232, 106)
 const CARTE_PREVISION := Rect2(CENTRE, 364, L_CENTRE, 176)
 const CARTE_DETAIL := Rect2(DROITE, 262, L_DROITE, 328)
 
-var page_refaite := true
 
 var parcours: Callable
 var partie: Partie
@@ -377,10 +376,10 @@ func _force(cle: String, y: float) -> void:
 	barre.size = Vector2(88, 8)
 	_forces_detail[cle] = {
 		"icone": icone,
-		"nom": _texte("force_" + cle, Rect2(DROITE + 35, y - 1, 70, 20), 13, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_LEFT),
+		"nom": _texte("force_" + cle, Rect2(DROITE + 35, y - 2, 70, 22), 13, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_LEFT),
 		"barre": barre,
-		"valeur": _texte("valeur_" + cle, Rect2(DROITE + 200, y - 1, 48, 20), 14, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_RIGHT),
-		"baisse": _texte("baisse_" + cle, Rect2(DROITE + 250, y - 1, 54, 20), 13, Style.DANGER_TEXTE, self, HORIZONTAL_ALIGNMENT_RIGHT),
+		"valeur": _texte("valeur_" + cle, Rect2(DROITE + 200, y - 2, 48, 22), 14, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_RIGHT),
+		"baisse": _texte("baisse_" + cle, Rect2(DROITE + 250, y - 2, 54, 22), 13, Style.DANGER_TEXTE, self, HORIZONTAL_ALIGNMENT_RIGHT),
 	}
 
 
@@ -397,16 +396,16 @@ func _construire() -> void:
 	_texte("autres", Rect2(4, 62, L_GAUCHE - 8, 26), 16, Style.ENCRE, _reserve, HORIZONTAL_ALIGNMENT_LEFT)
 	for i: int in PAR_PAGE:
 		_candidat(i)
-	_carte_blanche(_reserve, Rect2(0, 92, L_GAUCHE, 440), _renfort)
+	_carte_blanche(_reserve, Rect2(0, 92, L_GAUCHE, 498), _renfort)
 	# Le halo est blanc : il lui faut un fond de couleur, comme derrière les cartes des Mons.
-	_carte_blanche(_renfort, Rect2(10, 10, L_GAUCHE - 20, 254)).add_theme_stylebox_override("panel",
+	_carte_blanche(_renfort, Rect2(10, 10, L_GAUCHE - 20, 300)).add_theme_stylebox_override("panel",
 		Style.boite(Style.BRANCHE, Color.TRANSPARENT, 0, 14, 0, 0))
-	_socle(_renfort, Vector2(L_GAUCHE * 0.5, 232), Style.Socle.new(0.6))
-	_portraits.renfort = portrait(_renfort, Vector2(L_GAUCHE * 0.5, 232), 4.6)
+	_socle(_renfort, Vector2(L_GAUCHE * 0.5, 272), Style.Socle.new(0.6))
+	_portraits.renfort = portrait(_renfort, Vector2(L_GAUCHE * 0.5, 272), 4.6)
 	_portraits.renfort.avec_ombre = false
-	var boss := _texte("boss", Rect2(12, 266, L_GAUCHE - 24, 60), 15, Style.ENCRE, _renfort)
+	var boss := _texte("boss", Rect2(12, 316, L_GAUCHE - 24, 60), 15, Style.ENCRE, _renfort)
 	boss.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var vide := _texte("vide", Rect2(18, 424, L_GAUCHE - 36, 92), 14, Style.SECONDAIRE, _reserve)
+	var vide := _texte("vide", Rect2(18, 484, L_GAUCHE - 36, 92), 14, Style.SECONDAIRE, _reserve)
 	vide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bouton("avant", Rect2(0, 548, 62, 40), _feuilleter.bind(-1), 20, _reserve).text = "←"
 	_texte("pages", Rect2(66, 548, 100, 40), 15, Style.ENCRE, _reserve)

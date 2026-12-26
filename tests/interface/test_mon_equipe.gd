@@ -80,7 +80,7 @@ func test_revoir_un_duel_sans_gain_ni_changement_d_equipe() -> void:
 		cas._cliquer(h.fermer)
 		_clic(cas, "duels")
 		cas._cliquer(h.lignes[1])
-		verifier(h.duel.nom == regles.exemples[1].nom and h._butin.text.contains("+0.25"), code + " archives")
+		verifier(h.duel.nom == regles.exemples[1].nom and h._butin.text.contains("+0,25" if code == "fr" else "+0.25"), code + " archives")
 		verifier_egal(h._issue.text, Langues.texte(h.ISSUES[h.duel.vainqueur]), "issue traduite")
 		for fois: int in 2:
 			cas._cliquer(h.lecture)

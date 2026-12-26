@@ -9,12 +9,10 @@ const Expedition := preload("res://scripts/interface/expedition.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 
-## Reçoit le panneau entier et pose son contenu dans Panneau.ZONE_PAGE.
-var page_refaite := true
 const LARGEUR := 346.0
 const PAS := 364.0
 ## Fond de l'image : le Mon à accueillir, le bâtiment à agrandir, l'œuf.
-const FONDS: Array[Color] = [Color("dfe8ff"), Color("ffeedc"), Color("e2f8ea")]
+const FONDS: Array[Color] = [Style.INFO_PALE, Style.METIERS_PALES.atelier, Style.REUSSITE_PALE]
 
 var carnet := Button.new()
 var village := Button.new()

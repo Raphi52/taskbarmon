@@ -49,14 +49,11 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 const TAILLE := Vector2i(1200, 602)
 ## Le rail d'onglets, à gauche sur toute la hauteur.
 const ZONE_RAIL := Rect2(12, 12, 84, 578)
-## La place d'une page, à droite du rail. Une page refaite reçoit le panneau entier (1200 × 602, repère des images
-## cibles) et pose son contenu ici ; elle le dit par `var page_refaite := true` dans son script.
+## La place d'une page, à droite du rail. Chaque page reçoit le panneau entier (1200 × 602, repère des images cibles)
+## et pose son contenu ici.
 const ZONE_PAGE := Rect2(112, 12, 1074, 578)
 ## « ? » et « × » : aucune page n'y pose rien.
 const ZONE_BOUTONS := Rect2(1098, 14, 88, 36)
-## Les pages pas encore refaites gardent leur repère de 1176 × 541, réduit pour tenir sous les deux boutons.
-const TAILLE_ANCIENNE := Vector2(1176, 541)
-const ANCIENNE := Rect2(110, 64, 1078, 496)
 const COLONNES := 5
 ## Les quantités et rythmes de l'onglet Ressources se relisent à ce pas (secondes), panneau ouvert seulement.
 const PERIODE_RESSOURCES := 1.0
@@ -95,9 +92,7 @@ var bilan_retour: BilanRetour
 var revelation: RevelationRare
 var _fond: StyleBoxTexture = Style.fond_panneau().duplicate()
 var _contenu := Control.new()
-## Toutes les pages ; dedans, l'hôte réduit de celles qui ne sont pas encore refaites.
 var _zone_pages := Control.new()
-var _hote := Control.new()
 var _rail := VBoxContainer.new()
 var _repere_retour: Panel
 
@@ -106,7 +101,6 @@ var _aide := Button.new()
 var _guide: Guide
 var _focus_avant_guide: Control
 var _titres: Dictionary = {}
-var _feuille := Panel.new()
 var _boutons_onglets: Array[Button] = []
 ## Anneau vert de chaque onglet ouvert mais jamais visité, par nom d'onglet.
 var _anneaux: Dictionary[String, Panel] = {}
@@ -234,7 +228,6 @@ func montrer_onglet(nouvel_onglet: Onglet, direct := false) -> void:
 		_pages[i].visible = not aventure.visible and _pages[i] == _pages[onglet]
 		_boutons_onglets[i].set_pressed_no_signal(not aventure.visible and i == onglet)
 	_suivre_clavier_du_rail()
-	_feuille.visible = expedition.visible and expedition.get_parent() == _hote
 	if not aventure.visible:
 		partie.onglets.visiter(_nom_onglet(onglet))
 	_suivre_onglets()
@@ -500,13 +493,7 @@ func _construire() -> void:
 	_zone_pages.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_zone_pages.mouse_filter = MOUSE_FILTER_IGNORE
 	_contenu.add_child(_zone_pages)
-	_placer_ancienne(_hote)
-	_zone_pages.add_child(_hote)
 	_construire_rail()
-	_feuille.add_theme_stylebox_override("panel", Style.boite(Style.CREME, Style.OR, 2, 16, 0, 0))
-	_feuille.position = Vector2(158, -4)
-	_feuille.size = Vector2(860, 549)
-	_hote.add_child(_feuille)
 	aventure = Aventure.new(partie)
 	aventure.voir_carnet.connect(_ouvrir_carnet)
 	_loger(aventure)
@@ -548,10 +535,6 @@ func _construire() -> void:
 			expedition, mon_equipe, inventaire]:
 		if page.get_parent() == null:
 			_loger(page)
-			if page == expedition and page.get_parent() == _hote:
-				page.set_anchors_preset(PRESET_TOP_LEFT)
-				page.position = Vector2(168, 0)
-				page.size = Vector2(840, 540)
 		_pages.append(page)
 	pancarte.pressed.connect(func() -> void:
 		_son_clic()
@@ -562,20 +545,9 @@ func _construire() -> void:
 	aventure.get_parent().add_child(pancarte)
 
 
-## Une page refaite occupe le panneau entier ; les autres entrent, réduites, à droite du rail.
 func _loger(page: Control) -> void:
 	page.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var refaite := page == _page_de_collection or "page_refaite" in page
-	(_zone_pages if refaite else _hote).add_child(page)
-
-
-static func _placer_ancienne(cadre: Control) -> void:
-	cadre.position = ANCIENNE.position
-	cadre.size = TAILLE_ANCIENNE
-	# Arrondie au 1/128 : une échelle exacte en binaire ne fait pas déborder une ligne d'une fraction de pixel.
-	var echelle := minf(ANCIENNE.size.x / TAILLE_ANCIENNE.x, ANCIENNE.size.y / TAILLE_ANCIENNE.y)
-	cadre.scale = Vector2.ONE * floorf(echelle * 128) / 128
-	cadre.mouse_filter = MOUSE_FILTER_IGNORE
+	_zone_pages.add_child(page)
 
 
 func _construire_rail() -> void:
@@ -698,8 +670,6 @@ func _basculer_guide() -> void:
 		_guide.ressources.pressed.connect(montrer_onglet.bind(Onglet.RESSOURCES))
 		_contenu.add_child(_guide)
 		_contenu.move_child(_guide, _zone_pages.get_index() + 1)
-		if not "page_refaite" in _guide:
-			_placer_ancienne(_guide)
 	if _zone_pages.visible:
 		_focus_avant_guide = get_viewport().gui_get_focus_owner()
 	_guide.visible = _zone_pages.visible
@@ -728,7 +698,7 @@ func _page_collection() -> Control:
 	for info: Label in _resume:
 		Style.texte_clair(info, 14)
 	Style.texte_clair(_resume[1], 20, 800)
-	Style.barre(_avancement, Color("ffe45c"), Color(Style.BLANC, 0.33))
+	Style.barre(_avancement, Style.JAUNE, Color(Style.BLANC, 0.33))
 	_avancement.size_flags_horizontal = SIZE_EXPAND_FILL
 	_avancement.size_flags_vertical = SIZE_SHRINK_CENTER
 	for element: Control in [_resume[1], _resume[3], _avancement, _resume[0], _resume[2]]:
@@ -860,7 +830,7 @@ func signaler_retour() -> void:
 static func _point_vert(parent: Control, bord := 0) -> Panel:
 	var point := Panel.new()
 	point.mouse_filter = MOUSE_FILTER_IGNORE
-	point.add_theme_stylebox_override("panel", Style.boite(Style.VERT, Style.CONTOUR, 1, 5, 0, 0))
+	point.add_theme_stylebox_override("panel", Style.boite(Style.REUSSITE, Style.ENCRE, 1, 5, 0, 0))
 	parent.add_child(point)
 	point.set_anchors_preset(PRESET_TOP_RIGHT)
 	point.offset_left = -14 - bord

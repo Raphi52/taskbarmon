@@ -35,6 +35,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <!-- germe et chapeau -->
 <path d="M262 80C258 64 260 50 268 38" fill="none" stroke-width="20"/><path d="M262 84C258 64 260 50 268 38" fill="none" stroke="#6cc24a" stroke-width="7"/>
 <path d="M266 44C236 50 208 34 204 10C238 4 266 16 266 44Z" fill="#7bd052" stroke-width="7.5"/><path d="M268 46C274 20 302 8 334 18C328 46 300 58 268 46Z" fill="#7bd052" stroke-width="7.5"/><path d="M222 18C234 22 244 28 252 36M316 26C304 28 292 32 282 38" fill="none" stroke="#c0f08e" stroke-width="6"/>
+<g id="coiffe">
 <use href="#bord" fill="#ffd45e"/>
 <g clip-path="url(#bord-c)" stroke="none"><path d="M20 262C120 196 200 182 290 180C370 180 430 200 490 236L480 280L30 280Z" fill="#e9a531"/><path d="M78 204C96 194 114 187 132 181" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
 <use href="#calotte" fill="#ffd45e"/>
@@ -42,6 +43,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <g clip-path="url(#calotte-c)"><path d="M140 142C220 106 330 106 410 138L410 190L140 190Z" fill="#ef4850" stroke-width="6.5"/><path d="M150 172C220 140 330 140 400 168L400 190L150 190Z" fill="#c22f42" stroke="none"/></g>
 <path d="M160 176C158 112 206 74 274 74C342 74 388 110 390 170C330 146 222 146 160 176Z" fill="none"/>
 <path d="M160 160C130 144 104 150 94 172C108 180 116 190 116 206C140 204 158 188 166 172Z" fill="#ef4850" stroke-width="7.5"/><path d="M160 156C140 128 116 116 90 124C94 138 92 148 86 160C108 172 142 172 164 164Z" fill="#ef4850" stroke-width="7.5"/><path d="M108 138C122 140 134 146 144 154" fill="none" stroke="#ff938d" stroke-width="6"/><circle cx="168" cy="162" r="14" fill="#ef4850" stroke-width="7.5"/>
+</g>
 </g>
 <!-- tracteur -->
 <use href="#capot" fill="#5cbf4a"/><g clip-path="url(#capot-c)" stroke="none"><path d="M250 398C330 404 420 404 490 394L490 430L250 430Z" fill="#368f3c"/><path d="M286 339L384 343" fill="none" stroke="#b5ec8e" stroke-width="9"/></g><use href="#capot" fill="none"/>

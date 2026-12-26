@@ -257,7 +257,7 @@ func actualiser_niveau(mon: Dictionary) -> void:
 func bloquer(raison: String) -> void:
 	motif = raison
 	var voile := ColorRect.new()
-	voile.color = Color("dfe4fa", 0.66)
+	voile.color = Color(Style.PALE_SURVOL, 0.66)
 	voile.size = FACE.size
 	voile.mouse_filter = MOUSE_FILTER_IGNORE
 	boite.add_child(voile)
@@ -276,7 +276,7 @@ func _cercler() -> void:
 	if choisie:
 		forme.border_color = Style.REUSSITE
 	_anneau.add_theme_stylebox_override("panel", forme)
-	var pied := Color("d9f5e6") if choisie else Style.BLANC
+	var pied := Style.REUSSITE_CHOISIE if choisie else Style.BLANC
 	_pied.add_theme_stylebox_override("panel", Style.boite(pied, Color.TRANSPARENT, 0, 0, 0, 0))
 
 
@@ -318,7 +318,7 @@ func _peindre_biais() -> void:
 	var gauche := Vector2(-10, COUPE + PENTE * (milieu + 10))
 	var droite := Vector2(FACE.size.x + 10, COUPE - PENTE * (milieu + 10))
 	Lisse.polygone(_biais, PackedVector2Array([gauche, droite, Vector2(droite.x, FACE.size.y + 4), Vector2(gauche.x, FACE.size.y + 4)]),
-		Color("fbfdff"))
+		Style.CARTE_BAS.lerp(Style.BLANC, 0.6))
 	Lisse.ligne(_biais, gauche, droite, Style.BLANC, 3)
 
 

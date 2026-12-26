@@ -181,10 +181,12 @@ def decouper(rgba: np.ndarray, masque: np.ndarray) -> dict[int, np.ndarray]:
 
 
 # --- Cadrage -----------------------------------------------------------------------------------------------------
-def cadrer(rgba: np.ndarray, stade: int, taille: int = TAILLE, marge: int = MARGE) -> np.ndarray:
+def cadrer(rgba: np.ndarray, stade: int, taille: int = TAILLE, marge: int = MARGE,
+           repere: np.ndarray | None = None) -> np.ndarray:
     """Une créature détourée -> carré taille² RGBA : réduite (ou agrandie) en douceur pour tenir dans la part de la
-    case de son stade, pieds sur la ligne de base, centrée en largeur ; aucune couleur sous la transparence."""
-    plein = rgba[..., 3] > 0
+    case de son stade, pieds sur la ligne de base, centrée en largeur ; aucune couleur sous la transparence.
+    `repere` : le dessin dont on garde le cadre, quand `rgba` en est une partie."""
+    plein = (rgba if repere is None else repere)[..., 3] > 0
     if not plein.any():
         raise ValueError(f"stade {stade} vide")
     lignes, colonnes = np.flatnonzero(plein.any(1)), np.flatnonzero(plein.any(0))
@@ -791,6 +793,19 @@ def verifier_fichiers(dossier: Path, attendus: set[Path]) -> list[str]:
     return problemes
 
 
+def images_attendues(racine: Path = RACINE) -> set[Path]:
+    """Quatre images par stade et par espèce, plus leurs quatre « -nu » quand le SVG marque une coiffe (cartoon.py)."""
+    import cartoon
+    attendus = set()
+    for e in lire_especes(racine)["especes"]:
+        for stade in (1, 2):
+            source = cartoon.dossier_sources(racine) / e["id"] / f"stade{stade}.svg"
+            coiffe = source.exists() and cartoon.COIFFE in source.read_text("utf-8")
+            attendus |= {racine / "assets/creatures" / e["id"] / f"stade{stade}{suffixe}{nu}.png"
+                         for suffixe in cartoon.SUFFIXES for nu in (("", "-nu") if coiffe else ("",))}
+    return attendus
+
+
 def verifier_icones(racine: Path = RACINE) -> list[str]:
     """Ce qui manque ou cloche dans assets/competences : une icône par id, 128² RGBA, fond transparent, même cadrage,
     disque rond sous chaque passif ; liste vide = bon."""
@@ -901,10 +916,7 @@ def principal(argv: list[str]) -> int:
     if commande == "verifier":
         problemes = verifier()
         if not problemes:
-            dossier = RACINE / "assets/creatures"
-            attendus = {dossier / e["id"] / f"stade{stade}{suffixe}.png" for e in lire_especes()["especes"]
-                        for stade in (1, 2) for suffixe in ("", "-v1", "-v2", "-v3")}
-            problemes += verifier_fichiers(dossier, attendus)
+            problemes += verifier_fichiers(RACINE / "assets/creatures", images_attendues())
         print("\n".join(problemes) or "tout est en ordre")
         return 1 if problemes else 0
     if commande == "verifier-eclat":

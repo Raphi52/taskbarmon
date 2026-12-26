@@ -116,6 +116,12 @@ class Demandes(unittest.TestCase):
             self.assertIn("mêmes pixels", chaine.verifier_fichiers(dossier, {a, b})[0])
             self.assertIn("inattendu", chaine.verifier_fichiers(dossier, {a})[0])
 
+    def test_image_sans_coiffe_attendue_seulement_quand_le_dessin_en_marque_une(self):
+        noms = {"/".join(p.parts[-2:]) for p in chaine.images_attendues()}
+        self.assertEqual(len(noms), 40 * 8 + 5 * 4)
+        self.assertIn("patatou/stade1-v2-nu.png", noms)
+        self.assertNotIn("bouloche/stade1-nu.png", noms)
+
     def test_demandes_du_depot_propres(self):
         demandes = json.loads((chaine.RACINE / "art" / "demandes.json").read_text("utf-8"))
         commun = chaine.texte_commun()

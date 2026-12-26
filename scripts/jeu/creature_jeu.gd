@@ -146,9 +146,14 @@ func montre(c: Dictionary) -> bool:
 		and variante == c.get("variante", 0) and accessoires == c.get("accessoires", {})
 
 
+## Un large chapeau dessiné avec le Mon s'enlève sous le casque décoratif (art/sources/cartoon, <g id="coiffe">).
 func _preparer_parures(voulus: Dictionary) -> void:
 	accessoires = voulus.duplicate()
 	_parures.clear()
+	if texture != null and accessoires.has(Cosmetiques.TETE):
+		var nu := texture.resource_path.trim_suffix(".png") + "-nu.png"
+		if ResourceLoader.exists(nu):
+			texture = load(nu)
 	for place: String in Cosmetiques.PLACES:
 		if not accessoires.has(place):
 			continue

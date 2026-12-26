@@ -14,8 +14,6 @@ const Style := preload("res://scripts/interface/style.gd")
 const Village := preload("res://scripts/interface/village.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
-## La page occupe tout le panneau (scripts/interface/panneau.gd, ZONE_PAGE).
-var page_refaite := true
 
 const STOCKS := Rect2(112, 62, 470, 36)
 const RECETTES := Rect2(112, 106, 470, 484)

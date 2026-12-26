@@ -1,17 +1,17 @@
 # Fiche de style des créatures
 
-Une seule fiche pour toutes les créatures du jeu. **Zéro pixel art** (choix de Raphaël, 2026-12-02) : dessin lisse
-façon anime / cartoon. Elle sert deux fois :
-- le **texte commun** ci-dessous part tel quel dans chaque demande d'image à ChatGPT (`outils-art/chaine.py generer` le lit
-  ici, entre les deux balises) ;
-- les **règles du rendu final** sont appliquées par le script de nettoyage (`outils-art/chaine.py nettoyer`), pas à la
-  main.
+**La direction du jeu est dans [direction-artistique.md](direction-artistique.md)** : trait, aplats, couleurs, interface
+et images cibles. En cas de doute, c'est elle qui tranche. Cette fiche garde ce qui est propre aux créatures et aux icônes :
+- ce qu'une créature doit montrer, et les **règles du rendu final** appliquées par script ;
+- le **texte commun des demandes à ChatGPT**, moyen d'appoint : depuis le 25 décembre 2026, les dessins sont écrits en SVG
+  (`art/sources/cartoon/`) et rendus par `python outils-art/chaine.py cartoon`. `outils-art/chaine.py generer` lit ce texte ici,
+  entre les deux balises.
 
 ## Ce qu'on veut voir
 - **Mignon, avec une pointe de décalé** : une créature adorable qui fait un métier absurde (une boule de poils au volant
   d'une pelleteuse). Jamais inquiétant : pas de dents pointues, pas d'arme, pas de regard méchant.
-- **Dessin lisse anime / cartoon** : traits nets, aplats de couleur avec une ombre douce et un reflet par couleur, comme
-  une mascotte de jeu mobile ou un autocollant. Ni pixels, ni rendu 3D, ni texture bruitée.
+- **Dessin lisse anime / cartoon** : traits nets, aplats de couleur avec **une** ombre et **un** reflet par couleur, comme
+  une mascotte de jeu mobile ou un autocollant. Ni pixels, ni rendu 3D, ni dégradé, ni mèche de poil, ni texture.
 - **Formes rondes** : corps potelé, grosse tête, pattes courtes.
 - **Gros yeux** : ronds, brillants, avec un reflet blanc ; au moins un quart de la hauteur de la tête.
 - **Contour épais** : un trait sombre (prune `#2b2033`) gras et régulier tout autour de la silhouette, plus fin à
@@ -20,8 +20,8 @@ façon anime / cartoon. Elle sert deux fois :
 - **Deux lectures** :
   - **sur la barre (~48 px, la taille d'un emoji)** : une grande silhouette simple, grandes formes, 2-3 couleurs ; aucun
     détail fin dont dépendrait la lecture (une antenne d'un trait, un outil minuscule disparaissent) ;
-  - **en grand** (collection, éclosion, apparition d'une rare) : détaillée — touffes de poils, reflets des yeux,
-    coutures, rayures —, des détails en bonus qui ne changent pas la silhouette.
+  - **en grand** (collection, éclosion, apparition d'une rare) : les mêmes aplats, avec reflets des yeux, coutures et rayures
+    en bonus, qui ne changent pas la silhouette.
 - **Vue de trois quarts, tournée vers la droite** : les deux yeux visibles (lecture d'emoji), le corps tourné vers le
   bord droit de l'écran (le jeu la retourne quand elle marche vers la gauche).
 - **Fond transparent** : rien autour de la créature, ni sol, ni ombre portée, ni décor, ni texte.
@@ -29,11 +29,6 @@ façon anime / cartoon. Elle sert deux fois :
   le stade 2 est plus grand et porte plus d'équipement de son métier.
 - **Ressemblance** : jamais de nom de Pokémon, Palworld ou Digimon dans une demande ; chaque créature passe le contrôle
   écrit de `art/ressemblance.md` avant d'entrer dans le jeu.
-
-## Référence de rendu (décors, menus)
-Captures d'Idle Pixel:Champion dans `C:\Users\raphael.vilain\Documents\Autowin\taskbar-mon\idle-champion\` : on y prend
-la façon de peindre les **décors** et les **menus brillants**, jamais les personnages (ils copient Pokémon). Ces images
-ne partent **jamais** en `--reference` à l'outil d'image.
 
 ## Rendu final (fait par le script)
 | Règle | Valeur |
@@ -68,7 +63,7 @@ Original cute creature character for a cozy desktop pet game. Style rules, follo
 - Very big round shiny eyes with a white highlight.
 - Bright, saturated, cheerful colors: 2 or 3 main colors per character. Clean cel shading: one soft shadow tone and one highlight per color; no noisy texture, no heavy gradient, no glow, no blur.
 - Thick, bold, uniform dark plum outline (#2b2033) around the whole silhouette; thinner lines inside.
-- It must still read like an emoji when shrunk to 48 pixels tall: one big simple silhouette, big shapes, no thin part or tiny prop the reading depends on. Small details (fur tufts, eye shine, stitches, stripes) are welcome for the large view, as long as they do not change the silhouette.
+- It must still read like an emoji when shrunk to 48 pixels tall: one big simple silhouette, big shapes, no thin part or tiny prop the reading depends on. Small details (eye shine, stitches, stripes) are welcome for the large view, as long as they do not change the silhouette.
 - Full body, three-quarter view turned toward the RIGHT, both eyes visible, facing RIGHT (toward the right edge of the picture).
 - Fully transparent background: no ground, no cast shadow, no scenery, no frame, no text, no labels, no signature.
 Draw TWO separate characters of the SAME species side by side on one transparent canvas, with a wide empty gap between them:

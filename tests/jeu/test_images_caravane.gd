@@ -6,7 +6,7 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const Panneau := preload("res://scripts/interface/panneau.gd")
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 ## Les écrans posent ces images telles quelles : leur taille fait partie du contrat.
-const TAILLES := {"verger": Vector2i(832, 309), "socle": Vector2i(610, 290), "oeuf": Vector2i(582, 577),
+const TAILLES := {"socle": Vector2i(610, 290), "oeuf": Vector2i(582, 577),
 	"mine": Vector2i(414, 409), "ferme": Vector2i(414, 409), "atelier": Vector2i(414, 409), "cuisine": Vector2i(414, 409),
 	"brassard": Vector2i(414, 409), "casque": Vector2i(414, 409)}
 const DESSINS := ["minerai", "recolte", "outils", "plats", "combat", "grelot", "foulard", "medaille", "collier",
@@ -21,7 +21,7 @@ func _importee(chemin: String) -> Texture2D:
 		return null
 	var image := texture.get_image()
 	verifier(image != null and image.has_mipmaps(), "mipmaps de " + chemin)
-	if image != null and not chemin.ends_with("/verger.png"):
+	if image != null:
 		var cadre := image.get_used_rect()
 		verifier(cadre.has_area() and cadre.position.x > 0 and cadre.position.y > 0
 			and cadre.end.x < image.get_width() and cadre.end.y < image.get_height(), "fond transparent " + chemin)
@@ -70,8 +70,7 @@ func test_illustrations_communes_et_leurs_sources() -> void:
 		if texture == null:
 			continue
 		verifier_egal(Vector2i(texture.get_size()), TAILLES.get(nom, Vector2i(512, 512)), "taille gardée " + nom)
-		if nom != "verger":
-			_verifier_cartoon(FileAccess.get_file_as_string("res://art/sources/cartoon/objets/%s.svg" % nom), nom)
+		_verifier_cartoon(FileAccess.get_file_as_string("res://art/sources/cartoon/objets/%s.svg" % nom), nom)
 
 
 func test_dessins_du_code_dans_le_meme_trait() -> void:

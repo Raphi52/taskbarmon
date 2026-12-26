@@ -25,8 +25,6 @@ const INTERLIGNE := 2
 ## La zone à droite de la colonne des Mons (x 342 à 1186).
 const LARGEUR_ENTETE := 844
 
-## Le panneau loge la page entière à côté du rail (panneau.gd).
-var page_refaite := true
 var partie: Partie
 var uid := 0
 var temoin := 0
@@ -68,6 +66,7 @@ var _liste := VBoxContainer.new()
 var _boutons := {}
 var _comparer := Button.new()
 var _decor: Texture2D
+var _filet := Style.filet_titre()
 var _bandeau := PanelContainer.new()
 var _page := Label.new()
 var _entete := PanelContainer.new()
@@ -79,7 +78,7 @@ var _stats := {}
 
 func _init(p: Partie) -> void:
 	partie = p
-	var marges := {"left": 112, "top": 12, "right": 14, "bottom": 12}
+	var marges := {"left": 114, "top": 12, "right": 14, "bottom": 12}
 	for bord: String in marges:
 		add_theme_constant_override("margin_" + bord, marges[bord])
 	draw.connect(_peindre_village)
@@ -91,7 +90,7 @@ func _init(p: Partie) -> void:
 	page.add_child(_bandeau)
 	var colonnes := HBoxContainer.new()
 	colonnes.size_flags_vertical = SIZE_EXPAND_FILL
-	colonnes.add_theme_constant_override("separation", 12)
+	colonnes.add_theme_constant_override("separation", 10)
 	page.add_child(colonnes)
 	var gauche := VBoxContainer.new()
 	gauche.custom_minimum_size.x = 218
@@ -161,7 +160,6 @@ func _init(p: Partie) -> void:
 	droite.add_child(_commerce)
 	_commerce.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var informations := VBoxContainer.new()
-	informations.alignment = BoxContainer.ALIGNMENT_CENTER
 	informations.add_theme_constant_override("separation", 6)
 	detaillee = FicheDetaillee.new(p, _apercu, informations)
 	detaillee.voir_inventaire.connect(voir_inventaire.emit)
@@ -313,10 +311,13 @@ func _construire_bandeau() -> void:
 
 
 ## Le village dessiné couvre le panneau entier, sous le rail et les cartes. Peint par la page elle-même : un nœud de
-## décor en tête des pages ferait perdre le panneau au lecteur d'écran (Style.verger).
+## décor en tête des pages ferait perdre le panneau au lecteur d'écran (Godot 4.7.2,
+## mesuré par tests/interface/test_arbre_competences.gd).
 func _peindre_village() -> void:
 	if _decor != null:
 		draw_texture_rect(_decor, Rect2(Vector2.ZERO, size), false)
+	else:
+		draw_texture_rect(_filet, Style.FILET, false)
 
 
 func montrer() -> void:
@@ -549,6 +550,7 @@ func _informations(c: Dictionary) -> void:
 	marche.text = Langues.texte("STEAM_MARCHE")
 	inventaire.visible = service != null and not service.lien_steam(false).is_empty()
 	marche.visible = inventaire.visible and not service.lien_steam(true).is_empty()
+	detaillee.disposer()
 
 
 func _apres_action() -> void:
@@ -748,7 +750,7 @@ func rafraichir() -> void:
 		var ecart: float = valeurs[cle] - float(reference.get(cle, valeurs[cle]))
 		var valeur := Langues.nombre(float(valeurs[cle]), 1)
 		if comparer:
-			valeur += " %+.1f" % ecart
+			valeur += " %s%s" % ["+" if ecart >= 0 else "", Langues.nombre(ecart, 1)]
 		note.text = "%s\n%s" % [Village.nom(cle), valeur]
 		# Le signe dit déjà le sens de l'écart ; la couleur l'appuie.
 		var egal := is_zero_approx(ecart)

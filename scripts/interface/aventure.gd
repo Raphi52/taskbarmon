@@ -17,8 +17,6 @@ const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Lisse := preload("res://scripts/dessin_lisse.gd")
 const DUREE_IMPACT := 0.52
 const DUREE_ACCUEIL := 1.65
-## Le panneau pose la page sur toute sa surface (panneau.gd, _loger) : le paysage en est le fond.
-var page_refaite := true
 const REPERE := Paysage.CADRE
 ## Les quatre cartes blanches posées sur le paysage (art/cible/aventure.png).
 const CADRE_NIVEAU := Rect2(112, 14, 356, 98)

@@ -114,14 +114,14 @@ ces dix silhouettes.
 
 **Avis** — Aucun double évident relevé sur les dix évolutions stade 2 ni sur leurs trente variantes rares. Aucun objet de capture (balle ou capsule) présent. La comparaison ne couvre pas les catalogues entiers.
 
-# Équipements peints — contrôle du 17 décembre 2026
+# Équipements — contrôle du 26 décembre 2026
 
-Contrôle visuel des dix équipements peints `assets/caravane/{panier,gants,maillet,arrosoir,tablier,plastron,cuirasse,toque,bourgeon,champignon}.png`
-(512 × 512 RGBA à fond transparent, générés par ChatGPT avec `assets/caravane/casque.png` et `brassard.png` en `--reference`),
-relus côte à côte à 116 px et 34 px.
+Contrôle visuel des pièces d’équipement `assets/caravane/{casque,brassard,panier,gants,maillet,arrosoir,tablier,plastron,cuirasse,toque,bourgeon,champignon}.png`,
+redessinées en SVG le 25 décembre 2026 (sources dans `art/sources/cartoon/objets/`). Elles remplacent les dessins
+peints contrôlés le 17 décembre 2026.
 
 - Objets d’artisanat, de cuisine, de jardinage et d’équipement sans créature, sans arme menaçante ni objet de capture.
-- Palette, contour brun-prune et ombrage homogènes avec `casque.png` et `brassard.png`.
+- Trait prune, aplats, une ombre et un reflet, comme les Mons.
 
 **Avis** — Aucune ressemblance relevée. La comparaison ne couvre pas les catalogues d’objets des autres jeux.
 

@@ -131,7 +131,7 @@ var _precedent := 0
 var _point := Vector2.ZERO
 var _centre_coup := Vector2.ZERO
 var _police := Bande.police()
-var _police_etroite := Style.police("Calibri")
+var _police_etroite := Style.fonte_etroite()
 
 
 func _ready() -> void:
@@ -892,7 +892,7 @@ func _dessiner_equipe(butin: bool, bouton: Rect2, fin_entete: float) -> void:
 	var vie: int = a.dernier_gain.vie if a.repos > 0 else a.vie
 	var jauge := Rect2(5, _hauteur - 5, fin - 6, 4)
 	Lisse.rect(self, jauge.grow(1), BLANC, 3)
-	_jauge(jauge, float(vie) / a.vie_max, Style.DANGER if vie < a.vie_max * Style.BarreVie.ROUGE_SOUS else VERT, Color("a9b0d3"))
+	_jauge(jauge, float(vie) / a.vie_max, Style.DANGER if vie < a.vie_max * Style.BarreVie.ROUGE_SOUS else VERT, Style.POUCE)
 	var combattants := 0
 	for v: CreatureJeu in heros.values():
 		var combat: bool = partie.trouver(v.uid).priorite == Partie.Aventure.COMBAT

@@ -63,16 +63,6 @@ static func stock(quantite: float, manque := false) -> String:
 	return Langues.stock(quantite, manque)
 
 
-## Éléments communs aux trois pages métier.
-static func cuir(x: int, y: int) -> StyleBoxTexture:
-	var fond := Style.cuir().duplicate() as StyleBoxTexture
-	fond.content_margin_left = x
-	fond.content_margin_right = x
-	fond.content_margin_top = y
-	fond.content_margin_bottom = y
-	return fond
-
-
 static func portrait(p: Partie, dessin: Portrait, c: Dictionary, taille: float, inverse := false) -> void:
 	dessin.visible = not c.is_empty()
 	if not dessin.visible:
@@ -82,13 +72,6 @@ static func portrait(p: Partie, dessin: Portrait, c: Dictionary, taille: float, 
 		var espece: Dictionary = p.especes[c.espece]
 		dessin.configurer(espece, c, p.decalage_teinte(espece, int(c.get("variante", 0))))
 	dessin.scale = Vector2(-1 if inverse else 1, 1) * taille / Portrait.HAUTEUR_IMAGE
-
-
-static func jauge(barre: ProgressBar) -> void:
-	barre.show_percentage = false
-	barre.custom_minimum_size.y = 11
-	barre.add_theme_stylebox_override("background", Style.boite(Style.NUIT, Style.OR, 1, 6, 0, 0))
-	barre.add_theme_stylebox_override("fill", Style.boite(Style.VERT, Style.NUIT, 1, 6, 0, 0))
 
 
 func _init(p: Partie) -> void:

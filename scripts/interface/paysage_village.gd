@@ -20,7 +20,7 @@ const PUCE := 28
 const COUVEUSE := Vector2(214, 316)
 const SOCLE := 66
 ## Le trait commun à tous les dessins (art/direction-artistique.md).
-const TRAIT := Color("2b2033")
+const TRAIT := Style.TRAIT
 ## Reflets qui descendent le ruisseau : du haut au bas de la page, dans le repère du dessin.
 const RUISSEAU: Array[Vector2] = [Vector2(1006, 210), Vector2(1000, 240), Vector2(1008, 285), Vector2(985, 335),
 	Vector2(950, 385), Vector2(938, 440)]

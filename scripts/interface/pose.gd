@@ -22,20 +22,18 @@ class BoutonSuivi extends Button:
 			_bulle.text = texte
 
 
-static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14, fond := Style.CREME,
+static func bouton(parent: Control, cadre: Rect2, rappel: Callable, taille := 14, fond := Style.BLANC,
 		b: Button = Button.new()) -> Button:
 	b.position = cadre.position
 	b.size = cadre.size
 	Carnet.rendre_accessible(b)
 	b.add_theme_font_size_override("font_size", taille)
 	b.add_theme_constant_override("line_spacing", 0)
-	# Les pages pas encore refaites demandent l'action principale par la couleur OR.
-	fond = Style.JAUNE if fond == Style.OR else fond
-	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.OR, 0 if fond == Style.JAUNE else 1, 14, 4, 1))
-	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.OR, 0.4), Style.OR, 1, 14, 4, 1))
+	b.add_theme_stylebox_override("normal", Style.boite(fond, Style.LISERE, 1, 14, 4, 1))
+	b.add_theme_stylebox_override("hover", Style.boite(fond.lerp(Style.LISERE, 0.4), Style.LISERE, 1, 14, 4, 1))
 	for etat: String in ["pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(etat, Style.boite(Style.ORANGE, Color.TRANSPARENT, 0, 14, 4, 1))
-	b.add_theme_stylebox_override("disabled", Style.boite(Color("e4e7f4"), Color.TRANSPARENT, 0, 14, 4, 1))
+		b.add_theme_stylebox_override(etat, Style.boite(Style.JAUNE, Color.TRANSPARENT, 0, 14, 4, 1))
+	b.add_theme_stylebox_override("disabled", Style.boite(Style.INACTIF, Color.TRANSPARENT, 0, 14, 4, 1))
 	b.pressed.connect(rappel)
 	parent.add_child(b)
 	return b

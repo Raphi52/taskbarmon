@@ -260,6 +260,18 @@ func test_une_seule_coiffe_et_l_equipement_garde_son_bonus() -> void:
 	verifier(peint.porte_coiffe_peinte(), "le stade 2 peint par le code garde son casque")
 	peint.configurer({"id": "sans_image", "metier": "mine"}, {"uid": 1, "stade": 2, "accessoires": {"tete": CASQUE}}, 0.0)
 	verifier(not peint.porte_coiffe_peinte() and peint._parures.size() == 1, "le décoratif le remplace, jamais deux casques")
+	# Les grands chapeaux de paille s'enlèvent sous le casque ; l'écharpe seule les laisse.
+	for cas: Array in [["patatou", 1], ["patatou", 2], ["ornisoc", 1], ["ornisoc", 2], ["ratelou", 2]]:
+		for variante: int in 4:
+			var chapeaute := Creature.new()
+			var mon := {"uid": 1, "stade": cas[1], "variante": variante, "accessoires": {"cou": ECHARPE}}
+			chapeaute.configurer(p.especes[cas[0]], mon, 0.0)
+			var entier := chapeaute.texture.resource_path
+			mon.accessoires = {"tete": CASQUE}
+			chapeaute.configurer(p.especes[cas[0]], mon, 0.0)
+			verifier_egal(chapeaute.texture.resource_path, entier.replace(".png", "-nu.png"), "%s sans son chapeau" % [cas])
+			verifier_egal(chapeaute.texture.get_size(), Vector2(512, 512), "même cadre")
+			chapeaute.free()
 	# Saut, étirement et retournement passent par le même repère que le corps.
 	peint._direction = -1.0
 	peint._saut = 4.0

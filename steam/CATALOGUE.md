@@ -36,7 +36,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File steam/preparer-catalogue.ps1
 
 Godot 4.7.2 dessine chaque variante au stade 1 dans une surface transparente de 2048 pixels de côté.
 [CreatureJeu](../scripts/jeu/creature_jeu.gd) reprend l’illustration de la collection et la teinte de la
-variante calculée par [Jeu](../scripts/jeu/jeu.gd). Une illustration manquante bloque le rendu.
+variante calculée par [Jeu](../scripts/jeu/jeu.gd). Après un nouveau dessin, refaire ce rendu : les 40 espèces ont été redessinées
+le 25 décembre 2026, un dossier plus ancien montre les anciens portraits. Une illustration manquante bloque le rendu.
 La pose et l’étoile sont fixes. Le rendu corrige les couleurs des bords translucides avant
 l’écriture du PNG et réduit l’original à 200 pixels. La planche utilise les miniatures relues sur disque.
 Le jeu reste hors ligne (`--sans-steam`) et ne charge aucune sauvegarde.

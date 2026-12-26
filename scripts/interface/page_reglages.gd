@@ -7,7 +7,6 @@ const Partie := preload("res://scripts/jeu/partie.gd")
 const ApercuBande := preload("res://scripts/interface/apercu_bande.gd")
 const NOTICES := Rect2(112, 62, 1074, 454)
 
-var page_refaite := true
 var titre: Label
 ## Les cartes, cachées pendant la lecture des licences.
 var options: Control
@@ -70,7 +69,7 @@ func ajouter_vue(rangee: HBoxContainer, vue: String, partie: Partie) -> Button:
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", 14)
 	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var forme := Style.boite(Color("dfe4fa") if etat.contains("hover") else Style.BOUTON_CLAIR, Style.JAUNE,
+		var forme := Style.boite(Style.PALE_SURVOL if etat.contains("hover") else Style.BOUTON_CLAIR, Style.JAUNE,
 			4 if etat.contains("pressed") else 0, 16, 4, 6)
 		forme.content_margin_top = 106
 		b.add_theme_stylebox_override(etat, forme)

@@ -26,7 +26,6 @@ func test_verger_et_illustrations_des_pages_metier() -> void:
 		cas._cliquer(vue._boutons_onglets[onglet])
 		if onglet == Onglet.COLLECTION:
 			cas._cliquer(vue._vues_collection[Panneau.Vue.NURSERIE])
-		verifier(not vue._feuille.visible, "verger dégagé " + str(onglet))
 		var images: Array[String] = []
 		for enfant: Control in vue._pages[onglet].find_children("*", "Control", true, false):
 			if not enfant.is_visible_in_tree():
@@ -41,7 +40,7 @@ func test_verger_et_illustrations_des_pages_metier() -> void:
 		for id: String in attendu[onglet]:
 			verifier(images.has("res://assets/caravane/%s.png" % id), "illustration visible " + id)
 	cas._cliquer(vue._boutons_onglets[Onglet.EXPEDITION])
-	verifier(not vue._feuille.visible and vue.expedition.is_visible_in_tree(), "la préparation occupe le panneau entier")
+	verifier(vue.expedition.is_visible_in_tree(), "la préparation occupe le panneau entier")
 	cas._demonter()
 
 

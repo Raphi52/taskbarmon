@@ -10,8 +10,6 @@ const Portrait := preload("res://scripts/jeu/creature_jeu.gd")
 const Style := preload("res://scripts/interface/style.gd")
 const Langues := preload("res://scripts/interface/langues.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
-## Reçoit le panneau entier et pose son contenu dans Panneau.ZONE_PAGE.
-var page_refaite := true
 const DUREE := 0.85
 const ISSUES := {"joueur": "CROISEMENT_VICTOIRE", "fantome": "CROISEMENT_DEFAITE", "egalite": "CROISEMENT_EGALITE"}
 ## Lignes de la liste : le boss de la semaine, puis les derniers duels.
@@ -21,7 +19,7 @@ const LISTE := Rect2(112, 62, 292, 528)
 ## L'affiche : le camp du joueur en bleu à gauche, l'adversaire en corail à droite.
 const AFFICHE := Rect2(422, 62, 764, 528)
 const CAMPS := {"joueur": Rect2(422, 112, 374, 318), "fantome": Rect2(812, 112, 374, 318)}
-const PALES := {"joueur": Color("dfe8ff"), "fantome": Color("ffe1e1")}
+const PALES := {"joueur": Style.INFO_PALE, "fantome": Style.COMBAT_PALE}
 const PIED := 340.0
 const COULEURS_ISSUES := {"joueur": Style.REUSSITE, "fantome": Style.DANGER, "egalite": Style.INFO}
 const PARTS_MONTREES := 5
@@ -156,7 +154,7 @@ func _poser_boss() -> void:
 	var droite: Rect2 = CAMPS.fantome
 	_carte(_vue_boss, droite, Style.carte())
 	_boss_pv = Pose.texte(_vue_boss, Rect2(droite.position.x + 16, 118, droite.size.x - 32, 28), 17, Style.ENCRE)
-	Style.barre(_boss_jauge, Style.DANGER)
+	Style.barre(_boss_jauge, Style.DANGER, Style.RAIL_BARRE, 7)
 	_boss_jauge.position = Vector2(droite.position.x + 16, 148)
 	_boss_jauge.size = Vector2(droite.size.x - 32, 14)
 	_vue_boss.add_child(_boss_jauge)
@@ -284,7 +282,7 @@ func _choisir(index: int) -> void:
 	_liste()
 	var gains: PackedStringArray = [Langues.texte("DUELS_GAINS")]
 	for id: String in duel.gains:
-		gains.append("+%s %s" % [str(duel.gains[id]).trim_suffix(".0"), Langues.ressource(id)])
+		gains.append("+%s %s" % [Langues.nombre(duel.gains[id]), Langues.ressource(id)])
 	_butin.text = "   ·   ".join(gains)
 	_ajuster_dans(_butin, 16)
 	_montrer(0)
@@ -350,7 +348,7 @@ func _montrer_boss() -> void:
 		var palier: Dictionary = boss.paliers[i]
 		var gains := PackedStringArray([Langues.texte("BOSS_SEMAINE_PALIER", [palier.pourcent])])
 		for id: String in palier.gains:
-			gains.append("+%s %s" % [str(palier.gains[id]).trim_suffix(".0"), Langues.ressource(id)])
+			gains.append("+%s %s" % [Langues.nombre(palier.gains[id]), Langues.ressource(id)])
 		etiquette.text = "\n".join(gains)
 		var atteint: bool = boss.donnes.has(int(palier.pourcent))
 		etiquette.add_theme_stylebox_override("normal", Style.boite(Style.JAUNE if atteint else Style.BLANC, Color.TRANSPARENT, 0, 20, 10, 0))
@@ -420,7 +418,7 @@ func _montrer(numero: int) -> void:
 		Pose.ajuster(vue.nom, 18)
 		vue.vie.max_value = total
 		vue.vie.value = pv
-		Style.barre(vue.vie, Style.DANGER if pv < total * Style.BarreVie.ROUGE_SOUS else Style.REUSSITE, Style.BLANC)
+		Style.barre(vue.vie, Style.DANGER if pv < total * Style.BarreVie.ROUGE_SOUS else Style.REUSSITE, Style.BLANC, 8)
 		vue.portrait.position = Vector2(vue.x, PIED)
 		_habiller(vue.portrait, c, duel.seuil)
 		vue.mon.text = "%s   ·   %s" % [Langues.nom_espece(partie.especes[c.espece], vue.portrait.stade),

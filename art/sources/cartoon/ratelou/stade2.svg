@@ -71,6 +71,7 @@ svg.v3{--corps:#ffc93a;--ombre:#eb9d1c;--reflet:#ffe88f}
 <!-- museau -->
 <g transform="translate(4 0)"><path d="M338 266Q352 260 366 265Q364 279 352 281Q341 279 338 266Z" fill="#2b2033" stroke-width="4"/>
 <path d="M324 291Q340 298 352 285Q366 296 382 287Q382 327 354 327Q326 325 324 291Z" fill="#7a2440" stroke-width="6"/><path d="M334 315Q352 301 372 312Q366 324 353 324Q341 323 334 315Z" fill="#ff8b94" stroke="none"/></g>
+<g id="coiffe">
 <!-- chapeau de paille -->
 <path d="M246 164C246 104 290 72 338 74C388 78 418 112 416 160Z" fill="#ffd45e"/>
 <path d="M246 164C244 130 256 104 280 88C268 112 270 140 276 160Z" fill="#e0a63a" stroke="none"/>
@@ -81,6 +82,7 @@ svg.v3{--corps:#ffc93a;--ombre:#eb9d1c;--reflet:#ffe88f}
 <path d="M224 178C246 166 270 160 292 157" fill="none" stroke="#fff0ae" stroke-width="9"/>
 <!-- pousse -->
 <g stroke-width="7"><path d="M334 76C334 62 332 52 330 44" fill="none"/><path d="M330 46C304 52 286 38 282 16C308 10 328 22 330 46Z" fill="#6cc644"/><path d="M330 46C334 22 356 10 382 18C378 40 356 54 330 46Z" fill="#8fdc5c"/></g>
+</g>
 <!-- arrosoir -->
 <g stroke-width="7">
 <path d="M352 396C350 348 420 344 428 392" fill="none" stroke-width="22"/><path d="M352 396C350 348 420 344 428 392" fill="none" stroke="#3f9a4a" stroke-width="7"/>

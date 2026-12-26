@@ -106,7 +106,7 @@ func _ajouter_place(x: float) -> void:
 	place.add_theme_stylebox_override("disabled", Style.boite(Color(Style.BLANC, 0.4), Color(Style.BLANC, 0.9), 2, 20, 4, 3))
 	place.add_theme_stylebox_override("normal", Style.boite(Style.BLANC, Color.TRANSPARENT, 0, 20, 4, 3))
 	for etat: String in ["hover", "pressed"]:
-		place.add_theme_stylebox_override(etat, Style.boite(Color("ffeef0"), Style.DANGER, 3, 20, 4, 3))
+		place.add_theme_stylebox_override(etat, Style.boite(Style.DANGER_PALE, Style.DANGER, 3, 20, 4, 3))
 	places.append(place)
 	_portraits.append(_dessin(place, Vector2(PLACE.x * 0.5, 118)))
 

@@ -18,8 +18,6 @@ const ORIGINE := Vector2(112, 66)
 const VASQUE := [Vector2(-6, -8), Vector2(6, -8), Vector2(5.4, -2.5), Vector2(2, 1.6), Vector2(1.4, 5),
 	Vector2(4.5, 6), Vector2(4.5, 8.5), Vector2(-4.5, 8.5), Vector2(-4.5, 6), Vector2(-1.4, 5), Vector2(-2, 1.6), Vector2(-5.4, -2.5)]
 
-## Le panneau donne à cette page sa surface entière.
-var page_refaite := true
 var _partie: Partie
 var _nouveaux: Array[String] = []
 var _cases: Dictionary[String, Dictionary] = {}

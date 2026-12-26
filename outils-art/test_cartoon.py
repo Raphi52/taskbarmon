@@ -97,12 +97,18 @@ class MonsLivres(unittest.TestCase):
         for espece in especes:
             for stade in (1, 2):
                 source = cartoon.dossier_sources(chaine.RACINE) / espece / f"stade{stade}.svg"
-                for suffixe, rendu in zip(cartoon.SUFFIXES, cartoon.rendre(source.read_text("utf-8"))):
+                svg = source.read_text("utf-8")
+                rendus = cartoon.rendre(svg)
+                cas = [(suffixe, rendu, None) for suffixe, rendu in zip(cartoon.SUFFIXES, rendus)]
+                if cartoon.COIFFE in svg:
+                    nus = cartoon.rendre(cartoon.sans_coiffe(svg))
+                    cas += [(f"{suffixe}-nu", nu, entier) for suffixe, nu, entier in zip(cartoon.SUFFIXES, nus, rendus)]
+                for suffixe, rendu, repere in cas:
                     nom = f"{espece}/stade{stade}{suffixe}"
                     with self.subTest(image=nom):
                         with Image.open(chaine.RACINE / "assets" / "creatures" / f"{nom}.png") as image:
                             livre = np.asarray(image)
-                        attendu = chaine.cadrer(rendu, stade)
+                        attendu = chaine.cadrer(rendu, stade, repere=repere)
                         # Une mise à jour de Chrome peut déplacer un lissage d'un cheveu, jamais une forme.
                         self.assertLess(chaine.ecart_moyen(attendu, livre), 1)
                         self.assertLess(np.abs(attendu[..., 3].astype(int) - livre[..., 3]).mean(), 0.5)

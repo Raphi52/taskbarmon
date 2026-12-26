@@ -36,6 +36,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <use href="#bec" fill="#ff9a2e"/>
 <g clip-path="url(#bec-c)" stroke="none"><path d="M306 304C350 320 420 318 470 298L470 345L306 345Z" fill="#e0701c"/><path d="M340 289C352 285 366 286 380 288" fill="none" stroke="#ffd08a" stroke-width="10"/></g><use href="#bec" fill="none"/>
 <path d="M414 287L416 293M431 287L434 293" fill="none" stroke-width="6"/><g fill="#d9641a" stroke="none"><circle cx="338" cy="306" r="4.5"/><circle cx="354" cy="312" r="4.5"/><circle cx="357" cy="300" r="4"/></g>
+<g id="coiffe">
 <!-- chapeau -->
 <use href="#bord" fill="#ffd45e"/>
 <g clip-path="url(#bord-c)" stroke="none"><path d="M60 238C150 184 220 164 300 162C370 162 420 174 460 200L450 260L60 260Z" fill="#e9a531"/><path d="M114 186C130 178 146 172 162 167" fill="none" stroke="#fff3b8" stroke-width="10"/></g><use href="#bord" fill="none"/>
@@ -45,6 +46,7 @@ svg.v3{--corps:#dfe8f6;--ombre:#a9bbd8;--reflet:#ffffff}
 <path d="M184 164C180 104 222 62 282 62C340 62 378 96 380 150C326 130 240 134 184 164Z" fill="none"/>
 <!-- marguerite au ruban -->
 <g fill="#fff" stroke-width="6"><path d="M224 122C212 108 226 96 238 104C244 90 262 92 262 106C276 104 282 120 270 128C278 140 264 152 252 144C244 156 228 150 230 138C216 138 212 126 224 122Z"/><circle cx="247" cy="124" r="9" fill="#ffc933" stroke-width="5"/></g>
+</g>
 </g>
 <!-- carotte et bras -->
 <path d="M336 404C344 380 362 372 362 350C376 334 394 344 394 360C412 352 426 366 418 382C430 390 424 408 408 408C392 416 372 418 352 422Z" fill="#6cc24a" stroke-width="7.5"/><path d="M352 404C366 392 376 382 384 370M364 408C380 404 392 400 402 394" fill="none" stroke="#b9e56c" stroke-width="6"/>

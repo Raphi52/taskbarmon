@@ -41,7 +41,7 @@ const COULEUR_JOUEUR := Style.REUSSITE
 const COULEUR_FANTOME := Style.INFO
 ## Un rival proche se reconnaît à son étiquette, et à ce corail au lieu du bleu des amis.
 const COULEUR_RIVAL := Style.COMBAT
-const FOND_RIVAL := Color("ffe3e5")
+const FOND_RIVAL := Style.COMBAT_PALE
 ## Au-delà, une équipe qui n'arrive pas (bande masquée, créature rappelée) n'empêche pas le duel (secondes).
 const ARRIVEE_MAX := 25.0
 ## Distance maximale entre le VS et l'extrémité de chaque barre de vie.
@@ -526,7 +526,7 @@ func _peindre_dessus() -> void:
 	if vue.passage.has_area():
 		match phase:
 			Phase.ARRIVEE, Phase.DEPART:
-				_pastille(vue.passage, FOND_RIVAL if ami.get("rival", false) else Color("e4ebff"))
+				_pastille(vue.passage, FOND_RIVAL if ami.get("rival", false) else Style.INFO_PALE)
 				_ecrire(Vector2(vue.passage.position.x + 6.0, 13.0), vue.nom, 10, CONTOUR)
 			Phase.DUEL:
 				_peindre_duel(vue)
@@ -707,7 +707,7 @@ func _largeur_resultat() -> float:
 func _peindre_resultat(cadre: Rect2) -> void:
 	var x := cadre.position.x
 	var victoire: bool = resultat.get("vainqueur", "") == Duel.VAINQUEUR_JOUEUR
-	_pastille(cadre, Color("fff3bf") if victoire else Style.BLANC)
+	_pastille(cadre, Style.JAUNE_PALE if victoire else Style.BLANC)
 	if victoire:
 		_peindre_couronne(Vector2(x + 13.0, 10.0))
 	else:
@@ -778,7 +778,7 @@ func _peindre_classement(vue: Bandeau) -> void:
 	var curseur := gauche + vue.entete - 2.0
 	for ligne: Dictionary in vue.lignes:
 		if ligne.moi:
-			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Color("ffec9e"), 4.0)
+			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), Style.JAUNE.lerp(Style.BLANC, 0.5), 4.0)
 		elif ligne.rival:
 			Lisse.rect(_dessus, Rect2(curseur - 3.0, 4.0, ligne.largeur + 6.0, 11.0), FOND_RIVAL, 4.0)
 		_ecrire(Vector2(curseur, 13.5), ligne.texte, 10, CONTOUR)

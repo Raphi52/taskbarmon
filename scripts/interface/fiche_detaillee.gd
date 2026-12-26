@@ -25,7 +25,13 @@ const HAUT_CARTE := 250.0
 ## Une apparence Steam n'a que son nom : sa carte raccourcit et le Mon descend au milieu de la colonne.
 const DESCENTE_ASPECT := 90.0
 const HAUTEUR_ASPECT := 72.0
-const HAUT_LIGNEE := 200.0
+## Au plus court ; la lignée prend ensuite toute la hauteur que les apparences laissent.
+const HAUT_LIGNEE := 250.0
+## Hauteur prise dans la carte de la lignée par les libellés, les étoiles et les marges.
+const MARGES_LIGNEE := 98.0
+const INTERLIGNE := 25.0
+const ECART_STADES := 84.0
+const LARGEUR_COMPTE := 142.0
 const VARIANTES := 3
 const NOMS_VARIANTES := ["I", "II", "III"]
 
@@ -51,6 +57,7 @@ var _identite := Panel.new()
 var _lignee := Panel.new()
 var _trait := Control.new()
 var _aspects := PanelContainer.new()
+var _apparence: Control
 var _puce := Style.Puce.new("", 28)
 var _colonne_marques := VBoxContainer.new()
 var _titre_xp: Label
@@ -78,10 +85,12 @@ func _init(p: Partie, apercu: Portrait, apparence: Control) -> void:
 	defilement.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	defilement.follow_focus = true
 	_aspects.add_child(defilement)
+	_apparence = apparence
+	apparence.minimum_size_changed.connect(disposer, CONNECT_DEFERRED)
 	apparence.size_flags_horizontal = SIZE_EXPAND_FILL
 	apparence.size_flags_vertical = SIZE_EXPAND_FILL
 	defilement.add_child(apparence)
-	resized.connect(_disposer)
+	resized.connect(disposer)
 	visibility_changed.connect(_sur_visibilite)
 
 
@@ -138,20 +147,20 @@ func _construire_identite() -> void:
 		var ligne := Control.new()
 		ligne.name = cle
 		ligne.position = Vector2(12, y)
-		ligne.size = Vector2(312, 21)
+		ligne.size = Vector2(312, 22)
 		_identite.add_child(ligne)
 		var barre := ProgressBar.new()
 		ligne.add_child(barre)
-		_barrer(barre, Rect2(92, 6, 108, 8), Style.METIERS.get(cle, Style.COMBAT))
+		_barrer(barre, Rect2(92, 7, 108, 8), Style.METIERS.get(cle, Style.COMBAT))
 		barres[cle] = {
 			"ligne": ligne, "barre": barre,
-			"nom": Pose.texte(ligne, Rect2(0, 0, 88, 20), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT),
-			"potentiel": Pose.texte(ligne, Rect2(204, 0, 54, 20), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_RIGHT),
-			"valeur": Pose.texte(ligne, Rect2(260, 0, 52, 20), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT),
+			"nom": Pose.texte(ligne, Rect2(0, 0, 88, 22), 13, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_LEFT),
+			"potentiel": Pose.texte(ligne, Rect2(204, 0, 54, 22), 12, Style.SECONDAIRE, true, HORIZONTAL_ALIGNMENT_RIGHT),
+			"valeur": Pose.texte(ligne, Rect2(260, 0, 52, 22), 14, Style.ENCRE, true, HORIZONTAL_ALIGNMENT_RIGHT),
 		}
-		y += 21.0
+		y += INTERLIGNE
 	tenue = TenueMon.new(partie, 6, 52.0, false)
-	tenue.position = Vector2(12, 202)
+	tenue.position = Vector2(12, 218)
 	tenue.inventaire.connect(voir_inventaire.emit)
 	_identite.add_child(tenue)
 
@@ -175,7 +184,7 @@ func _construire_lignee() -> void:
 	_lignee.add_child(_etoiles)
 
 
-func _disposer() -> void:
+func disposer() -> void:
 	_colonne_marques.position = Vector2.ZERO
 	competences.size = Vector2(118, 34)
 	competences.position = Vector2(GAUCHE - competences.size.x, 0)
@@ -186,59 +195,67 @@ func _disposer() -> void:
 	_identite.size = Vector2(GAUCHE, HAUTEUR_ASPECT if _aspect else size.y - HAUT_CARTE)
 	var x := GAUCHE + ECART
 	var l := size.x - x
+	var haut := maxf(HAUT_LIGNEE, size.y - ECART - _apparence.get_combined_minimum_size().y - 20.0)
 	_lignee.position = Vector2(x, 0)
-	_lignee.size = Vector2(l, HAUT_LIGNEE)
+	_lignee.size = Vector2(l, haut)
 	_trait.size = _lignee.size
-	_aspects.position = Vector2(x, HAUT_LIGNEE + ECART)
-	_aspects.size = Vector2(l, size.y - HAUT_LIGNEE - ECART)
+	_aspects.position = Vector2(x, haut + ECART)
+	_aspects.size = Vector2(l, size.y - haut - ECART)
 	for i: int in 2:
 		var cadre := _cadre_stade(i)
 		stades[i].position = Vector2(cadre.position.x, cadre.end.y + 2)
-		stades[i].size = Vector2(cadre.size.x, 20)
+		stades[i].size = Vector2(cadre.size.x, 22)
 		_vignettes[i].cadrer(minf(cadre.size.y - 12, cadre.size.x * 0.94), Vector2(cadre.get_center().x, cadre.end.y - 6))
-	var debut := _debut_variantes()
-	var pas := (l - 8 - debut) / VARIANTES
-	_compte_variantes.position = Vector2(debut, 14)
-	_compte_variantes.size = Vector2(l - 10 - debut, 20)
-	_etoiles.position = Vector2(debut, 36)
-	_etoiles.size = Vector2(l - 8 - debut, 18)
+	# Le compte et les étoiles à gauche, une colonne par variante à droite.
+	var y := _haut_variantes()
+	var h := _lignee.size.y - y
+	var colonne := (l - LARGEUR_COMPTE - 24) / VARIANTES
+	_compte_variantes.position = Vector2(12, y + h * 0.5 - 24)
+	_compte_variantes.size = Vector2(LARGEUR_COMPTE - 12, 22)
+	_etoiles.position = Vector2(12, y + h * 0.5 + 2)
+	_etoiles.size = Vector2(LARGEUR_COMPTE - 12, 18)
 	for i: int in VARIANTES:
-		var centre := debut + pas * (i + 0.5)
+		var centre := LARGEUR_COMPTE + 12 + colonne * (i + 0.5)
 		# Au stade 2, l'engin élargit le dessin : il garde sa colonne.
-		_vignettes[2 + i].cadrer(minf(84, pas * (0.82 if _montre.get("stade", 1) == 2 else 1.0)), Vector2(centre, 150))
-		variantes[i].position = Vector2(centre - pas * 0.5, 166)
-		variantes[i].size = Vector2(pas, 20)
+		_vignettes[2 + i].cadrer(minf(h - 40, colonne * (0.82 if _montre.get("stade", 1) == 2 else 1.0)), Vector2(centre, y + h - 32))
+		variantes[i].position = Vector2(centre - colonne * 0.5, y + h - 28)
+		variantes[i].size = Vector2(colonne, 20)
 	_placer_seuil()
 	_trait.queue_redraw()
 
 
-func _debut_variantes() -> float:
-	return _lignee.size.x * 0.6
+## Les stades prennent les six dixièmes de ce qui reste sous les libellés.
+func _haut_stades() -> float:
+	return (_lignee.size.y - MARGES_LIGNEE) * 0.6
+
+
+func _haut_variantes() -> float:
+	return 12 + _haut_stades() + 34
 
 
 func _cadre_stade(i: int) -> Rect2:
-	var cote := minf(134, (_debut_variantes() - 26 - 40) * 0.5)
-	return Rect2(12 if i == 0 else _debut_variantes() - 14 - cote, 34, cote, 130)
+	var largeur := (_lignee.size.x - 24 - ECART_STADES) * 0.5
+	return Rect2(12 + i * (largeur + ECART_STADES), 12, largeur, _haut_stades())
 
 
 func _placer_seuil() -> void:
 	var milieu := (_cadre_stade(0).end.x + _cadre_stade(1).position.x) * 0.5
-	_seuil.position = Vector2(milieu - _seuil.size.x * 0.5, 8)
+	_seuil.position = Vector2(milieu - _seuil.size.x * 0.5, _cadre_stade(0).get_center().y - 38)
 
 
-## Les deux stades reliés, l'actuel dans son cadre jaune ; les variantes derrière un filet.
+## Les deux stades reliés, l'actuel dans son cadre jaune ; les variantes sous un filet.
 func _peindre_lignee() -> void:
 	var actuel: int = _montre.get("stade", 1)
 	for i: int in 2:
 		var cadre := _cadre_stade(i)
 		var bord := Style.JAUNE if i + 1 == actuel else Color.TRANSPARENT
 		_trait.draw_style_box(Style.boite(Style.METIERS_PALES.get(_puce.metier, Style.RAIL_BARRE), bord, 4, 20, 0, 0), cadre)
-	var a := _cadre_stade(0).end + Vector2(4, -65)
-	var b := Vector2(_cadre_stade(1).position.x - 4, a.y)
+	var a := Vector2(_cadre_stade(0).end.x + 10, _cadre_stade(0).get_center().y)
+	var b := Vector2(_cadre_stade(1).position.x - 10, a.y)
 	Lisse.ligne(_trait, a, b, Style.ENCRE, 3)
 	Lisse.polyligne(_trait, PackedVector2Array([b + Vector2(-7, -6), b, b + Vector2(-7, 6)]), Style.ENCRE, 3)
-	var x := _debut_variantes() - 3
-	Lisse.ligne(_trait, Vector2(x, 18), Vector2(x, _lignee.size.y - 18), Style.RAIL_BARRE, 2)
+	var y := _haut_variantes()
+	Lisse.ligne(_trait, Vector2(18, y), Vector2(_lignee.size.x - 18, y), Style.RAIL_BARRE, 2)
 
 
 ## Relu chaque seconde : les images ne se rechargent que pour un autre Mon.
@@ -248,7 +265,7 @@ func montrer(c: Dictionary, titre: String, role: String) -> void:
 	var liee := partie.steam.liee(c.uid)
 	if _aspect != liee:
 		_aspect = liee
-		_disposer()
+		disposer()
 	_puce.metier = partie.metier(c) if not liee else str(espece.metier)
 	nom.text = titre
 	Pose.ajuster(nom, 20)
@@ -352,7 +369,7 @@ func _actualiser_lignee(c: Dictionary, espece: Dictionary) -> void:
 		fiche.portrait = {"uid": 0, "stade": i + 1 if i < 2 else stade, "variante": variante,
 			"decalage_teinte": partie.decalage_teinte(espece, variante)}
 		_vignettes[i].montrer(fiche, CarteMon.Etat.OBTENUE if i < 2 or obtenues[i - 2] else CarteMon.Etat.INCONNUE)
-	_disposer()
+	disposer()
 
 
 ## Cinq dessins de 512 px : ils repartent avec la fiche.

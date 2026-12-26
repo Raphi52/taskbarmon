@@ -161,7 +161,7 @@ func test_marge_du_niveau_dans_le_lisere_dore() -> void:
 	jeu._sur_sauvage_apparue({"espece": "ornisoc", "niveau": 3})
 	for code: String in Reglages.Langues.CODES:
 		Reglages.Langues.choisir(code)
-		# La pointe du 7 descend encore un pixel sous le 5 dans Georgia.
+		# La pointe du 7 descend encore un pixel sous le 5.
 		var texte := Reglages.Langues.texte("AVENTURE_NIVEAU", [7]) + "  1/5"
 		var encre := _encre_du_titre(texte, taille)
 		verifier(encre.has_area(), code + " : glyphes du niveau")

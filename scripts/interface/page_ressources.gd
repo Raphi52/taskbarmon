@@ -15,7 +15,6 @@ const ECART := BilanRetour.ECART
 ## Essences, couveuses, carburant : avec deux écarts, la largeur des quatre cartes.
 const LARGEURS_BAS := [240, 416, 390]
 
-var page_refaite := true
 var partie: Partie
 var titre: Label
 var oeuf := Label.new()

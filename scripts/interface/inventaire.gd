@@ -17,8 +17,6 @@ const Village := preload("res://scripts/interface/village.gd")
 const Carnet := preload("res://scripts/interface/carnet_voyage.gd")
 const Pose := preload("res://scripts/interface/pose.gd")
 
-## La page occupe tout le panneau (scripts/interface/panneau.gd, ZONE_PAGE).
-var page_refaite := true
 
 const COLONNES := 8
 const RANGEES := 3

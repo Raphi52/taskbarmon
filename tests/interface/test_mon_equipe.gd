@@ -226,8 +226,10 @@ func test_modifier_ailleurs_ne_rejoue_pas_les_anciens_choix() -> void:
 	var e := vue.expedition
 	cas._cliquer(vue._boutons_onglets[Panneau.Onglet.EXPEDITION])
 	cas._cliquer(e._boutons.precedente)
-	cas._cliquer(e._boutons.recolte1)
 	cas._cliquer(e._boutons.modifier)
+	_clic(cas, "place1")
+	_clic(cas, "recolte")
+	verifier_egal(t.priorites, {2: "recolte"}, "rôle en attente avant le changement au village")
 	verifier(cas.p.choisir_aventuriers([3, 1]), "nouveau groupe depuis le village")
 	_clic(cas, "appliquer")
 	verifier_egal([t.equipe, cas.p.aventuriers, t.priorites], [[3, 1], [3, 1], {}], "refus au dernier instant")

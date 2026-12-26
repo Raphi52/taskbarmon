@@ -37,7 +37,7 @@ CARNET_PREPARER,Set up a repeat · Map %d,Préparer la boucle · Carte %d,准备
 CARNET_CHANGER,%s → Map %d · Replace your choice?,%s → Carte %d · Remplacer ce choix ?,%s → 第 %d 关 · 确认更改？
 CARNET_CONFIRMER,Switch to map %d,Choisir la carte %d,改为第 %d 关
 CARNET_AVANCER,Auto-advance,Progression,自动闯关
-CARNET_VALIDER,Review your team before applying changes.,Vérifie ton équipe avant de lancer.,可先调整队伍，确认后再出发。
+CARNET_VALIDER,Review your team before setting out.,Vérifie ton équipe avant de lancer.,可先调整队伍，确认后再出发。
 CARNET_EN_COURS,Already repeating · Adjust your team,Boucle en cours · Ajuster l’équipe,正在重复挑战 · 调整队伍
 CARTE_MINE_MIEL,Honey Mine,Mine de miel,蜂蜜矿场
 CARTE_FORGE_LUCIOLES,Firefly Forge,Forge aux lucioles,萤火锻炉
@@ -76,7 +76,7 @@ EXP_EN_ROUTE,In progress,En route,远征中
 EXP_FILON,Gathering…,Récolte en cours,正在采集
 EXP_SANS_RESIDENT,Your team supplies the village. Fight for faster wins or gather for more loot.,Sans résident · Seule l'équipe récolte,村庄暂无工人 · 仅远征队采集
 EXP_AVANCER,Auto-advance · %d,Avancer · %d,继续闯关 · %d
-EXP_LANCER,Apply changes,Lancer,出发
+EXP_LANCER,Set out,Lancer,出发
 EXP_EN_COURS,Now · Map %d · %s %s/%s,En cours · %d · %s %s/%s,进行中 · %d · %s %s/%s
 EXP_REPOS,Resting %d s · Next up: map %d,Repos %d s · Carte suivante %d,休息 %d 秒 · 下一关 %d
 EXP_PREMIER,Win this fight to earn loot,Premier butin après le combat,战斗结束后获得首份战利品
@@ -148,7 +148,7 @@ RETOUR_PLAFOND,Time credited · %s (limit reached),Temps crédité · %s (plafon
 RETOUR_HEURES,%d h,%d h,%d小时
 RETOUR_MINUTES,%d min,%d min,%d分钟
 RETOUR_NAISSANCES,Eggs hatched · %d,Naissances · %d,孵化数量 · %d
-RETOUR_NET,Net change after incubator costs,Variation nette après les frais de couveuse,库存净变化（已扣除孵化消耗）
+RETOUR_NET,Net change after eggs and upgrades,Variation nette après œufs et améliorations,库存净变化（已扣除孵化和升级消耗）
 RETOUR_PRET,Upgrade available · %s %s,Amélioration disponible · %s %s,可升级 · %s %s
 RETOUR_TAMPONS,Review your travel stamps,Consulte tes tampons de voyage,查看旅行印章
 METIER_MINE,Miner,Mineur,矿工
@@ -373,7 +373,7 @@ VILLAGE_DERNIER,Send another Mon out first.,Envoie un autre aventurier avant de 
 VILLAGE_PLEIN,No free slots. Move a worker or upgrade.,Complet. Libère une place ou agrandis le bâtiment.,已满。请腾出空位或升级。
 VILLAGE_TRIO,Swap a Mon in Expedition.,Remplace un Mon dans Expédition.,在远征页替换一只伙伴。
 VILLAGE_TRAVAIL,Leave at least one worker in the village.,Garde un travailleur au village.,村庄至少需要一只伙伴工作。
-VILLAGE_GUIDE,"Click a Mon to open its menu, or drag it to a job.","Clique sur un Mon pour ouvrir son menu, ou glisse-le sur un bâtiment.",点击伙伴打开菜单，或将它拖到建筑上。
+VILLAGE_GUIDE,"Click a Mon to open its menu, or drag it to a job.","Clique sur un Mon pour son menu, ou glisse-le.",点击伙伴打开菜单，或将它拖到建筑上。
 MENU_OUVRIR,Menu,Menu,菜单
 MENU_FICHE,Profile,Fiche,档案
 MENU_ENVOYER,Send to,Envoyer à,派往
@@ -551,6 +551,8 @@ MAITRISE_TITRE,Village Mastery · Rank %d · +%d%%,Maîtrise du Village · Rang 
 MAITRISE_JAUGE,%s / %s points to rank %d,%s / %s points vers le rang %d,%s / %s 点，升至%d阶
 MAITRISE_AUTO,Overflow >%d%% auto,Trop-plein >%d %% auto,溢出>%d%%自动
 MAITRISE_AIDE,On: anything that would fill a village stock past 80% feeds Mastery instead (+1% output and XP per rank).,Allumé : ce qui dépasserait 80 % d’un stock du village nourrit la Maîtrise (+1 % de production et d’XP par rang).,开启后：村庄库存超过80%的部分转入精通（每阶产量和经验+1%）。
+TOUT_SEUL,Hands-free,Tout seul,自动经营
+TOUT_SEUL_AIDE,"On: buildings upgrade themselves as soon as they are affordable, always keeping enough for the next egg, and the overflow feeds Mastery.","Allumé : les bâtiments s’améliorent seuls dès que le prix est payable, en gardant de quoi payer le prochain œuf, et le trop-plein nourrit la Maîtrise.",开启后：资源足够时建筑自动升级，始终保留下一颗蛋的费用，溢出部分转入精通。
 RESSOURCES_PERTE_HEURE,-%s/h,-%s/h,-%s/小时
 RESSOURCES_DEBIT,Output +%s/h · Fuel %s/h,Production +%s/h · Carburant %s/h,产出 +%s/小时 · 燃料 %s/小时
 RESSOURCES_PLAFOND,max %s,max %s,上限 %s

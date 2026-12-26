@@ -183,7 +183,7 @@ func _composer() -> void:
 	actualiser()
 
 
-## Expédition utilise la même validation avant de confirmer simultanément la carte.
+## Seule validation du groupe : Expédition montre ce brouillon et ne confirme que la carte.
 func appliquer() -> bool:
 	if not synchroniser():
 		return false

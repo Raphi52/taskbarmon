@@ -1,6 +1,8 @@
 ## Ancien départ du jeu : trois Mons et trois places d'équipe. Décor des tests dont le sujet n'est pas le départ :
 ## leurs mesures (durées, stocks, records) ont été prises avec lui. Le vrai départ, un seul Mon et Renfort dans
 ## l'arbre du village, est vérifié par tests/jeu/test_places_equipe.gd.
+## « Tout seul » y est éteint : le village ne dépense rien pendant une mesure. Allumé, comme au vrai départ, il est
+## vérifié par tests/jeu/test_tout_seul.gd.
 extends RefCounted
 
 const DEPART := {"especes": ["bouloche", "patatou", "bricolin"],
@@ -14,14 +16,17 @@ const TALENTS := {"renfort": 2}
 static func nouvelle(partie: RefCounted) -> void:
 	partie.reglages.depart = DEPART.duplicate(true)
 	partie.nouvelle()
+	partie.activer_tout_seul(false)
 	partie._talents_village.offrir_places()
 	partie.automatique()
 
 
 ## Partie que le jeu vient d'ouvrir lui-même (scenes/bande.tscn). Neuve, elle reçoit les deux Mons qui manquent,
-## comme à l'ancien départ ; relue, elle garde ses Mons. Les deux suivent les réglages de départ du décor.
+## comme à l'ancien départ ; relue, elle garde ses Mons. Les deux suivent les réglages de départ du décor,
+## « Tout seul » éteint.
 static func completer(partie: RefCounted) -> void:
 	partie.reglages.depart = DEPART.duplicate(true)
+	partie.activer_tout_seul(false)
 	if partie.creatures.size() != 1:
 		return
 	partie.trouver(1).priorite = DEPART.priorites.bouloche

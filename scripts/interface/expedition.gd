@@ -1,5 +1,6 @@
-## La destination et le carnet restent ici. La composition et les priorités sont
-## celles de Mon équipe, y compris pendant la comparaison des parcours.
+## La destination, le bâtiment à améliorer, la prévision et le carnet restent ici.
+## La composition et les rôles se règlent et se confirment dans Mon équipe seulement :
+## son brouillon est montré et comparé ici, « Lancer » ne confirme que la carte.
 ## Ordre de lecture : la carte visée à gauche, puis l'équipe, sa prévision et le bouton jaune ; en bas, plus discrets,
 ## le bâtiment à améliorer et le carnet.
 extends Control
@@ -29,7 +30,6 @@ const HAUTEUR_AVEC_PALIER := 206.0
 const PANORAMA := 1200.0 / 602.0
 const MonEquipe := preload("res://scripts/interface/mon_equipe.gd")
 const Pousse := preload("res://scripts/interface/pousse.gd")
-const ROLES := MonEquipe.ROLES
 
 var partie: Partie
 var reglages: Reglages
@@ -237,22 +237,18 @@ func _choisir_place(i: int) -> void:
 	actualiser()
 
 
-func _priorite(i: int, role: String) -> void:
-	groupe.priorite(i, role)
-	actualiser()
-
-
 func _lancer() -> void:
 	var a := partie.aventure
-	if _destination > a.cartes_ouvertes(_palier) or not groupe.appliquer():
+	if _destination < 0 or _destination > a.cartes_ouvertes(_palier):
 		actualiser()
 		return
 	if _destination == 0:
 		a.reprendre_progression()
-	elif _destination > 0:
+	else:
 		a.choisir_carte(_destination, _palier)
+	_destination = -1
 	modification.emit()
-	_annuler()
+	actualiser()
 
 
 func _bouton(id: String, cadre: Rect2, action: Callable, taille := 14) -> Button:
@@ -365,7 +361,7 @@ func _construire_equipe() -> void:
 	for i: int in 3:
 		var x := 510 + 224 * i
 		var id := "place%d" % i
-		var b := _bouton(id, Rect2(x, 108, 216, 122), _choisir_place.bind(i))
+		var b := _bouton(id, Rect2(x, 108, 216, 162), _choisir_place.bind(i))
 		b.toggle_mode = true
 		for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var cadre := Style.boite(Style.PLACE_SURVOL if etat.contains("hover") else Style.PLACE, Style.JAUNE,
@@ -374,20 +370,14 @@ func _construire_equipe() -> void:
 		Pousse.relier(b, func() -> int: return equipe[i] if i < equipe.size() else 0)
 		var fond := Style.Vedette.new(16.0)
 		fond.position = Vector2(8, 8)
-		fond.size = Vector2(88, 74)
+		fond.size = Vector2(96, 106)
 		b.add_child(fond)
 		_portraits["fond%d" % i] = fond
-		_portraits[id] = MonEquipe.portrait(b, Vector2(52, 77), 1.7)
+		_portraits[id] = MonEquipe.portrait(b, Vector2(56, 107), 2.4)
 		_portraits[id].avec_ombre = false
-		_texte("nom%d" % i, Rect2(x + 102, 120, 110, 24), 15, 800)
-		_texte("niveau%d" % i, Rect2(x + 102, 144, 110, 22), 13, 700, Style.SECONDAIRE)
-		_texte("forces%d" % i, Rect2(x + 24, 190, 168, 38), 13, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
-		var roles: Array[String] = []
-		var actions: Array[Callable] = []
-		for role: String in ROLES:
-			roles.append(role + str(i))
-			actions.append(_priorite.bind(i, role))
-		_portraits["roles%d" % i] = _capsule(Rect2(x, 236, 216, 34), 105, roles, actions)
+		_texte("nom%d" % i, Rect2(x + 110, 134, 102, 24), 15, 800)
+		_texte("niveau%d" % i, Rect2(x + 110, 158, 102, 22), 13, 700, Style.SECONDAIRE)
+		_texte("forces%d" % i, Rect2(x + 24, 226, 168, 38), 13, 700, Style.ENCRE, HORIZONTAL_ALIGNMENT_CENTER)
 	_bouton("fiche", Rect2(510, 280, 216, 34), func() -> void: voir_fiche.emit(equipe[place]))
 	_bouton("modifier", Rect2(734, 280, 440, 34), voir_equipe.emit)
 
@@ -704,13 +694,15 @@ func _actualiser_carte(cible: int) -> void:
 	_ajuster("avancer", 13)
 	_boutons.rester.set_pressed_no_signal(cible > 0 and carte.accessible)
 	_boutons.avancer.set_pressed_no_signal(cible == 0)
-	# L'équipe joue dès la première seconde. Seul un changement attend confirmation.
-	var en_route: bool = _boutons.annuler.disabled
+	# L'équipe joue dès la première seconde. Seul un changement de carte attend confirmation.
+	var en_route := _destination == -1
 	Style.desactiver(_boutons.lancer, not carte.accessible or en_route)
-	var verbe := "EXP_EN_ROUTE" if en_route else "EXP_LANCER"
-	_boutons.lancer.text = "%s\n%s" % [Langues.texte(verbe if carte.accessible else "EXP_VERROU"),
-		_boutons.rester.text + " · " + str(numero) if cible > 0 and carte.accessible else
-		(_boutons.avancer.text if carte.accessible else acces)]
+	# Le mode choisi se lit sur « Récolter en boucle » et « Avancer » : ici, la carte concernée.
+	var depart := Langues.texte("CARNET_CARTE", [numero])
+	if ascension > 1:
+		depart = Affichage.sigle(ascension) + " · " + depart
+	_boutons.lancer.text = "%s\n%s" % ([Langues.texte("EXP_EN_ROUTE" if en_route else "EXP_LANCER"), depart]
+		if carte.accessible else [Langues.texte("EXP_VERROU"), acces])
 	var nom := Langues.ressource(partie.ressource_du_poste(a.cible.poste)) if a.cible.type == "ressource" \
 		else Langues.nom_espece(partie.especes[a.cible.espece])
 	_textes.actuel.text = Langues.texte("EXP_EN_COURS", [a.niveau, nom, a.restant, a.cible.total])
@@ -745,18 +737,13 @@ func _actualiser_equipe() -> void:
 		_portraits["fond%d" % i].visible = not libre
 		for cle: String in ["nom", "niveau", "forces"]:
 			_textes[cle + str(i)].visible = not libre
-		for role: String in ROLES:
-			var choix: Button = _boutons[role + str(i)]
-			choix.visible = not libre
-			_portraits["roles%d" % i].visible = not libre
-			choix.text = Langues.texte(ROLES[role])
 		if libre:
 			continue
 		var c := partie.trouver(equipe[i])
 		var role := groupe.role_de(c)
 		var forces := partie.forces_aventure(c, role)
 		groupe.habiller(_portraits[id], c)
-		MonEquipe._cadrer(_portraits[id], Vector2(92, 80))
+		MonEquipe._cadrer(_portraits[id], Vector2(100, 112))
 		_portraits["fond%d" % i].montrer(partie.metier(c), partie.steam.portrait(c).variante)
 		_textes["nom%d" % i].text = groupe.nom(c)
 		Pose.ajuster_nom(_textes["nom%d" % i], 15)
@@ -764,8 +751,6 @@ func _actualiser_equipe() -> void:
 		_textes["forces%d" % i].text = "%s %s%s\n%s %s%s" % [
 			Village.nom("combat"), Langues.nombre(forces.combat, 1), Village.baisse_du_role(partie, role, "combat"),
 			Village.nom(specialite), Langues.nombre(forces[specialite], 1), Village.baisse_du_role(partie, role, specialite)]
-		for choix: String in ROLES:
-			_boutons[choix + str(i)].set_pressed_no_signal(choix == role)
 	_textes.equipe.text = groupe.resume()
 	_ajuster("equipe", 17)
 	groupe.afficher_etat(_textes.etat)

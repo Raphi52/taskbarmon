@@ -600,6 +600,11 @@ func _depenser_les_gains(p: Partie) -> void:
 		var offre := p.village.amelioration(poste)
 		if not offre.is_empty() and not p.peut_payer(offre.cout):
 			verifier(not p.ameliorer(poste), "%s palier long refusé sans dette" % poste)
+	# Une équipe de passage arrive au hasard et retient ses adversaires : la nurserie les prend après le duel.
+	for seconde: int in 120:
+		if "duel" not in [p.refus_parent(4), p.refus_parent(5)]:
+			break
+		_avancer()
 	verifier(p.reproduire(4, 5), "les deux premières captures peuvent rejoindre la nurserie")
 	for stock: float in p.ressources.values():
 		verifier(stock >= 0.0, "pas de dette")

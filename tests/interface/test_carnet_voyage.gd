@@ -40,6 +40,20 @@ func _touche(touche: Key) -> void:
 	cas._disposer(vue)
 
 
+## Les rôles se règlent dans Mon équipe. Le brouillon revient avec le joueur dans Expédition.
+func _role(role: String, i: int) -> void:
+	_clic(vue.expedition._boutons.modifier)
+	_clic(vue.mon_equipe._boutons["place%d" % i])
+	_clic(vue.mon_equipe._boutons[role])
+	_clic(vue.mon_equipe._boutons.expedition)
+
+
+func _appliquer() -> void:
+	_clic(vue.expedition._boutons.modifier)
+	_clic(vue.mon_equipe._boutons.appliquer)
+	_clic(vue.mon_equipe._boutons.expedition)
+
+
 func test_acces_des_la_premiere_seconde() -> void:
 	_debut()
 	var avant := p.vers_dict()
@@ -168,6 +182,7 @@ func test_composer_et_revenir_sans_ecraser_le_brouillon() -> void:
 	_clic(livre._preparer)
 	verifier_egal([e.equipe, e.priorites, e.place, e._destination], [choix[0], choix[1], choix[2], 1], "seule la destination change")
 	verifier_egal(p.vers_dict(), avant, "toujours aucune application ni dépense")
+	_appliquer()
 	_clic(e._boutons.lancer)
 	verifier_egal([p.aventuriers, p.aventure.carte_ciblee], [choix[0], 1], "boucle et équipe appliquées")
 	verifier_egal(p.trouver(p.aventuriers[1]).priorite, "recolte", "priorité du remplaçant")
@@ -184,10 +199,11 @@ func test_carte_choisie_record_obtenu_et_reouverture_depuis_la_sauvegarde() -> v
 	_clic(livre._cartes[0])
 	_clic(livre._preparer)
 	verifier(e._boutons.rester.button_pressed and not e._boutons.lancer.disabled, "répétition proposée")
-	_clic(e._boutons.recolte1)
-	_clic(e._boutons.recolte2)
+	_role("recolte", 1)
+	_role("recolte", 2)
 	var prevu: Dictionary = p.prevoir_cartes(e.equipe, e.priorites).cartes[1]
 	verifier_egal(p.vers_dict(), avant, "aucun achat ni choix appliqué")
+	_appliquer()
 	_clic(e._boutons.lancer)
 	verifier_egal(p.aventure.carte_ciblee, 1, "répétition de la bonne carte")
 	_clic(e._boutons.carnet)
@@ -284,8 +300,8 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 	jusqu_au_boss(p, 9)
 	verifier_egal(p.aventure.niveau, 10, "Pic ouvert, dixième victoire encore à gagner")
 	e.actualiser()
-	_clic(e._boutons.recolte1)
-	_clic(e._boutons.recolte2)
+	_role("recolte", 1)
+	_role("recolte", 2)
 	_clic(e._boutons.carnet)
 	var livre := e.carnet
 	_clic(livre._cartes[9])
@@ -309,8 +325,9 @@ func test_priorites_reelles_repli_et_trophee_apres_le_dernier_tour() -> void:
 		if etape == 1:
 			for uid: int in [2, 3]:
 				verifier(p.retirer(uid) and p.equiper(uid, ids[uid + 1]), "paniers")
-			_clic(e._boutons.recolte1)
-			_clic(e._boutons.recolte2)
+			_role("recolte", 1)
+			_role("recolte", 2)
+			_appliquer()
 		for n: int in range(1, 11):
 			e.actualiser()
 			_clic(e._boutons.carnet)

@@ -41,6 +41,7 @@ var maitrise := PanelContainer.new()
 var maitrise_titre := Label.new()
 var maitrise_barre := ProgressBar.new()
 var maitrise_auto := CheckButton.new()
+var tout_seul := CheckButton.new()
 var _dernier_achat := ""
 var _achat: Array[int] = []
 ## Essai de la couveuse dorée sans l'avoir : seulement dans ce paysage, oublié en quittant la page.
@@ -83,9 +84,9 @@ func _init(p: Partie) -> void:
 	partie = p
 	add_theme_constant_override("separation", 0)
 	tout_auto.pressed.connect(_automatique)
-	# Ce qu'il faut faire à gauche, ce que l'on vise à droite, dans le ciel au-dessus des toits.
+	# Ce qu'il faut faire à gauche, ce que l'on vise puis « Tout seul » à droite, dans le ciel au-dessus des toits.
 	var conseils := HBoxContainer.new()
-	conseils.custom_minimum_size.y = 24
+	conseils.custom_minimum_size.y = 32
 	add_child(conseils)
 	for texte: Label in [aide, _effet]:
 		Style.pastille(texte, Color(Style.BLANC, 0.94), Style.ENCRE)
@@ -93,15 +94,18 @@ func _init(p: Partie) -> void:
 	aide.size_flags_horizontal = SIZE_EXPAND | SIZE_SHRINK_BEGIN
 	_effet.hide()
 	_effet.add_theme_color_override("font_color", Style.REUSSITE_TEXTE)
+	tout_seul.name = "ToutSeul"
+	Style.interrupteur(tout_seul, 13)
+	for etat: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		tout_seul.add_theme_stylebox_override(etat, Style.boite(Color(Style.BLANC, 0.94), Color.TRANSPARENT, 0, 14, 10, 0))
+	tout_seul.toggled.connect(_basculer_tout_seul)
+	conseils.add_child(tout_seul)
 	add_child(paysage)
 	paysage.couveuse.pressed.connect(_changer_couveuse)
 	paysage.marche.pressed.connect(marche_demande.emit)
-	var marge := MarginContainer.new()
-	marge.add_theme_constant_override("margin_top", 8)
-	add_child(marge)
 	var bas := VBoxContainer.new()
 	bas.add_theme_constant_override("separation", 6)
-	marge.add_child(bas)
+	add_child(bas)
 	var fond := PanelContainer.new()
 	fond.custom_minimum_size.y = 66
 	fond.add_theme_stylebox_override("panel", carte(12, 6))
@@ -187,17 +191,21 @@ func _construire_maitrise(rangee: HBoxContainer) -> void:
 	maitrise_barre.mouse_filter = MOUSE_FILTER_PASS
 	ligne.add_child(maitrise_barre)
 	maitrise_auto.name = "TropPlein"
-	maitrise_auto.add_theme_font_size_override("font_size", 13)
-	for couleur: String in ["font_color", "font_pressed_color", "font_focus_color", "font_hover_color", "font_hover_pressed_color"]:
-		maitrise_auto.add_theme_color_override(couleur, Style.ENCRE)
-	maitrise_auto.add_theme_stylebox_override("focus", Style.boite(Color.TRANSPARENT, Style.INFO, 3, 8, 0, 0))
 	maitrise_auto.toggled.connect(_basculer_maitrise)
+	Style.interrupteur(maitrise_auto, 13)
 	ligne.add_child(maitrise_auto)
 
 
 ## Zéro clic obligatoire : une fois allumé, le trop-plein part seul à la Maîtrise (scripts/jeu/partie.gd, _credit).
 func _basculer_maitrise(actif: bool) -> void:
 	partie.activer_maitrise_auto(actif)
+	_actualiser_maitrise()
+	modification.emit()
+
+
+## Allumé dès le départ : les bâtiments s'améliorent sans clic (scripts/jeu/partie.gd, ameliorer_tout_seul).
+func _basculer_tout_seul(actif: bool) -> void:
+	partie.activer_tout_seul(actif)
 	_actualiser_maitrise()
 	modification.emit()
 
@@ -212,7 +220,12 @@ func _actualiser_maitrise() -> void:
 	maitrise_barre.tooltip_text = Langues.texte("MAITRISE_JAUGE", [floori(c.jauge), roundi(cout), c.rang + 1])
 	maitrise_auto.text = Langues.texte("MAITRISE_AUTO", [roundi(c.seuil() * 100)])
 	maitrise_auto.tooltip_text = Langues.texte("MAITRISE_AIDE")
-	maitrise_auto.set_pressed_no_signal(c.maitrise_auto)
+	maitrise_auto.set_pressed_no_signal(c.trop_plein())
+	# Compris dans « Tout seul » : montré allumé, il retrouve son propre choix quand « Tout seul » s'éteint.
+	Style.desactiver(maitrise_auto, c.tout_seul)
+	tout_seul.text = Langues.texte("TOUT_SEUL")
+	tout_seul.tooltip_text = Langues.texte("TOUT_SEUL_AIDE")
+	tout_seul.set_pressed_no_signal(c.tout_seul)
 
 
 ## Coût d'un palier : la ressource du bâtiment, puis la secondaire dès le niveau 5 (donnees/equilibrage.json).

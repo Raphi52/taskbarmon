@@ -445,7 +445,7 @@ func _apres_credit(avant: float, quantite: float, ressource: String = "") -> flo
 ## Maîtrise au lieu d'être perdu au plafond. Un ancien stock au-dessus du seuil reste dépensable.
 ## Rend {apres, maitrise}, sans rien changer : la projection d'aventure s'en sert aussi.
 func _credit(avant: float, quantite: float, ressource: String) -> Dictionary:
-	if quantite > 0.0 and carburant.maitrise_auto and village.poste_de_ressource(ressource) != "":
+	if quantite > 0.0 and carburant.trop_plein() and village.poste_de_ressource(ressource) != "":
 		var seuil := _quantite(plafond_ressource(ressource) * carburant.seuil())
 		var cible := _quantite(avant + quantite)
 		if cible > seuil:
@@ -522,6 +522,10 @@ func activer_festin(actif: bool) -> void:
 
 func activer_maitrise_auto(actif: bool) -> void:
 	carburant.maitrise_auto = actif
+
+
+func activer_tout_seul(actif: bool) -> void:
+	carburant.tout_seul = actif
 
 
 func choisir_surchauffe(niveau: int) -> bool:
@@ -942,7 +946,7 @@ func prevoir_cartes(equipe: Array = aventuriers, priorites: Dictionary = {}, pal
 		"plafond_stock": reglages.get("plafond_stock", INF), "revenus_constants": true,
 		"gains_du_trio_seul": true, "depenses": false, "festin": festin_actif(),
 		"surchauffe": 1 if _pas_surchauffe(1.0, _vitesse_couveuse(true)).is_empty() else carburant.surchauffe,
-		"trop_plein": carburant.maitrise_auto, "maitrise_rang": carburant.rang}
+		"trop_plein": carburant.trop_plein(), "maitrise_rang": carburant.rang}
 	return projet
 
 
@@ -1330,6 +1334,7 @@ func _travailler_et_couver(secondes: float, ouvert: bool) -> void:
 		# La place vide se paie à l'instant où le dernier ingrédient arrive, même en fin de pas.
 		if vide and pas >= attente:
 			_pondre(cout, duree)
+	ameliorer_tout_seul()
 
 
 static func _avancer_oeuf(o: Dictionary, pas: float, vitesse: float) -> bool:
@@ -1572,6 +1577,28 @@ func ameliorer(poste: String) -> bool:
 	village.niveaux[poste] += 1
 	affecter()
 	return true
+
+
+## « Tout seul » : achète chaque amélioration payable, le bâtiment le moins avancé d'abord. Chaque ressource
+## dépensée garde le prix du prochain œuf de chaque couveuse : le village ne retarde jamais une naissance.
+func ameliorer_tout_seul() -> void:
+	if not carburant.tout_seul:
+		return
+	var oeuf: Dictionary = reglages.get("couveuse", {}).get("cout", {})
+	while true:
+		var choix := ""
+		for id: String in village.niveaux:
+			if choix != "" and village.niveaux[id] >= village.niveaux[choix]:
+				continue
+			var cout: Dictionary = village.amelioration(id).get("cout", {})
+			if cout.is_empty():
+				continue
+			for nom: String in cout:
+				cout[nom] += float(oeuf.get(nom, 0.0)) * places_couveuse()
+			if peut_payer(cout):
+				choix = id
+		if choix == "" or not ameliorer(choix):
+			return
 
 
 func fabriquer(recette: String, nombre := 1) -> bool:

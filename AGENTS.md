@@ -67,6 +67,10 @@ jour ; on ne retarde pas le reste pour lui.
 - Dépôt git **privé** (jamais public : le code montrerait aux robots les règles du marché). Aucune clé ni secret commité.
 - Plusieurs agents travaillent ici en même temps : commit de ses seuls chemins (`git commit -- <chemins>`), jamais de
   `git add -A`, de `reset --hard`, de `stash` ni de `checkout --` sur le travail des autres.
+- **Deux machines** développent ce jeu et ne se voient que par GitHub. Avant un gros lot : `git fetch`, puis partir de
+  `origin/main` ; à la fin, envoyer tout de suite. Un commit entré dans le `main` d'un poste sans partir en ligne bloque
+  ensuite tous les envois de ce poste : réunir les deux versions dans une copie séparée, tester, refaire `git fetch`,
+  puis pousser sans `--force`.
 - Chaque fonctionnalité a un test qui tourne sans écran (`--headless`) ; une modification d'écran se prouve par une
   capture lue.
 - La suite entière (`lancer-tests.ps1` sans `-Cible`) attend son tour : une à la fois sur le poste, le contrôle d'envoi

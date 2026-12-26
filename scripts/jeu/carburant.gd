@@ -9,8 +9,11 @@
 ## - 2e couveuse : déblocable une fois, contre un palier de ressources.
 ## - Trop-plein (interrupteur) : ce qui dépasserait 80 % du plafond d'une ressource du village va à la Maîtrise,
 ##   rang infini, +1 % de production du village et d'XP par rang.
+## - Tout seul (interrupteur, allumé dès le départ) : les bâtiments s'améliorent sans clic et le trop-plein est
+##   allumé. Éteint, le trop-plein suit son propre interrupteur.
 extends RefCounted
 
+var tout_seul := true
 var festin := false
 ## 1 = vitesse normale, sans consommation.
 var surchauffe := 1
@@ -33,6 +36,8 @@ func _init(regles: Dictionary) -> void:
 
 func depuis_dict(d: Variant) -> void:
 	var donnees: Dictionary = d if d is Dictionary else {}
+	# Une partie d'avant ce réglage s'allume aussi.
+	tout_seul = not is_same(donnees.get("tout_seul"), false)
 	festin = donnees.get("festin", false) == true
 	maitrise_auto = donnees.get("maitrise_auto", false) == true
 	couveuse_2 = donnees.get("couveuse_2", false) == true
@@ -46,8 +51,13 @@ func depuis_dict(d: Variant) -> void:
 
 
 func vers_dict() -> Dictionary:
-	return {"festin": festin, "surchauffe": surchauffe, "maitrise_auto": maitrise_auto, "couveuse_2": couveuse_2,
-		"rang": rang, "jauge": jauge, "verse": verse, "festin_niveau": festin_niveau}
+	return {"tout_seul": tout_seul, "festin": festin, "surchauffe": surchauffe, "maitrise_auto": maitrise_auto,
+		"couveuse_2": couveuse_2, "rang": rang, "jauge": jauge, "verse": verse, "festin_niveau": festin_niveau}
+
+
+## Le trop-plein part à la Maîtrise : par « Tout seul », ou par son propre interrupteur.
+func trop_plein() -> bool:
+	return tout_seul or maitrise_auto
 
 
 static func _nombre(valeur: Variant) -> float:

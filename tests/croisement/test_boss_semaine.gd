@@ -216,6 +216,7 @@ func test_caisse_presque_pleine_seul_le_gain_reel_est_compte() -> void:
 	_heure = LUNDI
 	var p := Partie.new()
 	p.nouvelle()
+	p.activer_tout_seul(false)
 	p.boss_semaine.horloge = _horloge
 	p.boss_semaine.depuis_dict(null)
 	var plafond: float = p.plafond_ressource("minerai")

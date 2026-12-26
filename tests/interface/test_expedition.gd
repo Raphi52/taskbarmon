@@ -35,6 +35,51 @@ func _clic(id: String) -> void:
 	cas._cliquer(b)
 
 
+## Les rôles se règlent dans Mon équipe. Le brouillon revient avec le joueur dans Expédition.
+func _role(role: String, i: int) -> void:
+	_clic("modifier")
+	cas._cliquer(vue.mon_equipe._boutons["place%d" % i])
+	cas._cliquer(vue.mon_equipe._boutons[role])
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
+
+
+func _appliquer() -> void:
+	_clic("modifier")
+	cas._cliquer(vue.mon_equipe._boutons.appliquer)
+	cas._cliquer(vue.mon_equipe._boutons.expedition)
+
+
+## Choix de Raphaël, 2026-12-25 : Expédition prépare la carte, Mon équipe seule règle et confirme le groupe.
+func test_roles_et_appliquer_restent_dans_mon_equipe_et_un_seul_avancer() -> void:
+	_debut()
+	var t := vue.mon_equipe
+	for code: String in Langues.CODES:
+		Langues.choisir(code)
+		for cle: String in ["EXP_AVANCER", "EXP_RESTER"]:
+			_clic("avancer" if cle == "EXP_AVANCER" else "rester")
+			vue.rafraichir()
+			var mode := Langues.texte(cle, [1] if cle == "EXP_AVANCER" else [])
+			var textes := e._preparation.find_children("*", "", true, false).filter(func(c: Node) -> bool:
+				return (c is Button or c is Label) and c.is_visible_in_tree())
+			verifier_egal(textes.filter(func(c: Control) -> bool: return mode in c.get("text")).size(), 1, code + " une seule fois : " + mode)
+			for interdit: String in ["EXP_COMBAT", "EXP_RECOLTE", "EQUIPE_APPLIQUER"]:
+				verifier(not textes.any(func(c: Control) -> bool: return c is Button and c.text == Langues.texte(interdit)),
+					code + " bouton réservé à Mon équipe : " + interdit)
+		_clic("modifier")
+		for id: String in ["combat", "recolte", "appliquer"]:
+			verifier(t._boutons[id].is_visible_in_tree(), code + " toujours dans Mon équipe : " + id)
+		cas._cliquer(t._boutons.expedition)
+	_role("recolte", 1)
+	var uid: int = p.aventuriers[1]
+	_clic("lancer")
+	verifier_egal([p.aventure.carte_ciblee, p.trouver(uid).priorite, e.priorites], [1, "combat", {uid: "recolte"}],
+		"lancer change la carte, le rôle attend toujours")
+	verifier(e._boutons.lancer.disabled and e._textes.etat.text == Langues.texte("EQUIPE_BROUILLON"), "équipe en attente annoncée")
+	_appliquer()
+	verifier_egal([p.trouver(uid).priorite, e.priorites], ["recolte", {}], "rôle confirmé dans Mon équipe")
+	_fin()
+
+
 func test_prix_long_ne_recouvre_pas_les_commandes() -> void:
 	_debut()
 	vue._basculer_guide()
@@ -117,7 +162,7 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 	for i: int in 3:
 		verifier_egal(e._portraits["place%d" % i].uid, p.aventuriers[i], "portrait de la vraie équipe")
 		if i > 0:
-			_clic("recolte%d" % i)
+			_role("recolte", i)
 		var attendu := p.prevoir_cartes(p.aventuriers, e.priorites)
 		var carte: Dictionary = attendu.cartes[1]
 		verifier_egal(e._textes.equipe.text, "Priorités · Combat %d + Récolte %d" % [2 - i, i + 1], "priorités en clair")
@@ -125,6 +170,7 @@ func test_mine_depuis_le_premier_combat_jusqu_au_palier_suivant() -> void:
 		verifier(e._textes.issue.text.contains("%d s" % carte.cycle), "tour avec repos")
 		verifier(e._textes.issue.text.contains("%d PV" % carte.vie_min), "survie au boss")
 		verifier_egal(p.vers_dict(), avant, "comparer ne change rien au jeu")
+	_appliquer()
 	_clic("lancer")
 	verifier_egal(p.aventure.carte_ciblee, 1, "boucle réellement lancée")
 	for uid: int in p.aventuriers:
@@ -332,7 +378,9 @@ func test_depart_automatique_et_choix_a_confirmer_sont_distincts() -> void:
 		vue.rafraichir()
 		verifier(e._boutons.lancer.disabled and e._boutons.lancer.text.begins_with(Langues.texte("EXP_EN_ROUTE")),
 			code + " aucune action nécessaire au départ")
-		_clic("recolte1")
+		_role("recolte", 1)
+		verifier(e._boutons.lancer.disabled, code + " l'équipe se confirme dans Mon équipe")
+		_clic("rester")
 		verifier(not e._boutons.lancer.disabled and e._boutons.lancer.text.begins_with(Langues.texte("EXP_LANCER")),
 			code + " confirmer le changement")
 		_clic("annuler")
@@ -360,11 +408,11 @@ func test_repli_au_pic_annonce_puis_explique() -> void:
 	p.avancer(a.repos, true)
 	verifier_egal([a.niveau, a.etape, a.repos], [10, 0, 0], "départ réel du Pic après le Volcan")
 	e.actualiser()
-	_clic("recolte1")
-	_clic("recolte2")
+	_role("recolte", 1)
+	_role("recolte", 2)
 	verifier(e._textes.prevision.text.contains("combat") and e._textes.issue.text.contains("Repli"),
 		"le joueur voit le risque et la solution avant de partir")
-	_clic("lancer")
+	_appliquer()
 	for seconde: int in 120:
 		p.avancer(1, true)
 		if a.repos > 0:
@@ -413,9 +461,9 @@ func test_anglais_renfort_evolue_et_atelier() -> void:
 	for ligne: Label in premier.find_children("*", "Label", true, false):
 		verifier(ligne.get_minimum_size().x <= ligne.size.x, "texte entier du renfort : %s" % ligne.text)
 		verifier(ligne.global_position.x + ligne.size.x <= second.global_position.x + second.size.x, "dans la largeur d’une carte : %s" % ligne.text)
+	verifier_egal(vue.mon_equipe._boutons.combat.text, "Fight", "action distincte de la statistique d’attaque")
 	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier_egal(e._textes.equipe.text, "Team focus · Fight: 2 · Gather: 1", "répartition du trio initial")
-	verifier_egal(e._boutons.combat1.text, "Fight", "action distincte de la statistique d’attaque")
 	_fin()
 
 
@@ -423,8 +471,8 @@ func test_carte_verrouillee_dans_la_prevision_de_mon_equipe() -> void:
 	_debut()
 	for i: int in 6:
 		_clic("suivante")
-	_clic("recolte1")
-	_clic("recolte2")
+	_role("recolte", 1)
+	_role("recolte", 2)
 	_clic("modifier")
 	var carte: Label = vue.mon_equipe._textes.carte
 	for code: String in Langues.CODES:
@@ -463,7 +511,7 @@ func test_dernier_renfort_par_les_fleches_avec_cent_mons() -> void:
 	cas._cliquer(t._boutons.composer)
 	cas._cliquer(t._boutons.expedition)
 	verifier_egal([e.equipe, p.aventuriers], [[1, 100, 3], [1, 2, 3]], "choix encore en aperçu")
-	_clic("lancer")
+	_appliquer()
 	verifier_egal(p.aventuriers, [1, 100, 3], "le dernier remplace le deuxième")
 	verifier_egal(p.trouver(100).poste, "", "le nouveau ne travaille pas deux fois")
 	_fin()
@@ -498,8 +546,8 @@ func test_remplacement_et_perte_reelle_au_village() -> void:
 	cas._cliquer(t._boutons.candidat0)
 	cas._cliquer(t._boutons.composer)
 	cas._cliquer(t._boutons.expedition)
-	_clic("recolte1")
-	_clic("lancer")
+	_role("recolte", 1)
+	_appliquer()
 	verifier_egal(p.aventuriers, [1, entrant, 3], "échange appliqué")
 	verifier_egal(p.trouver(entrant).priorite, "recolte", "priorité du remplaçant")
 	verifier_egal(p.revenus(), attendu.revenus, "les revenus annoncés sont effectifs")
@@ -559,7 +607,7 @@ func test_ancienne_partie_choix_manuel_maximum_et_cartes() -> void:
 	cas._cliquer(vue.mon_equipe._boutons.expedition)
 	verifier_egal(e.equipe, [3, 1, 2], "compléter les deux places")
 	verifier_egal(p.aventuriers, [3], "choix encore en aperçu")
-	_clic("lancer")
+	_appliquer()
 	_clic("atelier")
 	var chemin := "user://tests/objectif-%d.cfg" % Time.get_ticks_usec()
 	verifier(vue.reglages.enregistrer(chemin), "enregistrer le bâtiment")
@@ -600,8 +648,7 @@ func test_la_reduction_du_role_se_lit_a_cote_de_la_valeur() -> void:
 		Langues.choisir(code)
 		for role: String in ["recolte", "combat"]:
 			for i: int in 3:
-				_clic("place%d" % i)
-				_clic(role + str(i))
+				_role(role, i)
 				var note: Label = e._textes["forces%d" % i]
 				var lignes := note.text.split("\n")
 				verifier_egal([lignes[0].ends_with(" (−60%)"), lignes[1].ends_with(" (−75%)")], [role == "recolte", role == "combat"],

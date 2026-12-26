@@ -11,6 +11,8 @@ func _neuve(graine: int = 13) -> Partie:
 	sans_chance(p)
 	p.hasard.seed = graine
 	p.nouvelle()
+	# Chaque réglage du carburant se mesure seul ; « Tout seul » a son fichier, test_tout_seul.gd.
+	p.activer_tout_seul(false)
 	return p
 
 

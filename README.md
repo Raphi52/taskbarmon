@@ -92,16 +92,16 @@ langues, avec la fiche, les compétences, le menu d’un Mon, les duels, le carn
 1. **Placer la bande** — Glisser la poignée gauche pour la déplacer, la droite pour régler sa largeur.
    La molette alterne entre aventure et village. La position et la largeur sont conservées au retour.
    Si seule la patte reste visible, cliquer dessus puis décocher **Settings → Hide the game strip**.
-2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **Expedition**, ou
-   **My Team → Expedition →** si l’onglet n’est pas encore là. Au départ, Amewthyst part seul : une seule
+2. **Choisir l’équipe** — **Team** ouvre **Adventure**. Passer à **My Team**. Au départ, Amewthyst part seul : une seule
    place est ouverte. **Talents → Reinforcements** ouvre la 2e place, puis la 3e ; la place achetée
    se remplit seule avec un Mon libre. Pour remplacer un Mon, le sélectionner puis choisir son remplaçant.
-   Choisir **Fight** ou **Gather** pour chacun, puis **Apply changes**. Chacun combat et récolte.
+   Choisir **Fight** ou **Gather** pour chacun, puis **Apply team**. Chacun combat et récolte. **Expedition**
+   montre cette équipe et sa prévision ; elle se règle seulement dans **My Team**.
    Le village reçoit leur butin même sans résident.
 3. **Cibler une carte** — Dans **Expedition**, choisir le bâtiment, comparer les cartes avec les flèches,
-   puis **Repeat map → Apply changes**. Le rendement par minute inclut le repos et dépend des aptitudes
+   puis **Repeat map → Set out**. Le rendement par minute inclut le repos et dépend des aptitudes
    de l’équipe et de la richesse de la carte. Pour repartir, choisir **Resume map** avec le numéro
-   proposé, puis **Apply changes**.
+   proposé, puis **Set out**.
    **Replay** sur la bande ne rejoue la carte qu’une fois. Sur la bande de 48 px, le titre et **Replay**
    ne descendent que sous le pointeur, ou cinq secondes après un changement de carte, de palier ou de
    bâtiment suivi : le reste du temps, les Mons prennent la hauteur de la bande.
@@ -124,8 +124,8 @@ langues, avec la fiche, les compétences, le menu d’un Mon, les duels, le carn
    venir de tours différents. Le carnet garde la durée du tour qui a donné la meilleure récolte.
    Les anciennes parties conservent leurs records même si cette durée n’était pas enregistrée.
 3. Pour retenter la première carte, choisir **Set up a repeat · Map 1**. Si un autre choix est en attente,
-   confirmer avec **Switch to map 1**. Régler **Fight** ou **Gather** pour chaque Mon, puis cliquer sur
-   **Apply changes** dans **Expedition**. Seules les cartes débloquées peuvent être lancées.
+   confirmer avec **Switch to map 1**. Cliquer sur **Set out** dans
+   **Expedition**. Les rôles se changent dans **My Team**, puis **Apply team**. Seules les cartes débloquées peuvent être lancées.
 
 **Vérifier en jeu.** Mesures prises avec l’ancien départ à trois Mons, décor des tests (`tests/depart_trio.gd`) :
 sur une partie neuve, laisser le trio capturer Knitpaca sans intervenir.
@@ -134,7 +134,7 @@ Le carnet passe à **1/30** et propose **Firefly Forge**. Sélectionner **Honey 
 quitté puis relancé le jeu. Dès la dixième capture, le trio repart vers **Honey Mine**. Le premier
 défi demande **21 s** ou moins. Le trio met **15 s** après **9 s** de repos, soit **24 s** jusqu’au
 11ᵉ tampon. Pour quitter une boucle choisie à la main, sélectionner **Resume map** avec le numéro
-proposé, puis **Apply changes**.
+proposé, puis **Set out**.
 
 ### Progression
 
@@ -157,7 +157,7 @@ proposé, puis **Apply changes**.
   Après les 30 tampons, l’équipe ne tente une carte que si elle la gagnerait avec ses forces actuelles.
   Sinon elle rejoue la dernière carte gagnée. Après **2 défaites**, elle redescend et gagne **5 boss** avant
   de retenter. Pour choisir, ouvrir **Expedition**, régler **Tier** avec les flèches sous le carnet, puis
-  **Repeat map → Apply changes**. Un palier trop dur reste le but choisi pendant que l’équipe s’entraîne plus bas.
+  **Repeat map → Set out**. Un palier trop dur reste le but choisi pendant que l’équipe s’entraîne plus bas.
   Les tampons et les records restent ceux du palier 1. Le carnet affiche à part **Best tier**. Sur la bande basse,
   la pastille **T2** remplace **Replay**. Le butin reste lié au compte. Aux paliers élevés, Steam ne reçoit pas
   plus d’une demande de rare par tour du sommet du palier 1.
@@ -182,6 +182,8 @@ proposé, puis **Apply changes**.
 - **Village** — Ouvrir la patte pour déplacer un Mon, comparer deux fiches ou améliorer un bâtiment.
   Un clic sur un Mon au travail l’éclaire et ouvre son menu : compétences, fiche, équipement, et où l’envoyer,
   avec ce que le départ change à la production. Les trois points de la liste ouvrent le même menu pour les autres.
+  Le réglage **Tout seul**, en haut à droite, allumé dès le départ, améliore les bâtiments sans clic dès que le prix est payable,
+  jeu ouvert ou fermé, en gardant le prix du prochain œuf ; il allume aussi le trop-plein vers la Maîtrise.
   Les résidents produisent en plus de l’équipe en expédition.
   Le plafond du minerai, des récoltes, des outils et des plats passe de **9 999** à **40 000** avec
   le bâtiment correspondant. La Maîtrise automatique reçoit les nouveaux gains au-delà de 80 % du plafond.

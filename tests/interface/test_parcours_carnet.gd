@@ -69,6 +69,20 @@ func _clic(b: BaseButton) -> void:
 		_disposer(vue)
 
 
+## Les rôles se règlent dans Mon équipe. Le brouillon revient avec le joueur dans Expédition.
+func _role(role: String, i: int) -> void:
+	_clic(vue.expedition._boutons.modifier)
+	_clic(vue.mon_equipe._boutons["place%d" % i])
+	_clic(vue.mon_equipe._boutons[role])
+	_clic(vue.mon_equipe._boutons.expedition)
+
+
+func _appliquer() -> void:
+	_clic(vue.expedition._boutons.modifier)
+	_clic(vue.mon_equipe._boutons.appliquer)
+	_clic(vue.mon_equipe._boutons.expedition)
+
+
 func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 	essai._monter()
 	essai._vue("aventure", 320)
@@ -103,8 +117,8 @@ func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 	verifier_egal([relue.aventuriers, relue.trouver(entrant).priorite], [trio, "recolte"], "sauvé avant toute fermeture")
 	_clic(t._boutons.expedition)
 	verifier_egal([e._destination, e.numero, e.equipe], [1, 1, trio], "destination en attente et groupe appliqué")
-	verifier(e._boutons.recolte1.button_pressed and not e._boutons.lancer.disabled, "priorité et départ visibles")
-	_clic(e._boutons.combat1)
+	verifier(e._textes.equipe.text == e.groupe.resume() and not e._boutons.lancer.disabled, "priorité et départ visibles")
+	_role("combat", 1)
 	_clic(vue._fermer)
 	_ouvrir(true)
 	_clic(vue.mon_equipe._boutons.expedition)
@@ -113,7 +127,7 @@ func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 		"à la réouverture du panneau seule la carte reste en attente")
 	_clic(e._boutons.lancer)
 	verifier_egal([a.carte_ciblee, p.aventuriers], [1, trio], "seul le départ change de carte")
-	_clic(e._boutons.combat1)
+	_role("combat", 1)
 	_clic(vue._fermer)
 	essai.bande.free()
 	essai._charger_scene()
@@ -121,9 +135,11 @@ func test_equipe_sur_la_patte_application_sans_depart_et_relance() -> void:
 	_ouvrir(true)
 	t = vue.mon_equipe
 	verifier_egal([t.equipe, t._portraits.place1.uid], [trio, entrant], "bonne place et bon portrait après relance")
+	_clic(t._boutons.place1)
+	verifier(t._boutons.recolte.button_pressed, "le rôle confirmé reste")
 	_clic(t._boutons.expedition)
 	e = vue.expedition
-	verifier(e._boutons.recolte1.button_pressed and e._boutons.lancer.disabled, "l'ancien brouillon ne revient pas")
+	verifier(e.priorites.is_empty() and e._boutons.lancer.disabled, "l'ancien brouillon ne revient pas")
 	verifier_egal(essai.jeu.partie.aventure.carte_ciblee, 1, "la carte lancée persiste")
 	print("EQUIPE relue ", e.equipe, " · ", essai.jeu.partie.trouver(entrant).priorite, " · carte ", e.numero)
 	_fin()
@@ -386,7 +402,8 @@ func test_deux_tampons_sur_un_meme_tour_et_aucun_sur_le_suivant() -> void:
 	var e := vue.expedition
 	_clic(e.carnet._cartes[0])
 	_clic(e.carnet._preparer)
-	_clic(e._boutons.recolte1)
+	_role("recolte", 1)
+	_appliquer()
 	_clic(e._boutons.lancer)
 	_clic(vue._direct)
 	var avant := a.carnet.total()
@@ -542,16 +559,17 @@ func test_la_prevision_suit_la_carte_et_les_priorites_avant_de_lancer() -> void:
 		var titre := Langues.texte("CARNET_PREVISION")
 		verifier(entree.text.ends_with(titre + " · " + Panneau.Expedition.Village.temps(combat.duree)),
 			"temps actif du Volcan hors repos · " + code)
-		_clic(boutons.recolte1)
-		_clic(boutons.recolte2)
+		_role("recolte", 1)
+		_role("recolte", 2)
 		verifier(entree.text.ends_with(Langues.texte("EXP_ECHEC", [recolte.etape_echec + 1])),
 			"étape du repli au lieu d'un chrono · " + code)
 		var taille := entree.get_minimum_size()
 		verifier(taille.x <= 220 and taille.y <= 120, "marque-page entier · " + code)
 		verifier_egal([a.carte_ciblee, a.carnet.total()], [0, 9], "aucune récompense à la préparation")
 		if code != Langues.CODES[-1]:
-			_clic(boutons.combat1)
-			_clic(boutons.combat2)
+			_role("combat", 1)
+			_role("combat", 2)
+	_appliquer()
 	_clic(boutons.lancer)
 	_clic(vue._direct)
 	_fin_de_tour()
@@ -638,7 +656,8 @@ func test_voyage_complet_sans_steam_du_premier_coup_au_trophee_recharge() -> voi
 			var boutons := vue.expedition._boutons
 			if defi == "recolte" and n == 1:
 				for i: int in trio.size():
-					_clic(boutons["recolte%d" % i])
+					_role("recolte", i)
+				_appliquer()
 			var annonce: String = boutons.carnet.text
 			var taille: Vector2 = boutons.carnet.get_minimum_size()
 			verifier(taille.x <= 220 and taille.y <= 120, "marque-page entier au-dessus du reçu")

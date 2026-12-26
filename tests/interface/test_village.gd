@@ -361,8 +361,16 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 	v.actualiser(v.uid)
 	verifier_egal(v.maitrise_titre.text, Langues.texte("MAITRISE_TITRE", [1, 1]), "rang 1, +1 %")
 	verifier_egal([v.maitrise_barre.value, v.maitrise_barre.max_value], [250.0, p.carburant.cout_rang(1)], "jauge du rang 2")
-	verifier(not p.carburant.maitrise_auto and not v.maitrise_auto.button_pressed, "trop-plein éteint au départ")
+	# « Tout seul » : allumé (dès le vrai départ, tests/jeu/test_tout_seul.gd), il montre le trop-plein allumé ; éteint, le trop-plein redevient un choix.
+	p.activer_tout_seul(true)
+	v.actualiser(v.uid)
+	verifier(v.tout_seul.button_pressed, "Tout seul montré allumé")
+	verifier(v.maitrise_auto.button_pressed and v.maitrise_auto.disabled, "trop-plein allumé par Tout seul")
 	_disposer(panneau)
+	_cliquer(v.tout_seul)
+	verifier(not p.carburant.tout_seul and not v.tout_seul.button_pressed, "un clic éteint Tout seul")
+	verifier(not p.carburant.trop_plein() and not v.maitrise_auto.button_pressed and not v.maitrise_auto.disabled,
+		"trop-plein éteint et de nouveau cliquable")
 	_cliquer(v.maitrise_auto)
 	verifier(p.carburant.maitrise_auto and v.maitrise_auto.button_pressed, "un clic allume le trop-plein")
 	_cliquer(v.maitrise_auto)
@@ -372,7 +380,8 @@ func test_paliers_jusqu_au_niveau_10_et_maitrise_du_village() -> void:
 		v.actualiser(v.uid)
 		_disposer(panneau)
 		var cadre := v.get_global_rect()
-		for c: Control in [v.maitrise_titre, v.maitrise_barre, v.maitrise_auto]:
+		verifier(Rect2(Vector2.ZERO, Panneau.TAILLE).encloses(cadre), "le village tient dans le panneau en %s" % code)
+		for c: Control in [v.maitrise_titre, v.maitrise_barre, v.maitrise_auto, v.tout_seul]:
 			verifier(cadre.encloses(c.get_global_rect()), "Maîtrise dans le village en %s" % code)
 		verifier(v.maitrise_titre.get_global_rect().end.x <= v.maitrise_barre.get_global_rect().position.x
 			and v.maitrise_barre.get_global_rect().end.x <= v.maitrise_auto.get_global_rect().position.x,

@@ -55,7 +55,7 @@ var _insignes := {}
 ## Étiquettes rondes : le rôle de chaque Mon, ses forces, l'issue et les gains de la carte.
 var _etiquettes := {}
 var _puces := {}
-## Forces du Mon choisi : {combat | metier: {nom, barre, valeur, baisse}}.
+## Les cinq forces du Mon choisi, équipement compris : {aptitude: {ligne, icone, nom, barre, valeur, baisse}}.
 var _forces_detail := {}
 var _bascule := Style.Capsule.new()
 var _carte_detail := Panel.new()
@@ -377,20 +377,27 @@ func _candidat(i: int) -> void:
 
 
 func _force(cle: String, y: float) -> void:
-	var icone := Style.Puce.new("combat" if cle == "combat" else "", 18)
-	icone.position = Vector2(DROITE + 12, y)
-	add_child(icone)
+	var ligne := Control.new()
+	ligne.name = "ligne_" + cle
+	ligne.position = Vector2(DROITE + 12, y)
+	ligne.size = Vector2(L_DROITE - 24, 22)
+	add_child(ligne)
+	var icone := Style.Puce.new(cle, 18)
+	icone.position.y = 2
+	ligne.add_child(icone)
 	var barre := ProgressBar.new()
-	add_child(barre)
-	Style.barre(barre, Style.COMBAT)
-	barre.position = Vector2(DROITE + 108, y + 5)
+	ligne.add_child(barre)
+	Style.barre(barre, Style.couleur_effet(cle))
+	barre.position = Vector2(96, 7)
 	barre.size = Vector2(88, 8)
+	barre.mouse_filter = MOUSE_FILTER_IGNORE
 	_forces_detail[cle] = {
+		"ligne": ligne,
 		"icone": icone,
-		"nom": _texte("force_" + cle, Rect2(DROITE + 35, y - 2, 70, 22), 13, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_LEFT),
+		"nom": _texte("force_" + cle, Rect2(23, 0, 70, 22), 13, Style.ENCRE, ligne, HORIZONTAL_ALIGNMENT_LEFT),
 		"barre": barre,
-		"valeur": _texte("valeur_" + cle, Rect2(DROITE + 200, y - 2, 48, 22), 14, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_RIGHT),
-		"baisse": _texte("baisse_" + cle, Rect2(DROITE + 250, y - 2, 54, 22), 13, Style.DANGER_TEXTE, self, HORIZONTAL_ALIGNMENT_RIGHT),
+		"valeur": _texte("valeur_" + cle, Rect2(188, 0, 48, 22), 14, Style.ENCRE, ligne, HORIZONTAL_ALIGNMENT_RIGHT),
+		"baisse": _texte("baisse_" + cle, Rect2(236, 0, 54, 22), 13, Style.DANGER_TEXTE, ligne, HORIZONTAL_ALIGNMENT_RIGHT),
 	}
 
 
@@ -431,8 +438,8 @@ func _construire() -> void:
 	var identite := _texte("identite", Rect2(DROITE + 45, 270, 190, 30), 19, Style.ENCRE, self, HORIZONTAL_ALIGNMENT_LEFT)
 	identite.add_theme_font_override("font", Style.fonte(900))
 	_texte("niveau", Rect2(DROITE + 236, 270, 66, 30), 14, Style.SECONDAIRE, self, HORIZONTAL_ALIGNMENT_RIGHT)
-	tenue = TenueMon.new(partie)
-	tenue.position = Vector2(DROITE + 10, 402)
+	tenue = TenueMon.new(partie, 6, (L_DROITE - 24) / 6, false)
+	tenue.position = Vector2(DROITE + 12, 484)
 	tenue.inventaire.connect(voir_inventaire.emit)
 	add_child(tenue)
 	_bascule.position = Vector2(DROITE + 12, 306)
@@ -448,8 +455,8 @@ func _construire() -> void:
 		b.add_theme_constant_override("icon_max_width", 18)
 		_boutons[role] = b
 	_texte("poste", Rect2(DROITE + 12, 306, L_DROITE - 24, 36), 14)
-	_force("combat", 350)
-	_force("metier", 374)
+	for cle: String in Partie.Caracteristiques.APTITUDES:
+		_force(cle, 350 + _forces_detail.size() * 25)
 	_bouton("fiche", Rect2(DROITE + 12, 542, 141, 38), func() -> void: voir_fiche.emit(uid), 13)
 	_bouton("competences", Rect2(DROITE + 161, 542, 141, 38), func() -> void: voir_competences.emit(uid), 13)
 
@@ -619,27 +626,44 @@ func _actualiser_liste(specialite: String) -> void:
 			Langues.texte(ROLES[c.priorite]), _forces(c, specialite, false)]
 
 
-func _actualiser_forces(c: Dictionary, specialite: String) -> void:
-	var stats := partie.forces_aventure(c, role_de(c)) if not c.is_empty() else {}
+func _actualiser_forces(c: Dictionary) -> void:
+	for ligne: Dictionary in _forces_detail.values():
+		ligne.ligne.visible = not c.is_empty()
+	if c.is_empty():
+		return
+	var role := role_de(c)
+	var stats := partie.forces_aventure(c, role)
+	var pleine: float = maxf(0.1, _forces_detail.keys().map(func(cle: String) -> float: return stats[cle]).max())
 	for cle: String in _forces_detail:
 		var ligne: Dictionary = _forces_detail[cle]
-		for controle: CanvasItem in ligne.values():
-			controle.visible = not c.is_empty()
-		if c.is_empty():
-			continue
-		var stat := "combat" if cle == "combat" else specialite
-		if cle == "metier":
-			ligne.icone.metier = specialite
-			Style.barre(ligne.barre, Style.METIERS[specialite])
-		ligne.nom.text = Langues.texte("EXP_ATTAQUE_COURTE") if cle == "combat" else Village.nom(specialite)
+		ligne.nom.text = Langues.texte("EXP_ATTAQUE_COURTE") if cle == "combat" else Village.nom(cle)
 		Pose.ajuster(ligne.nom, 13)
-		ligne.valeur.text = Langues.nombre(stats[stat], 1)
-		ligne.barre.value = 100.0 * stats[stat] / maxf(0.1, 1.5 * maxf(stats.combat, stats[specialite]))
-		ligne.baisse.text = Village.baisse_du_role(partie, role_de(c), stat).strip_edges()
+		ligne.valeur.text = Langues.nombre(stats[cle], 1)
+		Pose.ajuster(ligne.valeur, 14)
+		ligne.barre.value = 100.0 * stats[cle] / pleine
+		ligne.baisse.text = Village.baisse_du_role(partie, role, cle).strip_edges()
 		ligne.baisse.visible = ligne.baisse.text != ""
+		# En vert, une force que l'équipement augmente. L'infobulle nomme les pièces.
+		var apports := _apports(c, cle)
+		ligne.valeur.add_theme_color_override("font_color", Style.ENCRE if apports.is_empty() else Style.REUSSITE_TEXTE)
+		ligne.ligne.tooltip_text = "\n".join([Langues.texte("FICHE_POTENTIEL", [c.potentiel[cle]])] + apports)
 
 
-func _actualiser_detail(specialite: String) -> String:
+## Les pièces portées qui augmentent cette force. Un bonus de récolte vaut pour les quatre métiers.
+func _apports(c: Dictionary, cle: String) -> Array[String]:
+	var atelier := partie.atelier
+	var apports: Array[String] = []
+	for id: int in c.equipements.values():
+		if id == 0:
+			continue
+		var recette: String = atelier.pieces[id]
+		var modele: Dictionary = atelier.recettes[recette]
+		if modele.effet == cle or (modele.effet == Partie.Aventure.RECOLTE and cle != Partie.Aventure.COMBAT):
+			apports.append("%s · %s" % [TenueMon.Objets.nom(recette), TenueMon.Objets.bonus(modele, atelier.bonus_piece(id))])
+	return apports
+
+
+func _actualiser_detail() -> String:
 	var c := partie.trouver(uid)
 	var membre := equipe.has(uid)
 	_bascule.visible = membre
@@ -654,7 +678,7 @@ func _actualiser_detail(specialite: String) -> String:
 	for controle: CanvasItem in [_portraits.detail, _textes.niveau, _puces.detail]:
 		controle.visible = not c.is_empty()
 	_textes.poste.visible = not membre
-	_actualiser_forces(c, specialite)
+	_actualiser_forces(c)
 	_colorer("detail", c)
 	tenue.actualiser(uid)
 	var action: Button = _boutons.composer
@@ -706,7 +730,7 @@ func actualiser() -> void:
 	_actualiser_places()
 	var specialite := specialite_carte(route.numero, route.poste, projet)
 	_actualiser_liste(specialite)
-	var motif := _actualiser_detail(specialite)
+	var motif := _actualiser_detail()
 	_boutons.annuler.text = Langues.texte("EXP_ANNULER")
 	Style.desactiver(_boutons.annuler, not en_attente())
 	Style.desactiver(_boutons.appliquer, not en_attente() or not possible)

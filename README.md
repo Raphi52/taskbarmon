@@ -217,7 +217,8 @@ proposé, puis **Apply changes**.
    main principale, cou, dos et pieds. Un clic montre une pièce et ce qu’elle change. Un
    double-clic, un clic droit ou un glisser-déposer l’équipe. Une pièce portée par un autre Mon s’échange.
    **Equip best** choisit les meilleures pièces libres pour ce que fait ce Mon. La flèche verte les signale.
-   Dans **My Team**, cliquer une des six cases du Mon ouvre l’inventaire au bon endroit.
+   Dans **My Team**, la colonne de droite montre les cinq stats du Mon choisi, en vert celles que ses pièces
+   augmentent (le survol les nomme). Cliquer une de ses six cases ouvre l’inventaire au bon endroit.
 4. **Affûter** — Dans **Inventory**, sélectionner une pièce, vérifier le prix et le gain, puis cliquer
    sur **Sharpen**. Chaque clic paie un rang sur cet exemplaire, jusqu’à **+15**. Il faut des ressources
    et l’Essence du palier de la pièce. Passer un casque commun de +14 à +15 coûte 23 minerais,

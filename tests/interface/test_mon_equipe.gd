@@ -38,7 +38,7 @@ func _clic(cas: Souris, id: String) -> void:
 	cas._cliquer(b)
 
 
-## Les deux lignes de forces du Mon choisi, telles qu'elles se lisent à droite : nom, valeur, baisse due au rôle.
+## Les cinq lignes de forces du Mon choisi, telles qu'elles se lisent à droite : nom, valeur, baisse due au rôle.
 func _forces_lues(t: Panneau.MonEquipe) -> Array[String]:
 	var lignes: Array[String] = []
 	for ligne: Dictionary in t._forces_detail.values():

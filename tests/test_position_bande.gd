@@ -17,8 +17,9 @@ func test_illustrations_limitees_a_la_vue_et_rechargees_au_retour() -> void:
 	for tour: int in 2:
 		cas._vue("village")
 		for id: String in ["mine", "ferme", "atelier", "cuisine", "oeuf", "socle"]:
+			var fichier := ("caravane/%s" if id in ["oeuf", "socle"] else "village/facade-%s1") % id
 			var image := cas.jeu._illustration(id)
-			verifier(image != null and image == load("res://assets/caravane/%s.png" % id), "dessin du village " + id)
+			verifier(image != null and image == load("res://assets/%s.png" % fichier), "dessin du village " + id)
 		cas._vue("aventure")
 		verifier(cas.jeu._illustrations.is_empty(), "images du village relâchées au retour %d" % tour)
 		var vue := cas.jeu.affichage

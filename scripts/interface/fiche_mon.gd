@@ -285,6 +285,9 @@ func _construire_bandeau() -> void:
 	ligne.add_theme_constant_override("separation", 8)
 	marge.add_child(ligne)
 	Style.texte_clair(_page, Style.TAILLE_TITRE)
+	# Le titre du Village se pose sur les feuilles du décor.
+	_page.add_theme_constant_override("outline_size", 7)
+	_page.add_theme_color_override("font_outline_color", Style.TRAIT)
 	_page.custom_minimum_size.x = 222
 	ligne.add_child(_page)
 	Style.pastille_sombre(_portee, 13)
@@ -384,7 +387,7 @@ func _pages() -> void:
 	_comparer.visible = not _commerce.visible and _entete.visible
 	village.visible = not _commerce.visible and arbre == null and arbre_talents == null
 	# Gardée ici : une image chargée pendant le dessin serait rendue avant l'affichage. Relâchée hors du village.
-	_decor = Style.illustration("village") if village.visible and is_visible_in_tree() else null
+	_decor = Village.Paysage.Decoration.image("fond") if village.visible and is_visible_in_tree() else null
 	queue_redraw()
 	competences.visible = arbre_talents == null and not _commerce.visible
 	competences.text = Langues.texte("CARNET_RETOUR" if arbre != null else "COMP_MON")

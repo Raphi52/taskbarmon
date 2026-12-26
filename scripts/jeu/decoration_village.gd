@@ -10,11 +10,11 @@ const Style := preload("res://scripts/interface/style.gd")
 const COTES := {"mine": 19, "ferme": 21, "atelier": 24, "cuisine": 23}
 const PORTES := {"mine": 1, "ferme": 0, "atelier": 1, "cuisine": -3.5}
 const SEUIL_GROUPE := 3
-# Le dessin commun (art/direction-artistique.md) : trait prune, un aplat, une ombre, un reflet.
+# Le dessin commun (art/direction-artistique.md) : contour noir, un volume, une ombre, un reflet.
 const TRAIT := Style.TRAIT
-const FEUILLE := Color("5fd06a")
-const OMBRE := Color("2f9a58")
-const REFLET := Color("c4f59a")
+const FEUILLE := Color("7cc93f")
+const OMBRE := Color("3f8f35")
+const REFLET := Color("d3f27a")
 const SABLE := Color("ffdc93")
 const BORD := Color("d99a4e")
 const BOIS := Color("f0bd85")
@@ -24,6 +24,24 @@ var chemin := PackedVector2Array()
 var _puits: Vector2
 var _couveuse: Vector2
 var _atelier_groupe := false
+
+
+## Trois apparences par bâtiment : niveaux 1 à 3, 4 à 7, 8 à 10. Les mêmes sur la bande et dans la page Village.
+static func palier(niveau: int) -> int:
+	return 1 if niveau < 4 else 2 if niveau < 8 else 3
+
+
+static func image(nom: String) -> Texture2D:
+	return load("res://assets/village/%s.png" % nom) as Texture2D
+
+
+static func batiment(id: String, rang: int) -> Texture2D:
+	return image("%s%d" % [id, rang])
+
+
+## Le même bâtiment en petit, ailes et roue peintes dessus : rien ne tourne sur la bande.
+static func nom_facade(id: String, niveau: int) -> String:
+	return "facade-%s%d" % [id, palier(niveau)]
 
 
 static func cote_ouvrier(id: String) -> float:
@@ -131,9 +149,9 @@ func _relief(seuil: Vector2) -> void:
 		var p := seuil + Vector2(i * 9 - 5, -2 + i * 2)
 		var roche := PackedVector2Array([p + Vector2(-6, 1), p + Vector2(-5, -8),
 			p + Vector2(1, -12), p + Vector2(7, -9), p + Vector2(10, -1), p + Vector2(6, 1)])
-		Lisse.polygone(self, roche, Color("a67be0"))
-		Lisse.polygone(self, PackedVector2Array([roche[2], roche[3], roche[4], roche[5], p + Vector2(3, -4)]), Color("7a51b8"))
-		Lisse.ligne(self, p + Vector2(-3.4, -3), p + Vector2(-3, -7), Color("d6bbfa"), 1)
+		Lisse.polygone(self, roche, Color("a29aae"))
+		Lisse.polygone(self, PackedVector2Array([roche[2], roche[3], roche[4], roche[5], p + Vector2(3, -4)]), Color("6d6580"))
+		Lisse.ligne(self, p + Vector2(-3.4, -3), p + Vector2(-3, -7), Color("dcd6e4"), 1)
 		Lisse.polyligne(self, roche, TRAIT, 1.2, true)
 		_buisson(p - Vector2(0, 9), 3.6)
 
@@ -177,7 +195,7 @@ func _dessiner_puits() -> void:
 	var p := _puits
 	Lisse.ellipse(self, p + Vector2(0, 1), Vector2(6.4, 1.8), BORD)
 	Lisse.rect(self, Rect2(p - Vector2(5.4, 4), Vector2(10.8, 5.4)), TRAIT, 1.8)
-	Lisse.rect(self, Rect2(p - Vector2(4.5, 3), Vector2(9, 3.5)), Color("b9b0d8"), 1.2)
+	Lisse.rect(self, Rect2(p - Vector2(4.5, 3), Vector2(9, 3.5)), Color("b9b3c4"), 1.2)
 	Lisse.ellipse(self, p - Vector2(0, 3.4), Vector2(5, 1.9), TRAIT)
 	Lisse.ellipse(self, p - Vector2(0, 3.4), Vector2(4, 1.1), Color("5cc8ff"))
 	for sens: int in [-1, 1]:

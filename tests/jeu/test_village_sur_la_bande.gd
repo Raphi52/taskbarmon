@@ -175,3 +175,19 @@ func test_recolte_caresse_oeuf_molette_et_interstices() -> void:
 				and jeu.intervalles_clic().is_empty(), "pas de village invisible")
 			essai._demonter()
 			echecs.append_array(essai.echecs)
+
+
+func test_la_facade_suit_le_niveau_du_batiment() -> void:
+	var essai := _peupler()
+	var jeu := essai.jeu
+	essai._vue("village", 365)
+	for poste: Dictionary in jeu.partie.postes():
+		var vues := {}
+		for niveau: int in range(1, 11):
+			jeu.partie.village.niveaux[poste.id] = niveau
+			var image := jeu._illustration(poste.id)
+			verifier(image.get_size() == Vector2(192, 192) and image.get_image().has_mipmaps(), "façade lissée " + poste.id)
+			vues[image] = vues.get(image, 0) + 1
+		verifier_egal(vues.values(), [3, 4, 3], "trois façades " + poste.id)
+	essai._demonter()
+	echecs.append_array(essai.echecs)

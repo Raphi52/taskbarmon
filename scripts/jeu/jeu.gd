@@ -1063,8 +1063,11 @@ func _couleur_ressource(ressource: String) -> Color:
 
 ## Garder ces textures entre deux dessins, uniquement tant que le village est affiché.
 func _illustration(id: String) -> Texture2D:
+	if partie.village.niveaux.has(id):
+		id = DecorationVillage.nom_facade(id, partie.village.niveaux[id])
 	if not _illustrations.has(id):
-		_illustrations[id] = Cosmetiques.image(id) if Cosmetiques.objets().has(id) else Style.illustration(id)
+		_illustrations[id] = Cosmetiques.image(id) if Cosmetiques.objets().has(id) \
+			else DecorationVillage.image(id) if id.begins_with("facade-") else Style.illustration(id)
 	return _illustrations[id]
 
 

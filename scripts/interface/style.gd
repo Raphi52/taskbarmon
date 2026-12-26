@@ -3,13 +3,13 @@
 ##
 ## COMPOSANTS (tout est `static`, à appeler par Style.<nom>) :
 ##   fonte(poids)                 Nunito : 800 titres, 700 libellés, 600 texte, 900 noms de Mons. Repli Noto Sans SC.
-##   icone(nom)                   icône blanche au trait, à teinter : aventure, equipe, inventaire, expedition, collection,
+##   icone(nom)                   icône blanche, à teinter : aventure, equipe, inventaire, expedition, collection,
 ##                                village, atelier, ressources, reglages, metier-mine, -ferme, -atelier, -cuisine,
 ##                                combat, recolte, cadenas, carnet, trophee.
 ##   fond_panneau()               dégradé bleu lavande du panneau (StyleBox).
 ##   carte(rayon)                 carte blanche sans bordure (StyleBox).
 ##   rail()                       fond du rail d'onglets sombre (StyleBox).
-##   onglet_rail(bouton)          habille un onglet du rail : icône au-dessus du libellé, pilule blanche quand il est ouvert.
+##   onglet_rail(bouton)          habille un onglet du rail : icône seule, ovale vert vif quand il est ouvert.
 ##   bouton_principal(b, taille)  jaune, encre : UNE action par écran, la plus utile.
 ##   bouton_secondaire(b, taille) blanc, encre : les autres actions.
 ##   bouton_danger(b, taille)     corail pâle : une action qui fait perdre quelque chose.
@@ -56,6 +56,8 @@ const FOND_MILIEU := Color("a5b1f3")
 const FOND_BAS := Color("dcd8f9")
 const CARTE_BAS := Color("f3f5ff")
 const RAIL := Color("34364a")
+## L'onglet ouvert, dans le rail seulement.
+const VIF := Color("b4f445")
 const RAIL_BARRE := Color("e6e9f7")
 const BOUTON_CLAIR := Color("eceffb")
 const POUCE := Color("a9b0d3")
@@ -214,7 +216,7 @@ static func carte(rayon := 20) -> StyleBoxTexture:
 
 
 static func rail() -> StyleBoxFlat:
-	return boite(Color(RAIL, 0.93), Color.TRANSPARENT, 0, 22, 0, 0)
+	return boite(Color(RAIL, 0.85), Color.TRANSPARENT, 0, 30, 0, 0)
 
 
 static func couleur_effet(cle: String) -> Color:
@@ -297,25 +299,13 @@ static func bouton_rond(b: Button) -> void:
 static func onglet_rail(b: Button) -> void:
 	b.toggle_mode = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	# L'image ne pousse pas la hauteur du bouton : neuf onglets tiennent dans le rail.
 	b.expand_icon = true
-	b.add_theme_constant_override("icon_max_width", 24)
-	b.add_theme_constant_override("h_separation", 0)
-	b.add_theme_font_override("font", fonte(700))
-	b.add_theme_font_size_override("font_size", 11)
-	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.12), BLANC, Color.TRANSPARENT, 17, 1)
-	for etat: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var fond := b.get_theme_stylebox(etat)
-		fond.content_margin_top = 8
-		fond.content_margin_bottom = 5
-	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, JAUNE, 3, 17, 0, 0))
-	for propriete: String in ["font", "icon"]:
-		for etat: String in ["normal", "hover", "focus"]:
-			var cle := "%s_%scolor" % [propriete, "" if etat == "normal" and propriete == "font" else etat + "_"]
-			b.add_theme_color_override(cle, BLANC)
-		for etat: String in ["pressed", "hover_pressed"]:
-			b.add_theme_color_override("%s_%s_color" % [propriete, etat], ENCRE)
+	b.add_theme_constant_override("icon_max_width", 34)
+	_etats(b, Color.TRANSPARENT, Color(BLANC, 0.14), VIF, Color.TRANSPARENT, 28, 0)
+	b.add_theme_stylebox_override("focus", boite(Color.TRANSPARENT, BLANC, 3, 28, 0, 0))
+	for etat: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		b.add_theme_color_override("icon_%s_color" % etat, ENCRE if etat.ends_with("pressed") else BLANC)
 
 
 static func bouton_capsule(b: Button, taille := 13) -> void:

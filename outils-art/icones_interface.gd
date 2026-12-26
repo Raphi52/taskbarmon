@@ -1,4 +1,4 @@
-## Rend les icônes de l'interface : art/sources/interface/<nom>.svg (trait blanc, repère 24 × 24) → assets/interface/<nom>.png.
+## Rend les icônes de l'interface : art/sources/interface/<nom>.svg (en blanc, repère 24 × 24) → assets/interface/<nom>.png.
 ## Le jeu leur donne leur couleur (scripts/interface/style.gd, `icone`).
 ## Lancer : Godot --headless --path . --script outils-art/icones_interface.gd, puis --import.
 extends SceneTree

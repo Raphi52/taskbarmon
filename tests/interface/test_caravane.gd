@@ -439,7 +439,7 @@ func test_collection_et_commandes_dans_les_trois_langues() -> void:
 		vue.rafraichir()
 		cas._disposer(vue)
 		cas._cliquer(vue._direct)
-		verifier(vue.aventure.visible and vue._direct.text == Panneau.Langues.texte("BANDE_AVENTURE"), "direct traduit " + code)
+		verifier(vue.aventure.visible and vue._direct.nom == Panneau.Langues.texte("BANDE_AVENTURE"), "direct traduit " + code)
 		cas._cliquer(vue._boutons_onglets[Panneau.Onglet.RESSOURCES])
 		p.crediter("minerai", 2)
 		vue._process(1)

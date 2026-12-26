@@ -41,6 +41,8 @@ const DemarrageWindows := preload("res://scripts/interface/demarrage_windows.gd"
 const Objets := preload("res://scripts/interface/objets_equipement.gd")
 const Carte := preload("res://scripts/interface/carte_mon.gd")
 const Vignette := Carte.Vignette
+const Rail := preload("res://scripts/interface/rail.gd")
+const OngletRail := Rail.OngletRail
 const Etoiles := Carte.Etoiles
 const Etat := Carte.Etat
 ## Toute forme passe par le dessin lissé : jamais de bord en escalier (AGENTS.md, Style).
@@ -48,7 +50,7 @@ const Lisse := preload("res://scripts/dessin_lisse.gd")
 
 const TAILLE := Vector2i(1200, 602)
 ## Le rail d'onglets, à gauche sur toute la hauteur.
-const ZONE_RAIL := Rect2(12, 12, 84, 578)
+const ZONE_RAIL := Rect2(26, 12, 60, 578)
 ## La place d'une page, à droite du rail. Chaque page reçoit le panneau entier (1200 × 602, repère des images cibles)
 ## et pose son contenu ici.
 const ZONE_PAGE := Rect2(112, 12, 1074, 578)
@@ -93,15 +95,17 @@ var revelation: RevelationRare
 var _fond: StyleBoxTexture = Style.fond_panneau().duplicate()
 var _contenu := Control.new()
 var _zone_pages := Control.new()
-var _rail := VBoxContainer.new()
+var _rail := Rail.new()
 var _repere_retour: Panel
 
-var _direct := Button.new()
+var _direct := OngletRail.new()
 var _aide := Button.new()
 var _guide: Guide
 var _focus_avant_guide: Control
 var _titres: Dictionary = {}
-var _boutons_onglets: Array[Button] = []
+var _boutons_onglets: Array[OngletRail] = []
+## Point rouge sur Réglages : la sauvegarde demande un regard.
+var _alerte: Panel
 ## Anneau vert de chaque onglet ouvert mais jamais visité, par nom d'onglet.
 var _anneaux: Dictionary[String, Panel] = {}
 ## Tient la place des onglets encore fermés : Réglages reste en bas du rail.
@@ -394,11 +398,11 @@ func _voir_batiment(poste: String) -> void:
 func rafraichir(reprise := false) -> void:
 	if _grille == null:
 		return
-	_direct.text = Langues.texte("BANDE_AVENTURE")
+	_direct.nom = Langues.texte("BANDE_AVENTURE")
 	for i: int in _boutons_onglets.size():
-		_boutons_onglets[i].text = Langues.texte(CLES_ONGLETS[i])
+		_boutons_onglets[i].nom = Langues.texte(CLES_ONGLETS[i])
 		if _titres.has(i):
-			_titres[i].text = _boutons_onglets[i].text
+			_titres[i].text = _boutons_onglets[i].nom
 	_ecrire_pancarte()
 	_fermer.tooltip_text = Langues.texte("PANNEAU_FERMER")
 	_aide.tooltip_text = Langues.texte("GUIDE_AIDE") + " (F1)"
@@ -407,7 +411,7 @@ func rafraichir(reprise := false) -> void:
 		_guide.actualiser(partie, reglages.objectif)
 	if bilan_retour != null:
 		_titres[Onglet.RESSOURCES].text = Langues.texte("RETOUR_STOCK")
-		_boutons_onglets[Onglet.RESSOURCES].tooltip_text = Langues.texte("RETOUR_TITRE")
+		_boutons_onglets[Onglet.RESSOURCES].precision = Langues.texte("RETOUR_TITRE")
 		bilan_retour.traduire()
 	for i: int in _vues_collection.size():
 		_vues_collection[i].text = Langues.texte(CLES_COLLECTION[i])
@@ -559,14 +563,13 @@ func _construire_rail() -> void:
 	fond.size = ZONE_RAIL.size
 	fond.add_theme_stylebox_override("panel", Style.rail())
 	_contenu.add_child(fond)
-	_rail.position = Vector2(5, 5)
-	_rail.size = ZONE_RAIL.size - Vector2(10, 10)
-	_rail.add_theme_constant_override("separation", 1)
+	_rail.position = Vector2(2, 2)
+	_rail.size = ZONE_RAIL.size - Vector2(4, 4)
 	fond.add_child(_rail)
 	var groupe := ButtonGroup.new()
 	_ajouter_onglet(_direct, "aventure", groupe, montrer_onglet.bind(Onglet.EXPEDITION, true))
 	for i: int in CLES_ONGLETS.size():
-		var bouton := Button.new()
+		var bouton := OngletRail.new()
 		_ajouter_onglet(bouton, _nom_onglet(i), groupe, montrer_onglet.bind(i))
 		_boutons_onglets.append(bouton)
 	_rail.move_child(_boutons_onglets[Onglet.EQUIPE], 1)
@@ -581,11 +584,13 @@ func _construire_rail() -> void:
 		var bouton := _boutons_onglets[Onglet[nom.to_upper()]]
 		var anneau := Panel.new()
 		anneau.mouse_filter = MOUSE_FILTER_IGNORE
-		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.REUSSITE, 3, 17, 0, 0))
+		anneau.add_theme_stylebox_override("panel", Style.boite(Color.TRANSPARENT, Style.REUSSITE, 3, 28, 0, 0))
 		bouton.add_child(anneau)
 		anneau.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		_point_vert(anneau, 3)
+		_point(anneau)
 		_anneaux[nom] = anneau
+	_alerte = _point(_boutons_onglets[Onglet.REGLAGES], Style.DANGER)
+	_alerte.hide()
 	_fermer = Button.new()
 	_aide.name = "Guide"
 	_aide.text = "?"
@@ -602,10 +607,8 @@ func _construire_rail() -> void:
 		_contenu.add_child(bouton)
 
 
-func _ajouter_onglet(bouton: Button, icone: String, groupe: ButtonGroup, ouvrir: Callable) -> void:
-	Style.onglet_rail(bouton)
+func _ajouter_onglet(bouton: OngletRail, icone: String, groupe: ButtonGroup, ouvrir: Callable) -> void:
 	bouton.icon = Style.icone(icone)
-	bouton.custom_minimum_size = Vector2(74, 62)
 	bouton.focus_mode = Control.FOCUS_NONE
 	bouton.button_group = groupe
 	bouton.pressed.connect(func() -> void:
@@ -825,20 +828,21 @@ func _construire_fiche_collection() -> void:
 
 ## Le point est dans le bouton existant. Il ne prend ni place ni clic.
 func signaler_retour() -> void:
-	_repere_retour = _point_vert(_boutons_onglets[Onglet.RESSOURCES])
+	_repere_retour = _point(_boutons_onglets[Onglet.RESSOURCES])
 
 
 ## Dans le coin de l'onglet, à la même place pour un retour à lire et pour un onglet neuf.
-static func _point_vert(parent: Control, bord := 0) -> Panel:
+## Un repère posé au coin de l'icône d'un onglet.
+static func _point(parent: Control, couleur := Style.REUSSITE) -> Panel:
 	var point := Panel.new()
 	point.mouse_filter = MOUSE_FILTER_IGNORE
-	point.add_theme_stylebox_override("panel", Style.boite(Style.REUSSITE, Style.ENCRE, 1, 5, 0, 0))
+	point.add_theme_stylebox_override("panel", Style.boite(couleur, Style.RAIL, 2, 6, 0, 0))
 	parent.add_child(point)
 	point.set_anchors_preset(PRESET_TOP_RIGHT)
-	point.offset_left = -14 - bord
-	point.offset_right = -4 - bord
-	point.offset_top = 4 + bord
-	point.offset_bottom = 14 + bord
+	point.offset_left = -22
+	point.offset_right = -10
+	point.offset_top = 10
+	point.offset_bottom = 22
 	return point
 
 
@@ -988,7 +992,7 @@ func etat_sauvegarde(echec: bool) -> void:
 	_etat_sauvegarde.add_theme_color_override("font_color", Style.DANGER_TEXTE if alerte else Style.SECONDAIRE)
 	_quitter.text = Langues.texte("JEU_QUITTER" if partie.sans_ecriture() else "JEU_SAUVER_QUITTER")
 	_licences.text = Langues.texte("JEU_LICENCES" if _options.visible else "CARNET_RETOUR")
-	_boutons_onglets[Onglet.REGLAGES].text = ("! " if alerte else "") + Langues.texte("ONGLET_REGLAGES")
+	_alerte.visible = alerte
 
 
 func _basculer_licences() -> void:

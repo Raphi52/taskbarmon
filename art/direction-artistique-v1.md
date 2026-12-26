@@ -22,7 +22,7 @@ est une esquisse : le vrai doit être plus riche, dans le même trait.
 | Encre | `#2f3142`. Texte secondaire `#666b85` sur blanc. Blanc sur fond bleu ou rail |
 | Fond du panneau | Dégradé vertical `#7197ea` → `#a5b1f3` (52 %) → `#dcd8f9`, coins de 26 px |
 | Carte | Blanc → `#f3f5ff`, rayon 20 px, **aucun bord sombre, aucun filet doré** |
-| Rail d'onglets | Colonne verticale à gauche, `#34364a`, rayon 22 px, 84 px de large. Icône au trait et libellé de 11 px. Onglet ouvert : pastille blanche, encre. Onglet nouveau : repère vert |
+| Rail d'onglets | **Capsule fine façon Aniimo** (Raphaël, 2026-12-26 ; remplace le rail des images cibles) : `#34364a` à 85 %, 60 px de large, bouts ronds. Icônes blanches **pleines**, sans libellé, séparées d'un court trait. Onglet ouvert : ovale vert vif `#b4f445`, icône encre. Nom à côté de l'icône au survol ou au clavier. Onglet nouveau : repère vert ; sauvegarde à regarder : point rouge sur Réglages |
 | Bouton principal | Jaune `#ffd93d`, encre, rayon 16 px. Un seul par zone |
 | Bouton secondaire | Blanc ou `#eceffb`, encre, rayon 14 px |
 | Choix entre vues | Capsule sombre `#34364a`, vue active en pastille blanche |
